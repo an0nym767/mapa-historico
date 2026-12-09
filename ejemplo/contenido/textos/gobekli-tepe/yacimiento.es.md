@@ -1,0 +1,3 @@
+Göbekli Tepe, cerca de la actual Şanlıurfa, en el sureste de Turquía, es un yacimiento del Neolítico precerámico. Entre aproximadamente el 9500 y el 8000 a. C. se levantaron allí recintos circulares y ovalados con grandes pilares de caliza en forma de T, de hasta unos cinco metros y medio de altura, decorados con relieves de zorros, jabalíes, serpientes y aves.
+
+Lo construyeron comunidades que todavía vivían sobre todo de la caza y la recolección, en la misma región y época en que empezaba la domesticación de plantas y animales. Las excavaciones, dirigidas de 1995 a 2014 por el arqueólogo alemán Klaus Schmidt, cambiaron la idea de que la arquitectura monumental solo llegó después de la agricultura. Es Patrimonio de la Humanidad desde 2018.

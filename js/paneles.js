@@ -1,0 +1,268 @@
+/**
+ * El panel de un elemento: título, fechas, fases, texto, relaciones y fuentes.
+ *
+ * Al abrirlo se muestra la fase que corresponde al año del deslizador. Si el
+ * deslizador se mueve con el panel abierto, la fase cambia con él; y al pasar
+ * de fase con las flechas, el deslizador salta a esa fase (salvo que
+ * `paneles.mover_deslizador` diga `no` en ajustes.csv).
+ */
+
+import { formatearRango, fechaEnCalendario } from './fechas.js';
+import { panelEn } from './modelo.js';
+import { markdownAHtml, cargarImagenes, dibujarEsquemas, extraerNotas } from './markdown.js';
+import { simboloComoUrl } from './iconos.js';
+
+const escapar = texto => String(texto).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+export class Paneles {
+  /**
+   * @param {HTMLElement} contenedor
+   * @param {object} eventos
+   * @param {(id: string) => void} eventos.onIrAElemento  al pulsar un enlace o una relación
+   * @param {(anio: number) => void} eventos.onIrAAnio     al cambiar de fase con las flechas
+   * @param {() => void} eventos.onCerrar
+   */
+  constructor(contenedor, { onIrAElemento, onIrAAnio, onCerrar }) {
+    this.contenedor = contenedor;
+    this.onIrAElemento = onIrAElemento;
+    this.onIrAAnio = onIrAAnio;
+    this.onCerrar = onCerrar;
+    this.elemento = null;
+    this.panel = null;
+    this.urls = [];
+    this.turno = 0; // para descartar cargas de texto que llegan tarde
+    this.simbolos = new Map();
+  }
+
+  /** Datos con los que trabaja (se vuelve a llamar al recargar los datos o cambiar de idioma). */
+  setContexto(cfg, modelo, fuente) {
+    this.cfg = cfg;
+    this.modelo = modelo;
+    this.fuente = fuente;
+    this.simbolos.clear();
+  }
+
+  get abierto() { return Boolean(this.elemento); }
+
+  abrir(id, anio) {
+    const elemento = this.modelo.elementos.get(id);
+    if (!elemento) return;
+    this.elemento = elemento;
+    this.panel = panelEn(elemento, anio);
+    this.contenedor.hidden = false;
+    this.dibujar();
+  }
+
+  cerrar() {
+    this.elemento = null;
+    this.panel = null;
+    this.contenedor.hidden = true;
+    this.liberarImagenes();
+    this.onCerrar?.();
+  }
+
+  /** El deslizador se ha movido: si el panel abierto tiene fases, se muestra la de ese año. */
+  alCambiarAnio(anio) {
+    if (!this.elemento || this.elemento.paneles.length < 2) return;
+    const panel = panelEn(this.elemento, anio);
+    if (panel !== this.panel) {
+      this.panel = panel;
+      this.dibujarFase();
+    }
+  }
+
+  /** Vuelve a dibujar el panel abierto (otro idioma o datos nuevos). */
+  refrescar() {
+    if (!this.elemento) return;
+    const elemento = this.modelo.elementos.get(this.elemento.id);
+    if (!elemento) { this.cerrar(); return; }
+    const panelId = this.panel?.id;
+    this.elemento = elemento;
+    this.panel = elemento.paneles.find(p => p.id === panelId) || elemento.paneles[0] || null;
+    this.dibujar();
+  }
+
+  irAFase(desplazamiento) {
+    const paneles = this.elemento.paneles;
+    const indice = paneles.indexOf(this.panel) + desplazamiento;
+    if (indice < 0 || indice >= paneles.length) return;
+    this.panel = paneles[indice];
+    this.dibujarFase();
+    if (this.cfg.ajusteSiNo('paneles.mover_deslizador', true)) {
+      // Un poco dentro de la fase, para que no caiga en el límite con la anterior.
+      this.onIrAAnio(this.panel.inicio + Math.min(0.5, (this.panel.fin - this.panel.inicio) / 2));
+    }
+  }
+
+  liberarImagenes() {
+    this.urls.forEach(url => URL.revokeObjectURL(url));
+    this.urls = [];
+  }
+
+  /** Fecha en el calendario de la época: el texto libre o, si no hay, la calculada. */
+  textoEpoca(fila, desde, hasta, calendarioId) {
+    const libre = this.cfg.campo(fila, 'fecha_epoca');
+    const calendario = this.cfg.calendarios.get(calendarioId);
+    const nombre = calendario ? this.cfg.campo(calendario, 'nombre') : calendarioId;
+    if (libre) return calendarioId ? this.cfg.t('fecha.epoca', { calendario: nombre, fecha: libre }) : libre;
+    if (!calendarioId || !desde) return '';
+    const a = fechaEnCalendario(desde, calendarioId, this.cfg);
+    const b = hasta ? fechaEnCalendario(hasta, calendarioId, this.cfg) : null;
+    if (!a) return '';
+    const fecha = b ? this.cfg.t('fecha.rango_largo', { desde: a, hasta: b }) : a;
+    return this.cfg.t('fecha.epoca', { calendario: nombre, fecha });
+  }
+
+  async simbolo(elemento) {
+    const clave = `${elemento.categoria}|${elemento.tipo}`;
+    if (!this.simbolos.has(clave)) this.simbolos.set(clave, simboloComoUrl(this.cfg, elemento.categoria, elemento.tipo));
+    return this.simbolos.get(clave);
+  }
+
+  dibujar() {
+    const { cfg, elemento: el } = this;
+    const categoria = cfg.categorias.get(el.categoria);
+    const varias = el.paneles.length > 1;
+    this.contenedor.innerHTML = `
+      <header class="panel-cabecera">
+        <span class="panel-chip"><img class="panel-simbolo" alt=""><span>${escapar(categoria ? cfg.campo(categoria, 'nombre') : el.categoria)} · ${escapar(cfg.t(`tipo.${el.tipo}`))}</span></span>
+        <button type="button" class="panel-cerrar" aria-label="${escapar(cfg.t('panel.cerrar'))}" title="${escapar(cfg.t('panel.cerrar'))}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </header>
+      <h2 class="panel-titulo">${escapar(cfg.campo(el.fila, 'titulo'))}</h2>
+      <p class="panel-fecha">${escapar(formatearRango(el.inicio, el.fin, cfg))}</p>
+      <p class="panel-epoca"></p>
+      <nav class="panel-fases" ${varias ? '' : 'hidden'}>
+        <button type="button" class="fase-boton" data-paso="-1" aria-label="${escapar(cfg.t('panel.anterior'))}" title="${escapar(cfg.t('panel.anterior'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <div class="fase-info"><span class="fase-titulo"></span><span class="fase-fecha"></span></div>
+        <span class="fase-numero"></span>
+        <button type="button" class="fase-boton" data-paso="1" aria-label="${escapar(cfg.t('panel.siguiente'))}" title="${escapar(cfg.t('panel.siguiente'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      </nav>
+      <div class="panel-texto markdown"></div>
+      <p class="panel-origen"></p>
+      <section class="panel-relaciones"></section>
+      <section class="panel-fuentes"></section>`;
+
+    const epoca = this.textoEpoca(el.fila, el.inicio, el.fin, el.calendario);
+    const pEpoca = this.contenedor.querySelector('.panel-epoca');
+    pEpoca.textContent = epoca;
+    pEpoca.hidden = !epoca;
+    this.simbolo(el).then(url => { const img = this.contenedor.querySelector('.panel-simbolo'); if (img) img.src = url; });
+    this.contenedor.querySelector('.panel-cerrar').addEventListener('click', () => this.cerrar());
+    this.contenedor.querySelectorAll('.fase-boton').forEach(b => b.addEventListener('click', () => this.irAFase(Number(b.dataset.paso))));
+    this.dibujarRelaciones();
+    this.dibujarFuentes();
+    this.dibujarFase();
+    this.contenedor.scrollTop = 0;
+  }
+
+  /** La parte que cambia con la fase: su título, sus fechas y su texto. */
+  async dibujarFase() {
+    const { cfg, elemento: el, panel } = this;
+    const turno = ++this.turno;
+    const indice = el.paneles.indexOf(panel);
+    if (el.paneles.length > 1 && panel) {
+      this.contenedor.querySelector('.fase-titulo').textContent = cfg.campo(panel.fila, 'titulo');
+      const desde = panel.desde || el.inicio, hasta = panel.hasta || el.fin;
+      this.contenedor.querySelector('.fase-fecha').textContent = formatearRango(desde, hasta, cfg);
+      this.contenedor.querySelector('.fase-numero').textContent = `${indice + 1}/${el.paneles.length}`;
+      const [anterior, siguiente] = this.contenedor.querySelectorAll('.fase-boton');
+      anterior.disabled = indice <= 0;
+      siguiente.disabled = indice >= el.paneles.length - 1;
+    }
+
+    const destino = this.contenedor.querySelector('.panel-texto');
+    const origen = this.contenedor.querySelector('.panel-origen');
+    if (!panel) { destino.innerHTML = ''; origen.textContent = ''; return; }
+
+    // El texto del idioma actual o, si falta, el del primer idioma de respaldo.
+    let texto = null, idiomaTexto = null;
+    for (const codigo of cfg.ordenIdiomas) {
+      texto = await this.fuente.text(`contenido/textos/${el.id}/${panel.id}.${codigo}.md`).catch(() => null);
+      if (texto) { idiomaTexto = codigo; break; }
+    }
+    if (turno !== this.turno) return; // mientras tanto se ha pedido otra fase
+
+    this.liberarImagenes();
+    if (!texto) {
+      destino.innerHTML = `<p class="sin-texto">${escapar(cfg.t('panel.sin_texto'))}</p>`;
+    } else {
+      destino.innerHTML = markdownAHtml(texto, { propia: cfg.t('nota.propia'), traducida: cfg.t('nota.traducida'), verOriginal: cfg.t('nota.ver_original') });
+      if (idiomaTexto !== cfg.idioma) {
+        const idioma = cfg.idiomas.find(i => i.codigo === idiomaTexto);
+        destino.insertAdjacentHTML('afterbegin', `<p class="otro-idioma">${escapar(cfg.t('panel.otro_idioma', { idioma: idioma?.nombre || idiomaTexto }))}</p>`);
+      }
+      destino.querySelectorAll('.enlace-elemento').forEach(a => a.addEventListener('click', e => { e.preventDefault(); this.onIrAElemento(a.dataset.elemento); }));
+      await this.prepararNotasTraducidas(destino, idiomaTexto);
+      this.urls = await cargarImagenes(destino, this.fuente, this.modelo.imagenes);
+      dibujarEsquemas(destino);
+    }
+    const partesOrigen = [cfg.t(`origen.${panel.origen || 'claude'}`)];
+    if (el.fila.revisado !== 'si') partesOrigen.push(cfg.t('panel.sin_revisar'));
+    origen.textContent = partesOrigen.join(' · ');
+  }
+
+  /** En las notas traducidas, el botón que alterna entre la traducción y tu texto original. */
+  async prepararNotasTraducidas(destino, idiomaTexto) {
+    const botones = destino.querySelectorAll('.nota-original');
+    if (!botones.length) return;
+    const { cfg, elemento: el, panel } = this;
+    const original = await this.fuente.text(`contenido/textos/${el.id}/${panel.id}.${el.idiomaOrigen}.md`).catch(() => null);
+    const notas = extraerNotas(original);
+    botones.forEach(boton => {
+      const nota = notas[Number(boton.dataset.n)];
+      if (!nota || idiomaTexto === el.idiomaOrigen) { boton.remove(); return; }
+      const caja = boton.closest('.nota');
+      const cuerpo = caja.querySelector('.nota-cuerpo'), titulo = caja.querySelector('.nota-titulo');
+      const traduccion = cuerpo.innerHTML;
+      const htmlOriginal = markdownAHtml(nota, {});
+      let mostrandoOriginal = false;
+      boton.addEventListener('click', () => {
+        mostrandoOriginal = !mostrandoOriginal;
+        cuerpo.innerHTML = mostrandoOriginal ? htmlOriginal : traduccion;
+        cuerpo.lang = mostrandoOriginal ? el.idiomaOrigen : '';
+        titulo.textContent = cfg.t(mostrandoOriginal ? 'nota.propia' : 'nota.traducida');
+        boton.textContent = cfg.t(mostrandoOriginal ? 'nota.ver_traduccion' : 'nota.ver_original');
+      });
+    });
+  }
+
+  dibujarRelaciones() {
+    const { cfg, elemento: el } = this;
+    const seccion = this.contenedor.querySelector('.panel-relaciones');
+    if (!el.relaciones.length) { seccion.hidden = true; return; }
+    const grupos = new Map();
+    for (const r of el.relaciones) {
+      const clave = r.inversa && r.tipo !== 'relacionado_con' ? `relacion.${r.tipo}.inversa` : `relacion.${r.tipo}`;
+      if (!grupos.has(clave)) grupos.set(clave, []);
+      grupos.get(clave).push(r);
+    }
+    let html = `<h3>${escapar(cfg.t('panel.relaciones'))}</h3>`;
+    for (const [clave, relaciones] of grupos) {
+      html += `<p class="relacion-tipo">${escapar(cfg.t(clave))}</p><ul>`;
+      for (const r of relaciones) {
+        const otro = this.modelo.elementos.get(r.otro);
+        const nota = cfg.campo(r.fila, 'nota');
+        html += `<li><a href="#" data-elemento="${escapar(otro.id)}">${escapar(cfg.campo(otro.fila, 'titulo'))}</a>
+          <span class="relacion-fecha">${escapar(formatearRango(otro.inicio, otro.fin, cfg))}</span>${nota ? `<span class="relacion-nota">${escapar(nota)}</span>` : ''}</li>`;
+      }
+      html += '</ul>';
+    }
+    seccion.innerHTML = html;
+    seccion.querySelectorAll('[data-elemento]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); this.onIrAElemento(a.dataset.elemento); }));
+  }
+
+  dibujarFuentes() {
+    const { cfg, elemento: el } = this;
+    const seccion = this.contenedor.querySelector('.panel-fuentes');
+    if (!el.fuentes.length) { seccion.hidden = true; return; }
+    const items = el.fuentes.map(f => {
+      // Solo se enlazan direcciones web normales; cualquier otra cosa se muestra como texto.
+      const enlazable = /^https?:\/\//.test(f.url || '');
+      const referencia = enlazable ? `<a href="${escapar(f.url)}" target="_blank" rel="noopener">${escapar(f.referencia || f.url)}</a>` : escapar(f.referencia || f.url || '');
+      return `<li>${referencia}${f.nota ? ` <span class="fuente-nota">${escapar(f.nota)}</span>` : ''}</li>`;
+    }).join('');
+    seccion.innerHTML = `<h3>${escapar(cfg.t('panel.fuentes'))}</h3><ul>${items}</ul>`;
+  }
+}

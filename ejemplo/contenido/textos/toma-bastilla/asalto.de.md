@@ -1,0 +1,3 @@
+Im Juli 1789 war die Spannung in Paris gewaltig: Die Abgeordneten des Dritten Standes hatten sich zur Nationalversammlung erklärt, und der König hatte gerade seinen Minister Necker entlassen. Am 14. Juli stürmte eine Menge, die nach Waffen und Schießpulver suchte, die Bastille, eine mittelalterliche Festung, die als Staatsgefängnis diente.
+
+Darin saßen nur sieben Gefangene. Der Gouverneur Bernard-René de Launay wurde nach der Übergabe getötet. Der Fall der Bastille wurde zum Symbol für das Ende des Ancien Régime; das Gebäude wurde in den folgenden Monaten abgerissen, und der 14. Juli ist heute der französische Nationalfeiertag.

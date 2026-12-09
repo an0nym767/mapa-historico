@@ -1,0 +1,17 @@
+objeto_id,desde,desde_precision,desde_aprox,hasta,hasta_precision,hasta_aprox,nombre_es,nombre_en,nombre_de,nombre_original
+estambul,,,,330-05-11,,,Bizancio,Byzantium,Byzanz,Βυζάντιον
+estambul,330-05-11,,,1453-05-29,,,Constantinopla,Constantinople,Konstantinopel,Κωνσταντινούπολις
+estambul,1453-05-29,,,1930,,,Constantinopla,Constantinople,Konstantinopel,Kostantiniyye
+estambul,1930,,,,,,Estambul,Istanbul,Istanbul,İstanbul
+roma,,,,,,,Roma,Rome,Rom,Roma
+paris,,,,400,,si,Lutecia,Lutetia,Lutetia,Lutetia
+paris,400,,si,,,,París,Paris,Paris,Paris
+londres,,,,450,,si,Londinium,Londinium,Londinium,Londinium
+londres,600,,si,,,,Londres,London,London,London
+praga,,,,,,,Praga,Prague,Prag,Praha
+maguncia,,,,400,,si,Mogontiacum,Mogontiacum,Mogontiacum,Mogontiacum
+maguncia,400,,si,,,,Maguncia,Mainz,Mainz,Mainz
+san-petersburgo,,,,1914-08-31,,,San Petersburgo,Saint Petersburg,Sankt Petersburg,Санкт-Петербург
+san-petersburgo,1914-08-31,,,1924-01-26,,,Petrogrado,Petrograd,Petrograd,Петроград
+san-petersburgo,1924-01-26,,,1991-09-06,,,Leningrado,Leningrad,Leningrad,Ленинград
+san-petersburgo,1991-09-06,,,,,,San Petersburgo,Saint Petersburg,Sankt Petersburg,Санкт-Петербург

@@ -1,0 +1,129 @@
+/**
+ * Diálogo de ajustes: idioma, conexión con el repositorio de datos y avisos.
+ *
+ * La conexión (repositorio y token) se guarda solo en este dispositivo. El
+ * token nunca se muestra después de guardarlo.
+ */
+
+const escapar = texto => String(texto).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// Página de GitHub para crear un token de acceso de grano fino.
+const URL_NUEVO_TOKEN = 'https://github.com/settings/personal-access-tokens/new';
+
+export class Ajustes {
+  /**
+   * @param {HTMLDialogElement} dialogo
+   * @param {object} acciones
+   * @param {(codigo: string) => void} acciones.onIdioma
+   * @param {(repo: string, token: string) => Promise<void>} acciones.onConectar  lanza un Error con mensaje si falla
+   * @param {() => Promise<void>} acciones.onSincronizar
+   * @param {() => Promise<void>} acciones.onDesconectar
+   */
+  constructor(dialogo, acciones) {
+    this.dialogo = dialogo;
+    this.acciones = acciones;
+    dialogo.addEventListener('click', e => { if (e.target === dialogo) dialogo.close(); }); // clic fuera
+  }
+
+  /**
+   * @param cfg configuración
+   * @param {object} estado {modo, repo, ultimaSincronizacion, avisos, version}
+   */
+  abrir(cfg, estado) {
+    this.cfg = cfg;
+    this.estado = estado;
+    this.dibujar();
+    if (!this.dialogo.open) this.dialogo.showModal();
+  }
+
+  textoEstado() {
+    const { cfg, estado } = this;
+    if (estado.modo === 'github') {
+      const fecha = estado.ultimaSincronizacion ? new Date(estado.ultimaSincronizacion).toLocaleString(cfg.idioma) : '—';
+      return cfg.t('ajustes.estado_github', { repo: estado.repo, fecha });
+    }
+    if (estado.modo === 'local') return cfg.t('ajustes.estado_local');
+    return cfg.t('ajustes.estado_ejemplo');
+  }
+
+  dibujar() {
+    const { cfg, estado } = this;
+    const conectado = estado.modo === 'github';
+    const opciones = cfg.idiomas.map(i => `<option value="${escapar(i.codigo)}" ${i.codigo === cfg.idioma ? 'selected' : ''}>${escapar(i.nombre)}</option>`).join('');
+    const avisos = estado.avisos.map(a => `<li>${escapar(a)}</li>`).join('');
+    this.dialogo.innerHTML = `
+      <form method="dialog" class="ajustes">
+        <header class="ajustes-cabecera">
+          <h2>${escapar(cfg.t('ajustes.titulo'))}</h2>
+          <button type="submit" class="ajustes-cerrar" aria-label="${escapar(cfg.t('panel.cerrar'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </header>
+
+        <label class="ajustes-campo">${escapar(cfg.t('ajustes.idioma'))}
+          <select name="idioma">${opciones}</select>
+        </label>
+
+        <fieldset class="ajustes-datos">
+          <legend>${escapar(cfg.t('ajustes.datos'))}</legend>
+          <p class="ajustes-estado">${escapar(this.textoEstado())}</p>
+          <div class="ajustes-conexion" ${estado.modo === 'local' ? 'hidden' : ''}>
+            <label class="ajustes-campo">${escapar(cfg.t('ajustes.repositorio'))}
+              <input name="repo" autocomplete="off" spellcheck="false" placeholder="usuario/mapa-historico-datos" value="${escapar(estado.repo || '')}">
+            </label>
+            <label class="ajustes-campo">${escapar(cfg.t('ajustes.token'))}
+              <input name="token" type="password" autocomplete="off" spellcheck="false" placeholder="${escapar(conectado ? cfg.t('ajustes.token_guardado') : 'github_pat_…')}">
+            </label>
+            <p class="ajustes-ayuda">${escapar(cfg.t('ajustes.ayuda_token'))} <a href="${URL_NUEVO_TOKEN}" target="_blank" rel="noopener">${escapar(cfg.t('ajustes.crear_token'))}</a></p>
+            <div class="ajustes-botones">
+              <button type="button" data-accion="conectar" class="principal">${escapar(cfg.t('ajustes.conectar'))}</button>
+              ${conectado ? `<button type="button" data-accion="sincronizar">${escapar(cfg.t('ajustes.sincronizar'))}</button>
+              <button type="button" data-accion="desconectar">${escapar(cfg.t('ajustes.desconectar'))}</button>` : ''}
+            </div>
+          </div>
+          <p class="ajustes-mensaje" role="status"></p>
+        </fieldset>
+
+        <details class="ajustes-avisos" ${avisos ? '' : 'hidden'}>
+          <summary>${escapar(cfg.t('ajustes.avisos', { n: estado.avisos.length }))}</summary>
+          <ul>${avisos}</ul>
+        </details>
+
+        <p class="ajustes-version">${escapar(cfg.t('ajustes.version', { v: estado.version }))}</p>
+      </form>`;
+
+    const form = this.dialogo.querySelector('form');
+    form.idioma.addEventListener('change', () => this.acciones.onIdioma(form.idioma.value));
+    form.querySelectorAll('[data-accion]').forEach(boton => boton.addEventListener('click', () => this.ejecutar(boton.dataset.accion, form, boton)));
+  }
+
+  mensaje(texto, error = false) {
+    const p = this.dialogo.querySelector('.ajustes-mensaje');
+    p.textContent = texto;
+    p.classList.toggle('error', error);
+  }
+
+  async ejecutar(accion, form, boton) {
+    const { cfg } = this;
+    const botones = form.querySelectorAll('[data-accion]');
+    botones.forEach(b => { b.disabled = true; });
+    try {
+      if (accion === 'conectar') {
+        const repo = form.repo.value.trim().replace(/^https:\/\/github\.com\//, '').replace(/\.git$/, '').replace(/\/$/, '');
+        const token = form.token.value.trim();
+        if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error(cfg.t('ajustes.error_repo'));
+        if (!token && this.estado.repo !== repo) throw new Error(cfg.t('ajustes.error_token_vacio'));
+        this.mensaje(cfg.t('ajustes.conectando'));
+        await this.acciones.onConectar(repo, token);
+      } else if (accion === 'sincronizar') {
+        this.mensaje(cfg.t('ajustes.sincronizando'));
+        await this.acciones.onSincronizar();
+      } else if (accion === 'desconectar') {
+        await this.acciones.onDesconectar();
+      }
+    } catch (error) {
+      this.mensaje(error.message, true);
+    } finally {
+      botones.forEach(b => { b.disabled = false; });
+    }
+    boton.blur();
+  }
+}

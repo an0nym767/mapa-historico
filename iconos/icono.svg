@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="104" fill="#3b2f24"/>
+  <g transform="translate(256 228)">
+    <circle r="150" fill="#efe6d0"/>
+    <g fill="none" stroke="#a89a7c" stroke-width="7">
+      <ellipse rx="75" ry="150"/>
+      <ellipse rx="130" ry="150"/>
+      <line x1="0" y1="-150" x2="0" y2="150"/>
+      <line x1="-150" y1="0" x2="150" y2="0"/>
+      <line x1="-130" y1="-75" x2="130" y2="-75"/>
+      <line x1="-130" y1="75" x2="130" y2="75"/>
+    </g>
+    <circle r="150" fill="none" stroke="#8c7d63" stroke-width="8"/>
+    <circle cx="48" cy="-42" r="24" fill="#b5402a" stroke="#f7f1e3" stroke-width="8"/>
+  </g>
+  <g stroke="#efe6d0" stroke-width="9" stroke-linecap="round">
+    <line x1="146" y1="420" x2="366" y2="420"/>
+    <line x1="166" y1="420" x2="166" y2="402"/>
+    <line x1="211" y1="420" x2="211" y2="406"/>
+    <line x1="301" y1="420" x2="301" y2="406"/>
+    <line x1="346" y1="420" x2="346" y2="402"/>
+  </g>
+  <line x1="256" y1="392" x2="256" y2="440" stroke="#d9573c" stroke-width="10" stroke-linecap="round"/>
+</svg>

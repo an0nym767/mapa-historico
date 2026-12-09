@@ -1,0 +1,3 @@
+Göbekli Tepe bei der heutigen Stadt Şanlıurfa im Südosten der Türkei ist eine Fundstätte des präkeramischen Neolithikums. Etwa zwischen 9500 und 8000 v. Chr. entstanden dort runde und ovale Anlagen mit großen T-förmigen Kalksteinpfeilern, bis zu etwa fünfeinhalb Meter hoch und mit Reliefs von Füchsen, Wildschweinen, Schlangen und Vögeln verziert.
+
+Errichtet wurden sie von Gemeinschaften, die noch überwiegend von Jagd und Sammeln lebten, in derselben Region und Zeit, in der die Domestikation von Pflanzen und Tieren begann. Die Ausgrabungen, die der deutsche Archäologe Klaus Schmidt von 1995 bis 2014 leitete, widerlegten die Vorstellung, dass monumentale Architektur erst nach der Landwirtschaft entstand. Seit 2018 gehört die Stätte zum UNESCO-Welterbe.

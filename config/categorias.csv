@@ -1,0 +1,10 @@
+id,tipo,icono,color,nombre_es,nombre_en,nombre_de,orden
+guerra,todos,swords.svg,#B23A3A,Guerras y batallas,Wars and battles,Kriege und Schlachten,1
+politica,todos,crown.svg,#6A4C93,Política,Politics,Politik,2
+religion,todos,pray.svg,#C08A2E,Religión,Religion,Religion,3
+ciencia-tecnologia,todos,flask.svg,#2F7FB5,Ciencia y tecnología,Science and technology,Wissenschaft und Technik,4
+arte-cultura,todos,palette.svg,#C2517F,Arte y cultura,Art and culture,Kunst und Kultur,5
+economia-comercio,todos,coins.svg,#3F8F5A,Economía y comercio,Economy and trade,Wirtschaft und Handel,6
+exploracion,todos,compass.svg,#1E8C8C,Exploración,Exploration,Entdeckungen,7
+sociedad,todos,users-group.svg,#8A6D4A,Sociedad,Society,Gesellschaft,8
+prehistoria,todos,campfire.svg,#7A7A3A,Prehistoria,Prehistory,Vorgeschichte,9

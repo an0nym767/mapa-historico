@@ -1,0 +1,7 @@
+id,calculable,nombre_es,nombre_en,nombre_de,nota
+juliano,si,calendario juliano,Julian calendar,julianischer Kalender,
+islamico,si,calendario islámico,Islamic calendar,islamischer Kalender,Calculado; puede diferir un día de la observación de la luna
+hebreo,si,calendario hebreo,Hebrew calendar,jüdischer Kalender,
+republicano_frances,si,calendario republicano francés,French Republican calendar,Französischer Revolutionskalender,Usado en Francia de 1793 a 1805
+maya_cuenta_larga,si,cuenta larga maya,Maya Long Count,Lange Zählung der Maya,Correlación GMT (584283)
+egipcio_civil,no,calendario civil egipcio,Egyptian civil calendar,altägyptischer Kalender,Las fuentes fechan por años de reinado: va como texto

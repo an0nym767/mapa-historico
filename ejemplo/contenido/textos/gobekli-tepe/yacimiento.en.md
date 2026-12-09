@@ -1,0 +1,3 @@
+Göbekli Tepe, near present-day Şanlıurfa in south-eastern Turkey, is a Pre-Pottery Neolithic site. Between roughly 9500 and 8000 BCE, circular and oval enclosures were built there with large T-shaped limestone pillars up to about five and a half metres high, carved with reliefs of foxes, boars, snakes and birds.
+
+They were built by communities that still lived mainly by hunting and gathering, in the same region and period in which the domestication of plants and animals was beginning. The excavations led from 1995 to 2014 by the German archaeologist Klaus Schmidt overturned the idea that monumental architecture only came after farming. It has been a UNESCO World Heritage Site since 2018.

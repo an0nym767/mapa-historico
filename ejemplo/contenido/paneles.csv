@@ -1,0 +1,13 @@
+elemento_id,panel_id,orden,desde,desde_precision,desde_aprox,hasta,hasta_precision,hasta_aprox,calendario_epoca,fecha_epoca_es,fecha_epoca_en,fecha_epoca_de,titulo_es,titulo_en,titulo_de,origen,resaltar
+gobekli-tepe,yacimiento,1,,,,,,,,,,,El yacimiento,The site,Die Fundstätte,claude,
+difusion-imprenta,difusion,1,,,,,,,,,,,De Maguncia a toda Europa,From Mainz to the whole of Europe,Von Mainz in ganz Europa,claude,
+guerra-treinta-anos,fase-bohemia,1,,,,1625,,,,,,,Fase bohemia,Bohemian phase,Böhmisch-Pfälzischer Krieg,claude,
+guerra-treinta-anos,fase-danesa,2,1625,,,1629,,,,,,,Fase danesa,Danish phase,Dänisch-Niedersächsischer Krieg,claude,
+guerra-treinta-anos,fase-sueca,3,1630,,,1635,,,,,,,Fase sueca,Swedish phase,Schwedischer Krieg,claude,
+guerra-treinta-anos,fase-francesa,4,1635,,,,,,,,,,Fase francesa,French phase,Schwedisch-Französischer Krieg,claude,
+batalla-montana-blanca,batalla,1,,,,,,,,,,,La batalla,The battle,Die Schlacht,mixto,
+isaac-newton,formacion,1,,,,1696,,,,,,,Formación y obra científica,Education and scientific work,Ausbildung und wissenschaftliches Werk,claude,
+isaac-newton,londres,2,1696,,,,,,,,,,Londres,London,London,claude,
+toma-bastilla,asalto,1,,,,,,,,,,,El asalto,The assault,Der Sturm,claude,
+golpe-brumario,golpe,1,,,,,,,,,,,El golpe,The coup,Der Staatsstreich,claude,
+revolucion-industrial,gran-bretana,1,,,,,,,,,,,En Gran Bretaña,In Great Britain,In Großbritannien,claude,

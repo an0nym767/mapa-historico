@@ -1,0 +1,127 @@
+clave,es,en,de
+app.titulo,Mapa histórico,Historical map,Historische Karte
+era.antes,a. C.,BCE,v. Chr.
+era.despues,d. C.,CE,n. Chr.
+fecha.dia,{d} de {mes} de {a},{d} {mes} {a},{d}. {mes} {a}
+fecha.dia_corto,{d} {mes},{mes} {d},{d}. {mes}
+fecha.mes,{mes} de {a},{mes} {a},{mes} {a}
+fecha.decada,década de {a},{a}s,{a}er-Jahre
+fecha.siglo,siglo {n},{n} century,{n}. Jahrhundert
+fecha.milenio,{n} milenio,{n} millennium,{n}. Jahrtausend
+fecha.numeral,romano,ordinal,numero
+fecha.aprox,≈,≈,≈
+fecha.rango,{desde}–{hasta},{desde}–{hasta},{desde}–{hasta}
+fecha.rango_largo,{desde} – {hasta},{desde} – {hasta},{desde} – {hasta}
+fecha.epoca,{calendario}: {fecha},{calendario}: {fecha},{calendario}: {fecha}
+mes.1,enero,January,Januar
+mes.2,febrero,February,Februar
+mes.3,marzo,March,März
+mes.4,abril,April,April
+mes.5,mayo,May,Mai
+mes.6,junio,June,Juni
+mes.7,julio,July,Juli
+mes.8,agosto,August,August
+mes.9,septiembre,September,September
+mes.10,octubre,October,Oktober
+mes.11,noviembre,November,November
+mes.12,diciembre,December,Dezember
+mes.corto.1,ene,Jan,Jan.
+mes.corto.2,feb,Feb,Feb.
+mes.corto.3,mar,Mar,März
+mes.corto.4,abr,Apr,Apr.
+mes.corto.5,may,May,Mai
+mes.corto.6,jun,Jun,Juni
+mes.corto.7,jul,Jul,Juli
+mes.corto.8,ago,Aug,Aug.
+mes.corto.9,sept,Sep,Sept.
+mes.corto.10,oct,Oct,Okt.
+mes.corto.11,nov,Nov,Nov.
+mes.corto.12,dic,Dec,Dez.
+republicano.fecha,{d} de {mes} del año {a},{d} {mes} Year {a},{d}. {mes} des Jahres {a}
+republicano.complementario,día complementario {d} del año {a},"complementary day {d}, Year {a}",{d}. Ergänzungstag des Jahres {a}
+republicano.mes.1,vendimiario,Vendémiaire,Vendémiaire
+republicano.mes.2,brumario,Brumaire,Brumaire
+republicano.mes.3,frimario,Frimaire,Frimaire
+republicano.mes.4,nivoso,Nivôse,Nivôse
+republicano.mes.5,pluvioso,Pluviôse,Pluviôse
+republicano.mes.6,ventoso,Ventôse,Ventôse
+republicano.mes.7,germinal,Germinal,Germinal
+republicano.mes.8,floreal,Floréal,Floréal
+republicano.mes.9,pradial,Prairial,Prairial
+republicano.mes.10,mesidor,Messidor,Messidor
+republicano.mes.11,termidor,Thermidor,Thermidor
+republicano.mes.12,fructidor,Fructidor,Fructidor
+tipo.evento,Evento,Event,Ereignis
+tipo.desarrollo,Desarrollo,Development,Entwicklung
+tipo.persona,Persona,Person,Person
+deslizador.etiqueta,Línea del tiempo,Timeline,Zeitleiste
+deslizador.alejar,Alejar,Zoom out,Herauszoomen
+deslizador.acercar,Acercar,Zoom in,Hineinzoomen
+deslizador.todo,Todo el rango,Full range,Gesamter Zeitraum
+deslizador.reposo,Arrastra o mantén pulsado,"Drag, or press and hold",Ziehen oder gedrückt halten
+deslizador.pendiente,Mantén para el modo 1:1…,Hold for 1:1 mode…,Halten für den 1:1-Modus…
+deslizador.fino,Modo fino ×{f},Fine mode ×{f},Feinmodus ×{f}
+deslizador.directo,Modo directo ×1,Direct mode ×1,Direktmodus ×1
+deslizador.zoom,Zoom,Zoom,Zoom
+deslizador.ventana,Ventana: {v},Window: {v},Zeitfenster: {v}
+unidad.anios,años,years,Jahre
+unidad.meses,meses,months,Monate
+unidad.dias,días,days,Tage
+panel.anterior,Anterior,Previous,Zurück
+panel.siguiente,Siguiente,Next,Weiter
+panel.cerrar,Cerrar,Close,Schließen
+panel.fuentes,Fuentes,Sources,Quellen
+panel.relaciones,Relaciones,Connections,Verbindungen
+panel.sin_texto,Todavía no hay texto para esta fase.,There is no text for this phase yet.,Für diese Phase gibt es noch keinen Text.
+panel.otro_idioma,Este texto solo está en {idioma}.,This text is only available in {idioma}.,Dieser Text liegt nur auf {idioma} vor.
+panel.sin_revisar,sin revisar,not reviewed,nicht geprüft
+origen.usuario,Texto tuyo,Your text,Dein Text
+origen.claude,Redactado por Claude,Written by Claude,Von Claude verfasst
+origen.mixto,"Tus datos, redactados por Claude","Your notes, written up by Claude","Deine Angaben, von Claude ausformuliert"
+nota.propia,Tu nota,Your note,Deine Notiz
+nota.traducida,Traducción de tu nota,Translation of your note,Übersetzung deiner Notiz
+nota.ver_original,Ver original,Show original,Original anzeigen
+nota.ver_traduccion,Ver traducción,Show translation,Übersetzung anzeigen
+relacion.parte_de,Forma parte de,Part of,Teil von
+relacion.parte_de.inversa,Incluye,Includes,Umfasst
+relacion.causa_de,Causa de,Cause of,Ursache von
+relacion.causa_de.inversa,Causado por,Caused by,Verursacht durch
+relacion.influye_en,Influye en,Influences,Beeinflusst
+relacion.influye_en.inversa,Influido por,Influenced by,Beeinflusst von
+relacion.participa_en,Participa en,Takes part in,Beteiligt an
+relacion.participa_en.inversa,Participantes,Participants,Beteiligte
+relacion.relacionado_con,Relacionado con,Related to,Siehe auch
+ajustes.titulo,Ajustes,Settings,Einstellungen
+ajustes.idioma,Idioma,Language,Sprache
+ajustes.datos,Datos,Data,Daten
+ajustes.repositorio,Repositorio de datos (usuario/repositorio),Data repository (user/repository),Datenrepository (Benutzer/Repository)
+ajustes.token,Token de acceso,Access token,Zugriffstoken
+ajustes.token_guardado,Token guardado (déjalo vacío para conservarlo),Token saved (leave empty to keep it),"Token gespeichert (leer lassen, um es zu behalten)"
+ajustes.ayuda_token,Usa un token «fine-grained» de GitHub con acceso solo a tu repositorio de datos y el permiso Contents: Read-only. Se guarda únicamente en este navegador.,Use a fine-grained GitHub token with access to your data repository only and the permission Contents: Read-only. It is stored in this browser only.,Verwende ein „fine-grained“ GitHub-Token nur für dein Datenrepository mit der Berechtigung Contents: Read-only. Es wird nur in diesem Browser gespeichert.
+ajustes.crear_token,Crear un token,Create a token,Token erstellen
+ajustes.conectar,Conectar,Connect,Verbinden
+ajustes.sincronizar,Sincronizar ahora,Sync now,Jetzt synchronisieren
+ajustes.desconectar,Desconectar y borrar la copia,Disconnect and delete the copy,Trennen und Kopie löschen
+ajustes.conectando,Conectando…,Connecting…,Verbinde…
+ajustes.sincronizando,Sincronizando…,Syncing…,Synchronisiere…
+ajustes.error_repo,Escribe el repositorio así: usuario/repositorio.,Enter the repository as user/repository.,Gib das Repository so ein: Benutzer/Repository.
+ajustes.error_token_vacio,Falta el token.,The token is missing.,Das Token fehlt.
+ajustes.estado_github,Conectado a {repo}. Última comprobación: {fecha}.,Connected to {repo}. Last check: {fecha}.,Verbunden mit {repo}. Letzte Prüfung: {fecha}.
+ajustes.estado_local,Datos de una carpeta local (modo de desarrollo).,Data from a local folder (development mode).,Daten aus einem lokalen Ordner (Entwicklungsmodus).
+ajustes.estado_ejemplo,Estás viendo los datos de ejemplo. Conecta tu repositorio de datos para ver los tuyos.,You are looking at the example data. Connect your data repository to see your own.,"Du siehst die Beispieldaten. Verbinde dein Datenrepository, um deine eigenen zu sehen."
+ajustes.etiqueta_ejemplo,Ejemplo,Example,Beispiel
+ajustes.avisos,Avisos de los datos ({n}),Data warnings ({n}),Hinweise zu den Daten ({n})
+ajustes.version,Versión {v},Version {v},Version {v}
+error.token,GitHub no acepta el token: puede que haya caducado o que esté mal copiado.,GitHub does not accept the token: it may have expired or been copied incorrectly.,GitHub akzeptiert das Token nicht: Es ist vielleicht abgelaufen oder falsch kopiert.
+error.repositorio,"No se encuentra el repositorio, o el token no tiene acceso a él.","The repository was not found, or the token has no access to it.","Das Repository wurde nicht gefunden, oder das Token hat keinen Zugriff darauf."
+error.limite,GitHub ha limitado las consultas por ahora. Prueba otra vez más tarde.,GitHub is limiting requests for now. Try again later.,GitHub begrenzt die Anfragen gerade. Versuche es später noch einmal.
+error.red,No hay conexión con GitHub.,Cannot reach GitHub.,Keine Verbindung zu GitHub.
+error.otro,Algo ha fallado: {detalle},Something went wrong: {detalle},Etwas ist schiefgelaufen: {detalle}
+aviso.datos_actualizados,Datos actualizados.,Data updated.,Daten aktualisiert.
+aviso.sin_cambios,Los datos ya estaban al día.,The data was already up to date.,Die Daten waren schon aktuell.
+aviso.sin_conexion,Sin conexión: se usa la copia guardada.,Offline: using the saved copy.,Offline: Die gespeicherte Kopie wird verwendet.
+aviso.version_nueva,Hay una versión nueva de la app.,A new version of the app is available.,Eine neue Version der App ist verfügbar.
+aviso.recargar,Recargar,Reload,Neu laden
+carga.abriendo,Abriendo el mapa…,Opening the map…,Karte wird geöffnet…
+carga.comprobando,Comprobando los datos…,Checking the data…,Daten werden geprüft…
+carga.descargando,Descargando datos: {n} de {total},Downloading data: {n} of {total},Daten werden geladen: {n} von {total}

@@ -1,0 +1,302 @@
+/**
+ * Modelo de datos: lee las tablas de contenido/ y de base/, las comprueba y
+ * construye los objetos que usan el mapa y los paneles.
+ *
+ * Una fila con errores no detiene la app: se descarta y se anota en `avisos`,
+ * que se pueden ver en los ajustes. La comprobación completa la hace el
+ * validador del repositorio de datos antes de aplicar cada paquete; aquí solo
+ * se evita que un dato roto rompa el mapa.
+ */
+
+import { csvToObjects } from './csv.js';
+import { leerFecha, periodo } from './fechas.js';
+import { calcularSpan, SIEMPRE_ANTES, SIEMPRE_DESPUES } from './tiempo.js';
+
+const TIPOS = ['evento', 'desarrollo', 'persona'];
+const TIPOS_RELACION = ['parte_de', 'causa_de', 'influye_en', 'participa_en', 'relacionado_con'];
+
+const numero = (texto, porDefecto = 0) => (texto === '' || texto == null ? porDefecto : Number(texto));
+const lista = texto => (texto ? texto.split('|').map(s => s.trim()).filter(Boolean) : []);
+
+/** Lee una fecha opcional de una fila: columna, columna_precision y columna_aprox. */
+function fechaDeFila(fila, columna) {
+  if (!fila[columna]) return null;
+  return leerFecha(fila[columna], fila[`${columna}_precision`] || '', fila[`${columna}_aprox`] || '');
+}
+
+/** Lee un archivo de texto; si no se puede (por ejemplo, sin conexión), lo anota y sigue sin él. */
+async function leerTexto(fuente, ruta, avisos) {
+  try {
+    return await fuente.text(ruta);
+  } catch (error) {
+    avisos.push(`${ruta}: ${error.message}`);
+    return null;
+  }
+}
+
+async function leerTabla(fuente, ruta, avisos) {
+  const texto = await leerTexto(fuente, ruta, avisos);
+  return texto ? csvToObjects(texto) : [];
+}
+
+async function leerGeoJson(fuente, ruta, avisos) {
+  const texto = await leerTexto(fuente, ruta, avisos);
+  if (!texto) return [];
+  try {
+    return JSON.parse(texto).features || [];
+  } catch (error) {
+    avisos.push(`${ruta}: no es un GeoJSON válido (${error.message})`);
+    return [];
+  }
+}
+
+/**
+ * Carga todo el contenido.
+ * @param fuente     fuente del repositorio de datos (o de los ejemplos)
+ * @param fuenteApp  fuente de la app, para la capa base importada
+ * @param cfg        configuración (categorías y calendarios)
+ */
+export async function cargarModelo(fuente, fuenteApp, cfg) {
+  const avisos = [];
+  const [filasElementos, filasPaneles, filasRelaciones, filasFuentes, filasImagenes, geometrias, lugaresImportados,
+    nombresImportados, lugaresPropios, nombresPropios] = await Promise.all([
+    leerTabla(fuente, 'contenido/elementos.csv', avisos),
+    leerTabla(fuente, 'contenido/paneles.csv', avisos),
+    leerTabla(fuente, 'contenido/relaciones.csv', avisos),
+    leerTabla(fuente, 'contenido/fuentes.csv', avisos),
+    leerTabla(fuente, 'contenido/imagenes.csv', avisos),
+    leerGeoJson(fuente, 'contenido/geometrias.geojson', avisos),
+    leerTabla(fuenteApp, 'base/lugares.csv', avisos),
+    leerTabla(fuenteApp, 'base/nombres.csv', avisos),
+    leerTabla(fuente, 'base/propio/lugares.csv', avisos),
+    leerTabla(fuente, 'base/propio/nombres.csv', avisos),
+  ]);
+
+  // ── Elementos ──
+  const elementos = new Map();
+  for (const fila of filasElementos) {
+    try {
+      if (!fila.id) throw new Error('falta la id');
+      if (elementos.has(fila.id)) throw new Error(`id repetida: ${fila.id}`);
+      if (!TIPOS.includes(fila.tipo)) throw new Error(`tipo no válido: «${fila.tipo}»`);
+      if (!cfg.categorias.has(fila.categoria)) avisos.push(`elementos.csv, fila ${fila._fila}: categoría desconocida «${fila.categoria}»`);
+      const inicio = fechaDeFila(fila, 'inicio');
+      if (!inicio) throw new Error('falta la fecha de inicio');
+      const fin = fechaDeFila(fila, 'fin');
+      const span = calcularSpan(inicio, fin, numero(fila.gestacion), numero(fila.repercusion));
+      if (span.nFin < span.nInicio) throw new Error('el fin es anterior al inicio');
+      const impacto = numero(fila.impacto, 3);
+      if (!(impacto >= 1 && impacto <= 5)) throw new Error(`impacto fuera de 1–5: «${fila.impacto}»`);
+      const lat = Number(fila.lat), lon = Number(fila.lon);
+      if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180) || fila.lat === '' || fila.lon === '') throw new Error('coordenadas no válidas');
+      elementos.set(fila.id, {
+        id: fila.id, tipo: fila.tipo, categoria: fila.categoria, impacto, lat, lon, inicio, fin, span, fila,
+        calendario: fila.calendario_epoca || '', idiomaOrigen: fila.idioma_origen || 'es', etiquetas: lista(fila.etiquetas),
+        paneles: [], relaciones: [], fuentes: [], geometrias: [],
+      });
+    } catch (error) {
+      avisos.push(`elementos.csv, fila ${fila._fila}: ${error.message}`);
+    }
+  }
+
+  // ── Paneles ──
+  for (const fila of filasPaneles) {
+    const elemento = elementos.get(fila.elemento_id);
+    if (!elemento) { avisos.push(`paneles.csv, fila ${fila._fila}: elemento desconocido «${fila.elemento_id}»`); continue; }
+    try {
+      const desde = fechaDeFila(fila, 'desde');
+      const hasta = fechaDeFila(fila, 'hasta');
+      elemento.paneles.push({
+        id: fila.panel_id, orden: numero(fila.orden, 1), desde, hasta, fila, origen: fila.origen,
+        inicio: desde ? periodo(desde)[0] : elemento.span.nInicio,
+        fin: hasta ? periodo(hasta)[1] : elemento.span.nFin,
+        resaltar: lista(fila.resaltar),
+      });
+    } catch (error) {
+      avisos.push(`paneles.csv, fila ${fila._fila}: ${error.message}`);
+    }
+  }
+  for (const elemento of elementos.values()) elemento.paneles.sort((a, b) => a.orden - b.orden);
+
+  // ── Relaciones (se guardan en los dos elementos, cada una con su sentido) ──
+  for (const fila of filasRelaciones) {
+    const origen = elementos.get(fila.origen), destino = elementos.get(fila.destino);
+    if (!origen || !destino) { avisos.push(`relaciones.csv, fila ${fila._fila}: elemento desconocido`); continue; }
+    if (!TIPOS_RELACION.includes(fila.tipo)) { avisos.push(`relaciones.csv, fila ${fila._fila}: tipo no válido «${fila.tipo}»`); continue; }
+    origen.relaciones.push({ tipo: fila.tipo, otro: destino.id, inversa: false, fila });
+    destino.relaciones.push({ tipo: fila.tipo, otro: origen.id, inversa: true, fila });
+  }
+
+  // ── Fuentes e imágenes ──
+  for (const fila of filasFuentes) elementos.get(fila.elemento_id)?.fuentes.push(fila);
+  for (const elemento of elementos.values()) elemento.fuentes.sort((a, b) => numero(a.orden) - numero(b.orden));
+  const imagenes = new Map(filasImagenes.map(f => [f.archivo, f]));
+
+  // ── Geometrías ──
+  for (const feature of geometrias) {
+    const props = feature.properties || {};
+    const elemento = elementos.get(props.elemento_id);
+    if (!elemento) { avisos.push(`geometrias.geojson: elemento desconocido «${props.elemento_id}» en «${props.id}»`); continue; }
+    try {
+      const tipoGeo = feature.geometry?.type || '';
+      const esLinea = tipoGeo.endsWith('LineString');
+      if (!esLinea && !tipoGeo.endsWith('Polygon')) throw new Error(`geometría no prevista: ${tipoGeo}`);
+      const desde = props.desde ? periodo(leerFecha(String(props.desde)))[0] : SIEMPRE_ANTES;
+      const hasta = props.hasta ? periodo(leerFecha(String(props.hasta)))[1] : SIEMPRE_DESPUES;
+      let tiempos = null;
+      if (Array.isArray(props.tiempos)) {
+        if (tipoGeo !== 'LineString' || props.tiempos.length !== feature.geometry.coordinates.length) {
+          throw new Error('«tiempos» necesita una línea simple con una fecha por vértice');
+        }
+        tiempos = props.tiempos.map(f => periodo(leerFecha(String(f)))[0]);
+      }
+      const forma = tiempos ? 'ruta' : esLinea ? 'linea' : props.difusa === 'si' ? 'difusa' : 'area';
+      elemento.geometrias.push({ id: props.id, forma, desde, hasta, tiempos, feature });
+    } catch (error) {
+      avisos.push(`geometrias.geojson, «${props.id}»: ${error.message}`);
+    }
+  }
+
+  // ── Capa base: lugares y nombres. Lo propio sustituye a lo importado. ──
+  const lugares = new Map();
+  for (const fila of [...lugaresImportados, ...lugaresPropios]) {
+    try {
+      const desde = fechaDeFila(fila, 'desde'), hasta = fechaDeFila(fila, 'hasta');
+      lugares.set(fila.id, {
+        id: fila.id, tipo: fila.tipo, lat: Number(fila.lat), lon: Number(fila.lon), importancia: numero(fila.importancia, 3),
+        desde: desde ? periodo(desde)[0] : SIEMPRE_ANTES, hasta: hasta ? periodo(hasta)[1] : SIEMPRE_DESPUES,
+      });
+    } catch (error) {
+      avisos.push(`lugares.csv, fila ${fila._fila}: ${error.message}`);
+    }
+  }
+  const nombres = new Map();
+  const objetosConNombrePropio = new Set(nombresPropios.map(f => f.objeto_id));
+  for (const fila of [...nombresImportados.filter(f => !objetosConNombrePropio.has(f.objeto_id)), ...nombresPropios]) {
+    try {
+      const desde = fechaDeFila(fila, 'desde'), hasta = fechaDeFila(fila, 'hasta');
+      const delObjeto = nombres.get(fila.objeto_id) || [];
+      delObjeto.push({
+        fila, desde: desde ? periodo(desde)[0] : SIEMPRE_ANTES,
+        // "hasta 1453" quiere decir hasta que empieza 1453, cuando entra el nombre siguiente.
+        hasta: hasta ? periodo(hasta)[0] : SIEMPRE_DESPUES,
+      });
+      nombres.set(fila.objeto_id, delObjeto);
+    } catch (error) {
+      avisos.push(`nombres.csv, fila ${fila._fila}: ${error.message}`);
+    }
+  }
+
+  return { elementos, imagenes, lugares, nombres, avisos };
+}
+
+/** Panel que corresponde al año t: el que lo contiene (el de mayor orden si hay dos) o el más cercano. */
+export function panelEn(elemento, t) {
+  const paneles = elemento.paneles;
+  if (!paneles.length) return null;
+  const contienen = paneles.filter(p => t >= p.inicio && t < p.fin);
+  if (contienen.length) return contienen[contienen.length - 1];
+  return paneles.reduce((mejor, p) => {
+    const distancia = t < p.inicio ? p.inicio - t : t - p.fin;
+    return distancia < mejor.distancia ? { panel: p, distancia } : mejor;
+  }, { panel: paneles[0], distancia: Infinity }).panel;
+}
+
+// ── GeoJSON para el mapa ──────────────────────────────────────────────────
+
+const momentos = span => ({ vDesde: span.vDesde, nInicio: span.nInicio, nFin: span.nFin, vHasta: span.vHasta });
+
+/** Un punto por elemento, con lo que necesitan el filtro, la opacidad y la etiqueta. */
+export function geojsonElementos(modelo, cfg) {
+  return {
+    type: 'FeatureCollection',
+    features: [...modelo.elementos.values()].map(el => ({
+      type: 'Feature',
+      properties: {
+        id: el.id, tipo: el.tipo, impacto: el.impacto, icono: `${el.categoria}|${el.tipo}`,
+        ...momentos(el.span),
+        ...Object.fromEntries(cfg.idiomas.map(i => [`titulo_${i.codigo}`, el.fila[`titulo_${i.codigo}`] || ''])),
+      },
+      geometry: { type: 'Point', coordinates: [el.lon, el.lat] },
+    })),
+  };
+}
+
+/** Líneas, áreas y manchas difusas (las rutas con tiempos se dibujan aparte, porque crecen). */
+export function geojsonGeometrias(modelo, cfg) {
+  const features = [];
+  for (const el of modelo.elementos.values()) {
+    const color = cfg.categorias.get(el.categoria)?.color || '#7a6a58';
+    for (const g of el.geometrias) {
+      if (g.forma === 'ruta') continue;
+      const duracion = g.hasta - g.desde;
+      features.push({
+        type: 'Feature',
+        properties: {
+          id: g.id, elemento: el.id, forma: g.forma, color, ...momentos(el.span),
+          gDesde: g.desde, gHasta: g.hasta,
+          // Fundido entre áreas fechadas: una quinta parte de su duración, como mucho 10 años.
+          gFundido: Number.isFinite(duracion) && duracion < 1e6 ? Math.min(10, Math.max(0.05, duracion / 5)) : 0.0001,
+          ...Object.fromEntries(cfg.idiomas.map(i => [`etiqueta_${i.codigo}`, g.feature.properties?.[`etiqueta_${i.codigo}`] || ''])),
+        },
+        geometry: g.feature.geometry,
+      });
+    }
+  }
+  return { type: 'FeatureCollection', features };
+}
+
+/**
+ * Rutas con tiempos en el año t: el tramo ya recorrido y un punto en la
+ * posición actual. Se recalcula cada vez que se mueve el deslizador, pero solo
+ * para las rutas de los elementos visibles, que son pocas.
+ */
+export function geojsonRutas(modelo, cfg, t, margen) {
+  const features = [];
+  for (const el of modelo.elementos.values()) {
+    if (t < el.span.vDesde - margen || t > el.span.vHasta + margen) continue;
+    const color = cfg.categorias.get(el.categoria)?.color || '#7a6a58';
+    for (const g of el.geometrias) {
+      // Una ruta puede tener además sus propias fechas (desde/hasta), como cualquier geometría.
+      if (g.forma !== 'ruta' || t < g.desde - margen || t > g.hasta + margen) continue;
+      const coords = g.feature.geometry.coordinates;
+      const recorrido = [];
+      let actual = null;
+      for (let i = 0; i < coords.length; i++) {
+        if (g.tiempos[i] <= t) { recorrido.push(coords[i]); actual = coords[i]; continue; }
+        if (i > 0 && g.tiempos[i - 1] <= t) {
+          // Entre dos vértices: se interpola la posición.
+          const f = (t - g.tiempos[i - 1]) / (g.tiempos[i] - g.tiempos[i - 1]);
+          actual = [coords[i - 1][0] + f * (coords[i][0] - coords[i - 1][0]), coords[i - 1][1] + f * (coords[i][1] - coords[i - 1][1])];
+          recorrido.push(actual);
+        }
+        break;
+      }
+      const props = { id: g.id, elemento: el.id, color, ...momentos(el.span) };
+      if (recorrido.length >= 2) features.push({ type: 'Feature', properties: { ...props, parte: 'tramo' }, geometry: { type: 'LineString', coordinates: recorrido } });
+      if (actual) features.push({ type: 'Feature', properties: { ...props, parte: 'posicion' }, geometry: { type: 'Point', coordinates: actual } });
+    }
+  }
+  return { type: 'FeatureCollection', features };
+}
+
+/** Un punto por cada nombre de lugar, activo solo mientras se usó ese nombre y existió el lugar. */
+export function geojsonLugares(modelo, cfg) {
+  const features = [];
+  for (const lugar of modelo.lugares.values()) {
+    for (const nombre of modelo.nombres.get(lugar.id) || []) {
+      const desde = Math.max(lugar.desde, nombre.desde), hasta = Math.min(lugar.hasta, nombre.hasta);
+      if (hasta <= desde) continue;
+      features.push({
+        type: 'Feature',
+        properties: {
+          lugar: lugar.id, importancia: lugar.importancia, desde, hasta,
+          ...Object.fromEntries(cfg.idiomas.map(i => [`nombre_${i.codigo}`, nombre.fila[`nombre_${i.codigo}`] || ''])),
+          nombre_original: nombre.fila.nombre_original || '',
+        },
+        geometry: { type: 'Point', coordinates: [lugar.lon, lugar.lat] },
+      });
+    }
+  }
+  return { type: 'FeatureCollection', features };
+}

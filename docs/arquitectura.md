@@ -1,32 +1,93 @@
 # Arquitectura
 
-La app es una web estática sin servidor propio: todo el trabajo lo hace el navegador. Se instala como PWA y guarda los datos en el dispositivo para funcionar sin conexión. Este documento describe el diseño acordado; se irá completando a medida que exista el código.
+La app es una web estática sin servidor propio: todo el trabajo lo hace el navegador. Se instala como PWA, guarda los datos en el dispositivo y funciona sin conexión. No hay paso de compilación: los archivos del repositorio son exactamente los que ejecuta el navegador.
+
+## Carpetas
+
+| Carpeta o archivo | Contenido |
+| --- | --- |
+| `index.html` | La única página: mapa, barra superior, panel, deslizador, ajustes y pantalla de carga |
+| `css/app.css` | Estilos |
+| `js/` | Código, en módulos ES (tabla de abajo) |
+| `sw.js` | Service worker: funcionamiento sin conexión y actualizaciones |
+| `manifest.webmanifest`, `iconos/` | Lo que hace falta para instalarla como app |
+| `config/` | Configuración por defecto (textos, categorías, iconos, calendarios, ajustes); la del repositorio de datos manda sobre ella |
+| `base/` | Capa base importada: geografía física de Natural Earth y, más adelante, fronteras y lugares con fechas |
+| `ejemplo/` | Datos de ejemplo con la estructura del repositorio de datos, para cuando no hay ninguno conectado |
+| `vendor/` | Bibliotecas externas con su licencia ([vendor/LEEME.md](../vendor/LEEME.md)) |
+| `herramientas/` | Scripts para preparar datos y para pruebas; la app no los usa |
+| `.nojekyll` | Le dice a GitHub Pages que publique los archivos tal cual, sin procesarlos con Jekyll (que convertiría los `.md` de `ejemplo/` en páginas) |
 
 ## Módulos
 
-| Módulo | Qué hace |
+| Archivo | Qué hace |
 | --- | --- |
-| Datos | Descarga del repositorio privado los archivos que cambiaron, los guarda en el dispositivo y los lee (CSV, Markdown y GeoJSON) |
-| Configuración e idiomas | Carga `config/` y da a cada parte de la app sus textos en el idioma elegido |
-| Fechas | Lee las fechas con su precisión, las convierte en años decimales y las escribe en cada idioma y calendario |
-| Motor de tiempo | Para el año del deslizador, decide qué se ve y con qué opacidad (gestación, núcleo y repercusión) |
-| Deslizador | La regla de tiempo: zoom de días a cien mil años, modo fino y modo directo |
-| Mapa | MapLibre GL JS: capa base con fechas, iconos, líneas, áreas y manchas difusas |
-| Paneles | Muestra los paneles de un elemento (Markdown, imágenes y esquemas Mermaid) y sus relaciones |
+| `app.js` | Arranque y coordinación: elige la fuente de datos, carga todo, crea las piezas y las conecta; conexión con GitHub, sincronización y avisos |
+| `datos.js` | Fuentes de datos (ejemplos por HTTP, carpeta local o copia de GitHub en el dispositivo); todas leen igual: `text(ruta)` y `blob(ruta)` |
+| `github.js` | Cliente mínimo de la API de GitHub y sincronización incremental |
+| `almacen.js` | Copia local en IndexedDB: archivos (ruta, huella, contenido) y metadatos (repositorio, último commit) |
+| `csv.js` | Lector de CSV (RFC 4180) |
+| `config.js` | Combina la configuración de la app y la de los datos; textos en el idioma elegido con sus respaldos |
+| `fechas.js` | Fechas con precisión y ≈; años decimales; escritura en cada idioma; calendarios de la época |
+| `tiempo.js` | Motor de tiempo: para un año, qué se ve y con qué opacidad (en la GPU, con expresiones de MapLibre) |
+| `modelo.js` | Lee y comprueba las tablas de contenido y de capa base, y prepara el GeoJSON del mapa |
+| `iconos.js` | Dibuja los símbolos (forma según el tipo, color e icono según la categoría) |
+| `mapa.js` | MapLibre GL JS: estilo construido en el código, capas, clics y avisos al pasar el ratón |
+| `deslizador.js` | La regla de tiempo: zoom, modo fino, modo directo, marcas y barras de contenido |
+| `paneles.js` | El panel de un elemento: fases, texto, notas, relaciones y fuentes |
+| `markdown.js` | Markdown a HTML seguro, con notas, esquemas Mermaid, enlaces a elementos e imágenes |
+| `ajustes.js` | Diálogo de ajustes: idioma y conexión con el repositorio de datos |
+
+## Arranque
+
+1. Se registra el service worker y se pide al navegador que no borre los datos guardados.
+2. Se elige la fuente de datos: `?datos=RUTA` en la dirección (carpeta local, para desarrollo), la copia de GitHub si hay conexión guardada, o los ejemplos. Con GitHub y sin copia todavía, se descarga antes de seguir; con copia, se abre con ella y se sincroniza después, en segundo plano.
+3. Se carga la configuración, el modelo y los símbolos, y se crean el mapa, el panel, el deslizador y los ajustes.
+4. Si la sincronización trae cambios, `recargarDatos()` los aplica sin reiniciar la app: mapa, deslizador y panel abierto.
 
 ## Sincronización
 
-1. Al arrancar, la app pide a la API de GitHub el último commit del repositorio de datos.
-2. Si es el mismo que la última vez, no descarga nada.
-3. Si cambió, pide la lista de archivos con la huella de cada uno (git identifica cada archivo por una huella de su contenido) y descarga solo los que tienen una huella nueva.
-4. Lo guarda todo en el dispositivo. Sin conexión, usa esa copia.
+1. La app pide a la API de GitHub el último commit de la rama `main` del repositorio de datos. Si es el mismo que la última vez, termina: una sola petición.
+2. Si cambió, pide el árbol completo de archivos, donde cada archivo trae su huella (sha), que cambia si y solo si cambia su contenido.
+3. Descarga solo los archivos de `config/`, `contenido/` y `base/` con una huella nueva (seis a la vez) y borra de la copia los que ya no están.
+4. Anota el commit al final: si la descarga se corta, la próxima vez se retoma.
 
-El token es de solo lectura y solo da acceso al repositorio de datos. Se guarda en el navegador de cada dispositivo y solo se usa para hablar con GitHub.
+El token (de grano fino, solo lectura, solo el repositorio de datos) se guarda en el `localStorage` de cada navegador y solo se envía a `api.github.com`. Una petición sin cambios cuesta una consulta de las 5000 por hora que da GitHub.
+
+## Tiempo
+
+Las fechas se convierten en años decimales astronómicos (el año 1 a. C. es el 0, el 2 a. C. el −1…), donde `1618.5` es mediados de 1618. Cada elemento tiene cuatro momentos:
+
+    vDesde ──gestación──▶ nInicio ═══núcleo═══ nFin ──repercusión──▶ vHasta
+
+El año del deslizador y un margen (8 píxeles de la regla, para que los sucesos breves se vean al mirar siglos) se guardan en el estado global del mapa. Los filtros y opacidades de las capas leen ese estado, así que mover el deslizador no reconstruye los datos: solo cambia dos números y la GPU vuelve a dibujar. Las rutas con tiempos son la excepción: su tramo recorrido se recalcula en cada movimiento, solo para los elementos visibles.
+
+Las áreas de un mismo elemento con fechas propias se suceden con un fundido de una quinta parte de su duración (10 años como mucho). Los nombres de lugares cambian sin fundido.
+
+## Mapa
+
+El estilo de MapLibre se construye en `mapa.js`, sin servidores de mapas: fondo, tierra, lagos, ríos y costas de `base/fisica/`, una retícula cada 30°, nombres de lugares con fechas, y encima las geometrías y los símbolos de los elementos. Los símbolos se dibujan en un canvas (`iconos.js`) a partir del color y el icono SVG de cada categoría.
+
+Cuando dos símbolos chocan, MapLibre coloca primero el de más impacto (`symbol-sort-key`) y oculta el otro; al acercar el mapa, caben los dos. El elemento seleccionado va siempre delante.
+
+## Sin conexión y actualizaciones
+
+- `sw.js` guarda al instalarse todo lo necesario para arrancar (la lista `ESENCIALES`) y lo sirve desde la caché. El resto de archivos de la app se piden a la red y, sin conexión, se sirven de la caché.
+- Los datos de GitHub no pasan por el service worker: viven en IndexedDB.
+- Cada versión de la app cambia `VERSION` en `sw.js`. El navegador instala la versión nueva en segundo plano, borra la caché anterior y la app avisa con un botón para recargar.
+
+## Seguridad
+
+- Todo el Markdown pasa por DOMPurify antes de mostrarse; Mermaid se usa con `securityLevel: 'strict'`.
+- Las fuentes solo se enlazan si son direcciones `http(s)`.
+- El token nunca se muestra después de guardarlo ni se manda a otro sitio que la API de GitHub.
 
 ## Decisiones
 
 - **PWA en vez de app nativa:** un solo código para Windows, Linux y Android, y lo mejor para mapas y texto enriquecido.
 - **MapLibre GL JS:** libre, sin claves de API, dibuja con la GPU y tiene vista de globo.
 - **Sin mapas de fondo de terceros:** traerían nombres y fronteras actuales.
-- **Código y datos en repositorios separados:** el código puede ser público sin exponer los datos.
-- **Sin paso de compilación:** los archivos del repositorio son exactamente los que ejecuta el navegador.
+- **Código y datos en repositorios separados:** el código puede ser público (GitHub Pages gratis) sin exponer los datos.
+- **Capa base importada en el repositorio de la app:** no es personal, pesa y se descarga sin token desde GitHub Pages.
+- **Configuración por defecto en la app:** la app funciona sin datos (ejemplos), y un texto nuevo de una versión reciente aparece aunque los datos no lo tengan.
+- **Sin paso de compilación ni dependencias en tiempo de ejecución:** las bibliotecas están copiadas en `vendor/`.

@@ -1,0 +1,8 @@
+id,tipo,lat,lon,desde,desde_precision,desde_aprox,hasta,hasta_precision,hasta_aprox,importancia
+estambul,ciudad,41.0082,28.9784,-657,,si,,,,5
+roma,ciudad,41.8933,12.4829,-753,,si,,,,5
+paris,ciudad,48.8566,2.3522,-250,,si,,,,5
+londres,ciudad,51.5072,-0.1276,47,,si,,,,5
+praga,ciudad,50.0755,14.4378,880,,si,,,,4
+maguncia,ciudad,49.9929,8.2473,-13,,si,,,,3
+san-petersburgo,ciudad,59.9311,30.3609,1703-05-27,,,,,,4
