@@ -79,7 +79,9 @@ export const store = {
 
 /**
  * Pide al navegador que no borre estos datos cuando le falte espacio.
- * Si no lo concede, no pasa nada grave: los datos se vuelven a descargar.
+ * Chrome decide sin preguntar (lo concede, por ejemplo, a las apps instaladas);
+ * Firefox muestra una pregunta al usuario. Si no se concede, no pasa nada grave:
+ * los datos se vuelven a descargar.
  */
 export async function requestPersistence() {
   try {

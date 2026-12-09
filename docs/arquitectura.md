@@ -70,10 +70,12 @@ El estilo de MapLibre se construye en `mapa.js`, sin servidores de mapas: fondo,
 
 Cuando dos símbolos chocan, MapLibre coloca primero el de más impacto (`symbol-sort-key`) y oculta el otro; al acercar el mapa, caben los dos. El elemento seleccionado va siempre delante.
 
+Los clics, los toques y los avisos al pasar el ratón no van por capas sueltas: `mapa.js` busca en un cuadrado alrededor del punto (más grande con el dedo) en todas las capas que se pueden pulsar y se queda con la más prioritaria (símbolos, después rutas, líneas y áreas). Así se pueden pulsar las líneas finas, y lo que está delante gana a lo que está detrás.
+
 ## Sin conexión y actualizaciones
 
 - `sw.js` guarda al instalarse todo lo necesario para arrancar (la lista `ESENCIALES`) y lo sirve desde la caché. El resto de archivos de la app se piden a la red y, sin conexión, se sirven de la caché.
-- Los datos de GitHub no pasan por el service worker: viven en IndexedDB.
+- Los datos de GitHub no pasan por el service worker: viven en IndexedDB. Para que el navegador no los borre cuando le falte espacio, la app pide almacenamiento permanente al conectar los datos y, como app instalada, al abrirla; no en cada arranque, porque Firefox se lo pregunta al usuario.
 - Cada versión de la app cambia `VERSION` en `sw.js`. El navegador instala la versión nueva en segundo plano, borra la caché anterior y la app avisa con un botón para recargar.
 
 ## Seguridad

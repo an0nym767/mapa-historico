@@ -20,10 +20,10 @@ import { Mapa } from './mapa.js';
 import { Deslizador } from './deslizador.js';
 import { Paneles } from './paneles.js';
 import { Ajustes } from './ajustes.js';
-import { formatearRango, astro } from './fechas.js';
+import { formatearRango, leerFecha, astro } from './fechas.js';
 import { opacidadEn } from './tiempo.js';
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.2.1';
 
 const CLAVE_VISTA = 'mapa-historico.vista';
 const CLAVE_IDIOMA = 'mapa-historico.idioma';
@@ -159,17 +159,46 @@ function abrirElemento(id, { saltar = false } = {}) {
 }
 
 /** Contenido del aviso que aparece al pasar el ratón por encima de un símbolo. */
-function contenidoAviso(id) {
-  const el = app.modelo.elementos.get(id);
+/**
+ * Contenido del aviso del mapa. Para un símbolo: título, fechas y resumen.
+ * Para una forma (ruta, línea o área): su nombre, si lo tiene, y de qué
+ * elemento es; una ruta dice además cuándo se recorrió. Con `abrir`, un botón
+ * que abre el panel (en pantallas táctiles, donde no hay «pasar por encima»).
+ */
+function contenidoAviso(objetivo, { abrir } = {}) {
+  const el = app.modelo.elementos.get(objetivo.elemento);
   if (!el) return null;
   const { cfg } = app;
+  const titulo = cfg.campo(el.fila, 'titulo');
+  let partes;
+  if (objetivo.tipo === 'elemento') {
+    partes = [['strong', titulo], ['span', formatearRango(el.inicio, el.fin, cfg)], ['p', cfg.campo(el.fila, 'resumen')]];
+  } else {
+    const forma = el.geometrias.find(g => g.id === objetivo.forma);
+    const nombre = forma ? cfg.campo(forma.feature.properties || {}, 'etiqueta') : '';
+    partes = nombre ? [['strong', nombre], ['span', titulo]] : [['strong', titulo], ['span', formatearRango(el.inicio, el.fin, cfg)]];
+    if (forma?.forma === 'ruta') partes.push(['span', rangoDeRuta(forma, cfg)]);
+  }
   const caja = document.createElement('div');
-  const partes = [['strong', cfg.campo(el.fila, 'titulo')], ['span', formatearRango(el.inicio, el.fin, cfg)], ['p', cfg.campo(el.fila, 'resumen')]];
   for (const [etiqueta, texto] of partes) {
-    if (!texto) continue;
-    caja.append(Object.assign(document.createElement(etiqueta), { textContent: texto }));
+    if (texto) caja.append(Object.assign(document.createElement(etiqueta), { textContent: texto }));
+  }
+  if (abrir) {
+    const boton = Object.assign(document.createElement('button'), { type: 'button', textContent: cfg.t('mapa.abrir') });
+    boton.addEventListener('click', abrir);
+    caja.append(boton);
   }
   return caja;
+}
+
+/** Fechas de la primera y la última parada de una ruta, con su precisión. */
+function rangoDeRuta(forma, cfg) {
+  const tiempos = forma.feature.properties?.tiempos || [];
+  try {
+    return formatearRango(leerFecha(String(tiempos[0])), leerFecha(String(tiempos[tiempos.length - 1])), cfg);
+  } catch {
+    return '';
+  }
 }
 
 function cambiarIdioma(codigo) {
@@ -205,6 +234,8 @@ async function conectar(repo, token) {
   } catch (error) {
     throw new Error(mensajeError(error, app.cfg));
   }
+  // Justo después de pulsar «Conectar»: si el navegador pregunta (Firefox), se entiende por qué.
+  requestPersistence();
   if (anterior.repo && anterior.repo !== repo) await store.clear();
   guardarConexion({ modo: 'github', repo, token: tokenFinal });
   await sincronizar(true);
@@ -265,7 +296,9 @@ function registrarServiceWorker() {
 
 async function iniciar() {
   registrarServiceWorker();
-  requestPersistence();
+  // Almacenamiento permanente: a una app instalada, Chrome se lo concede sin preguntar. Firefox
+  // pregunta, así que en una pestaña normal solo se pide al conectar los datos (ver conectar()).
+  if (window.matchMedia('(display-mode: standalone)').matches) requestPersistence();
 
   // Configuración de la app, solo para los textos de la pantalla de carga.
   const cfgCarga = await cargarConfiguracion(fuenteApp, fuenteApp);

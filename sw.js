@@ -7,8 +7,8 @@
  * - Cada versión de la app cambia VERSION. El navegador detecta que este
  *   archivo ha cambiado, instala la versión nueva con su propia caché y borra
  *   la anterior; la app avisa de que hay versión nueva y ofrece recargar.
- * - El resto de archivos de la app (datos de ejemplo, Mermaid, imágenes…) se
- *   piden primero a la red y, si no hay conexión, se sirven de la caché.
+ * - El resto de archivos de la app (los datos de ejemplo) se piden primero a
+ *   la red y, si no hay conexión, se sirven de la caché.
  * - Las peticiones a otros dominios (la API de GitHub) no pasan por aquí: los
  *   datos sincronizados se guardan aparte, en IndexedDB (ver js/almacen.js).
  *
@@ -16,7 +16,7 @@
  * a ESENCIALES y subir VERSION.
  */
 
-const VERSION = '0.2.0';
+const VERSION = '0.2.1';
 const CACHE = `mapa-historico-${VERSION}`;
 const PREFIJO = 'mapa-historico-';
 
@@ -35,6 +35,8 @@ const ESENCIALES = [
   'vendor/maplibre-gl/maplibre-gl.css',
   'vendor/marked/marked.esm.js',
   'vendor/dompurify/purify.es.mjs',
+  // Mermaid solo se carga al abrir un esquema, pero se guarda ya para que los esquemas funcionen sin conexión.
+  'vendor/mermaid/mermaid.min.js',
   ...['Noto Sans Regular', 'Noto Sans Italic'].flatMap(fuente => RANGOS_GLIFOS.map(r => `vendor/fuentes/${fuente}/${r}.pbf`)),
   ...['idiomas', 'interfaz', 'categorias', 'calendarios', 'ajustes'].map(n => `config/${n}.csv`),
   ...ICONOS_CATEGORIAS.map(n => `config/iconos/${n}.svg`),

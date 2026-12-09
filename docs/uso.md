@@ -36,7 +36,9 @@ La fecha de arriba se ajusta al zoom: con poco zoom se redondea y lleva ≈, por
 
 - Los símbolos aparecen y se desvanecen con el tiempo. Su forma indica el tipo (círculo: evento; halo difuso: desarrollo; cuadrado redondeado: persona), su color e icono la categoría, y su tamaño el impacto.
 - Si no caben todos, se ven los de más impacto; al acercar el mapa aparecen los demás.
-- Con el ratón, al pasar por encima de un símbolo se ve un resumen. Un clic (o un toque) abre su panel.
+- Con el ratón, al pasar por encima de un símbolo se ve un resumen, y al pasar por una ruta, una línea o un área, qué es y a qué elemento pertenece. Un clic abre el panel.
+- En el móvil, tocar un símbolo abre su panel; tocar una ruta, una línea o un área muestra qué es, con un botón *Abrir* para ver el panel.
+- Una ruta discontinua con un punto es algo que se mueve con el tiempo (un ejército, un viaje, los lugares donde vivió alguien): el punto marca dónde estaba en el año del deslizador.
 
 ## Los paneles
 
@@ -45,6 +47,24 @@ La fecha de arriba se ajusta al zoom: con poco zoom se redondea y lleva ≈, por
 - Los enlaces dentro del texto llevan a otros elementos del mapa.
 - Las notas con fondo amarillo son tuyas, copiadas tal cual. En otro idioma aparecen traducidas, con un botón para ver tu original.
 - Al final: relaciones con otros elementos, fuentes y quién redactó el texto.
+
+## Sin conexión y varios dispositivos
+
+Cada dispositivo, y cada navegador, guarda su propia copia: la app (unos 12 MB, con el mapa y las letras) en cuanto se abre con internet, y tus datos al conectarlos. Sin internet, la app abre con la última copia y lo avisa arriba. Con internet, cada vez que se abre pregunta a GitHub y descarga solo lo que cambió.
+
+Los dispositivos no hablan entre sí: todos leen el mismo repositorio de datos, así que lo que añadas allí llega a cada uno la próxima vez que se abra con internet. Solo leen, nunca escriben, de modo que no puede haber conflictos.
+
+La copia vive dentro del navegador (IndexedDB), no en una carpeta que se pueda abrir. Para verla en el ordenador: F12 → *Application* (en Firefox, *Almacenamiento*) → *IndexedDB* → `mapa-historico`. Si borras los datos del sitio, o desinstalas la app en Android, se borran la copia y el token; con internet se vuelve a conectar y se descarga todo de nuevo. Nada de esto se pierde de verdad: la copia es un espejo del repositorio de datos.
+
+## Firefox
+
+La app funciona igual en Firefox, también sin conexión. Cambia la instalación:
+
+- **Android:** menú ⋮ → *Añadir a la pantalla de inicio* (o *Instalar*).
+- **Windows:** desde Firefox 143, el botón de la barra de direcciones *Añadir pestaña a la barra de tareas* la abre en su propia ventana, con icono en la barra de tareas.
+- **Linux:** funciona en una pestaña normal (con un marcador basta). La opción de app existe, pero viene desactivada; se activa en `about:config` poniendo `browser.taskbarTabs.enabled` en `true`.
+
+Al conectar tus datos, Firefox pregunta si el sitio puede guardar datos de forma permanente: responde *Permitir*. Si tienes activado que Firefox borre las cookies y los datos de los sitios al cerrarse, añade una excepción para `https://TU_USUARIO.github.io` (Ajustes → Privacidad y seguridad → Cookies y datos del sitio); si no, la copia se borrará cada vez. Las ventanas privadas no guardan nada.
 
 ## Idioma
 

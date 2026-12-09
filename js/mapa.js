@@ -16,6 +16,9 @@ import { PIXEL_RATIO } from './iconos.js';
 
 const VACIO = { type: 'FeatureCollection', features: [] };
 
+// Capas que se pueden pulsar, de más a menos prioritaria: si bajo el dedo hay varias cosas, gana la primera.
+const CAPAS_PULSABLES = ['elementos', 'rutas-posicion', 'rutas-tramo', 'geo-linea', 'geo-area', 'geo-difusa'];
+
 // Colores de la capa base: tonos de atlas antiguo, que dejan destacar a los elementos.
 const COLOR = {
   mar: '#c3d3d6', tierra: '#efe6d0', rio: '#7fa2b1', costa: '#8c7d63', reticula: '#a89a7c',
@@ -143,8 +146,10 @@ export class Mapa {
    * @param {HTMLElement} contenedor
    * @param cfg configuración
    * @param {object} eventos
-   * @param {(id: string) => void} eventos.onSeleccion  al pulsar un elemento
-   * @param {(id: string) => Node} eventos.contenidoAviso  contenido del aviso al pasar por encima
+   * @param {(id: string) => void} eventos.onSeleccion  al pulsar un elemento (o una de sus formas)
+   * @param {(objetivo: object, opciones: object) => Node} eventos.contenidoAviso  contenido del aviso
+   *   de un símbolo ({tipo: 'elemento', elemento}) o de una forma ({tipo: 'forma', elemento, forma});
+   *   con opciones.abrir, el aviso lleva un botón que abre el panel
    */
   constructor(contenedor, cfg, { onSeleccion, contenidoAviso }) {
     this.contenedor = contenedor;
@@ -173,29 +178,66 @@ export class Mapa {
     return new Promise(resolve => this.map.once('load', resolve));
   }
 
+  /**
+   * Clics, toques y avisos. Con ratón, pasar por encima de un símbolo o de una
+   * forma (ruta, línea, área) muestra un aviso con lo que es, y un clic abre su
+   * panel. En pantallas táctiles, tocar un símbolo abre su panel y tocar una
+   * forma muestra el aviso, con un botón para abrir el panel. Se busca alrededor
+   * del punto, no solo en él, para que las líneas finas se puedan tocar.
+   */
   prepararInteraccion() {
-    const capasPulsables = ['elementos', 'geo-area', 'geo-difusa', 'geo-linea', 'rutas-tramo', 'rutas-posicion'];
-    for (const capa of capasPulsables) {
-      this.map.on('click', capa, evento => {
-        const props = evento.features?.[0]?.properties;
-        this.aviso?.remove(); // el panel ya muestra lo mismo
-        if (props) this.onSeleccion(props.id && capa === 'elementos' ? props.id : props.elemento);
-      });
-      this.map.on('mouseenter', capa, () => { this.map.getCanvas().style.cursor = 'pointer'; });
-      this.map.on('mouseleave', capa, () => { this.map.getCanvas().style.cursor = ''; });
-    }
+    const conRaton = window.matchMedia('(hover: hover)').matches;
+    this.aviso = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 14, className: 'aviso-mapa', maxWidth: '280px' });
+    this.avisoDe = ''; // qué muestra ahora el aviso, para no rehacerlo a cada movimiento del ratón
 
-    // Aviso al pasar por encima, solo con ratón (en pantallas táctiles se pulsa directamente).
-    if (window.matchMedia('(hover: hover)').matches) {
-      this.aviso = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 20, className: 'aviso-mapa', maxWidth: '280px' });
-      this.map.on('mousemove', 'elementos', evento => {
-        const id = evento.features?.[0]?.properties?.id;
-        const contenido = id && this.contenidoAviso(id);
-        if (!contenido) return;
-        this.aviso.setLngLat(evento.features[0].geometry.coordinates).setDOMContent(contenido).addTo(this.map);
-      });
-      this.map.on('mouseleave', 'elementos', () => this.aviso.remove());
+    this.map.on('click', evento => {
+      const objetivo = this.objetivoEn(evento.point, conRaton ? 6 : 14);
+      if (!objetivo) { this.quitarAviso(); return; }
+      if (objetivo.tipo === 'forma' && !conRaton) {
+        this.mostrarAviso(objetivo, evento.lngLat, { abrir: () => { this.quitarAviso(); this.onSeleccion(objetivo.elemento); } });
+        return;
+      }
+      if (objetivo.tipo === 'elemento') this.quitarAviso(); // el panel ya dice lo mismo
+      this.onSeleccion(objetivo.elemento);
+    });
+
+    if (!conRaton) return;
+    this.map.on('mousemove', evento => {
+      const objetivo = this.objetivoEn(evento.point, 4);
+      this.map.getCanvas().style.cursor = objetivo ? 'pointer' : '';
+      if (!objetivo) { this.quitarAviso(); return; }
+      // Sobre un símbolo, el aviso se queda junto a él; sobre una forma, sigue al ratón.
+      this.mostrarAviso(objetivo, objetivo.tipo === 'elemento' ? objetivo.coordenadas : evento.lngLat);
+    });
+    this.map.on('mouseout', () => this.quitarAviso());
+  }
+
+  /** Lo que hay bajo un punto de la pantalla, con un margen en píxeles: {tipo, elemento, forma?, coordenadas?} o null. */
+  objetivoEn(punto, radio) {
+    const capas = CAPAS_PULSABLES.filter(capa => this.map.getLayer(capa));
+    const caja = [[punto.x - radio, punto.y - radio], [punto.x + radio, punto.y + radio]];
+    const encontradas = this.map.queryRenderedFeatures(caja, { layers: capas });
+    if (!encontradas.length) return null;
+    const f = encontradas.reduce((mejor, g) => (CAPAS_PULSABLES.indexOf(g.layer.id) < CAPAS_PULSABLES.indexOf(mejor.layer.id) ? g : mejor));
+    if (f.layer.id === 'elementos') return { tipo: 'elemento', elemento: f.properties.id, coordenadas: f.geometry.coordinates };
+    return { tipo: 'forma', elemento: f.properties.elemento, forma: f.properties.id };
+  }
+
+  mostrarAviso(objetivo, lngLat, opciones = {}) {
+    const clave = `${objetivo.tipo}|${objetivo.elemento}|${objetivo.forma || ''}|${opciones.abrir ? 'boton' : ''}`;
+    if (clave !== this.avisoDe || !this.aviso.isOpen()) {
+      const contenido = this.contenidoAviso(objetivo, opciones);
+      if (!contenido) { this.quitarAviso(); return; }
+      this.aviso.setDOMContent(contenido).setOffset(objetivo.tipo === 'elemento' ? 20 : 10);
+      this.avisoDe = clave;
     }
+    this.aviso.setLngLat(lngLat);
+    if (!this.aviso.isOpen()) this.aviso.addTo(this.map);
+  }
+
+  quitarAviso() {
+    this.aviso?.remove();
+    this.avisoDe = '';
   }
 
   /** Carga (o recarga) los datos y los símbolos en el mapa. */
@@ -221,7 +263,7 @@ export class Mapa {
     this.margen = margen;
     this.map.setGlobalStateProperty('anio', anio);
     this.map.setGlobalStateProperty('margen', margen);
-    this.aviso?.remove(); // el símbolo de debajo puede haber desaparecido
+    this.quitarAviso(); // lo que había debajo puede haber desaparecido
     this.actualizarRutas();
   }
 
