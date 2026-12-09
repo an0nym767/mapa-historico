@@ -22,8 +22,9 @@ import { Paneles } from './paneles.js';
 import { Ajustes } from './ajustes.js';
 import { formatearRango, leerFecha, astro } from './fechas.js';
 import { opacidadEn } from './tiempo.js';
+import { abrirPaquete } from './paquete.js';
 
-export const VERSION = '0.2.1';
+export const VERSION = '0.3.0';
 
 const CLAVE_VISTA = 'mapa-historico.vista';
 const CLAVE_IDIOMA = 'mapa-historico.idioma';
@@ -32,7 +33,7 @@ const $ = selector => document.querySelector(selector);
 const fuenteApp = new HttpSource('./');
 
 /** Estado compartido de la app. */
-const app = { fuente: null, modo: 'ejemplo', cfg: null, modelo: null, mapa: null, deslizador: null, paneles: null, ajustes: null };
+const app = { fuente: null, modo: 'ejemplo', cfg: null, modelo: null, mapa: null, deslizador: null, paneles: null, ajustes: null, vistaPrevia: null };
 
 // ── Pantalla de carga y avisos ────────────────────────────────────────────
 
@@ -112,6 +113,58 @@ function aplicarIdiomaDocumento() {
   $('#boton-ajustes').setAttribute('aria-label', cfg.t('ajustes.titulo'));
   $('#modo-ejemplo').textContent = app.modo === 'ejemplo' ? cfg.t('ajustes.etiqueta_ejemplo') : '';
   $('#modo-ejemplo').hidden = app.modo !== 'ejemplo';
+  if (app.vistaPrevia) mostrarBarraVistaPrevia();
+}
+
+// ── Vista previa de un paquete ────────────────────────────────────────────
+
+/**
+ * Muestra en el mapa un paquete (.zip) como si estuviera aplicado, sin
+ * guardar nada. Se abre desde los ajustes o arrastrando el .zip sobre el mapa.
+ */
+async function verPaquete(archivo) {
+  const { cfg } = app;
+  try {
+    const base = app.vistaPrevia ? app.vistaPrevia.fuenteReal : app.fuente; // un paquete nuevo sustituye al anterior
+    const paquete = await abrirPaquete(archivo, base);
+    app.vistaPrevia = { ...paquete, fuenteReal: base };
+    app.fuente = paquete.fuente;
+    await recargarDatos();
+    mostrarBarraVistaPrevia();
+    // Se enseña lo primero que trae el paquete, en el panel que cambia si lo hay.
+    const primero = paquete.tocados.find(t => app.modelo.elementos.has(t.elemento));
+    if (primero) abrirElemento(primero.elemento, { saltar: true, panel: primero.panel });
+  } catch (error) {
+    avisar(cfg.t('vista.error', { detalle: error.message }), { error: true, duracion: 10000 });
+  }
+}
+
+async function salirDeVistaPrevia() {
+  if (!app.vistaPrevia) return;
+  app.fuente = app.vistaPrevia.fuenteReal;
+  app.vistaPrevia = null;
+  $('#vista-previa').hidden = true;
+  await recargarDatos();
+}
+
+function mostrarBarraVistaPrevia() {
+  const { cfg, vistaPrevia: v } = app;
+  const barra = $('#vista-previa');
+  barra.innerHTML = '';
+  const titulo = Object.assign(document.createElement('strong'), { textContent: cfg.t('vista.titulo', { descripcion: v.descripcion }) });
+  const resumen = Object.assign(document.createElement('span'), { textContent: cfg.t('vista.resumen', { altas: v.cuenta.alta, cambios: v.cuenta.cambio, bajas: v.cuenta.baja }) });
+  const salir = Object.assign(document.createElement('button'), { type: 'button', textContent: cfg.t('vista.salir') });
+  salir.addEventListener('click', salirDeVistaPrevia);
+  barra.append(titulo, resumen, salir);
+  if (v.problemas.length) {
+    const detalles = document.createElement('details');
+    detalles.append(Object.assign(document.createElement('summary'), { textContent: cfg.t('vista.problemas', { n: v.problemas.length }) }));
+    const lista = document.createElement('ul');
+    for (const p of v.problemas) lista.append(Object.assign(document.createElement('li'), { textContent: p }));
+    detalles.append(lista);
+    barra.append(detalles);
+  }
+  barra.hidden = false;
 }
 
 // ── Vista guardada (año, zoom del deslizador y posición del mapa) ─────────
@@ -144,21 +197,60 @@ function alCambiarAnio(anio, aniosPorPixel) {
 }
 
 /**
- * Abre el panel de un elemento. Con `saltar`, si el elemento no se ve en el
- * año actual (por ejemplo, al seguir un enlace), el deslizador va a su inicio.
+ * Abre el panel de un elemento (o su panel `panel`, si se da). Con `saltar`,
+ * si el elemento no se ve en el año actual (por ejemplo, al seguir un
+ * enlace), el deslizador va a su inicio, o al de la fase pedida.
  */
-function abrirElemento(id, { saltar = false } = {}) {
+function abrirElemento(id, { saltar = false, panel: panelId = '' } = {}) {
   const el = app.modelo.elementos.get(id);
   if (!el) return;
-  if (saltar && opacidadEn(app.deslizador.anio, el.span, app.deslizador.aniosPorPixel * 8) === 0) {
+  const panel = el.paneles.find(p => p.id === panelId);
+  const t = app.deslizador.anio;
+  if (saltar && panel && el.paneles.length > 1 && (t < panel.inicio || t >= panel.fin)) {
+    app.deslizador.irA(panel.inicio + Math.min(0.5, (panel.fin - panel.inicio) / 2));
+  } else if (saltar && opacidadEn(t, el.span, app.deslizador.aniosPorPixel * 8) === 0) {
     app.deslizador.irA(el.span.nInicio + Math.min(0.5, (el.span.nFin - el.span.nInicio) / 4));
   }
-  app.paneles.abrir(id, app.deslizador.anio);
+  app.paneles.abrir(id, app.deslizador.anio, panel?.id);
   app.mapa.seleccionar(id);
-  app.mapa.mostrarPunto(el.lon, el.lat);
+  app.mapa.mostrarPunto(el.lon, el.lat, huecoDelPanel());
 }
 
-/** Contenido del aviso que aparece al pasar el ratón por encima de un símbolo. */
+/**
+ * Al pulsar un enlace «forma:» de un panel: si la forma no se ve en el año del
+ * deslizador, el deslizador va al momento más cercano en que se ve (en una
+ * ruta, al final del recorrido, donde se ve entera); luego el mapa la encuadra
+ * y la resalta un momento.
+ */
+function irAForma(id) {
+  const entrada = app.modelo.formas.get(id);
+  if (!entrada) return;
+  const { elemento, forma } = entrada;
+  let inicio = Math.max(forma.desde, elemento.span.nInicio);
+  const fin = Math.min(forma.hasta, elemento.span.nFin);
+  if (forma.tiempos) inicio = Math.max(inicio, forma.tiempos[0]); // una ruta no se ve antes de su primera parada
+  const t = app.deslizador.anio;
+  if (t < inicio || t > fin) {
+    const destino = forma.tiempos ? forma.tiempos[forma.tiempos.length - 1] : Math.max(t, inicio);
+    app.deslizador.irA(Math.min(Math.max(destino, inicio), Math.max(inicio, fin - 1e-6)));
+  }
+  app.mapa.resaltarForma(id);
+  app.mapa.mostrarForma(id, huecoDelPanel());
+  clearTimeout(app.temporizadorForma);
+  app.temporizadorForma = setTimeout(() => app.mapa.resaltarForma(''), 2500);
+}
+
+/**
+ * Lo que tapan el panel, el deslizador y la barra de la vista previa, para que
+ * el mapa encuadre en el hueco que queda (la barra de arriba ya la cuenta el mapa).
+ */
+function huecoDelPanel() {
+  const panel = $('#panel'), barra = $('#vista-previa'), deslizador = $('#deslizador').offsetHeight + 12;
+  const top = barra.hidden ? 0 : Math.max(0, barra.getBoundingClientRect().bottom - 60);
+  if (panel.hidden) return { top, bottom: deslizador };
+  return window.innerWidth > 700 ? { top, right: panel.offsetWidth + 12, bottom: deslizador } : { top, bottom: panel.offsetHeight + deslizador };
+}
+
 /**
  * Contenido del aviso del mapa. Para un símbolo: título, fechas y resumen.
  * Para una forma (ruta, línea o área): su nombre, si lo tiene, y de qué
@@ -254,7 +346,11 @@ async function sincronizar(manual) {
     const resultado = await syncRepo(repoDesdeConexion(conexion), progreso => {
       if (manual && progreso.fase === 'descargando') avisar(cfg.t('carga.descargando', { n: progreso.hechos, total: progreso.total }), { duracion: 0 });
     });
-    if (resultado.cambios || app.modo !== 'github') {
+    if (app.vistaPrevia && (resultado.cambios || app.modo !== 'github')) {
+      // Durante una vista previa no se recarga: los datos nuevos se ven al salir de ella.
+      app.vistaPrevia.fuenteReal = new CacheSource();
+      app.modo = 'github';
+    } else if (resultado.cambios || app.modo !== 'github') {
       app.fuente = new CacheSource();
       app.modo = 'github';
       await recargarDatos();
@@ -325,6 +421,8 @@ async function iniciar() {
   app.paneles = new Paneles($('#panel'), {
     onIrAElemento: id => abrirElemento(id, { saltar: true }),
     onIrAAnio: anio => app.deslizador.irA(anio),
+    onResaltarForma: id => app.mapa.resaltarForma(id),
+    onIrAForma: irAForma,
     onCerrar: () => app.mapa.seleccionar(''),
   });
   app.paneles.setContexto(cfg, modelo, app.fuente);
@@ -332,7 +430,15 @@ async function iniciar() {
   app.deslizador = new Deslizador($('#deslizador'), cfg, { anio: vista.anio, ventana: vista.ventana, onCambio: alCambiarAnio });
   app.deslizador.setMarcas(marcasDeslizador());
 
-  app.ajustes = new Ajustes($('#ajustes'), { onIdioma: cambiarIdioma, onConectar: conectar, onSincronizar: () => sincronizar(true), onDesconectar: desconectar });
+  app.ajustes = new Ajustes($('#ajustes'), { onIdioma: cambiarIdioma, onConectar: conectar, onSincronizar: () => sincronizar(true), onDesconectar: desconectar, onPaquete: verPaquete });
+  // Un paquete .zip arrastrado sobre la app se abre en vista previa.
+  window.addEventListener('dragover', e => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); });
+  window.addEventListener('drop', e => {
+    if (!e.dataTransfer?.files.length) return;
+    e.preventDefault(); // que el navegador no abra el archivo en lugar de la app
+    const archivo = [...e.dataTransfer.files].find(f => /\.zip$/i.test(f.name));
+    if (archivo) verPaquete(archivo);
+  });
   $('#boton-ajustes').addEventListener('click', abrirAjustes);
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && app.paneles.abierto && !$('#ajustes').open) app.paneles.cerrar();

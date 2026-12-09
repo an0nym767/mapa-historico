@@ -4,4 +4,4 @@ When plague forced the university to close in 1665, he returned to Woolsthorpe. 
 
 In 1687 he published the *Philosophiae Naturalis Principia Mathematica*, with the three laws of motion and the law of universal gravitation, which explained the fall of bodies on Earth and the motion of the planets by the same rules.
 
-The dashed line on the map follows the places where he lived.
+[The dashed line on the map](forma:newton-vida) follows the places where he lived.

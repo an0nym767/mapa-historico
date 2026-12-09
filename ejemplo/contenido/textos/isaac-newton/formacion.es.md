@@ -4,4 +4,4 @@ Cuando la peste obligó a cerrar la universidad, en 1665, volvió a Woolsthorpe.
 
 En 1687 publicó los *Philosophiae Naturalis Principia Mathematica*, con las tres leyes del movimiento y la ley de la gravitación universal, que explicaba con las mismas reglas la caída de los cuerpos en la Tierra y el movimiento de los planetas.
 
-La línea discontinua del mapa sigue los lugares donde vivió.
+[La línea discontinua del mapa](forma:newton-vida) sigue los lugares donde vivió.

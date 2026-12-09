@@ -1,5 +1,6 @@
 elemento_id,panel_id,orden,desde,desde_precision,desde_aprox,hasta,hasta_precision,hasta_aprox,calendario_epoca,fecha_epoca_es,fecha_epoca_en,fecha_epoca_de,titulo_es,titulo_en,titulo_de,origen,resaltar
 gobekli-tepe,yacimiento,1,,,,,,,,,,,El yacimiento,The site,Die Fundstätte,claude,
+imperio-antiguo-egipto,piramides,1,,,,,,,,,,,La época de las pirámides,The age of the pyramids,Die Zeit der Pyramiden,claude,
 difusion-imprenta,difusion,1,,,,,,,,,,,De Maguncia a toda Europa,From Mainz to the whole of Europe,Von Mainz in ganz Europa,claude,
 guerra-treinta-anos,fase-bohemia,1,,,,1625,,,,,,,Fase bohemia,Bohemian phase,Böhmisch-Pfälzischer Krieg,claude,
 guerra-treinta-anos,fase-danesa,2,1625,,,1629,,,,,,,Fase danesa,Danish phase,Dänisch-Niedersächsischer Krieg,claude,

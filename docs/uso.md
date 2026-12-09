@@ -34,19 +34,25 @@ La fecha de arriba se ajusta al zoom: con poco zoom se redondea y lleva ≈, por
 
 ## El mapa
 
-- Los símbolos aparecen y se desvanecen con el tiempo. Su forma indica el tipo (círculo: evento; halo difuso: desarrollo; cuadrado redondeado: persona), su color e icono la categoría, y su tamaño el impacto.
+- Los símbolos aparecen y se desvanecen con el tiempo. Su forma indica el tipo (círculo: evento; halo difuso: desarrollo; cuadrado redondeado: persona; hexágono: época, como un reino o una dinastía), su color e icono la categoría, y su tamaño el impacto.
 - Si no caben todos, se ven los de más impacto; al acercar el mapa aparecen los demás.
 - Con el ratón, al pasar por encima de un símbolo se ve un resumen, y al pasar por una ruta, una línea o un área, qué es y a qué elemento pertenece. Un clic abre el panel.
 - En el móvil, tocar un símbolo abre su panel; tocar una ruta, una línea o un área muestra qué es, con un botón *Abrir* para ver el panel.
 - Una ruta discontinua con un punto es algo que se mueve con el tiempo (un ejército, un viaje, los lugares donde vivió alguien): el punto marca dónde estaba en el año del deslizador.
+- Los ríos y lagos llevan su nombre en el idioma elegido: los grandes desde lejos, los demás al acercarse. Algunos cambian de nombre con la época (el IJsselmeer es el Zuiderzee antes de 1932) y los embalses y lagos modernos no aparecen antes de existir.
 
 ## Los paneles
 
 - Arriba, las fechas y, si aporta algo, la fecha en el calendario de la época.
-- Los elementos con varias fases tienen flechas: al pasar de fase, el deslizador salta a ella; y al mover el deslizador con el panel abierto, la fase cambia sola.
-- Los enlaces dentro del texto llevan a otros elementos del mapa.
+- Los elementos con varias fases tienen flechas: al pasar de fase, el deslizador salta a ella; y al mover el deslizador con el panel abierto, la fase cambia sola. Algunos elementos tienen además páginas sin fechas (imágenes, un esquema), que se recorren con las mismas flechas.
+- Los enlaces subrayados normales llevan a otros elementos del mapa.
+- Los enlaces de color con subrayado discontinuo son una ruta, una línea o un área del mapa: al pasar por encima se resalta en el mapa, y al pulsarlo el mapa la enseña (si no se ve en el año del deslizador, el deslizador va a un año en que se ve; en una ruta, al final del recorrido).
 - Las notas con fondo amarillo son tuyas, copiadas tal cual. En otro idioma aparecen traducidas, con un botón para ver tu original.
 - Al final: relaciones con otros elementos, fuentes y quién redactó el texto.
+
+## Ver un paquete antes de aplicarlo
+
+Los paquetes que prepara Claude (archivos .zip) se pueden mirar en el mapa antes de subirlos al repositorio de datos: ⚙ → *Ver un paquete antes de aplicarlo* → *Elegir paquete…*, o arrastra el .zip sobre el mapa. La app lo aplica en memoria sobre los datos que estás viendo y abre lo primero que trae. Una barra arriba dice qué es, cuántas filas añade, cambia o borra y, si encuentra problemas (algo que se añade y ya existe, algo que se cambia y no existe), los lista: ese paquete se rechazaría al aplicarlo. Nada se guarda; *Salir de la vista previa* lo deja todo como estaba. Cómo se aplica un paquete está en el README del repositorio de datos.
 
 ## Sin conexión y varios dispositivos
 

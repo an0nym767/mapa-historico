@@ -20,12 +20,16 @@ export class Paneles {
    * @param {object} eventos
    * @param {(id: string) => void} eventos.onIrAElemento  al pulsar un enlace o una relación
    * @param {(anio: number) => void} eventos.onIrAAnio     al cambiar de fase con las flechas
+   * @param {(id: string) => void} eventos.onResaltarForma al pasar por un enlace «forma:» ('' al salir)
+   * @param {(id: string) => void} eventos.onIrAForma      al pulsar un enlace «forma:»
    * @param {() => void} eventos.onCerrar
    */
-  constructor(contenedor, { onIrAElemento, onIrAAnio, onCerrar }) {
+  constructor(contenedor, { onIrAElemento, onIrAAnio, onResaltarForma, onIrAForma, onCerrar }) {
     this.contenedor = contenedor;
     this.onIrAElemento = onIrAElemento;
     this.onIrAAnio = onIrAAnio;
+    this.onResaltarForma = onResaltarForma || (() => {});
+    this.onIrAForma = onIrAForma || (() => {});
     this.onCerrar = onCerrar;
     this.elemento = null;
     this.panel = null;
@@ -44,13 +48,30 @@ export class Paneles {
 
   get abierto() { return Boolean(this.elemento); }
 
-  abrir(id, anio) {
+  /** Abre un elemento en la fase del año `anio`, o en el panel `panelId` si se da. */
+  abrir(id, anio, panelId) {
     const elemento = this.modelo.elementos.get(id);
     if (!elemento) return;
     this.elemento = elemento;
-    this.panel = panelEn(elemento, anio);
+    this.panel = elemento.paneles.find(p => p.id === panelId) || panelEn(elemento, anio);
     this.contenedor.hidden = false;
     this.dibujar();
+  }
+
+  /**
+   * Un enlace a una forma del mapa se escribe del color de esa forma (el de la
+   * categoría de su elemento); al pasar por encima la resalta en el mapa, y al
+   * pulsarlo la muestra.
+   */
+  prepararEnlaceForma(enlace) {
+    const id = enlace.dataset.forma;
+    const entrada = this.modelo.formas?.get(id);
+    if (!entrada) { enlace.classList.add('enlace-roto'); return; }
+    enlace.style.setProperty('--color-forma', this.cfg.categorias.get(entrada.elemento.categoria)?.color || '#7a6a58');
+    for (const [evento, valor] of [['mouseenter', id], ['focus', id], ['mouseleave', ''], ['blur', '']]) {
+      enlace.addEventListener(evento, () => this.onResaltarForma(valor));
+    }
+    enlace.addEventListener('click', e => { e.preventDefault(); this.onIrAForma(id); });
   }
 
   cerrar() {
@@ -58,14 +79,21 @@ export class Paneles {
     this.panel = null;
     this.contenedor.hidden = true;
     this.liberarImagenes();
+    this.onResaltarForma('');
     this.onCerrar?.();
   }
 
-  /** El deslizador se ha movido: si el panel abierto tiene fases, se muestra la de ese año. */
+  /**
+   * El deslizador se ha movido: si el panel abierto tiene fases, se muestra la
+   * de ese año. Los paneles que empiezan a la vez (páginas sin fechas propias)
+   * no cambian solos: el que se está leyendo se queda.
+   */
   alCambiarAnio(anio) {
     if (!this.elemento || this.elemento.paneles.length < 2) return;
     const panel = panelEn(this.elemento, anio);
-    if (panel !== this.panel) {
+    const actual = this.panel;
+    const seQueda = actual && anio >= actual.inicio && anio < actual.fin && actual.inicio === panel.inicio;
+    if (panel !== actual && !seQueda) {
       this.panel = panel;
       this.dibujarFase();
     }
@@ -194,6 +222,7 @@ export class Paneles {
         destino.insertAdjacentHTML('afterbegin', `<p class="otro-idioma">${escapar(cfg.t('panel.otro_idioma', { idioma: idioma?.nombre || idiomaTexto }))}</p>`);
       }
       destino.querySelectorAll('.enlace-elemento').forEach(a => a.addEventListener('click', e => { e.preventDefault(); this.onIrAElemento(a.dataset.elemento); }));
+      destino.querySelectorAll('.enlace-forma').forEach(a => this.prepararEnlaceForma(a));
       await this.prepararNotasTraducidas(destino, idiomaTexto);
       this.urls = await cargarImagenes(destino, this.fuente, this.modelo.imagenes);
       dibujarEsquemas(destino);

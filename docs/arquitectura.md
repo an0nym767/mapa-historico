@@ -34,9 +34,11 @@ La app es una web estática sin servidor propio: todo el trabajo lo hace el nave
 | `iconos.js` | Dibuja los símbolos (forma según el tipo, color e icono según la categoría) |
 | `mapa.js` | MapLibre GL JS: estilo construido en el código, capas, clics y avisos al pasar el ratón |
 | `deslizador.js` | La regla de tiempo: zoom, modo fino, modo directo, marcas y barras de contenido |
-| `paneles.js` | El panel de un elemento: fases, texto, notas, relaciones y fuentes |
-| `markdown.js` | Markdown a HTML seguro, con notas, esquemas Mermaid, enlaces a elementos e imágenes |
-| `ajustes.js` | Diálogo de ajustes: idioma y conexión con el repositorio de datos |
+| `paneles.js` | El panel de un elemento: fases y páginas, texto, notas, enlaces a formas, relaciones y fuentes |
+| `markdown.js` | Markdown a HTML seguro, con notas, esquemas Mermaid, enlaces a elementos y a formas, e imágenes |
+| `ajustes.js` | Diálogo de ajustes: idioma, conexión con el repositorio de datos y vista previa de paquetes |
+| `zip.js` | Lector mínimo de .zip (sin bibliotecas: usa `DecompressionStream` del navegador) |
+| `paquete.js` | Vista previa de un paquete: lo aplica en memoria con las mismas reglas que `aplicar_paquete.py` del repositorio de datos y lo pone delante de la fuente de datos (`FuenteSuperpuesta`) |
 
 ## Arranque
 
@@ -44,6 +46,8 @@ La app es una web estática sin servidor propio: todo el trabajo lo hace el nave
 2. Se elige la fuente de datos: `?datos=RUTA` en la dirección (carpeta local, para desarrollo), la copia de GitHub si hay conexión guardada, o los ejemplos. Con GitHub y sin copia todavía, se descarga antes de seguir; con copia, se abre con ella y se sincroniza después, en segundo plano.
 3. Se carga la configuración, el modelo y los símbolos, y se crean el mapa, el panel, el deslizador y los ajustes.
 4. Si la sincronización trae cambios, `recargarDatos()` los aplica sin reiniciar la app: mapa, deslizador y panel abierto.
+
+**Vista previa de un paquete.** `abrirPaquete()` lee el .zip, aplica sus filas (alta, cambio, baja, con las bajas en cascada) sobre las tablas de la fuente actual y devuelve una `FuenteSuperpuesta`: para cada ruta, el archivo del paquete si lo trae, nada si el paquete lo borra, y si no, el de la fuente de siempre. La app la usa como fuente de datos y recarga; al salir, vuelve a la fuente real. Durante la vista previa, una sincronización actualiza la fuente real pero no recarga.
 
 ## Sincronización
 
@@ -66,7 +70,11 @@ Las áreas de un mismo elemento con fechas propias se suceden con un fundido de 
 
 ## Mapa
 
-El estilo de MapLibre se construye en `mapa.js`, sin servidores de mapas: fondo, tierra, lagos, ríos y costas de `base/fisica/`, una retícula cada 30°, nombres de lugares con fechas, y encima las geometrías y los símbolos de los elementos. Los símbolos se dibujan en un canvas (`iconos.js`) a partir del color y el icono SVG de cada categoría.
+El estilo de MapLibre se construye en `mapa.js`, sin servidores de mapas: fondo, tierra, lagos, ríos y costas de `base/fisica/`, una retícula cada 30°, nombres de ríos, lagos y lugares con fechas, y encima las geometrías y los símbolos de los elementos. Los símbolos se dibujan en un canvas (`iconos.js`) a partir del color y el icono SVG de cada categoría.
+
+Los nombres de ríos y lagos van en una fuente propia (`aguas`), hecha con las geometrías de `base/fisica/` y los nombres por época de `base/nombres.csv` y `base/propio/nombres.csv` (por la id del río o lago). Esa fuente se simplifica mucho (`tolerance`), porque solo sirve para colocar los nombres: sobre las curvas menudas de un río, MapLibre no encuentra sitio para ninguno. Los lagos que son obra moderna traen `desde` y no se dibujan antes.
+
+Un enlace `forma:` de un panel resalta su forma con el estado global `forma` (las capas de halo filtran por él) y, al pulsarlo, `mostrarForma()` la encuadra en el hueco que dejan libre el panel, el deslizador y la barra de la vista previa, si no se ve entera o se ve muy pequeña.
 
 Cuando dos símbolos chocan, MapLibre coloca primero el de más impacto (`symbol-sort-key`) y oculta el otro; al acercar el mapa, caben los dos. El elemento seleccionado va siempre delante.
 

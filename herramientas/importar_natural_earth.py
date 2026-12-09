@@ -6,6 +6,16 @@ emergida, la línea de costa, los ríos y los lagos, se queda solo con lo que us
 la app y escribe el resultado en base/fisica/. Natural Earth es de dominio
 público.
 
+Natural Earth da los ríos con su nombre local o en inglés. Los nombres en
+español y alemán de los ríos conocidos salen de herramientas/rios_nombres.csv
+(columna «ne»: el nombre de Natural Earth). Los lagos traen nombres en los tres
+idiomas, pero a menudo sin «lago»/«Lake»; los de los lagos principales salen
+de herramientas/lagos_nombres.csv, que dice también desde cuándo existen los
+que son obra moderna (embalses como el lago Gatún), y al resto se les pone
+«Lago …»/«Lake …». Cada río y cada lago recibe una id («rio-danubio»,
+«lago-victoria») que sirve para darle otros nombres según la época en
+base/propio/nombres.csv.
+
 Uso, desde la raíz del repositorio de la app:
 
     python3 herramientas/importar_natural_earth.py
@@ -13,9 +23,12 @@ Uso, desde la raíz del repositorio de la app:
 Solo usa la biblioteca estándar de Python.
 """
 
+import csv
 import datetime
 import json
 import pathlib
+import re
+import unicodedata
 import urllib.request
 
 # Versión fija, para que dos importaciones den siempre el mismo resultado.
@@ -68,6 +81,73 @@ def simplificar_geometria(geometria):
     raise ValueError(f"Geometría no prevista: {tipo}")
 
 
+def slug(texto):
+    """«Río Amarillo» → «rio-amarillo»: minúsculas sin acentos, cifras y guiones."""
+    sin_acentos = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", sin_acentos.lower()).strip("-")
+
+
+def id_con_prefijo(prefijo, nombre):
+    """«rio-danubio», pero «rio-amarillo» y no «rio-rio-amarillo»."""
+    s = slug(nombre)
+    return s if s.startswith(f"{prefijo}-") else f"{prefijo}-{s}"
+
+
+def limpio(texto):
+    return re.sub(r"\s+", " ", texto or "").strip()
+
+
+# Nombres de ríos en los tres idiomas, por el nombre que les da Natural Earth.
+with open(pathlib.Path(__file__).with_name("rios_nombres.csv"), encoding="utf-8") as f:
+    NOMBRES_RIOS = {fila["ne"]: fila for fila in csv.DictReader(f)}
+
+
+def propiedades_rio(p):
+    nombre_ne = limpio(p.get("name_en")) or limpio(p.get("name"))
+    fila = NOMBRES_RIOS.get(limpio(p.get("name_en"))) or NOMBRES_RIOS.get(limpio(p.get("name")))
+    nombres = {"nombre_es": fila["es"], "nombre_en": fila["en"], "nombre_de": fila["de"]} if fila else \
+        {"nombre_es": nombre_ne, "nombre_en": nombre_ne, "nombre_de": nombre_ne}
+    return {"id": id_con_prefijo("rio", nombres["nombre_es"]) if nombre_ne else "", "rango": entero(p.get("scalerank"), 10),
+            "zoom_min": entero(p.get("min_zoom"), 5), **nombres}
+
+
+# Nombres de los lagos principales y, si son obra moderna, el año desde el que existen.
+with open(pathlib.Path(__file__).with_name("lagos_nombres.csv"), encoding="utf-8") as f:
+    NOMBRES_LAGOS = {fila["id"]: fila for fila in csv.DictReader(f)}
+
+GENERICO_ES = re.compile(r"^(lago|lagos|laguna|mar|presa|embalse|lough)\b|\b(lake|lakes|lac)\b", re.IGNORECASE)
+GENERICO_EN = re.compile(r"\b(lake|lakes|lagoon|sea|reservoir|lough|lac|lago|ozero|nuur|nur|tso|co|hu|köli)\b|(järvi|jaure|meer)$", re.IGNORECASE)
+
+
+def propiedades_lago(p):
+    nombre_es = limpio(p.get("name_es") or p.get("name"))
+    if not (p.get("name") or p.get("name_en")):
+        return {"id": "", "rango": entero(p.get("scalerank"), 10), "zoom_min": entero(p.get("min_zoom"), 5)}
+    id_ = id_con_prefijo("lago", limpio(p.get("name_es") or p.get("name_en") or p.get("name")))
+    fila = NOMBRES_LAGOS.get(id_)
+    if fila:
+        nombres = {"nombre_es": fila["es"], "nombre_en": fila["en"], "nombre_de": fila["de"]}
+    else:
+        # Natural Earth suele dar «Victoria» en vez de «Lago Victoria»: se completa si hace falta.
+        es = nombre_es[:1].upper() + nombre_es[1:] if nombre_es[:1].isalpha() else nombre_es
+        en = limpio(p.get("name_en") or p.get("name"))
+        nombres = {
+            "nombre_es": es if GENERICO_ES.search(es) else f"Lago {es}",
+            "nombre_en": en if GENERICO_EN.search(en) else f"Lake {en}",
+            "nombre_de": limpio(p.get("name_de") or p.get("name")),
+        }
+    propiedades = {"id": id_, "rango": entero(p.get("scalerank"), 10), "zoom_min": entero(p.get("min_zoom"), 5), **nombres}
+    if fila and fila.get("desde"):
+        propiedades["desde"] = int(fila["desde"])  # año en que aparece (embalses y lagos modernos)
+    return propiedades
+
+
+def es_canal(p):
+    """Los canales (Suez, Panamá…) son obras modernas: no van en un mapa histórico."""
+    nombre = f"{p.get('name') or ''} {p.get('name_en') or ''}"
+    return "Canal" in nombre or "Csatorna" in nombre
+
+
 def entero(valor, defecto):
     try:
         return int(round(float(valor)))
@@ -84,19 +164,13 @@ CAPAS = {
     "costa": ("ne_50m_coastline", lambda p: True, lambda p: {}),
     "rios": (
         "ne_50m_rivers_lake_centerlines",
-        lambda p: p.get("featurecla") == "River",
-        lambda p: {"rango": entero(p.get("scalerank"), 10), "zoom_min": entero(p.get("min_zoom"), 5), "nombre_en": p.get("name_en") or p.get("name") or ""},
+        lambda p: p.get("featurecla") == "River" and not es_canal(p),
+        propiedades_rio,
     ),
     "lagos": (
         "ne_50m_lakes",
         lambda p: p.get("featurecla") in ("Lake", "Alkaline Lake"),
-        lambda p: {
-            "rango": entero(p.get("scalerank"), 10),
-            "zoom_min": entero(p.get("min_zoom"), 5),
-            "nombre_es": p.get("name_es") or p.get("name") or "",
-            "nombre_en": p.get("name_en") or p.get("name") or "",
-            "nombre_de": p.get("name_de") or p.get("name") or "",
-        },
+        propiedades_lago,
     ),
 }
 
@@ -125,7 +199,8 @@ Generado por `herramientas/importar_natural_earth.py` el {hoy}. No se edita a ma
 
 - Fuente: [Natural Earth](https://www.naturalearthdata.com/), versión {VERSION_NE}, escala 1:50 millones.
 - Licencia: dominio público.
-- Archivos: `tierra` (ne_50m_land), `costa` (ne_50m_coastline), `rios` (ne_50m_rivers_lake_centerlines, solo ríos) y `lagos` (ne_50m_lakes, sin embalses).
+- Archivos: `tierra` (ne_50m_land), `costa` (ne_50m_coastline), `rios` (ne_50m_rivers_lake_centerlines, solo ríos, sin canales) y `lagos` (ne_50m_lakes, sin embalses).
+- Nombres de los ríos en español y alemán: `herramientas/rios_nombres.csv`. Los de los lagos principales, y desde cuándo existen los que son obra moderna, de `herramientas/lagos_nombres.csv`; los demás, de Natural Earth.
 - Coordenadas redondeadas a {DECIMALES} decimales.
 """,
         encoding="utf-8",

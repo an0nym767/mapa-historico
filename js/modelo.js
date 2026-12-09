@@ -12,7 +12,7 @@ import { csvToObjects } from './csv.js';
 import { leerFecha, periodo } from './fechas.js';
 import { calcularSpan, SIEMPRE_ANTES, SIEMPRE_DESPUES } from './tiempo.js';
 
-const TIPOS = ['evento', 'desarrollo', 'persona'];
+const TIPOS = ['evento', 'desarrollo', 'persona', 'periodo'];
 const TIPOS_RELACION = ['parte_de', 'causa_de', 'influye_en', 'participa_en', 'relacionado_con'];
 
 const numero = (texto, porDefecto = 0) => (texto === '' || texto == null ? porDefecto : Number(texto));
@@ -187,15 +187,21 @@ export async function cargarModelo(fuente, fuenteApp, cfg) {
     }
   }
 
-  return { elementos, imagenes, lugares, nombres, avisos };
+  // Índice de las formas (líneas, áreas, rutas) por su id, para los enlaces «forma:» de los textos.
+  const formas = new Map();
+  for (const elemento of elementos.values()) for (const g of elemento.geometrias) formas.set(g.id, { elemento, forma: g });
+
+  return { elementos, imagenes, lugares, nombres, formas, avisos };
 }
 
-/** Panel que corresponde al año t: el que lo contiene (el de mayor orden si hay dos) o el más cercano. */
+/** Panel que corresponde al año t: el que lo contiene o, si ninguno, el más cercano. */
 export function panelEn(elemento, t) {
   const paneles = elemento.paneles;
   if (!paneles.length) return null;
+  // Entre los que contienen el año manda la fase que empieza más tarde; si
+  // empiezan a la vez (paneles sin fechas propias, como páginas), el primero.
   const contienen = paneles.filter(p => t >= p.inicio && t < p.fin);
-  if (contienen.length) return contienen[contienen.length - 1];
+  if (contienen.length) return contienen.reduce((mejor, p) => (p.inicio > mejor.inicio ? p : mejor));
   return paneles.reduce((mejor, p) => {
     const distancia = t < p.inicio ? p.inicio - t : t - p.fin;
     return distancia < mejor.distancia ? { panel: p, distancia } : mejor;

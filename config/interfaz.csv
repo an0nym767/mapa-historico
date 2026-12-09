@@ -55,6 +55,7 @@ mapa.abrir,Abrir,Open,Öffnen
 tipo.evento,Evento,Event,Ereignis
 tipo.desarrollo,Desarrollo,Development,Entwicklung
 tipo.persona,Persona,Person,Person
+tipo.periodo,Época,Period,Epoche
 deslizador.etiqueta,Línea del tiempo,Timeline,Zeitleiste
 deslizador.alejar,Alejar,Zoom out,Herauszoomen
 deslizador.acercar,Acercar,Zoom in,Hineinzoomen
@@ -113,6 +114,14 @@ ajustes.estado_ejemplo,Estás viendo los datos de ejemplo. Conecta tu repositori
 ajustes.etiqueta_ejemplo,Ejemplo,Example,Beispiel
 ajustes.avisos,Avisos de los datos ({n}),Data warnings ({n}),Hinweise zu den Daten ({n})
 ajustes.version,Versión {v},Version {v},Version {v}
+ajustes.paquete,Ver un paquete antes de aplicarlo,Preview a package before applying it,Paket vor dem Anwenden ansehen
+ajustes.paquete_ayuda,Elige el .zip que te ha dado Claude (o arrástralo sobre el mapa) para verlo en el mapa. No se guarda nada.,Choose the .zip that Claude gave you (or drag it onto the map) to see it on the map. Nothing is saved.,"Wähle die .zip-Datei, die dir Claude gegeben hat (oder zieh sie auf die Karte), um sie auf der Karte zu sehen. Es wird nichts gespeichert."
+ajustes.paquete_boton,Elegir paquete…,Choose package…,Paket wählen…
+vista.titulo,Vista previa: {descripcion},Preview: {descripcion},Vorschau: {descripcion}
+vista.resumen,{altas} altas · {cambios} cambios · {bajas} bajas,{altas} added · {cambios} changed · {bajas} removed,{altas} neu · {cambios} geändert · {bajas} gelöscht
+vista.problemas,Problemas ({n}): el paquete se rechazaría,Problems ({n}): the package would be rejected,Probleme ({n}): Das Paket würde abgelehnt
+vista.salir,Salir de la vista previa,Exit preview,Vorschau beenden
+vista.error,No se puede abrir el paquete: {detalle},Cannot open the package: {detalle},Das Paket lässt sich nicht öffnen: {detalle}
 error.token,GitHub no acepta el token: puede que haya caducado o que esté mal copiado.,GitHub does not accept the token: it may have expired or been copied incorrectly.,GitHub akzeptiert das Token nicht: Es ist vielleicht abgelaufen oder falsch kopiert.
 error.repositorio,"No se encuentra el repositorio, o el token no tiene acceso a él.","The repository was not found, or the token has no access to it.","Das Repository wurde nicht gefunden, oder das Token hat keinen Zugriff darauf."
 error.limite,GitHub ha limitado las consultas por ahora. Prueba otra vez más tarde.,GitHub is limiting requests for now. Try again later.,GitHub begrenzt die Anfragen gerade. Versuche es später noch einmal.

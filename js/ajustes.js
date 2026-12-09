@@ -82,6 +82,15 @@ export class Ajustes {
           <p class="ajustes-mensaje" role="status"></p>
         </fieldset>
 
+        <fieldset class="ajustes-datos">
+          <legend>${escapar(cfg.t('ajustes.paquete'))}</legend>
+          <p class="ajustes-ayuda">${escapar(cfg.t('ajustes.paquete_ayuda'))}</p>
+          <div class="ajustes-botones">
+            <button type="button" data-accion="paquete">${escapar(cfg.t('ajustes.paquete_boton'))}</button>
+            <input type="file" name="paquete" accept=".zip,application/zip" hidden>
+          </div>
+        </fieldset>
+
         <details class="ajustes-avisos" ${avisos ? '' : 'hidden'}>
           <summary>${escapar(cfg.t('ajustes.avisos', { n: estado.avisos.length }))}</summary>
           <ul>${avisos}</ul>
@@ -93,6 +102,12 @@ export class Ajustes {
     const form = this.dialogo.querySelector('form');
     form.idioma.addEventListener('change', () => this.acciones.onIdioma(form.idioma.value));
     form.querySelectorAll('[data-accion]').forEach(boton => boton.addEventListener('click', () => this.ejecutar(boton.dataset.accion, form, boton)));
+    form.paquete.addEventListener('change', () => {
+      const archivo = form.paquete.files[0];
+      if (!archivo) return;
+      this.dialogo.close();
+      this.acciones.onPaquete?.(archivo);
+    });
   }
 
   mensaje(texto, error = false) {
@@ -118,6 +133,8 @@ export class Ajustes {
         await this.acciones.onSincronizar();
       } else if (accion === 'desconectar') {
         await this.acciones.onDesconectar();
+      } else if (accion === 'paquete') {
+        form.paquete.click();
       }
     } catch (error) {
       this.mensaje(error.message, true);

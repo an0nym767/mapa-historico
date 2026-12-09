@@ -57,3 +57,12 @@ export function csvToObjects(text) {
     return obj;
   });
 }
+
+/** Escribe un CSV: una cabecera y filas (objetos {columna: valor}), con comillas solo donde hacen falta. */
+export function filasACsv(cabecera, filas) {
+  const campo = valor => {
+    const texto = String(valor ?? '');
+    return /[",\r\n]|^\s|\s$/.test(texto) ? `"${texto.replace(/"/g, '""')}"` : texto;
+  };
+  return [cabecera, ...filas.map(f => cabecera.map(c => f[c] ?? ''))].map(fila => fila.map(campo).join(',')).join('\n') + '\n';
+}

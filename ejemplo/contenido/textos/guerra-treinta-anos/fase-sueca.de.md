@@ -2,4 +2,4 @@
 
 Wallenstein, erneut Oberbefehlshaber des kaiserlichen Heeres, wurde 1634 von Offizieren seines eigenen Heeres ermordet, nachdem der Kaiser ihn zum Verräter erklärt hatte. Nach der schwedischen Niederlage bei Nördlingen im selben Jahr schloss der Kaiser 1635 mit Sachsen den Prager Frieden, dem sich die meisten protestantischen Reichsstände anschlossen.
 
-Die gestrichelte Linie auf der Karte zeigt vereinfacht den Feldzug Gustav Adolfs.
+Die gestrichelte Linie auf der Karte zeigt vereinfacht [den Feldzug Gustav Adolfs](forma:campana-gustavo-adolfo).

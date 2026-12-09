@@ -33,12 +33,13 @@ Al cabo de uno o dos minutos la app está en `https://TU_USUARIO.github.io/mapa-
 
 Descarga el nuevo `.bundle` y, en la carpeta del repositorio al que corresponde:
 
+    git pull
     git pull RUTA/DEL/ARCHIVO.bundle main
     git push
 
-El bundle solo trae commits nuevos; si `git pull` dice que le falta un commit, es que hay un bundle anterior sin aplicar.
+El primer `git pull` trae lo que haya cambiado en GitHub desde la última vez: en el repositorio de datos, la GitHub Action hace un commit cada vez que aplica un paquete. El bundle solo trae commits nuevos; si `git pull` dice que le falta un commit, es que hay un bundle anterior sin aplicar. Si dice que las ramas han divergido (porque en GitHub hay paquetes aplicados que el bundle no conoce), `git pull --no-rebase RUTA/DEL/ARCHIVO.bundle main` junta las dos cosas.
 
-El contenido (eventos, textos, imágenes) no llegará por bundles sino por paquetes de actualización, que se aplican en el propio repositorio de datos; eso llega con los skills, en una próxima versión.
+El contenido (eventos, textos, imágenes) no llega por bundles sino por paquetes (.zip) que prepara el skill de Claude y que se suben al repositorio de datos en github.com, donde se aplican solos: ver el README del repositorio de datos.
 
 ## Si Claude necesita tu copia
 

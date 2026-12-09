@@ -6,9 +6,9 @@ Es una aplicación web instalable (PWA) que funciona en Windows, Linux y Android
 
 ## Estado
 
-Versión 0.2: primera versión que funciona. Mapa con globo y geografía física, deslizador de tiempo, símbolos que aparecen y se desvanecen, manchas difusas, rutas que avanzan con el tiempo, paneles con fases, notas, esquemas y calendarios de la época, nombres de lugares que cambian con las épocas, tres idiomas, sincronización con el repositorio de datos y uso sin conexión. Mientras no haya datos conectados, muestra unos datos de ejemplo.
+Versión 0.3. Mapa con globo y geografía física, ríos y lagos con nombre, deslizador de tiempo, símbolos que aparecen y se desvanecen (sucesos, desarrollos, personas y épocas), manchas difusas, rutas que avanzan con el tiempo, paneles con fases y páginas, imágenes, notas, esquemas, enlaces del texto a las formas del mapa y calendarios de la época, nombres de lugares que cambian con las épocas, tres idiomas, sincronización con el repositorio de datos, uso sin conexión y vista previa de los paquetes que prepara Claude. Mientras no haya datos conectados, muestra unos datos de ejemplo.
 
-Próximamente: los skills de Claude y el script que aplica los paquetes de actualización, fronteras históricas y costas de la prehistoria.
+Próximamente: modo físico (tipo de terreno y relieve, nivel del mar y hielo en la prehistoria), fronteras históricas, y buscar y filtrar.
 
 ## Cómo funciona
 

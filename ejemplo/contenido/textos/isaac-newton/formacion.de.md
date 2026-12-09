@@ -4,4 +4,4 @@ Als die Pest 1665 die Schließung der Universität erzwang, kehrte er nach Wools
 
 1687 veröffentlichte er die *Philosophiae Naturalis Principia Mathematica* mit den drei Bewegungsgesetzen und dem Gravitationsgesetz, das den Fall der Körper auf der Erde und die Bewegung der Planeten nach denselben Regeln erklärte.
 
-Die gestrichelte Linie auf der Karte folgt den Orten, an denen er lebte.
+[Die gestrichelte Linie auf der Karte](forma:newton-vida) folgt den Orten, an denen er lebte.

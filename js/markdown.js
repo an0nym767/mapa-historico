@@ -4,6 +4,8 @@
  * - `:::nota` … `:::` y `:::nota-traducida` … `:::`: notas propias, con su estilo.
  * - Bloques de código `mermaid`: esquemas, que se dibujan al mostrarse.
  * - Enlaces `elemento:id`: saltan a otro elemento del mapa.
+ * - Enlaces `forma:id`: una línea o un área del mapa; se escriben de su color
+ *   y, al pasar por encima o pulsarlos, la resaltan en el mapa.
  * - Imágenes con ruta desde contenido/: se cargan de la fuente de datos, así
  *   también funcionan con la copia local sin conexión.
  *
@@ -26,13 +28,15 @@ marked.use({
     link({ href, title, tokens }) {
       const texto = this.parser.parseInline(tokens);
       if (href.startsWith('elemento:')) return `<a href="#" class="enlace-elemento" data-elemento="${escapar(href.slice(9))}">${texto}</a>`;
+      if (href.startsWith('forma:')) return `<a href="#" class="enlace-forma" data-forma="${escapar(href.slice(6))}">${texto}</a>`;
       const titulo = title ? ` title="${escapar(title)}"` : '';
       return `<a href="${escapar(href)}"${titulo} target="_blank" rel="noopener">${texto}</a>`;
     },
     image({ href, text }) {
       const externa = /^(https?:)?\/\//.test(href);
       const origen = externa ? `src="${escapar(href)}"` : `data-ruta="${escapar(href)}"`;
-      return `<span class="figura"><img ${origen} alt="${escapar(text)}" loading="lazy"><span class="pie">${escapar(text)}</span></span>`;
+      const clase = /\.svg$/i.test(href) ? ' class="vectorial"' : ''; // un esquema SVG ocupa todo el ancho
+      return `<span class="figura"><img ${origen}${clase} alt="${escapar(text)}" loading="lazy"><span class="pie">${escapar(text)}</span></span>`;
     },
   },
 });
@@ -63,7 +67,7 @@ export function markdownAHtml(texto, etiquetas) {
     return `\n<aside class="nota${traducida ? ' traducida' : ''}" data-n="${n}">${cabecera}<div class="nota-cuerpo">${cuerpoHtml}</div></aside>\n`;
   });
   const html = marked.parse(conNotas);
-  return DOMPurify.sanitize(html, { ADD_ATTR: ['data-elemento', 'data-ruta', 'data-n', 'target', 'loading'] });
+  return DOMPurify.sanitize(html, { ADD_ATTR: ['data-elemento', 'data-forma', 'data-ruta', 'data-n', 'target', 'loading'] });
 }
 
 /**
@@ -107,6 +111,8 @@ export async function dibujarEsquemas(contenedor) {
         const letra = getComputedStyle(document.body).fontFamily;
         window.mermaid.initialize({
           startOnLoad: false, securityLevel: 'strict', fontFamily: letra, theme: 'base',
+          // Un esquema ancho no se encoge hasta ser ilegible: conserva su tamaño y el panel se desplaza de lado.
+          flowchart: { useMaxWidth: false },
           themeVariables: { fontFamily: letra, fontSize: '14px', primaryColor: '#f3ead6', primaryBorderColor: '#8c7d63', primaryTextColor: '#2f251b', lineColor: '#6b5a47', secondaryColor: '#ece2cb', tertiaryColor: '#fbf6ea' },
         });
         resolve(window.mermaid);

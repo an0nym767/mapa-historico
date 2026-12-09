@@ -6,14 +6,15 @@
  * la categoría. La forma depende del tipo:
  *   - evento:     un círculo de borde nítido;
  *   - desarrollo: un halo difuminado, porque no tiene límites claros;
- *   - persona:    un cuadrado redondeado, como un retrato.
+ *   - persona:    un cuadrado redondeado, como un retrato;
+ *   - periodo:    un hexágono, para épocas largas como un reino o una dinastía.
  *
  * Se dibujan una vez al cargar, en un lienzo, y se entregan al mapa como
  * imágenes. Se dibujan al doble de tamaño para que se vean nítidos en
  * pantallas de alta densidad.
  */
 
-export const TIPOS = ['evento', 'desarrollo', 'persona'];
+export const TIPOS = ['evento', 'desarrollo', 'persona', 'periodo'];
 const TAMANO = 64; // píxeles del lienzo; en pantalla, 32
 const RATIO = 2;
 
@@ -27,6 +28,16 @@ function imagenDeSvg(svg) {
     img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('icono SVG no válido')); };
     img.src = url;
   });
+}
+
+/** Hexágono con un lado arriba y otro abajo, de radio r. */
+function hexagono(ctx, c, r) {
+  for (let i = 0; i < 6; i++) {
+    const angulo = (i * Math.PI) / 3;
+    const x = c + r * Math.cos(angulo), y = c + r * Math.sin(angulo);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
 }
 
 function dibujarForma(ctx, tipo, color) {
@@ -45,6 +56,7 @@ function dibujarForma(ctx, tipo, color) {
   ctx.lineWidth = 3;
   ctx.beginPath();
   if (tipo === 'persona') ctx.roundRect(7, 7, TAMANO - 14, TAMANO - 14, 11);
+  else if (tipo === 'periodo') hexagono(ctx, c, c - 4);
   else ctx.arc(c, c, c - 6, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();

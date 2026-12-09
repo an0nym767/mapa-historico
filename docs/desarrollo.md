@@ -45,7 +45,11 @@ Los archivos de la lista `ESENCIALES` de `sw.js` se sirven desde la caché, así
 | Script | Para qué |
 | --- | --- |
 | `herramientas/importar_natural_earth.py` | Descarga Natural Earth y genera `base/fisica/` (costas, tierra, ríos y lagos) |
+| `herramientas/rios_nombres.csv` | Nombres de los ríos en los tres idiomas, por el nombre que les da Natural Earth |
+| `herramientas/lagos_nombres.csv` | Nombres completos de los lagos principales en los tres idiomas y, en los embalses y lagos modernos, desde cuándo existen |
 | `herramientas/servidor_prueba_github.py` | API de GitHub de mentira para probar la sincronización |
+
+El validador de datos y el script que aplica los paquetes no están aquí sino en el repositorio de datos (`herramientas/validar.py` y `herramientas/aplicar_paquete.py`), junto a los datos que comprueban. `js/paquete.js` sigue sus mismas reglas para la vista previa: si cambian allí, hay que cambiarlo aquí.
 
 Los iconos de la app (`iconos/*.png`) salen de `iconos/icono.svg`, por ejemplo con `rsvg-convert -w 512 -h 512 iconos/icono.svg -o iconos/icono-512.png`; el de `maskable` es el mismo dibujo con el fondo hasta los bordes.
 
@@ -53,4 +57,4 @@ Los iconos de la app (`iconos/*.png`) salen de `iconos/icono.svg`, por ejemplo c
 
 - Cada versión anota sus cambios en [CHANGELOG.md](../CHANGELOG.md).
 - [arquitectura.md](arquitectura.md) se actualiza cuando cambia la estructura de la app.
-- El formato de los datos está en `docs/esquema.md` del repositorio de datos; un cambio en él se refleja también en `ejemplo/` y en `config/`.
+- El formato de los datos está en `docs/esquema.md` del repositorio de datos; un cambio en él se refleja también en `ejemplo/`, en `config/`, en el validador y en el skill de Claude (que lleva una copia del esquema y de las herramientas), y sube `esquema.version`.

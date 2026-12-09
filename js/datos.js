@@ -15,6 +15,16 @@
 import { store } from './almacen.js';
 import { GitHubRepo, syncRepo } from './github.js';
 
+const TIPOS_IMAGEN = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml' };
+
+/**
+ * Tipo de un archivo según su extensión. GitHub entrega los archivos sin tipo,
+ * y el navegador no dibuja una imagen SVG que no lo lleve.
+ */
+export function tipoPorExtension(ruta) {
+  return TIPOS_IMAGEN[ruta.split('.').pop().toLowerCase()] || 'application/octet-stream';
+}
+
 /** Archivos servidos por HTTP a partir de una dirección base. */
 export class HttpSource {
   constructor(base) {
@@ -52,7 +62,9 @@ export class CacheSource {
 
   async blob(ruta) {
     const archivo = await store.getFile(ruta);
-    return archivo ? archivo.blob : null;
+    if (!archivo) return null;
+    const tipo = tipoPorExtension(ruta);
+    return archivo.blob.type === tipo ? archivo.blob : new Blob([archivo.blob], { type: tipo });
   }
 }
 
