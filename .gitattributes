@@ -1,0 +1,11 @@
+# Finales de línea LF en todos los archivos de texto, también en Windows,
+# para que los CSV y los Markdown sean idénticos en todos los equipos.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.pbf binary
+*.zip binary
