@@ -95,6 +95,11 @@ relacion.participa_en.inversa,Participantes,Participants,Beteiligte
 relacion.relacionado_con,Relacionado con,Related to,Siehe auch
 ajustes.titulo,Ajustes,Settings,Einstellungen
 ajustes.idioma,Idioma,Language,Sprache
+ajustes.fronteras,Fronteras,Borders,Grenzen
+ajustes.fronteras_auto,Automático (colores en el mapa político),Automatic (colours on the political map),Automatisch (Farben auf der politischen Karte)
+ajustes.fronteras_colores,Colores suaves,Soft colours,Sanfte Farben
+ajustes.fronteras_lineas,Solo líneas,Lines only,Nur Linien
+ajustes.fronteras_ocultas,Ocultas,Hidden,Ausgeblendet
 ajustes.datos,Datos,Data,Daten
 ajustes.repositorio,Repositorio de datos (usuario/repositorio),Data repository (user/repository),Datenrepository (Benutzer/Repository)
 ajustes.token,Token de acceso,Access token,Zugriffstoken

@@ -1,5 +1,5 @@
 clave,valor,nota
-esquema.version,2,Versión del esquema de datos (docs/esquema.md del repositorio de datos)
+esquema.version,3,Versión del esquema de datos (docs/esquema.md del repositorio de datos)
 tiempo.inicio,-100000,Primer año del deslizador
 tiempo.fin,hoy,Último año del deslizador; hoy = el año actual
 tiempo.inicial,1500,Año en que se abre la app la primera vez
@@ -7,5 +7,6 @@ deslizador.factor_fino,0.1,Velocidad del modo fino respecto al dedo o al ratón
 deslizador.pulsacion_ms,500,Milisegundos de pulsación que activan el modo directo
 deslizador.zoom_min_dias,4,Ventana mínima del zoom en días
 mapa.proyeccion,globo,globo o mercator
+mapa.fronteras,auto,"estilo de las fronteras por defecto: auto (según el modo del mapa), colores, lineas u ocultas; cada dispositivo puede cambiarlo en los ajustes"
 idioma.defecto,es,Idioma al abrir la app por primera vez
 paneles.mover_deslizador,si,si: las flechas de un panel llevan el deslizador al inicio de cada fase

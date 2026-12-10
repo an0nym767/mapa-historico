@@ -11,6 +11,7 @@
 import { csvToObjects } from './csv.js';
 import { leerFecha, periodo } from './fechas.js';
 import { calcularSpan, SIEMPRE_ANTES, SIEMPRE_DESPUES } from './tiempo.js';
+import { puntoParaNombre } from './fronteras.js';
 
 const TIPOS = ['evento', 'desarrollo', 'persona', 'periodo'];
 const TIPOS_RELACION = ['parte_de', 'causa_de', 'influye_en', 'participa_en', 'relacionado_con'];
@@ -59,7 +60,7 @@ async function leerGeoJson(fuente, ruta, avisos) {
 export async function cargarModelo(fuente, fuenteApp, cfg) {
   const avisos = [];
   const [filasElementos, filasPaneles, filasRelaciones, filasFuentes, filasImagenes, geometrias, lugaresImportados,
-    nombresImportados, lugaresPropios, nombresPropios] = await Promise.all([
+    nombresImportados, lugaresPropios, nombresPropios, fronteras] = await Promise.all([
     leerTabla(fuente, 'contenido/elementos.csv', avisos),
     leerTabla(fuente, 'contenido/paneles.csv', avisos),
     leerTabla(fuente, 'contenido/relaciones.csv', avisos),
@@ -70,6 +71,7 @@ export async function cargarModelo(fuente, fuenteApp, cfg) {
     leerTabla(fuenteApp, 'base/nombres.csv', avisos),
     leerTabla(fuente, 'base/propio/lugares.csv', avisos),
     leerTabla(fuente, 'base/propio/nombres.csv', avisos),
+    leerGeoJson(fuente, 'base/propio/fronteras.geojson', avisos),
   ]);
 
   // ── Elementos ──
@@ -151,7 +153,8 @@ export async function cargarModelo(fuente, fuenteApp, cfg) {
         tiempos = props.tiempos.map(f => periodo(leerFecha(String(f)))[0]);
       }
       const forma = tiempos ? 'ruta' : esLinea ? 'linea' : props.difusa === 'si' ? 'difusa' : 'area';
-      elemento.geometrias.push({ id: props.id, forma, desde, hasta, tiempos, feature });
+      // Las áreas se recortan por la costa, salvo las que son también de mar (una zona naval, un mar interior).
+      elemento.geometrias.push({ id: props.id, forma, desde, hasta, tiempos, feature, mar: props.mar === 'si' });
     } catch (error) {
       avisos.push(`geometrias.geojson, «${props.id}»: ${error.message}`);
     }
@@ -191,7 +194,7 @@ export async function cargarModelo(fuente, fuenteApp, cfg) {
   const formas = new Map();
   for (const elemento of elementos.values()) for (const g of elemento.geometrias) formas.set(g.id, { elemento, forma: g });
 
-  return { elementos, imagenes, lugares, nombres, formas, avisos };
+  return { elementos, imagenes, lugares, nombres, formas, fronteras, avisos };
 }
 
 /** Panel que corresponde al año t: el que lo contiene o, si ninguno, el más cercano. */
@@ -236,20 +239,49 @@ export function geojsonGeometrias(modelo, cfg) {
     for (const g of el.geometrias) {
       if (g.forma === 'ruta') continue;
       const duracion = g.hasta - g.desde;
-      features.push({
-        type: 'Feature',
-        properties: {
-          id: g.id, elemento: el.id, forma: g.forma, color, ...momentos(el.span),
-          gDesde: g.desde, gHasta: g.hasta,
-          // Fundido entre áreas fechadas: una quinta parte de su duración, como mucho 10 años.
-          gFundido: Number.isFinite(duracion) && duracion < 1e6 ? Math.min(10, Math.max(0.05, duracion / 5)) : 0.0001,
-          ...Object.fromEntries(cfg.idiomas.map(i => [`etiqueta_${i.codigo}`, g.feature.properties?.[`etiqueta_${i.codigo}`] || ''])),
-        },
-        geometry: g.feature.geometry,
-      });
+      const properties = {
+        id: g.id, elemento: el.id, forma: g.forma, color, mar: g.mar, ...momentos(el.span),
+        gDesde: g.desde, gHasta: g.hasta,
+        // Fundido entre áreas fechadas: una quinta parte de su duración, como mucho 10 años.
+        gFundido: Number.isFinite(duracion) && duracion < 1e6 ? Math.min(10, Math.max(0.05, duracion / 5)) : 0.0001,
+        ...Object.fromEntries(cfg.idiomas.map(i => [`etiqueta_${i.codigo}`, g.feature.properties?.[`etiqueta_${i.codigo}`] || ''])),
+      };
+      // Las manchas difusas, con las esquinas redondeadas: no tienen bordes precisos.
+      const geometry = g.forma === 'difusa' ? suavizar(g.feature.geometry) : g.feature.geometry;
+      features.push({ type: 'Feature', properties, geometry });
+      // El nombre de un área va en un punto propio: si MapLibre lo pusiera en el polígono, al acercarse
+      // saldría una vez por cada tesela que toca el área.
+      if (g.forma !== 'linea' && cfg.idiomas.some(i => properties[`etiqueta_${i.codigo}`])) {
+        const punto = puntoParaNombre(geometry);
+        if (punto) features.push({ type: 'Feature', properties, geometry: { type: 'Point', coordinates: punto.coordenadas } });
+      }
     }
   }
   return { type: 'FeatureCollection', features };
+}
+
+/**
+ * Redondea un polígono cortando sus esquinas (algoritmo de Chaikin, tres
+ * pasadas): cada lado se sustituye por dos puntos, a un cuarto y a tres
+ * cuartos de su longitud.
+ */
+export function suavizar(geometria, pasadas = 3) {
+  const anillo = puntos => {
+    let p = puntos[0][0] === puntos.at(-1)[0] && puntos[0][1] === puntos.at(-1)[1] ? puntos.slice(0, -1) : puntos;
+    if (p.length < 3) return puntos;
+    for (let n = 0; n < pasadas; n++) {
+      const nuevo = [];
+      for (let i = 0; i < p.length; i++) {
+        const [ax, ay] = p[i], [bx, by] = p[(i + 1) % p.length];
+        nuevo.push([0.75 * ax + 0.25 * bx, 0.75 * ay + 0.25 * by], [0.25 * ax + 0.75 * bx, 0.25 * ay + 0.75 * by]);
+      }
+      p = nuevo;
+    }
+    return [...p, p[0]];
+  };
+  if (geometria?.type === 'Polygon') return { type: 'Polygon', coordinates: geometria.coordinates.map(anillo) };
+  if (geometria?.type === 'MultiPolygon') return { type: 'MultiPolygon', coordinates: geometria.coordinates.map(pol => pol.map(anillo)) };
+  return geometria;
 }
 
 /**

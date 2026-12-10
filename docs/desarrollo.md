@@ -44,7 +44,10 @@ Los archivos de la lista `ESENCIALES` de `sw.js` se sirven desde la caché, así
 
 | Script | Para qué |
 | --- | --- |
-| `herramientas/importar_natural_earth.py` | Descarga Natural Earth y genera `base/fisica/` (costas, tierra, ríos y lagos) |
+| `herramientas/importar_natural_earth.py` | Descarga Natural Earth y genera `base/fisica/` (costas, tierra, mar, ríos y lagos) |
+| `herramientas/importar_fronteras.py` | Descarga historical-basemaps (o usa una copia con `--fuente`) y genera `base/fronteras/`: limpia y traduce los nombres, da una id a cada forma, junta los 59 mapas en un TopoJSON y elige colores y puntos para los nombres. Necesita Node: usa [mapshaper](https://github.com/mbloch/mapshaper) con `npx` (o instalado con `npm install mapshaper`, ejecutando el script desde esa carpeta). Tarda menos de un minuto y, con los mismos datos, da siempre el mismo resultado |
+| `herramientas/fronteras_nombres.csv` | Nombres de los estados de historical-basemaps en español y alemán (columnas `en`, `es`, `de`); los que no están se quedan en inglés, como vienen |
+| `herramientas/referencias_skill.py` | Genera las listas de la capa base que usa el skill de Claude (`rios_lagos.csv` y `fronteras.csv`): `python3 herramientas/referencias_skill.py ../mapa-historico-datos/skill/referencias`. Hay que repetirlo después de cada importación |
 | `herramientas/rios_nombres.csv` | Nombres de los ríos en los tres idiomas, por el nombre que les da Natural Earth |
 | `herramientas/lagos_nombres.csv` | Nombres completos de los lagos principales en los tres idiomas y, en los embalses y lagos modernos, desde cuándo existen |
 | `herramientas/servidor_prueba_github.py` | API de GitHub de mentira para probar la sincronización |

@@ -40,6 +40,15 @@ La fecha de arriba se ajusta al zoom: con poco zoom se redondea y lleva ≈, por
 - En el móvil, tocar un símbolo abre su panel; tocar una ruta, una línea o un área muestra qué es, con un botón *Abrir* para ver el panel.
 - Una ruta discontinua con un punto es algo que se mueve con el tiempo (un ejército, un viaje, los lugares donde vivió alguien): el punto marca dónde estaba en el año del deslizador.
 - Los ríos y lagos llevan su nombre en el idioma elegido: los grandes desde lejos, los demás al acercarse. Algunos cambian de nombre con la época (el IJsselmeer es el Zuiderzee antes de 1932) y los embalses y lagos modernos no aparecen antes de existir.
+- Las áreas de un elemento son de tierra: el mar las recorta por la costa. Las que también son de mar (una zona de batallas navales) se dibujan encima del mar.
+
+## Las fronteras
+
+- Debajo de todo están los estados de cada época, con un color suave cada uno y su nombre. Vienen de [historical-basemaps](https://github.com/aourednik/historical-basemaps): 59 mapas del mundo, del 123000 a. C. a 2012, y cada uno se ve desde su año hasta el del siguiente (el de 1500, hasta 1530). Son mapas aproximados, pensados para ver un continente; conviene no tomarlos al pie de la letra en los detalles.
+- Las fronteras fijadas por tratados son líneas nítidas; las aproximadas, difuminadas. El mismo estado conserva su color en todas las épocas.
+- ⚙ → *Fronteras*: *Automático* (colores suaves; cuando exista el mapa físico, allí solo líneas), *Colores suaves*, *Solo líneas* (más marcadas, sin colores) u *Ocultas*. Lo que elijas se guarda en ese dispositivo.
+- Si una frontera o un nombre está mal, se corrige en el repositorio de datos (`base/propio/fronteras.geojson`): Claude puede preparar el paquete con la corrección. Si la app encuentra en ese archivo una id que parece de una frontera y no existe, lo dice en ⚙ → *Avisos de los datos*.
+- La atribución de los mapas (Natural Earth, historical-basemaps) está en el botón ⓘ de abajo a la derecha.
 
 ## Los paneles
 
@@ -56,7 +65,7 @@ Los paquetes que prepara Claude (archivos .zip) se pueden mirar en el mapa antes
 
 ## Sin conexión y varios dispositivos
 
-Cada dispositivo, y cada navegador, guarda su propia copia: la app (unos 12 MB, con el mapa y las letras) en cuanto se abre con internet, y tus datos al conectarlos. Sin internet, la app abre con la última copia y lo avisa arriba. Con internet, cada vez que se abre pregunta a GitHub y descarga solo lo que cambió.
+Cada dispositivo, y cada navegador, guarda su propia copia: la app (unos 20 MB, con el mapa, las fronteras y las letras; unos 7 MB de descarga, porque viajan comprimidos) en cuanto se abre con internet, y tus datos al conectarlos. Sin internet, la app abre con la última copia y lo avisa arriba. Con internet, cada vez que se abre pregunta a GitHub y descarga solo lo que cambió.
 
 Los dispositivos no hablan entre sí: todos leen el mismo repositorio de datos, así que lo que añadas allí llega a cada uno la próxima vez que se abra con internet. Solo leen, nunca escriben, de modo que no puede haber conflictos.
 

@@ -1,5 +1,6 @@
 /**
- * Diálogo de ajustes: idioma, conexión con el repositorio de datos y avisos.
+ * Diálogo de ajustes: idioma, estilo de las fronteras, conexión con el
+ * repositorio de datos, vista previa de paquetes y avisos.
  *
  * La conexión (repositorio y token) se guarda solo en este dispositivo. El
  * token nunca se muestra después de guardarlo.
@@ -62,6 +63,11 @@ export class Ajustes {
           <select name="idioma">${opciones}</select>
         </label>
 
+        <label class="ajustes-campo">${escapar(cfg.t('ajustes.fronteras'))}
+          <select name="fronteras">${['auto', 'colores', 'lineas', 'ocultas'].map(v =>
+            `<option value="${v}" ${v === estado.fronteras ? 'selected' : ''}>${escapar(cfg.t(`ajustes.fronteras_${v}`))}</option>`).join('')}</select>
+        </label>
+
         <fieldset class="ajustes-datos">
           <legend>${escapar(cfg.t('ajustes.datos'))}</legend>
           <p class="ajustes-estado">${escapar(this.textoEstado())}</p>
@@ -101,6 +107,7 @@ export class Ajustes {
 
     const form = this.dialogo.querySelector('form');
     form.idioma.addEventListener('change', () => this.acciones.onIdioma(form.idioma.value));
+    form.fronteras.addEventListener('change', () => this.acciones.onFronteras?.(form.fronteras.value));
     form.querySelectorAll('[data-accion]').forEach(boton => boton.addEventListener('click', () => this.ejecutar(boton.dataset.accion, form, boton)));
     form.paquete.addEventListener('change', () => {
       const archivo = form.paquete.files[0];

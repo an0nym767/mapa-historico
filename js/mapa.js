@@ -13,17 +13,51 @@ import * as maplibregl from '../vendor/maplibre-gl/maplibre-gl.mjs';
 import { filtroVisible, opacidadVisible, filtroGeometria, factorGeometria, filtroBase, SIEMPRE_ANTES, SIEMPRE_DESPUES } from './tiempo.js';
 import { geojsonElementos, geojsonGeometrias, geojsonLugares, geojsonRutas } from './modelo.js';
 import { PIXEL_RATIO } from './iconos.js';
+import { Fronteras, PALETA } from './fronteras.js';
 
 const VACIO = { type: 'FeatureCollection', features: [] };
 
 // Capas que se pueden pulsar, de más a menos prioritaria: si bajo el dedo hay varias cosas, gana la primera.
-const CAPAS_PULSABLES = ['elementos', 'rutas-posicion', 'rutas-tramo', 'geo-linea', 'geo-area', 'geo-difusa'];
+const CAPAS_PULSABLES = ['elementos', 'rutas-posicion', 'rutas-tramo', 'geo-linea', 'geo-area', 'geo-difusa', 'geo-area-mar', 'geo-difusa-mar'];
 
 // Colores de la capa base: tonos de atlas antiguo, que dejan destacar a los elementos.
 const COLOR = {
   mar: '#c3d3d6', tierra: '#efe6d0', rio: '#7fa2b1', costa: '#8c7d63', reticula: '#a89a7c',
   texto: '#2f251b', textoLugar: '#4a3c2d', halo: '#f7f1e3', seleccion: '#b5402a', textoAgua: '#3f6b80',
+  frontera: '#7a6650', fronteraFuerte: '#5a4632', textoFrontera: '#6b5a47',
 };
+
+const ATRIBUCION_FRONTERAS = '<a href="https://github.com/aourednik/historical-basemaps" target="_blank" rel="noopener">historical-basemaps</a> (GPL-3.0)';
+
+/** Color de la paleta de las fronteras según la propiedad «c» (0–7). */
+const COLOR_FRONTERA = ['match', ['get', 'c'], ...PALETA.flatMap((color, i) => [i, color]), PALETA[0]];
+
+/** Las formas propias de las fronteras se ven entre su «desde» y su «hasta». */
+const EN_SUS_FECHAS = ['all', ['<=', ['get', 'desde'], ['global-state', 'anio']], ['<', ['global-state', 'anio'], ['get', 'hasta']]];
+
+/**
+ * Estilos de las fronteras: colores suaves (mapa político) o solo líneas, más
+ * marcadas (pensado para el futuro mapa físico, donde los colores taparían el
+ * terreno). Las nítidas (fijadas por tratados) y las aproximadas, más anchas y
+ * difuminadas. Todas opacas: con transparencia, cada recodo de la línea se
+ * vería como un punto más oscuro.
+ */
+const ESTILOS_FRONTERA = {
+  colores: { relleno: 0.38, nitida: { ancho: 0.9, color: COLOR.frontera }, difusa: { ancho: 3, desenfoque: 2.5, color: '#a6937c' } },
+  lineas: { relleno: 0, nitida: { ancho: 1.6, color: COLOR.fronteraFuerte }, difusa: { ancho: 4.5, desenfoque: 3, color: '#7f6e5a' } },
+};
+const CAPAS_FRONTERA = ['fronteras-relleno', 'fronteras-relleno-propio', 'fronteras-linea-difusa', 'fronteras-linea',
+  'fronteras-linea-propia-difusa', 'fronteras-linea-propia', 'fronteras-nombre', 'fronteras-nombre-propio'];
+
+/**
+ * Tamaño de los nombres de las fronteras: según el tamaño del estado y solo
+ * desde el zoom en que caben (z, que calcula el importador; 0 = no se escribe).
+ */
+function tamanoNombreFrontera() {
+  const tamano = ['interpolate', ['linear'], ['get', 'tam'], 100, 9.5, 1500, 12, 4000, 14];
+  const desde = z => ['case', ['<=', ['get', 'z'], z], tamano, 0];
+  return ['step', ['zoom'], desde(1), 2, desde(2), 3, desde(3), 4, desde(4), 5, desde(5), 6, desde(6), 7, tamano];
+}
 
 /** Retícula de meridianos y paralelos cada 30°, como en los atlas. */
 function reticula() {
@@ -54,7 +88,40 @@ function campoIdioma(cfg, prefijo) {
 /** Filtro de las etiquetas de geometrías: las que tienen texto en algún idioma y se ven en este año. */
 function filtroEtiqueta(cfg, tipo) {
   const formas = tipo === 'linea' ? ['linea'] : ['area', 'difusa'];
-  return ['all', ['in', ['get', 'forma'], ['literal', formas]], ['!=', campoIdioma(cfg, 'etiqueta'), ''], filtroGeometria];
+  // Las áreas se nombran en su punto (lo añade geojsonGeometrias), no en el polígono.
+  const geometria = tipo === 'linea' ? ['!=', ['geometry-type'], 'Point'] : ['==', ['geometry-type'], 'Point'];
+  return ['all', ['in', ['get', 'forma'], ['literal', formas]], geometria, ['!=', campoIdioma(cfg, 'etiqueta'), ''], filtroGeometria];
+}
+
+/**
+ * Capas de las áreas de los elementos (relleno, borde, manchas difusas,
+ * selección y resalte). Van dos veces: las de tierra, debajo del mar, que
+ * las recorta por la costa, y las que son también de mar (mar = si), encima.
+ */
+function capasDeArea(mar, opacidadGeometria, esForma) {
+  const sufijo = mar ? '-mar' : '';
+  const enSuSitio = ['==', ['get', 'mar'], mar];
+  const area = ['in', ['get', 'forma'], ['literal', ['area', 'difusa']]];
+  return [
+    { id: `geo-area${sufijo}`, type: 'fill', source: 'geometrias', filter: ['all', esForma('area'), enSuSitio, filtroGeometria], paint: { 'fill-color': ['get', 'color'], 'fill-opacity': opacidadGeometria(0.22) } },
+    { id: `geo-area-borde${sufijo}`, type: 'line', source: 'geometrias', filter: ['all', esForma('area'), enSuSitio, filtroGeometria], paint: { 'line-color': ['get', 'color'], 'line-width': 1.2, 'line-opacity': opacidadGeometria(0.8) } },
+    // La mancha difusa: un relleno suave y, en su borde, una línea ancha y desenfocada.
+    // El ancho va con el zoom, para que el borde mida siempre unas decenas de kilómetros.
+    { id: `geo-difusa${sufijo}`, type: 'fill', source: 'geometrias', filter: ['all', esForma('difusa'), enSuSitio, filtroGeometria], paint: { 'fill-color': ['get', 'color'], 'fill-opacity': opacidadGeometria(0.2) } },
+    {
+      id: `geo-difusa-borde${sufijo}`, type: 'line', source: 'geometrias', filter: ['all', esForma('difusa'), enSuSitio, filtroGeometria],
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: {
+        'line-color': ['get', 'color'], 'line-opacity': opacidadGeometria(0.22),
+        'line-width': ['interpolate', ['exponential', 2], ['zoom'], 2, 6, 4.5, 10, 6, 24, 9, 190],
+        'line-blur': ['interpolate', ['exponential', 2], ['zoom'], 2, 6, 4.5, 10, 6, 24, 9, 190],
+      },
+    },
+    { id: `geo-resaltada${sufijo}`, type: 'line', source: 'geometrias', filter: ['all', area, enSuSitio, ['==', ['get', 'elemento'], ['global-state', 'seleccion']], filtroGeometria], paint: { 'line-color': COLOR.seleccion, 'line-width': 2, 'line-dasharray': [2, 1.5], 'line-opacity': opacidadGeometria(1) } },
+    // Forma resaltada desde un enlace del texto de un panel: un halo de su color.
+    { id: `geo-forma-relleno${sufijo}`, type: 'fill', source: 'geometrias', filter: ['all', area, enSuSitio, ['==', ['get', 'id'], ['global-state', 'forma']], filtroGeometria], paint: { 'fill-color': ['get', 'color'], 'fill-opacity': opacidadGeometria(0.3) } },
+    { id: `geo-forma-halo${sufijo}`, type: 'line', source: 'geometrias', filter: ['all', area, enSuSitio, ['==', ['get', 'id'], ['global-state', 'forma']], filtroGeometria], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 9, 'line-blur': 3, 'line-opacity': opacidadGeometria(0.55) } },
+  ];
 }
 
 function estilo(cfg, anio) {
@@ -69,6 +136,14 @@ function estilo(cfg, anio) {
     state: { anio: { default: anio }, margen: { default: 0 }, seleccion: { default: '' }, forma: { default: '' } },
     sources: {
       tierra: { type: 'geojson', data: `${base}base/fisica/tierra.geojson` },
+      oceano: { type: 'geojson', data: `${base}base/fisica/oceano.geojson` },
+      // Fronteras históricas del año del deslizador (las arma js/fronteras.js) y las correcciones propias.
+      // La atribución va en las tres fuentes: MapLibre solo la muestra si se ve alguna de sus capas.
+      fronteras: { type: 'geojson', data: VACIO, attribution: ATRIBUCION_FRONTERAS },
+      'fronteras-lineas': { type: 'geojson', data: VACIO, attribution: ATRIBUCION_FRONTERAS },
+      'fronteras-nombres': { type: 'geojson', data: VACIO, attribution: ATRIBUCION_FRONTERAS },
+      'fronteras-propias': { type: 'geojson', data: VACIO },
+      'fronteras-nombres-propios': { type: 'geojson', data: VACIO },
       costa: { type: 'geojson', data: `${base}base/fisica/costa.geojson` },
       rios: { type: 'geojson', data: `${base}base/fisica/rios.geojson` },
       lagos: { type: 'geojson', data: `${base}base/fisica/lagos.geojson` },
@@ -83,25 +158,41 @@ function estilo(cfg, anio) {
     },
     layers: [
       { id: 'mar', type: 'background', paint: { 'background-color': COLOR.mar } },
-      { id: 'reticula', type: 'line', source: 'reticula', paint: { 'line-color': COLOR.reticula, 'line-width': 0.5, 'line-opacity': 0.35 } },
       { id: 'tierra', type: 'fill', source: 'tierra', paint: { 'fill-color': COLOR.tierra } },
+
+      // Fronteras históricas: colores por estado y líneas entre estados (las aproximadas, difuminadas).
+      { id: 'fronteras-relleno', type: 'fill', source: 'fronteras', paint: { 'fill-color': COLOR_FRONTERA, 'fill-opacity': ESTILOS_FRONTERA.colores.relleno } },
+      { id: 'fronteras-relleno-propio', type: 'fill', source: 'fronteras-propias', filter: EN_SUS_FECHAS, paint: { 'fill-color': COLOR_FRONTERA, 'fill-opacity': ESTILOS_FRONTERA.colores.relleno } },
+      ...[['fronteras-linea-difusa', 'fronteras-lineas'], ['fronteras-linea-propia-difusa', 'fronteras-propias']].map(([id, source]) => ({
+        id, type: 'line', source, filter: source === 'fronteras-lineas' ? ['!', ['get', 'exacta']] : ['all', EN_SUS_FECHAS, ['!', ['get', 'exacta']]],
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': ESTILOS_FRONTERA.colores.difusa.color, 'line-width': ESTILOS_FRONTERA.colores.difusa.ancho, 'line-blur': ESTILOS_FRONTERA.colores.difusa.desenfoque },
+      })),
+      ...[['fronteras-linea', 'fronteras-lineas'], ['fronteras-linea-propia', 'fronteras-propias']].map(([id, source]) => ({
+        id, type: 'line', source, filter: source === 'fronteras-lineas' ? ['get', 'exacta'] : ['all', EN_SUS_FECHAS, ['get', 'exacta']],
+        layout: { 'line-join': 'round' },
+        paint: { 'line-color': ESTILOS_FRONTERA.colores.nitida.color, 'line-width': ESTILOS_FRONTERA.colores.nitida.ancho },
+      })),
+
+      // Áreas de los elementos que son de tierra: el mar las tapa por la costa.
+      ...capasDeArea(false, opacidadGeometria, esForma),
+
+      // El mar encima: recorta por la costa los colores de las fronteras y las áreas de tierra.
+      { id: 'oceano', type: 'fill', source: 'oceano', paint: { 'fill-color': COLOR.mar } },
+      { id: 'reticula', type: 'line', source: 'reticula', paint: { 'line-color': COLOR.reticula, 'line-width': 0.5, 'line-opacity': 0.3 } },
       // Los embalses y lagos modernos (con «desde») no se dibujan antes de existir.
       { id: 'lagos', type: 'fill', source: 'lagos', filter: ['>=', ['global-state', 'anio'], ['coalesce', ['get', 'desde'], SIEMPRE_ANTES]], paint: { 'fill-color': COLOR.mar } },
       { id: 'rios-grandes', type: 'line', source: 'rios', filter: ['<=', ['get', 'rango'], 4], paint: { 'line-color': COLOR.rio, 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.6, 6, 1.6] } },
       { id: 'rios', type: 'line', source: 'rios', minzoom: 3, filter: ['>', ['get', 'rango'], 4], paint: { 'line-color': COLOR.rio, 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 0.4, 6, 1.1] } },
       { id: 'costa', type: 'line', source: 'costa', paint: { 'line-color': COLOR.costa, 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.5, 6, 1] } },
 
-      // Geometrías de los elementos: áreas, manchas difusas y líneas.
-      { id: 'geo-area', type: 'fill', source: 'geometrias', filter: ['all', esForma('area'), filtroGeometria], paint: { 'fill-color': ['get', 'color'], 'fill-opacity': opacidadGeometria(0.22) } },
-      { id: 'geo-area-borde', type: 'line', source: 'geometrias', filter: ['all', esForma('area'), filtroGeometria], paint: { 'line-color': ['get', 'color'], 'line-width': 1.2, 'line-opacity': opacidadGeometria(0.8) } },
-      // La mancha difusa es un relleno suave más una línea muy ancha y desenfocada en su borde.
-      { id: 'geo-difusa', type: 'fill', source: 'geometrias', filter: ['all', esForma('difusa'), filtroGeometria], paint: { 'fill-color': ['get', 'color'], 'fill-opacity': opacidadGeometria(0.18) } },
-      { id: 'geo-difusa-borde', type: 'line', source: 'geometrias', filter: ['all', esForma('difusa'), filtroGeometria], layout: { 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 22, 'line-blur': 22, 'line-opacity': opacidadGeometria(0.3) } },
+      // Áreas que son también de mar (mar = si), encima del mar.
+      ...capasDeArea(true, opacidadGeometria, esForma),
+
+      // Líneas y rutas de los elementos: pueden cruzar el mar.
       { id: 'geo-linea', type: 'line', source: 'geometrias', filter: ['all', esForma('linea'), filtroGeometria], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 2.5, 'line-opacity': opacidadGeometria(0.9) } },
-      { id: 'geo-resaltada', type: 'line', source: 'geometrias', filter: ['all', ['==', ['get', 'elemento'], ['global-state', 'seleccion']], filtroGeometria], paint: { 'line-color': COLOR.seleccion, 'line-width': 2, 'line-dasharray': [2, 1.5], 'line-opacity': opacidadGeometria(1) } },
-      // Forma resaltada desde un enlace del texto de un panel: un halo de su color.
-      { id: 'geo-forma-relleno', type: 'fill', source: 'geometrias', filter: ['all', ['==', ['get', 'id'], ['global-state', 'forma']], ['!=', ['get', 'forma'], 'linea'], filtroGeometria], paint: { 'fill-color': ['get', 'color'], 'fill-opacity': opacidadGeometria(0.3) } },
-      { id: 'geo-forma-halo', type: 'line', source: 'geometrias', filter: ['all', ['==', ['get', 'id'], ['global-state', 'forma']], filtroGeometria], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 9, 'line-blur': 3, 'line-opacity': opacidadGeometria(0.55) } },
+      { id: 'geo-resaltada-linea', type: 'line', source: 'geometrias', filter: ['all', esForma('linea'), ['==', ['get', 'elemento'], ['global-state', 'seleccion']], filtroGeometria], paint: { 'line-color': COLOR.seleccion, 'line-width': 2, 'line-dasharray': [2, 1.5], 'line-opacity': opacidadGeometria(1) } },
+      { id: 'geo-forma-halo-linea', type: 'line', source: 'geometrias', filter: ['all', esForma('linea'), ['==', ['get', 'id'], ['global-state', 'forma']], filtroGeometria], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 9, 'line-blur': 3, 'line-opacity': opacidadGeometria(0.55) } },
       { id: 'rutas-halo', type: 'line', source: 'rutas', filter: ['all', ['==', ['get', 'id'], ['global-state', 'forma']], ['==', ['get', 'parte'], 'tramo']], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 9, 'line-blur': 3, 'line-opacity': ['*', 0.55, opacidadVisible] } },
       { id: 'rutas-tramo', type: 'line', source: 'rutas', filter: ['==', ['get', 'parte'], 'tramo'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 2.5, 'line-dasharray': [1.5, 1], 'line-opacity': ['*', 0.9, opacidadVisible] } },
       { id: 'rutas-posicion', type: 'circle', source: 'rutas', filter: ['==', ['get', 'parte'], 'posicion'], paint: { 'circle-radius': ['case', ['==', ['get', 'id'], ['global-state', 'forma']], 7, 4.5], 'circle-color': ['get', 'color'], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1.5, 'circle-opacity': opacidadVisible, 'circle-stroke-opacity': opacidadVisible } },
@@ -116,6 +207,17 @@ function estilo(cfg, anio) {
           'text-max-width': 7,
         },
         paint: { 'text-color': COLOR.textoAgua, 'text-halo-color': clase === 'rio' ? COLOR.tierra : COLOR.mar, 'text-halo-width': 1.2 },
+      })),
+
+      // Nombres de los estados: si chocan con otro nombre, ganan a los de ríos y lagos y pierden con los del contenido.
+      ...[['fronteras-nombre', 'fronteras-nombres', null], ['fronteras-nombre-propio', 'fronteras-nombres-propios', EN_SUS_FECHAS]].map(([id, source, filtro]) => ({
+        id, type: 'symbol', source, ...(filtro ? { filter: filtro } : {}),
+        layout: {
+          'text-field': campoIdioma(cfg, 'nombre'), 'text-font': ['Noto Sans Regular'], 'text-transform': 'uppercase',
+          'text-letter-spacing': 0.14, 'text-max-width': 8, 'text-padding': 4,
+          'text-size': tamanoNombreFrontera(), 'symbol-sort-key': ['-', 0, ['get', 'tam']],
+        },
+        paint: { 'text-color': COLOR.textoFrontera, 'text-halo-color': COLOR.halo, 'text-halo-width': 1.2, 'text-opacity': 0.85 },
       })),
 
       // Nombres de las áreas (en su centro) y de las líneas (a lo largo de ellas), si los tienen.
@@ -180,6 +282,8 @@ export class Mapa {
     this.modelo = null;
     this.anio = 0;
     this.margen = 0;
+    this.estiloFronteras = 'auto';
+    this.mapaFronteras = null; // índice del mapa de fronteras que se ve
   }
 
   /** Crea el mapa y espera a que cargue el estilo. */
@@ -196,7 +300,65 @@ export class Mapa {
     this.map.touchZoomRotate.disableRotation();
     this.map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     this.prepararInteraccion();
-    return new Promise(resolve => this.map.once('load', resolve));
+    return new Promise(resolve => this.map.once('load', () => {
+      // La atribución empieza plegada (el botón ⓘ la abre): desplegada quedaría debajo del deslizador.
+      this.contenedor.querySelector('.maplibregl-compact-show')?.classList.remove('maplibregl-compact-show');
+      // Las fronteras (unos 8 MB) se cargan después, sin hacer esperar al mapa.
+      this.cargarFronteras().catch(error => console.warn('Fronteras históricas no disponibles', error));
+      resolve();
+    }));
+  }
+
+  async cargarFronteras() {
+    const fronteras = new Fronteras(new URL('.', location.href).href);
+    await fronteras.cargar();
+    this.fronteras = fronteras;
+    this.ponerFronterasPropias();
+    this.actualizarFronteras(true);
+  }
+
+  /** Las correcciones propias de las fronteras (base/propio/fronteras.geojson del repositorio de datos). */
+  ponerFronterasPropias() {
+    if (!this.fronteras) return;
+    this.fronteras.ponerPropias(this.modelo?.fronteras || []);
+    this.map.getSource('fronteras-propias').setData(this.fronteras.geojsonPropias());
+    this.map.getSource('fronteras-nombres-propios').setData(this.fronteras.geojsonNombresPropios());
+  }
+
+  /** Pone el mapa de fronteras del año actual, si ha cambiado (o siempre, con `forzar`). */
+  actualizarFronteras(forzar = false) {
+    if (!this.fronteras) return;
+    const i = this.fronteras.mapaEn(this.anio);
+    if (i === this.mapaFronteras && !forzar) return;
+    this.mapaFronteras = i;
+    const { formas, lineas, nombres } = this.fronteras.mapa(i, this.cfg.idiomas.map(idioma => idioma.codigo));
+    this.map.getSource('fronteras').setData(formas);
+    this.map.getSource('fronteras-lineas').setData(lineas);
+    this.map.getSource('fronteras-nombres').setData(nombres);
+  }
+
+  /**
+   * Estilo de las fronteras: 'colores', 'lineas', 'ocultas' o 'auto' (según el
+   * modo del mapa: colores en el político, que es el único por ahora).
+   */
+  setEstiloFronteras(modo) {
+    this.estiloFronteras = modo;
+    const estilo = ESTILOS_FRONTERA[modo === 'lineas' ? 'lineas' : 'colores'];
+    for (const capa of CAPAS_FRONTERA) {
+      const visible = modo !== 'ocultas' && !(capa.startsWith('fronteras-relleno') && estilo.relleno === 0);
+      this.map.setLayoutProperty(capa, 'visibility', visible ? 'visible' : 'none');
+    }
+    if (modo === 'ocultas') return;
+    for (const capa of ['fronteras-relleno', 'fronteras-relleno-propio']) this.map.setPaintProperty(capa, 'fill-opacity', estilo.relleno);
+    for (const capa of ['fronteras-linea', 'fronteras-linea-propia']) {
+      this.map.setPaintProperty(capa, 'line-width', estilo.nitida.ancho);
+      this.map.setPaintProperty(capa, 'line-color', estilo.nitida.color);
+    }
+    for (const capa of ['fronteras-linea-difusa', 'fronteras-linea-propia-difusa']) {
+      this.map.setPaintProperty(capa, 'line-width', estilo.difusa.ancho);
+      this.map.setPaintProperty(capa, 'line-blur', estilo.difusa.desenfoque);
+      this.map.setPaintProperty(capa, 'line-color', estilo.difusa.color);
+    }
   }
 
   /**
@@ -276,6 +438,8 @@ export class Mapa {
     this.map.getSource('lugares').setData(geojsonLugares(modelo, this.cfg));
     this.hayRutas = [...modelo.elementos.values()].some(el => el.geometrias.some(g => g.forma === 'ruta'));
     this.actualizarRutas();
+    this.ponerFronterasPropias();
+    this.actualizarFronteras(true);
     this.actualizarNombresAgua().catch(error => console.warn('Nombres de ríos y lagos no disponibles', error));
   }
 
@@ -369,6 +533,7 @@ export class Mapa {
     this.map.setGlobalStateProperty('margen', margen);
     this.quitarAviso(); // lo que había debajo puede haber desaparecido
     this.actualizarRutas();
+    this.actualizarFronteras();
   }
 
   actualizarRutas() {
@@ -380,7 +545,7 @@ export class Mapa {
   actualizarIdioma() {
     this.map.setLayoutProperty('elementos', 'text-field', campoIdioma(this.cfg, 'titulo'));
     this.map.setLayoutProperty('lugares', 'text-field', campoIdioma(this.cfg, 'nombre'));
-    for (const capa of ['aguas-nombre-rio-grande', 'aguas-nombre-rio', 'aguas-nombre-lago-grande', 'aguas-nombre-lago']) {
+    for (const capa of ['aguas-nombre-rio-grande', 'aguas-nombre-rio', 'aguas-nombre-lago-grande', 'aguas-nombre-lago', 'fronteras-nombre', 'fronteras-nombre-propio']) {
       this.map.setLayoutProperty(capa, 'text-field', campoIdioma(this.cfg, 'nombre'));
     }
     for (const tipo of ['area', 'linea']) {
@@ -394,7 +559,6 @@ export class Mapa {
     this.map.setGlobalStateProperty('seleccion', id || '');
   }
 
-  /** Centra el mapa en un punto si está fuera de la vista. */
   /** Lleva la vista a un punto si no se ve en el hueco libre (`margen`, como en mostrarForma). */
   mostrarPunto(lon, lat, margen = {}) {
     if (this.seVe([[lon, lat], [lon, lat]], rellenoDe(margen), 0)) return;

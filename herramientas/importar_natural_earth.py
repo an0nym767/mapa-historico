@@ -161,6 +161,8 @@ def entero(valor, defecto):
 # capa propia del repositorio de datos.
 CAPAS = {
     "tierra": ("ne_50m_land", lambda p: True, lambda p: {}),
+    # El mar como polígonos: se dibuja encima de las fronteras y de las áreas para recortarlas por la costa.
+    "oceano": ("ne_50m_ocean", lambda p: True, lambda p: {}),
     "costa": ("ne_50m_coastline", lambda p: True, lambda p: {}),
     "rios": (
         "ne_50m_rivers_lake_centerlines",
@@ -199,7 +201,7 @@ Generado por `herramientas/importar_natural_earth.py` el {hoy}. No se edita a ma
 
 - Fuente: [Natural Earth](https://www.naturalearthdata.com/), versión {VERSION_NE}, escala 1:50 millones.
 - Licencia: dominio público.
-- Archivos: `tierra` (ne_50m_land), `costa` (ne_50m_coastline), `rios` (ne_50m_rivers_lake_centerlines, solo ríos, sin canales) y `lagos` (ne_50m_lakes, sin embalses).
+- Archivos: `tierra` (ne_50m_land), `oceano` (ne_50m_ocean: la app lo dibuja encima de las fronteras y las áreas de tierra para recortarlas por la costa), `costa` (ne_50m_coastline), `rios` (ne_50m_rivers_lake_centerlines, solo ríos, sin canales) y `lagos` (ne_50m_lakes, sin embalses).
 - Nombres de los ríos en español y alemán: `herramientas/rios_nombres.csv`. Los de los lagos principales, y desde cuándo existen los que son obra moderna, de `herramientas/lagos_nombres.csv`; los demás, de Natural Earth.
 - Coordenadas redondeadas a {DECIMALES} decimales.
 """,

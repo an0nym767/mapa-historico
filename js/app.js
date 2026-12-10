@@ -24,10 +24,11 @@ import { formatearRango, leerFecha, astro } from './fechas.js';
 import { opacidadEn } from './tiempo.js';
 import { abrirPaquete } from './paquete.js';
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 
 const CLAVE_VISTA = 'mapa-historico.vista';
 const CLAVE_IDIOMA = 'mapa-historico.idioma';
+const CLAVE_FRONTERAS = 'mapa-historico.fronteras'; // estilo de las fronteras elegido en este dispositivo
 const $ = selector => document.querySelector(selector);
 
 const fuenteApp = new HttpSource('./');
@@ -300,20 +301,33 @@ function cambiarIdioma(codigo) {
   app.mapa.actualizarIdioma();
   app.deslizador.refrescarTextos();
   app.paneles.refrescar();
-  abrirAjustes();
+  abrirAjustes(true);
 }
 
 // ── Conexión con GitHub ───────────────────────────────────────────────────
 
-async function abrirAjustes() {
+/**
+ * Abre el diálogo de ajustes. Con `soloRefrescar` solo lo vuelve a dibujar si
+ * sigue abierto: leer el estado es asíncrono y, si el usuario lo cerró
+ * mientras tanto, no hay que volver a abrirlo.
+ */
+async function abrirAjustes(soloRefrescar = false) {
   const conexion = leerConexion();
-  app.ajustes.abrir(app.cfg, {
+  const estado = {
     modo: app.modo,
     repo: conexion.repo || '',
     ultimaSincronizacion: await store.getMeta('ultimaComprobacion'),
-    avisos: app.modelo.avisos,
+    avisos: [...app.modelo.avisos, ...(app.mapa.fronteras?.avisos || [])],
     version: VERSION,
-  });
+    fronteras: app.mapa.estiloFronteras,
+  };
+  if (soloRefrescar && !$('#ajustes').open) return;
+  app.ajustes.abrir(app.cfg, estado);
+}
+
+function cambiarFronteras(modo) {
+  localStorage.setItem(CLAVE_FRONTERAS, modo);
+  app.mapa.setEstiloFronteras(modo);
 }
 
 /** Comprueba el token, guarda la conexión y descarga los datos. Lanza un Error con mensaje si algo falla. */
@@ -364,7 +378,7 @@ async function sincronizar(manual) {
     // En segundo plano, un fallo de red solo significa que se sigue con la copia guardada.
     avisar(error.tipo === 'red' ? cfg.t('aviso.sin_conexion') : texto, { error: error.tipo !== 'red', duracion: 8000 });
   }
-  if ($('#ajustes').open) abrirAjustes();
+  abrirAjustes(true);
 }
 
 async function desconectar() {
@@ -373,7 +387,7 @@ async function desconectar() {
   app.fuente = new HttpSource('ejemplo/');
   app.modo = 'ejemplo';
   await recargarDatos();
-  abrirAjustes();
+  abrirAjustes(true);
 }
 
 // ── Service worker (funcionamiento sin conexión y actualizaciones) ────────
@@ -416,6 +430,7 @@ async function iniciar() {
   const vista = leerVista();
   app.mapa = new Mapa($('#mapa'), cfg, { onSeleccion: id => abrirElemento(id), contenidoAviso });
   await app.mapa.iniciar({ anio: vista.anio, centro: vista.centro, zoom: vista.zoom });
+  app.mapa.setEstiloFronteras(localStorage.getItem(CLAVE_FRONTERAS) || cfg.ajuste('mapa.fronteras', 'auto'));
   app.mapa.cargarDatos(modelo, simbolos);
 
   app.paneles = new Paneles($('#panel'), {
@@ -430,7 +445,7 @@ async function iniciar() {
   app.deslizador = new Deslizador($('#deslizador'), cfg, { anio: vista.anio, ventana: vista.ventana, onCambio: alCambiarAnio });
   app.deslizador.setMarcas(marcasDeslizador());
 
-  app.ajustes = new Ajustes($('#ajustes'), { onIdioma: cambiarIdioma, onConectar: conectar, onSincronizar: () => sincronizar(true), onDesconectar: desconectar, onPaquete: verPaquete });
+  app.ajustes = new Ajustes($('#ajustes'), { onIdioma: cambiarIdioma, onFronteras: cambiarFronteras, onConectar: conectar, onSincronizar: () => sincronizar(true), onDesconectar: desconectar, onPaquete: verPaquete });
   // Un paquete .zip arrastrado sobre la app se abre en vista previa.
   window.addEventListener('dragover', e => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); });
   window.addEventListener('drop', e => {
@@ -439,7 +454,7 @@ async function iniciar() {
     const archivo = [...e.dataTransfer.files].find(f => /\.zip$/i.test(f.name));
     if (archivo) verPaquete(archivo);
   });
-  $('#boton-ajustes').addEventListener('click', abrirAjustes);
+  $('#boton-ajustes').addEventListener('click', () => abrirAjustes());
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && app.paneles.abierto && !$('#ajustes').open) app.paneles.cerrar();
   });

@@ -1,5 +1,19 @@
 # Cambios
 
+## 0.4.0 · 10 de diciembre de 2026
+
+- **Fronteras históricas:** los estados de cada época, de [historical-basemaps](https://github.com/aourednik/historical-basemaps) (59 mapas del mundo, del 123000 a. C. a 2012; licencia GPL-3.0). Cada mapa se ve desde su año hasta el del siguiente. Unos 8 MB (3 MB al descargarlos), que se guardan para usarlos sin conexión.
+  - Nombres de los estados en los tres idiomas (unos mil traducidos; los nombres propios de pueblos, como vienen), con el tamaño según el estado y solo desde el zoom en que caben. Si chocan con otro nombre, ganan a los de ríos y lagos y pierden con los del contenido.
+  - Las fronteras fijadas por tratados se dibujan nítidas; las aproximadas, difuminadas.
+  - Un color suave por estado, el mismo en todas las épocas y, en lo posible, distinto del de sus vecinos. El mar tapa los colores por la costa.
+  - **Ajuste nuevo** (en cada dispositivo): fronteras automáticas (colores suaves en el mapa político; en el futuro mapa físico, solo líneas), colores suaves, solo líneas (más marcadas) u ocultas. `mapa.fronteras` en `config/ajustes.csv` da el valor por defecto.
+  - **Correcciones propias** en `base/propio/fronteras.geojson` del repositorio de datos: sustituir la forma de un estado, ocultarla, cambiarle solo el nombre o el color, o añadir un estado que falta. La app avisa en los ajustes de una id que parece de la capa base y no existe.
+- **Áreas:** las de tierra las recorta el mar por la costa (ya no hace falta seguirla al dibujarlas); con `mar` = `si`, un área es también de mar y se dibuja encima. Las manchas difusas salen con el contorno redondeado. El nombre de un área se escribe una sola vez (al acercarse salía repetido).
+- **Datos de ejemplo:** el área del Imperio Antiguo de Egipto sigue ahora el valle y el delta del Nilo.
+- **Esquema de datos 3** (en el repositorio de datos): las áreas de mar y las correcciones de las fronteras. El skill de Claude sabe corregir fronteras y redondear las áreas de la Antigüedad.
+- La atribución del mapa (Natural Earth, historical-basemaps) empieza plegada en el botón ⓘ, para no quedar debajo del deslizador.
+- Corregido: al cambiar el idioma y cerrar los ajustes enseguida, el diálogo podía volver a abrirse.
+
 ## 0.3.0 · 9 de diciembre de 2026
 
 - **Paquetes:** vista previa de un paquete antes de aplicarlo, desde los ajustes o arrastrando el .zip sobre el mapa; una barra dice qué trae y lista los problemas, y al salir todo queda como estaba. Los paquetes se preparan con el skill de Claude y se aplican solos al subirlos al repositorio de datos (GitHub Action, en ese repositorio).
