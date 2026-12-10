@@ -12,7 +12,7 @@ La app es una web estática sin servidor propio: todo el trabajo lo hace el nave
 | `sw.js` | Service worker: funcionamiento sin conexión y actualizaciones |
 | `manifest.webmanifest`, `iconos/` | Lo que hace falta para instalarla como app |
 | `config/` | Configuración por defecto (textos, categorías, iconos, calendarios, ajustes); la del repositorio de datos manda sobre ella |
-| `base/` | Capa base importada: geografía física de Natural Earth y fronteras históricas de historical-basemaps ([base/LEEME.md](../base/LEEME.md)) |
+| `base/` | Capa base importada: geografía física de Natural Earth y fronteras históricas de historical-basemaps y OpenHistoricalMap ([base/LEEME.md](../base/LEEME.md)) |
 | `ejemplo/` | Datos de ejemplo con la estructura del repositorio de datos, para cuando no hay ninguno conectado |
 | `vendor/` | Bibliotecas externas con su licencia ([vendor/LEEME.md](../vendor/LEEME.md)) |
 | `herramientas/` | Scripts para preparar datos y para pruebas; la app no los usa |
@@ -31,7 +31,8 @@ La app es una web estática sin servidor propio: todo el trabajo lo hace el nave
 | `fechas.js` | Fechas con precisión y ≈; años decimales; escritura en cada idioma; calendarios de la época |
 | `tiempo.js` | Motor de tiempo: para un año, qué se ve y con qué opacidad (en la GPU, con expresiones de MapLibre) |
 | `modelo.js` | Lee y comprueba las tablas de contenido y de capa base, y prepara el GeoJSON del mapa |
-| `fronteras.js` | Fronteras históricas: lee el TopoJSON de `base/fronteras/`, arma el mapa del año (colores, líneas y nombres) y aplica las correcciones propias |
+| `fronteras.js` | Fronteras históricas: lee los TopoJSON de `base/fronteras/`, arma las fronteras del año (colores, líneas y nombres) y aplica las correcciones propias |
+| `manchas.js` | Manchas difusas: pinta cada área difusa desenfocada en una imagen y la pone en el mapa |
 | `iconos.js` | Dibuja los símbolos (forma según el tipo, color e icono según la categoría) |
 | `mapa.js` | MapLibre GL JS: estilo construido en el código, capas, clics y avisos al pasar el ratón |
 | `deslizador.js` | La regla de tiempo: zoom, modo fino, modo directo, marcas y barras de contenido |
@@ -74,8 +75,8 @@ Las áreas de un mismo elemento con fechas propias se suceden con un fundido de 
 El estilo de MapLibre se construye en `mapa.js`, sin servidores de mapas. Las capas, de abajo arriba:
 
 1. el mar (el fondo) y la tierra;
-2. las fronteras: colores de los estados y líneas (difuminadas las aproximadas);
-3. las áreas de tierra de los elementos;
+2. las fronteras: colores de los estados, el desvanecido de sus bordes contra tierra sin estado y las líneas (difuminadas las aproximadas);
+3. las áreas de tierra de los elementos (las difusas, como imágenes desenfocadas);
 4. el mar otra vez (`base/fisica/oceano.geojson`), que tapa por la costa los colores de las fronteras y las áreas de tierra: así no hace falta recortarlos de verdad, que multiplicaría el tamaño de las fronteras;
 5. la retícula, los lagos, los ríos y las costas;
 6. las áreas que son también de mar (`mar` = `si`), las líneas y las rutas;
@@ -83,9 +84,22 @@ El estilo de MapLibre se construye en `mapa.js`, sin servidores de mapas. Las ca
 
 Cuando dos nombres chocan, MapLibre coloca primero los de las capas de arriba: los del contenido ganan a los de los estados, y estos a los de ríos y lagos. Los símbolos se dibujan en un canvas (`iconos.js`) a partir del color y el icono SVG de cada categoría.
 
-**Fronteras** (`fronteras.js`). Los 59 mapas de historical-basemaps van en un solo TopoJSON (`base/fronteras/fronteras.topojson`, unos 8 MB), en el que cada línea se guarda una vez aunque la usen muchos mapas; `indice.json` trae los años de los mapas, los nombres en tres idiomas y un punto por estado para su nombre. Lo prepara `herramientas/importar_fronteras.py` (ver [desarrollo](desarrollo.md)). Al arrancar, las coordenadas pasan a un `Float32Array`, que ocupa mucha menos memoria que los arrays del JSON. Para el año del deslizador, `mapa(i)` arma solo ese mapa: las formas con nombre (con su color), las fronteras (los arcos que separan dos formas de estados distintos, juntados en líneas largas para que las difuminadas no se vean punteadas) y los nombres; guarda los seis últimos. El color de cada estado lo elige el importador: el mismo en todas las épocas y distinto del de sus vecinos en lo posible. Las correcciones de `base/propio/fronteras.geojson` ocultan formas de la capa base (sustituidas u ocultas) y añaden las suyas en una fuente aparte, que filtra por fechas con el estado global `anio`; su nombre va en un punto calculado como el de las formas importadas. El ajuste *Fronteras* cambia la visibilidad y el estilo de estas capas (`setEstiloFronteras`).
+**Fronteras** (`fronteras.js`). Vienen de dos fuentes, cada una en un TopoJSON en el que cada línea se guarda una vez aunque la usen muchas formas:
 
-**Áreas.** Las manchas difusas se redondean (Chaikin) antes de dibujarse. El nombre de un área va en un punto propio (el más alejado del borde, `puntoParaNombre`): si se nombrara el polígono, MapLibre lo escribiría una vez por tesela.
+- `fronteras.topojson`: los 40 mapas de historical-basemaps anteriores a 1800; cada uno se ve hasta el siguiente (el último, hasta 1800). `indice.json` trae sus años, los nombres en tres idiomas, un punto por estado y mapa para su nombre y qué líneas son costa.
+- `ohm.topojson`: los estados de OpenHistoricalMap desde 1800, cada versión con su fecha de inicio y de fin (`d` y `h`, años decimales). `ohm-indice.json` trae los nombres, un punto por versión (y otro mientras tiene otro estado dentro), qué líneas son costa y qué líneas caen dentro de otro estado.
+- `rellenos.topojson`: desde 1800, año a año, las partes de los estados de historical-basemaps que OpenHistoricalMap no cubre; en `indice.json`, qué líneas suyas van pegadas a una de OpenHistoricalMap (costuras) y, para cada línea de OpenHistoricalMap, junto a qué rellenos va.
+
+Los preparan `herramientas/importar_ohm.py` y `herramientas/importar_fronteras.py` (ver [desarrollo](desarrollo.md)). Al arrancar, las coordenadas pasan a un `Float32Array`, que ocupa mucha menos memoria que los arrays del JSON, y todas las formas («piezas») de las tres fuentes quedan en una lista con su intervalo `[desde, hasta)`. Los años en los que empieza o acaba alguna parten el tiempo en épocas (`epoca(t)`); para el año del deslizador, `mapa(t)` arma su época y guarda las seis últimas:
+
+- las formas con nombre, con su color, de mayor a menor: en OpenHistoricalMap un estado puede caer dentro de otro (los Estados Confederados dentro de los Estados Unidos, una ocupación, una reclamación), y así el menor queda encima. Los colores son opacos (la paleta mezclada con el color de la tierra): se ven igual que semitransparentes, pero una forma encima de otra la tapa en vez de oscurecerla;
+- las fronteras: los arcos que separan estados distintos, juntados en líneas largas para que las difuminadas no se vean punteadas. En OpenHistoricalMap, un arco que cae dentro de otro estado es la frontera entre los dos si el suyo es el menor, o no se ve (lo tapa el menor). Un arco de OpenHistoricalMap pegado a un relleno es frontera con él; las costuras de los rellenos no se dibujan (las dibuja ese arco);
+- los bordes contra tierra sin estado: arcos con un solo estado que no son costa ni frontera con nada. En el mapa político, una línea ancha del color de la tierra y desenfocada encima de los colores hace que el color se desvanezca hacia ellos (unos 50 km, con la anchura según el zoom); en el de líneas, son una línea discontinua;
+- los nombres: en historical-basemaps, uno por estado y mapa; en OpenHistoricalMap, uno por versión (en la parte donde está su capital); en los rellenos, uno por pieza, salvo si OpenHistoricalMap tiene a la vez un estado que se llama igual.
+
+Los colores los eligen los importadores: los mismos para un estado en todas sus épocas, los de su imperio para las colonias, y distintos (y no parecidos) de los de sus vecinos en lo posible. Las correcciones de `base/propio/fronteras.geojson` ocultan formas de la capa base (sustituidas u ocultas; una id de OpenHistoricalMap o de un relleno puede ser varias piezas) y añaden las suyas en una fuente aparte, que filtra por fechas con el estado global `anio`; su nombre va en un punto calculado como el de las formas importadas. El ajuste *Fronteras* cambia la visibilidad y el estilo de estas capas (`setEstiloFronteras`).
+
+**Áreas.** Las manchas difusas se redondean (Chaikin) y se dibujan como imágenes desenfocadas (`manchas.js`): la forma se pinta en un canvas, en la proyección de Mercator, se desenfoca tanto como diga su `difusa` (en km) y va al mapa como una fuente de imagen georreferenciada, debajo del mar si es de tierra. Su polígono sigue en la capa de áreas, sin pintar, para pulsarla y resaltarla. Como las capas de imagen no leen el estado global, la opacidad de cada mancha según el año se calcula en `manchas.js` con las mismas fórmulas que `tiempo.js`. Las que cruzan el antimeridiano se dibujan como antes: relleno suave y borde difuminado. El nombre de un área va en un punto propio (el más alejado del borde, `puntoParaNombre`): si se nombrara el polígono, MapLibre lo escribiría una vez por tesela.
 
 Los nombres de ríos y lagos van en una fuente propia (`aguas`), hecha con las geometrías de `base/fisica/` y los nombres por época de `base/nombres.csv` y `base/propio/nombres.csv` (por la id del río o lago). Esa fuente se simplifica mucho (`tolerance`), porque solo sirve para colocar los nombres: sobre las curvas menudas de un río, MapLibre no encuentra sitio para ninguno. Los lagos que son obra moderna traen `desde` y no se dibujan antes.
 
@@ -112,7 +126,7 @@ Los clics, los toques y los avisos al pasar el ratón no van por capas sueltas: 
 - **PWA en vez de app nativa:** un solo código para Windows, Linux y Android, y lo mejor para mapas y texto enriquecido.
 - **MapLibre GL JS:** libre, sin claves de API, dibuja con la GPU y tiene vista de globo.
 - **Sin mapas de fondo de terceros:** traerían nombres y fronteras actuales.
-- **Fronteras de historical-basemaps:** cubren del 123000 a. C. a 2012 con nombres y precisión de cada frontera, y caben en unos 8 MB. Son aproximadas, así que se pueden corregir desde los datos. Su licencia (GPL-3.0) se aplica a `base/fronteras/`, no al resto de la app.
+- **Fronteras de historical-basemaps hasta 1800 y de OpenHistoricalMap desde 1800:** historical-basemaps cubre del 123000 a. C. en adelante con nombres y precisión de cada frontera, pero a escala de continente y con pocos mapas; OpenHistoricalMap es mucho más preciso y va versión a versión, pero antes de 1800 le faltan muchos estados. Donde OpenHistoricalMap no tiene nada, se rellena con historical-basemaps. Todo se puede corregir desde los datos. La licencia de historical-basemaps (GPL-3.0) se aplica a sus archivos derivados de `base/fronteras/`, no al resto de la app; OpenHistoricalMap es de dominio público.
 - **Código y datos en repositorios separados:** el código puede ser público (GitHub Pages gratis) sin exponer los datos.
 - **Capa base importada en el repositorio de la app:** no es personal, pesa y se descarga sin token desde GitHub Pages.
 - **Configuración por defecto en la app:** la app funciona sin datos (ejemplos), y un texto nuevo de una versión reciente aparece aunque los datos no lo tengan.

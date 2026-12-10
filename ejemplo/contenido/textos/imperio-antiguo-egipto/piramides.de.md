@@ -2,4 +2,4 @@ Das Alte Reich ist die erste große Blütezeit des geeinten Ägypten: die 3. bis
 
 Der König, der als Gott galt, regierte mit einer Verwaltung aus Schreibern und Beamten. Am Ende der 5. Dynastie erscheinen in der Pyramide des Unas die Pyramidentexte, die ältesten religiösen Texte Ägyptens. Nach der sehr langen Regierungszeit Pepis II. verlor die Zentralmacht an Kraft, und das Land zerfiel in der Ersten Zwischenzeit.
 
-Auf der Karte zeigen [das Niltal und das Delta](forma:egipto-imperio-antiguo) ungefähr das Gebiet des Reiches.
+Auf der Karte zeigen [das Niltal und das Delta](forma:egipto-imperio-antiguo) ungefähr das Gebiet des Reiches; darüber hinaus reichte [sein Einflussbereich](forma:egipto-influencia): die Türkis- und Kupferminen des Sinai, Unternubien bis zum Zweiten Katarakt, die Oasen der Westwüste und der Weg durch das Wadi Hammamat zum Roten Meer.

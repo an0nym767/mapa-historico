@@ -2,4 +2,4 @@ The Old Kingdom is the first great flowering of a unified Egypt: the 3rd to 6th 
 
 The king, regarded as a god, ruled through an administration of scribes and officials. At the end of the 5th Dynasty the Pyramid Texts, the oldest religious texts of Egypt, appear in the pyramid of Unas. After the very long reign of Pepi II, central power weakened and the country broke up into the First Intermediate Period.
 
-On the map, [the Nile valley and the Delta](forma:egipto-imperio-antiguo) show the approximate extent of the kingdom.
+On the map, [the Nile valley and the Delta](forma:egipto-imperio-antiguo) show the approximate extent of the kingdom; beyond them reached [its sphere of influence](forma:egipto-influencia): the turquoise and copper mines of Sinai, Lower Nubia as far as the Second Cataract, the oases of the Western Desert and the Wadi Hammamat route to the Red Sea.

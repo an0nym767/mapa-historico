@@ -7,3 +7,6 @@ desktop.ini
 # Dependencias de herramientas, si se usan
 node_modules/
 __pycache__/
+
+# Archivos intermedios de los importadores (herramientas/)
+tmp/

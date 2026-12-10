@@ -1,14 +1,24 @@
 /**
- * Fronteras históricas de la capa base (historical-basemaps; ver
- * base/fronteras/FUENTES.md).
+ * Fronteras históricas de la capa base. Tres fuentes (ver base/fronteras/):
  *
- * Los 59 mapas del mundo van en un solo TopoJSON en el que cada línea (una
- * frontera o una costa) se guarda una vez aunque la usen muchos mapas. Al
- * cargarlo, las coordenadas pasan a un Float32Array, que ocupa mucha menos
- * memoria que los arrays del JSON, y para cada año se arma solo el mapa que
- * toca: las formas (para los colores), las fronteras interiores (sin costas,
- * nítidas o difuminadas según su precisión) y un punto por estado para su
- * nombre.
+ * - historical-basemaps: 40 mapas del mundo, del 123000 a. C. a 1800
+ *   (fronteras.topojson); cada mapa se ve hasta el siguiente.
+ * - OpenHistoricalMap (OHM): desde 1800, cada estado en versiones con fecha
+ *   de inicio y de fin (ohm.topojson).
+ * - Rellenos: desde 1800, lo que historical-basemaps tiene como estado y OHM
+ *   no cubre, año a año (rellenos.topojson).
+ *
+ * Cada fuente es un TopoJSON en el que cada línea (una frontera o una costa)
+ * se guarda una vez aunque la usen muchas formas. Al cargarlo, las
+ * coordenadas pasan a un Float32Array, que ocupa mucha menos memoria que los
+ * arrays del JSON. Todas las formas («piezas») tienen un intervalo [desde,
+ * hasta) en el que se ven; los años en los que cambia algo parten el tiempo en
+ * épocas, y para cada época se arma solo lo que toca: las formas (para los
+ * colores, de mayor a menor: si una cae dentro de otra, la menor queda
+ * encima), las fronteras entre estados (nítidas o difuminadas según su
+ * precisión), los bordes contra tierra sin estado (ni costa ni frontera con
+ * otro estado: en el mapa político, el color se desvanece hacia ellos) y un
+ * punto por estado para su nombre.
  *
  * Correcciones propias (base/propio/fronteras.geojson del repositorio de
  * datos): una forma con la id de una de aquí la sustituye; con ocultar = si,
@@ -19,19 +29,59 @@
 import { leerFecha, periodo } from './fechas.js';
 import { SIEMPRE_ANTES, SIEMPRE_DESPUES } from './tiempo.js';
 
-/** Paleta suave, a juego con el papel del mapa; el importador reparte estos 8 colores. */
+/** Paleta suave, a juego con el papel del mapa; los importadores reparten estos 8 colores. */
 // Sin azules: en tierra se confundirían con el mar.
 export const PALETA = ['#d9b38c', '#a9c4a0', '#c9a3b8', '#bcbd80', '#e0c47a', '#a9a5dc', '#d4a59a', '#9ccfc0'];
 
 const VACIO = { type: 'FeatureCollection', features: [] };
 /** Columnas de la tabla de nombres: inglés (el original), español y alemán. Otros idiomas usan el inglés. */
 const COLUMNA = { en: 0, es: 1, de: 2 };
+const HB = 0, RELLENO = 1, OHM = 2; // fuentes
+
+/** Arcos de un TopoJSON cuantizado → un Float32Array con todos los puntos en grados y dónde empieza cada arco. */
+function decodificar(topo) {
+  const { scale: [sx, sy], translate: [tx, ty] } = topo.transform;
+  let total = 0;
+  for (const arco of topo.arcs) total += arco.length;
+  const coords = new Float32Array(total * 2);
+  const inicio = new Uint32Array(topo.arcs.length + 1);
+  let k = 0;
+  topo.arcs.forEach((arco, i) => {
+    inicio[i] = k / 2;
+    let x = 0, y = 0;
+    for (const [dx, dy] of arco) {
+      x += dx; y += dy;
+      coords[k++] = x * sx + tx;
+      coords[k++] = y * sy + ty;
+    }
+  });
+  inicio[topo.arcs.length] = k / 2;
+  return { coords, inicio };
+}
+
+/** Un bitset en base64 (un bit por arco) → función arco → si está puesto. */
+function bits(base64) {
+  const bytes = Uint8Array.from(atob(base64 || ''), c => c.charCodeAt(0));
+  return k => ((bytes[k >> 3] ?? 0) >> (k & 7)) & 1;
+}
+
+/** Índices de arco de una geometría de TopoJSON (sin el signo del sentido). */
+function arcosDe(g) {
+  const salida = [];
+  const pila = [g.arcs || []];
+  while (pila.length) {
+    const x = pila.pop();
+    if (typeof x === 'number') salida.push(x >= 0 ? x : ~x);
+    else pila.push(...x);
+  }
+  return salida;
+}
 
 export class Fronteras {
   /** @param {string} base  URL de la app (donde está base/fronteras/) */
   constructor(base) {
     this.base = base;
-    this.cache = new Map(); // mapas ya armados (los últimos)
+    this.cache = new Map(); // épocas ya armadas (las últimas)
     this.propias = [];
     this.nombresPropios = [];
     this.ocultas = new Set();
@@ -41,128 +91,207 @@ export class Fronteras {
   }
 
   async cargar() {
-    const [topo, indice] = await Promise.all(['fronteras.topojson', 'indice.json'].map(archivo =>
-      fetch(`${this.base}base/fronteras/${archivo}`).then(r => { if (!r.ok) throw new Error(`${archivo}: ${r.status}`); return r.json(); })));
-    // Arcos: coordenadas cuantizadas y en diferencias; se pasan a grados en un solo Float32Array.
-    const { scale: [sx, sy], translate: [tx, ty] } = topo.transform;
-    let total = 0;
-    for (const arco of topo.arcs) total += arco.length;
-    this.coords = new Float32Array(total * 2);
-    this.inicioArco = new Uint32Array(topo.arcs.length + 1);
-    let k = 0;
-    topo.arcs.forEach((arco, i) => {
-      this.inicioArco[i] = k / 2;
-      let x = 0, y = 0;
-      for (const [dx, dy] of arco) {
-        x += dx; y += dy;
-        this.coords[k++] = x * sx + tx;
-        this.coords[k++] = y * sy + ty;
+    const leer = archivo => fetch(`${this.base}base/fronteras/${archivo}`).then(r => {
+      if (!r.ok) throw new Error(`${archivo}: ${r.status}`);
+      return r.json();
+    });
+    const [topoHb, indice, topoRellenos, topoOhm, indiceOhm] = await Promise.all(
+      ['fronteras.topojson', 'indice.json', 'rellenos.topojson', 'ohm.topojson', 'ohm-indice.json'].map(leer));
+    this.fuentes = [topoHb, topoRellenos, topoOhm].map(decodificar);
+    this.costa = [bits(indice.costa), bits(indice.rellenos.costa), bits(indiceOhm.costa)];
+    this.costura = bits(indice.rellenos.costura); // arcos de los rellenos pegados a OHM: la frontera la pone OHM
+    this.dentro = new Map(Object.entries(indiceOhm.dentro || {}).map(([k, v]) => [Number(k), v]));
+    this.cerca = new Map(Object.entries(indiceOhm.cerca || {}).map(([k, v]) => [Number(k), v]));
+    this.juntoOhm = new Map(Object.entries(indice.rellenos.juntoOhm || {}).map(([k, v]) => [Number(k), v]));
+    this.fuente = indice.fuente;
+    this.instantaneas = indice.instantaneas; // los mapas de historical-basemaps: {objeto, anio, inicio}
+    // Una sola tabla de nombres: los de historical-basemaps y, detrás, los de OHM.
+    this.nombres = indice.nombres.concat(indiceOhm.nombres);
+    const desplazamiento = indice.nombres.length;
+    this.etiquetasHb = indice.etiquetas;
+
+    // Todas las formas, con el intervalo en que se ven.
+    this.piezas = [];
+    const fin = indice.hasta ?? SIEMPRE_DESPUES;
+    indice.instantaneas.forEach((inst, i) => {
+      const hasta = Math.min(indice.instantaneas[i + 1]?.inicio ?? fin, fin);
+      for (const g of topoHb.objects[inst.objeto].geometries) {
+        this.piezas.push({ fuente: HB, g, id: g.id, desde: inst.inicio, hasta, n: g.properties.n, p: g.properties.p, c: g.properties.c, objeto: inst.objeto });
       }
     });
-    this.inicioArco[topo.arcs.length] = k / 2;
-    this.objetos = topo.objects;
-    this.instantaneas = indice.instantaneas;
-    this.nombres = indice.nombres;
-    this.etiquetas = indice.etiquetas;
-    this.fuente = indice.fuente;
-    // En qué mapa está cada id y su forma, para las correcciones propias.
-    this.mapaDeId = new Map();
-    this.formaDeId = new Map();
-    this.instantaneas.forEach((inst, i) => {
-      for (const g of this.objetos[inst.objeto].geometries) {
-        this.mapaDeId.set(g.id, i);
-        this.formaDeId.set(g.id, g);
-      }
+    this.indiceRelleno = []; // relleno i → su posición en this.piezas
+    topoRellenos.objects.rellenos?.geometries.forEach((g, i) => {
+      const pr = g.properties;
+      this.indiceRelleno[i] = this.piezas.length;
+      this.piezas.push({ fuente: RELLENO, g, id: g.id, desde: pr.d, hasta: pr.h ?? SIEMPRE_DESPUES, n: pr.n, p: pr.p, c: pr.c, i, etiqueta: indice.rellenos.etiquetas[i] });
+    });
+    this.indiceOhm = []; // versión i de OHM → su posición en this.piezas
+    topoOhm.objects.ohm.geometries.forEach((g, i) => {
+      const pr = g.properties;
+      this.indiceOhm[i] = this.piezas.length;
+      this.piezas.push({
+        fuente: OHM, g, id: g.id, desde: pr.d, hasta: pr.h ?? SIEMPRE_DESPUES, n: pr.n + desplazamiento, p: pr.p, c: pr.c, i,
+        etiqueta: indiceOhm.etiquetas[i], porTiempo: indiceOhm.etiquetasPorTiempo?.[i],
+      });
+    });
+    for (const pieza of this.piezas) {
+      pieza.arcos = arcosDe(pieza.g);
+      pieza.tam = pieza.etiqueta?.[3] ?? 0;
+    }
+    // Las épocas: entre dos de estos años no cambia nada.
+    this.cortes = Float64Array.from(new Set(this.piezas.flatMap(p => [p.desde, p.hasta]).filter(t => t > SIEMPRE_ANTES && t < SIEMPRE_DESPUES)))
+      .sort();
+    // Dónde está cada id (una forma de OHM o un relleno pueden ser varias piezas, en distintos años).
+    this.piezasDeId = new Map();
+    this.piezas.forEach((pieza, k) => {
+      if (!pieza.id) return;
+      if (!this.piezasDeId.has(pieza.id)) this.piezasDeId.set(pieza.id, []);
+      this.piezasDeId.get(pieza.id).push(k);
     });
     this.prepararPropias();
   }
 
-  /** Índice del mapa que corresponde al año astronómico t, o -1 si es anterior al primero. */
-  mapaEn(t) {
-    let i = -1;
-    for (let j = 0; j < this.instantaneas.length && this.instantaneas[j].inicio <= t; j++) i = j;
-    return i;
+  /** Número de la época del año astronómico t: cuántos cambios hay hasta t (incluido). */
+  epoca(t) {
+    let a = 0, b = this.cortes.length;
+    while (a < b) {
+      const m = (a + b) >> 1;
+      if (this.cortes[m] <= t) a = m + 1; else b = m;
+    }
+    return a;
   }
 
-  /** Años [inicio, fin) en que se ve el mapa i. */
-  rango(i) {
-    return [this.instantaneas[i].inicio, this.instantaneas[i + 1]?.inicio ?? SIEMPRE_DESPUES];
+  /** Años [desde, hasta) en que se ve alguna pieza con esa id. */
+  rango(id) {
+    const piezas = this.piezasDeId.get(id).map(k => this.piezas[k]);
+    return [Math.min(...piezas.map(p => p.desde)), Math.max(...piezas.map(p => p.hasta))];
   }
 
-  /** Puntos de un arco (con su sentido: los índices negativos van al revés). */
-  arco(i) {
+  /** Puntos de un arco de una fuente (con su sentido: los índices negativos van al revés). */
+  arco(fuente, i) {
+    const { coords, inicio } = this.fuentes[fuente];
     const k = i >= 0 ? i : ~i;
     const puntos = [];
-    for (let j = this.inicioArco[k]; j < this.inicioArco[k + 1]; j++) puntos.push([this.coords[2 * j], this.coords[2 * j + 1]]);
+    for (let j = inicio[k]; j < inicio[k + 1]; j++) puntos.push([coords[2 * j], coords[2 * j + 1]]);
     return i >= 0 ? puntos : puntos.reverse();
   }
 
-  anillo(arcos) {
+  anillo(fuente, arcos) {
     const puntos = [];
     for (const i of arcos) {
-      const tramo = this.arco(i);
+      const tramo = this.arco(fuente, i);
       puntos.push(...(puntos.length ? tramo.slice(1) : tramo)); // cada arco empieza donde acabó el anterior
     }
     return puntos;
   }
 
-  geometria(g) {
-    if (g.type === 'Polygon') return { type: 'Polygon', coordinates: g.arcs.map(a => this.anillo(a)) };
-    if (g.type === 'MultiPolygon') return { type: 'MultiPolygon', coordinates: g.arcs.map(p => p.map(a => this.anillo(a))) };
+  geometria(pieza) {
+    const { g, fuente } = pieza;
+    if (g.type === 'Polygon') return { type: 'Polygon', coordinates: g.arcs.map(a => this.anillo(fuente, a)) };
+    if (g.type === 'MultiPolygon') return { type: 'MultiPolygon', coordinates: g.arcs.map(p => p.map(a => this.anillo(fuente, a))) };
     return null;
   }
 
   /**
-   * GeoJSON del mapa i, para MapLibre: formas (con su color), fronteras
-   * interiores y puntos para los nombres (en todos los idiomas).
+   * GeoJSON del año t, para MapLibre: formas (con su color), líneas
+   * (fronteras nítidas, difusas y bordes contra tierra sin estado) y puntos
+   * para los nombres (en todos los idiomas).
    */
-  mapa(i, idiomas) {
-    if (i < 0) return { formas: VACIO, lineas: VACIO, nombres: VACIO };
-    if (this.cache.has(i)) return this.cache.get(i);
-    const geometrias = this.objetos[this.instantaneas[i].objeto].geometries;
-    const visibles = geometrias.map(g => !this.ocultas.has(g.id));
+  mapa(t, idiomas) {
+    const clave = this.epoca(t);
+    if (this.cache.has(clave)) return this.cache.get(clave);
+    const visibles = [];
+    const tapadas = [new Set(), new Set(), new Set()]; // arcos de las formas ocultas o sustituidas por las propias
+    this.piezas.forEach((pieza, k) => {
+      if (!(pieza.desde <= t && t < pieza.hasta)) return;
+      if (!this.ocultas.has(pieza.id)) visibles.push(k);
+      else for (const a of pieza.arcos) tapadas[pieza.fuente].add(a);
+    });
+    const esVisible = new Uint8Array(this.piezas.length);
+    for (const k of visibles) esVisible[k] = 1;
+    const nombreEs = pieza => pieza.n === undefined ? null : this.nombres[pieza.n][1];
 
+    // Formas: de mayor a menor, para que la menor quede encima si una cae dentro de otra (en OHM pasa:
+    // los Estados Confederados dentro de los Estados Unidos, una ocupación, una reclamación…).
     const formas = [];
-    geometrias.forEach((g, j) => {
-      if (!visibles[j] || g.properties.n === undefined) return; // las tierras sin estado no se colorean
-      const geometry = this.geometria(g);
-      if (geometry) formas.push({ type: 'Feature', properties: { c: this.recoloreadas.get(g.id) ?? g.properties.c ?? 0 }, geometry });
-    });
+    for (const k of [...visibles].sort((a, b) => this.piezas[b].tam - this.piezas[a].tam)) {
+      const pieza = this.piezas[k];
+      if (pieza.n === undefined) continue; // las tierras sin estado no se colorean
+      const geometry = this.geometria(pieza);
+      if (geometry) formas.push({ type: 'Feature', properties: { id: pieza.id, c: this.recoloreadas.get(pieza.id) ?? pieza.c ?? 0 }, geometry });
+    }
 
-    // Fronteras interiores: arcos que separan dos formas distintas (no las costas, que son de una sola).
-    const lados = new Map();
-    geometrias.forEach((g, j) => {
-      if (!g.arcs) return;
-      const pila = [g.arcs];
-      while (pila.length) {
-        const x = pila.pop();
-        if (typeof x === 'number') {
-          const k = x >= 0 ? x : ~x;
-          if (!lados.has(k)) lados.set(k, []);
-          lados.get(k).push(j);
-        } else pila.push(...x);
+    // Líneas: para cada arco, qué piezas visibles lo tienen a cada lado.
+    const lados = [new Map(), new Map(), new Map()];
+    for (const k of visibles) {
+      const pieza = this.piezas[k];
+      for (const a of pieza.arcos) {
+        const m = lados[pieza.fuente];
+        if (!m.has(a)) m.set(a, []);
+        m.get(a).push(k);
       }
-    });
-    const nitidas = [], difusas = [];
-    for (const [k, js] of lados) {
-      // Con un solo lado visible es costa (o el borde de una forma oculta o sustituida, que dibuja la sustituta).
-      const lado = js.filter(j => visibles[j]).map(j => geometrias[j]);
-      if (lado.length < 2) continue;
-      // Dos trozos del mismo estado, o dos tierras sin estado: no es una frontera.
-      if (new Set(lado.map(g => g.properties.n)).size < 2) continue;
-      const exacta = lado.every(g => (g.properties.p || 1) >= 3); // nítida solo si lo es para todos sus lados
-      (exacta ? nitidas : difusas).push(this.arco(k));
+    }
+    const nitidas = [], difusas = [], frentes = [];
+    const exacta = ks => ks.every(k => (this.piezas[k].p || 1) >= 3); // nítida solo si lo es para todos sus lados
+    for (const fuente of [HB, RELLENO, OHM]) {
+      for (const [a, ks] of lados[fuente]) {
+        if (this.costa[fuente](a)) continue;
+        if (fuente === RELLENO && this.costura(a)) continue; // la frontera con OHM la dibuja el arco de OHM
+        let todos = ks;
+        if (fuente === OHM) {
+          // Arcos dentro de otro estado visible: si ese estado es menor que los suyos, lo tapa (no se ve);
+          // si es mayor, este arco es la frontera entre los dos. Y los rellenos que van pegados a este arco.
+          const dentro = (this.dentro.get(a) || []).map(i => this.indiceOhm[i]).filter(k => esVisible[k] && !ks.includes(k));
+          const menor = Math.min(...ks.map(k => this.piezas[k].tam));
+          if (dentro.some(k => this.piezas[k].tam < menor)) continue;
+          const junto = (this.juntoOhm.get(a) || []).map(i => this.indiceRelleno[i]).filter(k => esVisible[k]);
+          todos = [...ks, ...dentro, ...junto];
+          // Otro estado al otro lado, a pocos km: en OHM, dos vecinos no siempre comparten sus líneas y cada uno
+          // dibuja la suya. Es una frontera, no un borde contra nada, y se dibuja solo la línea del mayor.
+          const cerca = ks.length === 1 && !dentro.length && !junto.length
+            ? (this.cerca.get(a) || []).map(i => this.indiceOhm[i]).filter(k => esVisible[k] && !ks.includes(k)) : [];
+          if (cerca.length) {
+            const [yo] = ks;
+            if (cerca.some(k => this.piezas[k].tam > this.piezas[yo].tam || (this.piezas[k].tam === this.piezas[yo].tam && k > yo))) continue;
+            todos = [...ks, ...cerca];
+          }
+        }
+        const conNombre = todos.filter(k => this.piezas[k].n !== undefined);
+        const distintos = new Set(conNombre.map(k => nombreEs(this.piezas[k]))).size;
+        if (distintos >= 2) (exacta(todos) ? nitidas : difusas).push(this.arco(fuente, a));
+        // Un estado contra nada (ni otro estado ni costa, solo tierra sin estado): un borde que se desvanece.
+        // No si al otro lado había una forma oculta o sustituida: ahí dibuja sus bordes la sustituta.
+        else if (conNombre.length === 1 && todos.length === ks.length && !tapadas[fuente].has(a)) frentes.push(this.arco(fuente, a));
+      }
     }
     const lineas = { type: 'FeatureCollection', features: [
-      { type: 'Feature', properties: { exacta: true }, geometry: { type: 'MultiLineString', coordinates: unirLineas(nitidas) } },
-      { type: 'Feature', properties: { exacta: false }, geometry: { type: 'MultiLineString', coordinates: unirLineas(difusas) } },
+      { type: 'Feature', properties: { tipo: 'nitida' }, geometry: { type: 'MultiLineString', coordinates: unirLineas(nitidas) } },
+      { type: 'Feature', properties: { tipo: 'difusa' }, geometry: { type: 'MultiLineString', coordinates: unirLineas(difusas) } },
+      { type: 'Feature', properties: { tipo: 'frente' }, geometry: { type: 'MultiLineString', coordinates: unirLineas(frentes) } },
     ] };
 
-    // Un nombre por estado; si todas sus formas están ocultas o sustituidas, el nombre también se va.
-    // Si alguna de sus formas está renombrada, el estado se escribe con ese nombre (en este mapa).
-    const conForma = new Set(geometrias.filter((g, j) => visibles[j]).map(g => g.properties.n));
-    const renombres = new Map(geometrias.filter(g => this.renombradas.has(g.id)).map(g => [g.properties.n, this.renombradas.get(g.id)]));
-    const nombres = (this.etiquetas[this.instantaneas[i].objeto] || []).filter(([, , n]) => conForma.has(n)).map(([lon, lat, n, z, tam]) => ({
+    // Nombres: en los mapas de historical-basemaps, uno por estado (si alguna de sus formas se ve);
+    // en OHM, uno por versión (en lo que queda de ella si tiene otro estado dentro); en los rellenos,
+    // uno por pieza, salvo si OHM tiene a la vez un estado que se llama igual.
+    const puntos = [];
+    const conForma = new Set(visibles.map(k => this.piezas[k].n));
+    const renombres = new Map(visibles.filter(k => this.renombradas.has(this.piezas[k].id)).map(k => [this.piezas[k].n, this.renombradas.get(this.piezas[k].id)]));
+    const objeto = visibles.map(k => this.piezas[k]).find(p => p.fuente === HB)?.objeto;
+    for (const [lon, lat, n, z, tam] of this.etiquetasHb[objeto] || []) {
+      if (conForma.has(n)) puntos.push({ lon, lat, n, z, tam });
+    }
+    const enOhm = new Set(visibles.filter(k => this.piezas[k].fuente === OHM).map(k => nombreEs(this.piezas[k])));
+    for (const k of visibles) {
+      const pieza = this.piezas[k];
+      if (pieza.fuente === HB || pieza.n === undefined) continue;
+      if (pieza.fuente === RELLENO && enOhm.has(nombreEs(pieza))) continue;
+      let etiqueta = pieza.etiqueta;
+      for (const alternativa of pieza.porTiempo || []) {
+        if (alternativa[0] <= t && t < (alternativa[1] ?? SIEMPRE_DESPUES)) etiqueta = alternativa.length > 2 ? alternativa.slice(2) : null;
+      }
+      if (etiqueta) puntos.push({ lon: etiqueta[0], lat: etiqueta[1], n: pieza.n, z: etiqueta[2], tam: etiqueta[3] });
+    }
+    const nombres = puntos.map(({ lon, lat, n, z, tam }) => ({
       type: 'Feature',
       properties: {
         z, tam,
@@ -173,7 +302,7 @@ export class Fronteras {
     }));
 
     const resultado = { formas: { type: 'FeatureCollection', features: formas }, lineas, nombres: { type: 'FeatureCollection', features: nombres } };
-    this.cache.set(i, resultado);
+    this.cache.set(clave, resultado);
     if (this.cache.size > 6) this.cache.delete(this.cache.keys().next().value);
     return resultado;
   }
@@ -184,7 +313,7 @@ export class Fronteras {
    */
   ponerPropias(features) {
     this.propiasCrudas = features || [];
-    if (this.instantaneas) this.prepararPropias();
+    if (this.piezas) this.prepararPropias();
   }
 
   prepararPropias() {
@@ -199,12 +328,12 @@ export class Fronteras {
     for (const f of this.propiasCrudas || []) {
       const p = f.properties || {};
       if (!p.id) continue;
-      const deLaBase = this.mapaDeId.has(p.id);
+      const deLaBase = this.piezasDeId.has(p.id);
       const nombresPropios = Object.fromEntries(Object.entries(p).filter(([c, v]) => c.startsWith('nombre_') && v));
       const color = /^\d+$/.test(String(p.color ?? '').trim()) ? Number(p.color) % PALETA.length : null;
-      // Las formas nuevas no deberían llevar una id como las de la capa base («1500-castilla»):
+      // Las formas nuevas no deberían llevar una id como las de la capa base («1500-castilla», «ohm-2798835»):
       // si la lleva y no existe, casi seguro es una errata y la forma que se quería cambiar sigue igual.
-      if (!deLaBase && /^\d+(ac)?-/.test(p.id)) {
+      if (!deLaBase && /^(\d+(ac)?|ohm)-/.test(p.id)) {
         this.avisos.push(`${archivo}: «${p.id}» no es ninguna frontera de la capa base; ${p.ocultar === 'si' || !f.geometry ? 'no cambia nada' : 'se añade como forma nueva'}`);
       }
       if (deLaBase && !f.geometry && p.ocultar !== 'si') {
@@ -216,7 +345,7 @@ export class Fronteras {
       if (deLaBase) this.ocultas.add(p.id); // sustituida u oculta
       if (p.ocultar === 'si' || !f.geometry) continue;
       // Una sustituta sin fechas propias se ve lo mismo que la forma a la que sustituye.
-      let [desde, hasta] = deLaBase ? this.rango(this.mapaDeId.get(p.id)) : [SIEMPRE_ANTES, SIEMPRE_DESPUES];
+      let [desde, hasta] = deLaBase ? this.rango(p.id) : [SIEMPRE_ANTES, SIEMPRE_DESPUES];
       try {
         if (p.desde) desde = periodo(leerFecha(String(p.desde)))[0];
         if (p.hasta) hasta = periodo(leerFecha(String(p.hasta)))[1];
@@ -225,7 +354,7 @@ export class Fronteras {
         continue;
       }
       // Una sustituta sin nombres, color ni precisión propios conserva los de la forma a la que sustituye.
-      const original = deLaBase ? this.formaDeId.get(p.id).properties : {};
+      const original = deLaBase ? this.piezas[this.piezasDeId.get(p.id)[0]] : {};
       const nombres = Object.keys(nombresPropios).length || original.n === undefined ? nombresPropios : this.nombresDe(original.n);
       const c = color ?? original.c ?? colorDe(p.id);
       this.propias.push({

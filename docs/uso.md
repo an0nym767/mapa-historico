@@ -44,11 +44,13 @@ La fecha de arriba se ajusta al zoom: con poco zoom se redondea y lleva ≈, por
 
 ## Las fronteras
 
-- Debajo de todo están los estados de cada época, con un color suave cada uno y su nombre. Vienen de [historical-basemaps](https://github.com/aourednik/historical-basemaps): 59 mapas del mundo, del 123000 a. C. a 2012, y cada uno se ve desde su año hasta el del siguiente (el de 1500, hasta 1530). Son mapas aproximados, pensados para ver un continente; conviene no tomarlos al pie de la letra en los detalles.
-- Las fronteras fijadas por tratados son líneas nítidas; las aproximadas, difuminadas. El mismo estado conserva su color en todas las épocas.
+- Debajo de todo están los estados de cada época, con un color suave cada uno y su nombre.
+  - Hasta 1800 vienen de [historical-basemaps](https://github.com/aourednik/historical-basemaps): 40 mapas del mundo, desde el 123000 a. C., y cada uno se ve desde su año hasta el del siguiente (el de 1500, hasta 1530). Son mapas aproximados, pensados para ver un continente; conviene no tomarlos al pie de la letra en los detalles.
+  - Desde 1800 vienen de [OpenHistoricalMap](https://www.openhistoricalmap.org), mucho más precisos y con las fechas de cada cambio; donde OpenHistoricalMap no tiene ningún estado, se ven los de historical-basemaps.
+- Las fronteras fijadas por tratados son líneas nítidas; las aproximadas, difuminadas. Donde un estado limita con tierra sin estado, su color se desvanece hacia ese borde (con solo líneas, el borde es discontinuo). El mismo estado conserva su color en todas las épocas, y las colonias llevan el de su imperio.
 - ⚙ → *Fronteras*: *Automático* (colores suaves; cuando exista el mapa físico, allí solo líneas), *Colores suaves*, *Solo líneas* (más marcadas, sin colores) u *Ocultas*. Lo que elijas se guarda en ese dispositivo.
 - Si una frontera o un nombre está mal, se corrige en el repositorio de datos (`base/propio/fronteras.geojson`): Claude puede preparar el paquete con la corrección. Si la app encuentra en ese archivo una id que parece de una frontera y no existe, lo dice en ⚙ → *Avisos de los datos*.
-- La atribución de los mapas (Natural Earth, historical-basemaps) está en el botón ⓘ de abajo a la derecha.
+- La atribución de los mapas (Natural Earth, historical-basemaps, OpenHistoricalMap) está en el botón ⓘ de abajo a la derecha.
 
 ## Los paneles
 
@@ -65,7 +67,7 @@ Los paquetes que prepara Claude (archivos .zip) se pueden mirar en el mapa antes
 
 ## Sin conexión y varios dispositivos
 
-Cada dispositivo, y cada navegador, guarda su propia copia: la app (unos 20 MB, con el mapa, las fronteras y las letras; unos 7 MB de descarga, porque viajan comprimidos) en cuanto se abre con internet, y tus datos al conectarlos. Sin internet, la app abre con la última copia y lo avisa arriba. Con internet, cada vez que se abre pregunta a GitHub y descarga solo lo que cambió.
+Cada dispositivo, y cada navegador, guarda su propia copia: la app (unos 35 MB, con el mapa, las fronteras y las letras; unos 12 MB de descarga, porque viajan comprimidos) en cuanto se abre con internet, y tus datos al conectarlos. Sin internet, la app abre con la última copia y lo avisa arriba. Con internet, cada vez que se abre pregunta a GitHub y descarga solo lo que cambió.
 
 Los dispositivos no hablan entre sí: todos leen el mismo repositorio de datos, así que lo que añadas allí llega a cada uno la próxima vez que se abra con internet. Solo leen, nunca escriben, de modo que no puede haber conflictos.
 

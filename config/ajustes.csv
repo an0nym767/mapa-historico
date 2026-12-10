@@ -1,5 +1,5 @@
 clave,valor,nota
-esquema.version,3,Versión del esquema de datos (docs/esquema.md del repositorio de datos)
+esquema.version,4,Versión del esquema de datos (docs/esquema.md del repositorio de datos)
 tiempo.inicio,-100000,Primer año del deslizador
 tiempo.fin,hoy,Último año del deslizador; hoy = el año actual
 tiempo.inicial,1500,Año en que se abre la app la primera vez

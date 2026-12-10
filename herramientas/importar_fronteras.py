@@ -1,11 +1,13 @@
 """Importa las fronteras históricas de historical-basemaps a base/fronteras/.
 
 Uso:
+    python3 herramientas/importar_ohm.py CARPETA_OHM        (antes: ver ese script)
     python3 herramientas/importar_fronteras.py [--fuente CARPETA]
 
 historical-basemaps (https://github.com/aourednik/historical-basemaps, de
 André Ourednik, licencia GPL-3.0) trae 59 mapas del mundo, del 123000 a. C. a
-2012. Este script:
+2012. Desde 1800 la app usa OpenHistoricalMap (importar_ohm.py), mucho más
+preciso, y de historical-basemaps solo toma lo que OHM no tiene. Este script:
 
 - limpia los nombres (quita «?» y vacíos), descarta los lagos dibujados como
   estados y, en el mapa de 1492, las reservas y comunidades actuales;
@@ -13,36 +15,64 @@ André Ourednik, licencia GPL-3.0) trae 59 mapas del mundo, del 123000 a. C. a
   están ahí se quedan como vienen: casi siempre nombres propios de pueblos);
 - da a cada forma una id («1500-castilla», «2000ac-egipto») para poder
   corregirla u ocultarla desde base/propio/fronteras.geojson;
-- junta los 59 mapas en un solo TopoJSON: cada frontera y cada costa se
-  guarda una vez aunque aparezca en muchos mapas (de 75 MB a unos 8). Antes
-  junta los vértices casi iguales: en el original, una misma frontera viene a
-  veces con más decimales en un lado que en el otro, y sin juntarlos serían
-  dos líneas distintas (y la app no la dibujaría como frontera común);
-- elige un color por estado (el mismo en todas las épocas y, en lo posible,
-  distinto del de sus vecinos) y un punto para su nombre en cada mapa.
+- tapa los huecos pequeños y vacíos dentro de un estado (casi siempre lagos
+  más grandes que los del mapa) y rellena la tierra que queda sin estado
+  porque las costas de historical-basemaps son más toscas que las del mapa:
+  una bolsa pequeña que solo toca un estado pasa a él, y cada trozo de tierra
+  a menos de 20 km de la costa y a menos de 30 km de un estado, al estado más
+  cercano (las islas que no tocan ningún estado se quedan sin color);
+- junta los mapas en un solo TopoJSON: cada frontera y cada costa se guarda
+  una vez aunque aparezca en muchos mapas. Antes junta los vértices casi
+  iguales: en el original, una misma frontera viene a veces con más decimales
+  en un lado que en el otro, y sin juntarlos serían dos líneas distintas;
+- se queda con los mapas anteriores a 1800 y, con los posteriores, calcula
+  los «rellenos»: año a año, lo que historical-basemaps tiene como estado y
+  OHM no cubre (base/fronteras/rellenos.topojson);
+- elige un color por estado (el mismo en todas las épocas y distinto del de
+  sus vecinos) y un punto para su nombre en cada mapa, y marca qué líneas
+  son costa (para la app, las demás fronteras con un solo estado son bordes
+  contra tierra sin estado).
 
-Escribe base/fronteras/fronteras.topojson, base/fronteras/indice.json y la
-licencia. Necesita Node (usa mapshaper con npx) y, sin --fuente, git.
+Escribe base/fronteras/fronteras.topojson, rellenos.topojson, indice.json y
+la licencia. Necesita Node (usa mapshaper con npx), shapely 2 y, sin
+--fuente, git; y tmp/ohm-formas.pkl, que deja importar_ohm.py.
 """
 
 import argparse
+import base64
 import collections
 import csv
-import heapq
 import json
 import math
+import pickle
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unicodedata
 from pathlib import Path
 
+import numpy as np
+import shapely
+import shapely.affinity
+from shapely.geometry import LineString, MultiPolygon, Point, Polygon, mapping, shape
+from shapely.ops import unary_union
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fronteras_comun import Rejilla, arcos_topojson, bitset, buffer_km, colorear, fisica, partir_arcos, punto_para_nombre  # noqa: E402
+
 RAIZ = Path(__file__).resolve().parent.parent
 SALIDA = RAIZ / 'base' / 'fronteras'
+TMP = RAIZ / 'tmp'
 REPOSITORIO = 'https://github.com/aourednik/historical-basemaps.git'
-COLORES = 8  # tamaño de la paleta de la app (js/fronteras.js)
-
+HASTA_ANIO = 2026            # último año con rellenos
+FRANJA = 30                  # una franja de costa sin estado se rellena hasta 30 km del estado…
+BANDA_COSTA = 20             # …si está a menos de 20 km de la costa
+MIN_RELLENO = 3              # un relleno tiene que tener al menos 3 celdas de la rejilla (~2000 km²)…
+MIN_ANCHO_RELLENO = 8        # …y medir de ancho, de media, al menos 8 km (si no, es una tira entre dos fronteras);
+MIN_ANCHO_PEQUENO = 12       # uno pequeño (de 1 o 2 celdas, como la república de Cracovia), al menos 12 km
+MAX_HUECO = 5000             # los huecos vacíos de un estado de menos de estos km² se tapan
 SIN_NOMBRE = {'', '?'}
 # Lagos dibujados como si fueran estados: los dibuja ya la capa de lagos.
 ES_LAGO = re.compile(r'^Lake |Nuur$')
@@ -102,97 +132,372 @@ def anio_de(archivo):
     return (-int(m.group(2)) if m.group(1) else int(m.group(2))) if m else None
 
 
-# ── Geometría: área aproximada y punto para el nombre (polylabel) ───────────
+# ── Geometría ────────────────────────────────────────────────────────────────
 
-def area_km2(anillo):
-    """Área aproximada de un anillo [lon, lat] en km² (proyección local)."""
-    if len(anillo) < 4:
-        return 0.0
-    lat_media = sum(p[1] for p in anillo) / len(anillo)
-    k = math.cos(math.radians(lat_media))
-    s = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(anillo, anillo[1:]))
-    return abs(s) / 2 * k * 111.32 ** 2
+def partes(g):
+    return [x for x in getattr(g, 'geoms', [g]) if x.geom_type == 'Polygon' and not x.is_empty]
 
 
-def distancia_al_borde(x, y, anillos):
-    """Distancia (con signo: positiva dentro) de un punto al borde de un polígono."""
-    dentro = False
-    minima = float('inf')
-    for anillo in anillos:
-        for a, b in zip(anillo, anillo[1:]):
-            (ax, ay), (bx, by) = a[:2], b[:2]  # algunas coordenadas traen altura
-            if (ay > y) != (by > y) and x < (bx - ax) * (y - ay) / (by - ay) + ax:
-                dentro = not dentro
-            dx, dy = bx - ax, by - ay
-            t = 0 if dx == dy == 0 else max(0, min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)))
-            minima = min(minima, (x - ax - t * dx) ** 2 + (y - ay - t * dy) ** 2)
-    return math.sqrt(minima) * (1 if dentro else -1)
+def solo_poligonos(g):
+    """La parte de área de una forma (make_valid puede devolver también líneas sueltas)."""
+    g = shapely.make_valid(g)
+    ps = partes(g) if g.geom_type in ('Polygon', 'MultiPolygon') else [x for p in getattr(g, 'geoms', []) for x in partes(p)]
+    return MultiPolygon(ps) if len(ps) > 1 else (ps[0] if ps else Polygon())
 
 
-def polylabel(anillos, precision=0.05):
-    """El punto interior más alejado del borde (algoritmo polylabel de Mapbox, simplificado)."""
-    xs = [p[0] for p in anillos[0]]
-    ys = [p[1] for p in anillos[0]]
-    x0, y0, x1, y1 = min(xs), min(ys), max(xs), max(ys)
-    lado = min(x1 - x0, y1 - y0)
-    if lado == 0:
-        return x0, y0
-    h = lado / 2
-    celdas = []
-
-    def meter(x, y, h):
-        d = distancia_al_borde(x, y, anillos)
-        heapq.heappush(celdas, (-(d + h * math.sqrt(2)), d, x, y, h))
-
-    x = x0
-    while x < x1:
-        y = y0
-        while y < y1:
-            meter(x + h, y + h, h)
-            y += lado
-        x += lado
-    # Primera aproximación: el centroide de la caja.
-    mejor = (distancia_al_borde((x0 + x1) / 2, (y0 + y1) / 2, anillos), (x0 + x1) / 2, (y0 + y1) / 2)
-    while celdas:
-        _, d, x, y, h = heapq.heappop(celdas)
-        if d > mejor[0]:
-            mejor = (d, x, y)
-        if d + h * math.sqrt(2) - mejor[0] <= precision:
+def quitar_lagos(formas):
+    """
+    Las formas sin nombre que son casi enteras agua en el mapa (lagos que el
+    original dibuja como tierra sin estado, como el Mälaren) sobran: el mapa
+    ya tiene sus lagos, y si no, el estado de alrededor tendría un hueco que se
+    vería como una mancha blanca desvanecida.
+    """
+    lagos = fisica('lagos')
+    shapely.prepare(lagos)
+    quedan = []
+    for f in formas:
+        if f['n'] < 0 and f['geo'].intersects(lagos) and f['geo'].intersection(lagos).area > 0.5 * f['geo'].area:
             continue
-        h /= 2
-        for dx in (-h, h):
-            for dy in (-h, h):
-                meter(x + dx, y + dy, h)
-    return mejor[1], mejor[2]
+        quedan.append(f)
+    formas[:] = quedan
 
 
-def partes(geometria):
-    if geometria['type'] == 'Polygon':
-        return [geometria['coordinates']]
-    return geometria['coordinates']
+def tapar_huecos(formas):
+    """
+    Los huecos pequeños (de menos de ~5000 km²) dentro de un estado que no
+    tienen nada dentro (ni otro estado ni tierra sin estado: en el original,
+    casi siempre un lago dibujado más grande que el del mapa, o un error) pasan
+    a ser del estado. Si no, se verían como manchas blancas desvanecidas.
+    """
+    arbol = shapely.STRtree([f['geo'] for f in formas])
+    for i, f in enumerate(formas):
+        if f['n'] < 0 or f['geo'].is_empty:
+            continue
+        nuevas, cambia = [], False
+        for pol in partes(f['geo']):
+            huecos = []
+            for anillo in pol.interiors:
+                hueco = Polygon(anillo)
+                vacio = km2_hueco(hueco) < MAX_HUECO and not any(
+                    j != i and formas[j]['geo'].intersection(hueco).area > 0.01 * hueco.area
+                    for j in arbol.query(hueco, predicate='intersects'))
+                if vacio:
+                    cambia = True
+                else:
+                    huecos.append(anillo)
+            nuevas.append(Polygon(pol.exterior, huecos))
+        if cambia:
+            f['geo'] = solo_poligonos(MultiPolygon(nuevas) if len(nuevas) > 1 else nuevas[0])
 
 
-# ── Colores: un color por estado, distinto del de sus vecinos si se puede ───
+def km2_hueco(g):
+    return g.area * 111.32 ** 2 * math.cos(math.radians(g.centroid.y))
 
-def colorear(vecinos):
-    """Coloreado voraz de un grafo {clave: set(vecinas)} con COLORES colores."""
-    colores = {}
-    uso = collections.Counter()
-    for clave in sorted(vecinos, key=lambda k: (-len(vecinos[k]), k)):
-        ocupados = collections.Counter(colores[v] for v in vecinos[clave] if v in colores)
-        libres = [c for c in range(COLORES) if c not in ocupados]
-        # Si no queda ninguno libre, el que menos se repite entre sus vecinos.
-        color = min(libres, key=lambda c: (uso[c], c)) if libres else min(range(COLORES), key=lambda c: (ocupados[c], uso[c]))
-        colores[clave] = color
-        uso[color] += 1
-    return colores
 
+def rellenar_costa(formas, tierra, banda):
+    """
+    La tierra del mapa que queda fuera de todo estado porque las costas de
+    historical-basemaps son más toscas que las del mapa (o porque dibuja
+    fiordos y lagos que el mapa no tiene):
+
+    - una bolsa pequeña (de menos de ~5000 km²) que solo toca un estado y nada
+      de tierra sin estado pasa entera a ese estado;
+    - las franjas junto a la costa (a menos de 20 km) pasan al estado más
+      cercano: cada trozo se reparte entre los estados que toca por cercanía
+      (Voronoi de puntos de sus bordes) y solo hasta 30 km de ellos.
+
+    Los trozos que no tocan ningún estado (islas) se quedan como están.
+    """
+    estados = [f for f in formas if f['n'] >= 0]
+    if not estados:
+        return
+    todo = unary_union([f['geo'] for f in formas])
+    arbol = shapely.STRtree([f['geo'] for f in estados])
+    sin_estado = shapely.STRtree([f['geo'] for f in formas if f['n'] < 0] or [Polygon()])
+    anadir = collections.defaultdict(list)
+    trozos = []
+    def bolsa_de(trozo):
+        """El estado al que pasa un trozo pequeño que solo toca ese estado (y nada sin estado), o None."""
+        cerca = arbol.query(trozo, predicate='dwithin', distance=0.02)
+        if len(cerca) == 1 and km2_hueco(trozo) < MAX_HUECO and not len(sin_estado.query(trozo, predicate='dwithin', distance=0.02)):
+            return int(cerca[0])
+        return None
+
+    for bolsa in partes(solo_poligonos(tierra.difference(todo))):
+        if not len(arbol.query(bolsa, predicate='dwithin', distance=0.02)):
+            continue  # no toca ningún estado
+        dueno = bolsa_de(bolsa)
+        if dueno is not None:
+            anadir[dueno].append(bolsa)
+            continue
+        trozos += partes(solo_poligonos(bolsa.intersection(banda)))
+        # Lo que queda tierra adentro de una bolsa grande (el fondo de un lago o de un fiordo que el original
+        # dibuja como mar): si es pequeño y solo toca un estado, también pasa a él.
+        for resto in partes(solo_poligonos(bolsa.difference(banda))):
+            dueno = bolsa_de(resto)
+            if dueno is not None:
+                anadir[dueno].append(resto)
+    for trozo in trozos:
+        cerca = arbol.query(trozo, predicate='dwithin', distance=0.02)
+        if len(cerca) == 0:
+            continue
+        x0, y0, x1, y1 = trozo.bounds
+        escala = max(math.cos(math.radians((y0 + y1) / 2)), 0.05)  # FRANJA en grados de latitud y de longitud
+        fy, fx = FRANJA / 111.32, FRANJA / (111.32 * escala)
+        caja = shapely.box(x0 - fx, y0 - fy, x1 + fx, y1 + fy)
+        semillas, duenos = [], []
+        for k in cerca:
+            borde = shapely.segmentize(estados[k]['geo'].boundary.intersection(caja), 0.03)
+            puntos = shapely.get_coordinates(borde)
+            if len(puntos):
+                puntos = puntos[shapely.distance(shapely.points(puntos), trozo) < fx]
+            semillas += [tuple(p) for p in puntos]
+            duenos += [k] * len(puntos)
+        if not semillas:
+            continue
+        unicas = {}
+        for p, k in zip(semillas, duenos):
+            unicas.setdefault(p, k)
+        semillas, duenos = list(unicas), list(unicas.values())
+        try:
+            celdas = list(shapely.voronoi_polygons(shapely.MultiPoint(semillas), tolerance=1e-7, extend_to=caja, ordered=True).geoms)
+            if len(celdas) != len(semillas):
+                raise shapely.errors.GEOSException('celdas de menos')
+        except shapely.errors.GEOSException:
+            # Puntos casi alineados o repetidos: todo el trozo va al estado más cercano.
+            k = min(set(duenos), key=lambda k: estados[k]['geo'].distance(trozo))
+            celdas, semillas, duenos = [caja], [semillas[duenos.index(k)]], [k]
+        for celda, p, k in zip(celdas, semillas, duenos):
+            # Hasta FRANJA km de la semilla: una elipse en grados (más ancha de este a oeste lejos del ecuador).
+            elipse = shapely.affinity.scale(Point(p).buffer(fy, quad_segs=4), xfact=1 / escala, yfact=1, origin=p)
+            try:
+                pieza = trozo.intersection(celda).intersection(elipse)
+            except shapely.errors.GEOSException:
+                try:  # geometrías con algún vértice casi repetido: se reintenta en una rejilla de ~1 mm
+                    pieza = shapely.intersection(shapely.intersection(trozo, celda, grid_size=1e-8), elipse, grid_size=1e-8)
+                except shapely.errors.GEOSException:
+                    continue
+            if not pieza.is_empty and pieza.area > 0:
+                anadir[k].append(pieza)
+    for k, piezas in anadir.items():
+        estados[k]['geo'] = solo_poligonos(unary_union([estados[k]['geo'], *piezas]))
+
+
+def leer_mapa(archivo, anio, traducciones, numero_de, nombres, descartadas):
+    """Las formas de un mapa de historical-basemaps: id, número de nombre, precisión, clave de color y forma."""
+    datos = json.loads(archivo.read_text(encoding='utf-8'))
+    formas, usadas = [], collections.Counter()
+    for f in datos['features']:
+        g = f.get('geometry')
+        if not g or g.get('type') not in ('Polygon', 'MultiPolygon'):
+            descartadas['sin geometría de área'] += 1
+            continue
+        props = f.get('properties') or {}
+        nombre = limpiar(props.get('NAME'))
+        if nombre and ES_LAGO.search(nombre):
+            descartadas['lagos'] += 1
+            continue
+        if nombre and anio == 1492 and MODERNO_EN_1492.search(nombre):
+            descartadas['reservas y comunidades actuales en 1492'] += 1
+            continue
+        precision = props.get('BORDERPRECISION')
+        precision = int(precision) if str(precision).strip() in ('1', '2', '3') else 1
+        n = numero_de(nombre) if nombre else -1
+        base = f'{etiqueta_anio(anio)}-{slug(nombres[n][1]) if nombre else "sin-nombre"}'
+        usadas[base] += 1
+        id_ = base if usadas[base] == 1 else f'{base}-{usadas[base]}'
+        dueno = limpiar(props.get('SUBJECTO')) or nombre
+        clave = traducciones.get(dueno, (dueno, dueno))[0] if nombre else None
+        # Sin alturas (algunas coordenadas las traen) y como MultiPolygon.
+        geo = solo_poligonos(shape({'type': 'MultiPolygon', 'coordinates': [[[p[:2] for p in anillo] for anillo in pol] for pol in partes_crudas(g)]}))
+        if geo.is_empty:
+            continue
+        formas.append({'id': id_, 'n': n, 'p': precision, 'clave': clave, 'geo': geo})
+    return formas
+
+
+def partes_crudas(g):
+    return [g['coordinates']] if g['type'] == 'Polygon' else g['coordinates']
+
+
+# ── Topologías ───────────────────────────────────────────────────────────────
+
+def mapshaper(capas, salida, simplificar):
+    """Junta las capas GeoJSON en un TopoJSON con arcos compartidos (y, si se pide, simplificado a unos 500 m)."""
+    orden = ['npx', '--yes', 'mapshaper-xl', '8gb', '-quiet', '-i', 'combine-files', *capas, 'snap']
+    if simplificar:
+        orden += ['-simplify', 'weighted', 'interval=500', 'keep-shapes']
+    orden += ['-o', str(salida), 'format=topojson', 'quantization=1000000', 'id-field=id', 'target=*']
+    subprocess.run(orden, check=True)
+    return json.loads(Path(salida).read_text(encoding='utf-8'))
+
+
+def podar(topo, objetos):
+    """Deja en el TopoJSON solo esos objetos y los arcos que usan (con las referencias renumeradas)."""
+    topo['objects'] = {k: v for k, v in topo['objects'].items() if k in objetos}
+    usados = sorted({a if a >= 0 else ~a for o in topo['objects'].values() for g in o['geometries'] for a in arcos_de(g)})
+    nuevo = {a: i for i, a in enumerate(usados)}
+
+    def cambiar(x):
+        if isinstance(x, int):
+            return nuevo[x] if x >= 0 else ~nuevo[~x]
+        return [cambiar(y) for y in x]
+    for o in topo['objects'].values():
+        for g in o['geometries']:
+            if g.get('arcs'):
+                g['arcs'] = cambiar(g['arcs'])
+    topo['arcs'] = [topo['arcs'][a] for a in usados]
+
+
+def arcos_de(g):
+    pila, salida = [g.get('arcs') or []], []
+    while pila:
+        x = pila.pop()
+        if isinstance(x, int):
+            salida.append(x)
+        else:
+            pila.extend(x)
+    return salida
+
+
+def forma_de(g, arcos):
+    """La forma (shapely) de una geometría de TopoJSON, con los arcos ya en grados."""
+    def anillo(refs):
+        trozos = [arcos[a] if a >= 0 else arcos[~a][::-1] for a in refs]
+        return np.concatenate([trozos[0]] + [t[1:] for t in trozos[1:]])
+    if g['type'] == 'Polygon':
+        pols = [g['arcs']]
+    elif g['type'] == 'MultiPolygon':
+        pols = g['arcs']
+    else:
+        return Polygon()
+    return solo_poligonos(MultiPolygon([Polygon(anillo(p[0]), [anillo(h) for h in p[1:]]) for p in pols if len(anillo(p[0])) >= 4]))
+
+
+def vecinos_por_arcos(topo, clave_de, vecinos):
+    """Añade a `vecinos` las claves de color que comparten un arco dentro de un mismo objeto (mapa)."""
+    for objeto in topo['objects'].values():
+        usos = collections.defaultdict(set)
+        for g in objeto['geometries']:
+            clave = clave_de(g)
+            if not clave:
+                continue
+            vecinos[clave]
+            for a in arcos_de(g):
+                usos[a if a >= 0 else ~a].add(clave)
+        for juntas in usos.values():
+            for a in juntas:
+                vecinos[a].update(juntas - {a})
+
+
+# ── Rellenos: lo que historical-basemaps tiene y OHM no, desde 1800 ──────────
+
+def calcular_rellenos(mapas, ohm, desde, rejilla):
+    """
+    Año a año desde `desde`, las partes de cada estado del mapa de
+    historical-basemaps de ese momento que no cubre ningún estado de OHM en
+    todo el año. Solo las que tienen tamaño de estado (al menos ~2000 km² y
+    ~8 km de ancho medio: las tiras entre fronteras que no casan no cuentan;
+    o, si es un hueco pequeño, de al menos una celda y ~12 km de ancho medio).
+
+    Se calcula con la rejilla: los huecos son las celdas del estado que no
+    tiene ningún estado de OHM, y el relleno es lo que queda del estado,
+    alrededor de esos huecos, al quitarle los estados de OHM vecinos. Si un año
+    el hueco y sus vecinos son los mismos que antes, el relleno es el mismo
+    (y no se vuelve a calcular); los años seguidos con el mismo relleno se
+    juntan en una pieza.
+    """
+    desdes = np.array([f['desde'] for f in ohm])
+    hastas = np.array([f['hasta'] if f['hasta'] is not None else math.inf for f in ohm])
+    anios_mapas = [anio for anio, _ in mapas]
+    cache, piezas, abiertas = {}, [], {}
+    for anio in range(desde, HASTA_ANIO + 1):
+        mapa = mapas[max(i for i, a in enumerate(anios_mapas) if a <= anio)][1]
+        # Qué estado de OHM tiene cada celda este año (todo el año: los que existen en algún momento).
+        dueno = np.full(len(rejilla.xs), -1, np.int64)
+        for k in np.nonzero((desdes < anio + 1) & (hastas > anio))[0]:
+            dueno[ohm[k]['celdas']] = k
+        for f in mapa:
+            if f['n'] < 0:
+                continue
+            hueco = f['celdas'][dueno[f['celdas']] < 0]
+            if not len(hueco):
+                continue
+            claves, tierra = rejilla.alrededor(hueco)
+            vecinos = np.unique(dueno[tierra])
+            vecinos = vecinos[vecinos >= 0]
+            clave = (f['id'], hueco.tobytes(), vecinos.tobytes())
+            if clave not in cache:
+                zona = f['geo'].intersection(rejilla.region(claves))
+                if len(vecinos):
+                    zona = zona.difference(unary_union([ohm[k]['forma'] for k in vecinos]))
+                resto = solo_poligonos(zona)
+                buenas = []
+                for p in partes(resto):
+                    celdas = len(rejilla.celdas(p))
+                    ancho = 2 * p.area / max(p.length, 1e-9) * 111.32 * math.cos(math.radians(p.centroid.y))  # ancho medio, en km
+                    if (celdas >= MIN_RELLENO and ancho >= MIN_ANCHO_RELLENO) or (celdas >= 1 and ancho >= MIN_ANCHO_PEQUENO):
+                        buenas.append(p)
+                cache[clave] = solo_poligonos(MultiPolygon(buenas)) if buenas else None
+            if cache[clave] is None:
+                continue
+            previa = abiertas.get(f['id'])
+            if previa and previa['clave'] == clave and previa['hasta'] == anio:
+                previa['hasta'] = anio + 1
+            else:
+                pieza = {'id': f['id'], 'n': f['n'], 'p': f['p'], 'clave_color': f['clave'], 'clave': clave,
+                         'desde': anio, 'hasta': anio + 1, 'geo': cache[clave]}
+                piezas.append(pieza)
+                abiertas[f['id']] = pieza
+    for pieza in piezas:
+        if pieza['hasta'] > HASTA_ANIO:
+            pieza['hasta'] = None  # sigue hasta hoy
+    return piezas
+
+
+def costuras(topo_r, rellenos, ohm_topo):
+    """
+    Qué arcos de los rellenos van pegados a una línea de OHM (costuras: la
+    frontera la dibuja OHM) y, para cada arco de OHM, junto a qué rellenos va
+    (para que la app sepa que al otro lado hay un estado y no tierra vacía).
+    """
+    arcos_ohm = arcos_topojson(ohm_topo)
+    lineas_ohm = [LineString(a) if len(a) > 1 else Point(a[0]) for a in arcos_ohm]
+    arbol = shapely.STRtree(lineas_ohm)
+    arcos_r = arcos_topojson(topo_r)
+
+    def medio(c):
+        m = len(c) // 2
+        return Point((c[m - 1] + c[m]) / 2 if len(c) % 2 == 0 else c[m])
+
+    costura = [len(arbol.query(medio(c), predicate='dwithin', distance=0.0005)) > 0 for c in arcos_r]
+    junto = collections.defaultdict(set)
+    for i, g in enumerate(topo_r['objects']['rellenos']['geometries']):
+        borde = rellenos[i]['geo'].boundary
+        for k in arbol.query(borde, predicate='dwithin', distance=0.0005):
+            if borde.distance(medio(arcos_ohm[k])) < 0.0005:
+                junto[int(k)].add(i)
+    return costura, {str(k): sorted(v) for k, v in sorted(junto.items())}
+
+
+# ── Principal ────────────────────────────────────────────────────────────────
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--fuente', help='carpeta con historical-basemaps ya descargado (si no, se clona)')
+    p.add_argument('--reusar', action='store_true',
+                   help='reutilizar la topología de la última ejecución (tmp/hb-*), para probar cambios en los rellenos sin esperar '
+                        'otra vez al relleno de costas (unos 20 minutos)')
     args = p.parse_args()
     traducciones = leer_traducciones()
+    if not (TMP / 'ohm-formas.pkl').exists() or not (SALIDA / 'ohm.topojson').exists():
+        sys.exit('Falta la importación de OpenHistoricalMap: ejecuta antes herramientas/importar_ohm.py')
+    ohm = pickle.loads((TMP / 'ohm-formas.pkl').read_bytes())['formas']
+    ohm_topo = json.loads((SALIDA / 'ohm.topojson').read_text(encoding='utf-8'))
+    desde = json.loads((SALIDA / 'ohm-indice.json').read_text(encoding='utf-8'))['desde']
+    rejilla = Rejilla()
+    tierra = solo_poligonos(fisica('tierra').difference(fisica('lagos')))
+    banda = solo_poligonos(tierra.intersection(buffer_km(fisica('costa'), BANDA_COSTA)))
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
@@ -204,8 +509,6 @@ def main():
 
         archivos = sorted((a for a in (fuente / 'geojson').glob('world_*.geojson') if anio_de(a) is not None), key=anio_de)
         nombres, indice_nombre = [], {}
-        instantaneas, etiquetas = [], {}
-        claves = {}  # id de forma → clave de color (nombre en español de su estado o de quien depende)
         descartadas = collections.Counter()
 
         def numero_de(nombre):
@@ -215,84 +518,66 @@ def main():
                 nombres.append([legible(nombre), legible(es), legible(de)])
             return indice_nombre[nombre]
 
+        # 1. Los 59 mapas, con las franjas de costa rellenas, en una sola topología.
         (tmp / 'capas').mkdir()
+        mapas, objeto_de = [], {}
+        reusar = args.reusar and (TMP / 'hb-todo.topojson').exists() and (TMP / 'hb-mapas.pkl').exists()
+        if reusar:
+            topo = json.loads((TMP / 'hb-todo.topojson').read_text(encoding='utf-8'))
+            mapas, objeto_de, nombres[:], descartadas = pickle.loads((TMP / 'hb-mapas.pkl').read_bytes())
+            archivos = []
         for orden, archivo in enumerate(archivos):
             anio = anio_de(archivo)
+            formas = leer_mapa(archivo, anio, traducciones, numero_de, nombres, descartadas)
+            antes = sum(f['geo'].area for f in formas if f['n'] >= 0)
+            quitar_lagos(formas)
+            tapar_huecos(formas)
+            rellenar_costa(formas, tierra, banda)
+            despues = sum(f['geo'].area for f in formas if f['n'] >= 0)
             objeto = f'{orden:02d}'
-            datos = json.loads(archivo.read_text(encoding='utf-8'))
-            features, usadas = [], collections.Counter()
-            por_nombre = collections.defaultdict(list)
-            for f in datos['features']:
-                g = f.get('geometry')
-                if not g or g.get('type') not in ('Polygon', 'MultiPolygon'):
-                    descartadas['sin geometría de área'] += 1
-                    continue
-                props = f.get('properties') or {}
-                nombre = limpiar(props.get('NAME'))
-                if nombre and ES_LAGO.search(nombre):
-                    descartadas['lagos'] += 1
-                    continue
-                if nombre and anio == 1492 and MODERNO_EN_1492.search(nombre):
-                    descartadas['reservas y comunidades actuales en 1492'] += 1
-                    continue
-                precision = props.get('BORDERPRECISION')
-                precision = int(precision) if str(precision).strip() in ('1', '2', '3') else 1
-                n = numero_de(nombre) if nombre else -1
-                base = f'{etiqueta_anio(anio)}-{slug(nombres[n][1]) if nombre else "sin-nombre"}'
-                usadas[base] += 1
-                id_ = base if usadas[base] == 1 else f'{base}-{usadas[base]}'
-                if nombre:
-                    dueno = limpiar(props.get('SUBJECTO')) or nombre
-                    claves[id_] = traducciones.get(dueno, (dueno, dueno))[0]
-                    por_nombre[n].append(g)
-                features.append({'type': 'Feature', 'properties': {'id': id_, 'n': n, 'p': precision}, 'geometry': g})
-            (tmp / 'capas' / f'{objeto}.geojson').write_text(json.dumps({'type': 'FeatureCollection', 'features': features}), encoding='utf-8')
+            objeto_de[anio] = objeto
+            (tmp / 'capas' / f'{objeto}.geojson').write_text(json.dumps({'type': 'FeatureCollection', 'features': [
+                {'type': 'Feature', 'properties': {'id': f['id'], 'n': f['n'], 'p': f['p']}, 'geometry': mapping(f['geo'])} for f in formas]}),
+                encoding='utf-8')
+            mapas.append((anio, formas))
+            print(f'{anio:>7}: {len(formas)} formas; costa rellena: +{(despues - antes) / max(antes, 1e-9) * 100:.2f} % de área')
+        if not reusar:
+            topo = mapshaper(sorted(str(c) for c in (tmp / 'capas').glob('*.geojson')), tmp / 'todo.topojson', simplificar=True)
+            TMP.mkdir(exist_ok=True)
+            shutil.copy(tmp / 'todo.topojson', TMP / 'hb-todo.topojson')
+            (TMP / 'hb-mapas.pkl').write_bytes(pickle.dumps((mapas, objeto_de, nombres, descartadas)))
+        claves = {f['id']: f['clave'] for _, formas in mapas for f in formas if f['clave']}
 
-            # Un nombre por estado, en su parte más grande; z: zoom desde el que se escribe.
-            puntos = []
-            for n, geometrias in por_nombre.items():
-                total = sum(area_km2(parte[0]) for g in geometrias for parte in partes(g))
-                mayor = max((parte for g in geometrias for parte in partes(g)), key=lambda parte: area_km2(parte[0]))
-                lado = math.sqrt(max(area_km2(mayor[0]), 1))
-                lon, lat = polylabel(mayor, precision=max(0.05, lado / 111 / 40))  # más tosco en las formas grandes
-                z = max(0.0, min(7.0, math.log2(4680 / lado)))  # unos 60 píxeles de ancho
-                puntos.append([round(lon, 3), round(lat, 3), n, round(z, 1), round(math.sqrt(total))])
-            puntos.sort(key=lambda q: -q[4])
-            etiquetas[objeto] = puntos
-            instantaneas.append({'objeto': objeto, 'anio': anio, 'inicio': astronomico(anio)})
-            print(f'{anio:>7}: {len(features)} formas, {len(puntos)} nombres')
+        # 2. Los mapas desde 1800, ya simplificados, sirven para los rellenos; los anteriores son la capa de antes de 1800.
+        arcos = arcos_topojson(topo)
+        posteriores = []
+        for anio, formas in mapas:
+            if anio < desde and anio != max(a for a, _ in mapas if a < desde):
+                continue  # el último anterior a 1800 también: es el que está en 1800 si no hay mapa justo de ese año
+            por_id = {f['id']: f for f in formas}
+            simplificadas = []
+            for g in topo['objects'][objeto_de[anio]]['geometries']:
+                f = por_id[g['id']]
+                geo = forma_de(g, arcos)
+                simplificadas.append({**f, 'geo': geo, 'celdas': rejilla.celdas(geo)})
+            posteriores.append((anio, simplificadas))
+        rellenos = calcular_rellenos(posteriores, ohm, desde, rejilla)
+        print(f'Rellenos desde {desde}: {len(rellenos)} piezas de {len({r["id"] for r in rellenos})} estados')
+        (tmp / 'rellenos.geojson').write_text(json.dumps({'type': 'FeatureCollection', 'features': [
+            {'type': 'Feature', 'properties': {'id': r['id']}, 'geometry': mapping(r['geo'])} for r in rellenos]}), encoding='utf-8')
+        topo_r = mapshaper([str(tmp / 'rellenos.geojson')], tmp / 'rellenos.topojson', simplificar=False)
+        for g, r in zip(topo_r['objects']['rellenos']['geometries'], rellenos):
+            assert g.get('id') == r['id'], 'mapshaper ha cambiado el orden de los rellenos'
 
-        # Topología común: cada frontera y cada costa se guarda una vez para todos los mapas.
-        topo = tmp / 'todo.topojson'
-        capas = sorted(str(c) for c in (tmp / 'capas').glob('*.geojson'))
-        # snap: las fronteras comunes vienen a veces con unos decimales de más en uno de los dos
-        # lados (5.62553956 y 5.625539563395728); sin juntarlas, cada lado sería un arco distinto.
-        subprocess.run(['npx', '--yes', 'mapshaper-xl', '8gb', '-quiet', '-i', 'combine-files', *capas, 'snap',
-                        '-simplify', 'weighted', 'interval=500', 'keep-shapes',
-                        '-o', str(topo), 'format=topojson', 'quantization=1000000', 'id-field=id', 'target=*'], check=True)
-        t = json.loads(topo.read_text(encoding='utf-8'))
+        instantaneas = [{'objeto': objeto_de[anio], 'anio': anio, 'inicio': astronomico(anio)} for anio, _ in mapas if anio < desde]
+        podar(topo, {i['objeto'] for i in instantaneas})
 
-        # Vecinos: dos formas que comparten un arco. Los colores se eligen con todos los mapas a la vez.
+        # 3. Colores: por estado (o por quien depende), distintos entre vecinos en todos los mapas y en los rellenos.
         vecinos = collections.defaultdict(set)
-        for objeto in t['objects'].values():
-            usos = collections.defaultdict(set)
-            for g in objeto['geometries']:
-                clave = claves.get(g.get('id'))
-                if not clave or not g.get('arcs'):
-                    continue
-                vecinos[clave]
-                pila = [g['arcs']]
-                while pila:
-                    x = pila.pop()
-                    if isinstance(x, int):
-                        usos[x if x >= 0 else ~x].add(clave)
-                    else:
-                        pila.extend(x)
-            for juntas in usos.values():
-                for a in juntas:
-                    vecinos[a].update(juntas - {a})
+        vecinos_por_arcos(topo, lambda g: claves.get(g.get('id')), vecinos)
+        vecinos_por_arcos(topo_r, lambda g: claves.get(g.get('id')), vecinos)
         colores = colorear(vecinos)
-        for objeto in t['objects'].values():
+        for objeto in topo['objects'].values():
             for g in objeto['geometries']:
                 props = g.get('properties') or {}
                 compactas = {'p': props.get('p', 1)}
@@ -300,34 +585,72 @@ def main():
                     compactas['n'] = props['n']
                     compactas['c'] = colores.get(claves.get(g.get('id')), 0)
                 g['properties'] = compactas
+        for g, r in zip(topo_r['objects']['rellenos']['geometries'], rellenos):
+            g['properties'] = {'n': r['n'], 'p': r['p'], 'c': colores.get(r['clave_color'], 0), 'd': r['desde']}
+            if r['hasta'] is not None:
+                g['properties']['h'] = r['hasta']
+
+        # 4. Nombres: uno por estado en cada mapa; uno por relleno.
+        etiquetas = {}
+        for anio, formas in mapas:
+            if anio >= desde:
+                continue
+            por_n = collections.defaultdict(list)
+            for f in formas:
+                if f['n'] >= 0:
+                    por_n[f['n']].append(f['geo'])
+            puntos = []
+            for n, geos in por_n.items():
+                punto = punto_para_nombre(unary_union(geos))
+                if punto:
+                    puntos.append([punto[0], punto[1], n, punto[2], punto[3]])
+            puntos.sort(key=lambda q: -q[4])
+            etiquetas[objeto_de[anio]] = puntos
+        etiquetas_rellenos = [punto_para_nombre(r['geo']) for r in rellenos]
+
+        # 5. Costas y costuras.
+        costa = partir_arcos(topo)
+        costa_r = partir_arcos(topo_r)
+        costura, junto_ohm = costuras(topo_r, rellenos, ohm_topo)
 
         SALIDA.mkdir(parents=True, exist_ok=True)
-        (SALIDA / 'fronteras.topojson').write_text(json.dumps(t, separators=(',', ':'), ensure_ascii=False), encoding='utf-8')
+        (SALIDA / 'fronteras.topojson').write_text(json.dumps(topo, separators=(',', ':'), ensure_ascii=False), encoding='utf-8')
+        (SALIDA / 'rellenos.topojson').write_text(json.dumps(topo_r, separators=(',', ':'), ensure_ascii=False), encoding='utf-8')
         indice = {
             'fuente': {'nombre': 'historical-basemaps', 'url': 'https://github.com/aourednik/historical-basemaps',
                        'commit': commit, 'fecha': fecha, 'licencia': 'GPL-3.0'},
             'instantaneas': instantaneas,
+            'hasta': desde,  # el último mapa se ve hasta aquí; después, OpenHistoricalMap y los rellenos
             'nombres': nombres,
             'etiquetas': etiquetas,
+            'costa': base64.b64encode(bitset(costa)).decode('ascii'),
+            'rellenos': {
+                'etiquetas': etiquetas_rellenos,
+                'costa': base64.b64encode(bitset(costa_r)).decode('ascii'),
+                'costura': base64.b64encode(bitset(costura)).decode('ascii'),
+                'juntoOhm': junto_ohm,
+            },
         }
         (SALIDA / 'indice.json').write_text(json.dumps(indice, separators=(',', ':'), ensure_ascii=False), encoding='utf-8')
         shutil.copy(fuente / 'LICENSE', SALIDA / 'LICENSE.txt')
 
     traducidos = sum(1 for n in nombres if n[1] != n[0] or n[2] != n[0])
-    escribir_fuentes(commit, fecha, len(instantaneas), len(nombres), traducidos, descartadas)
-    tamano = (SALIDA / 'fronteras.topojson').stat().st_size + (SALIDA / 'indice.json').stat().st_size
-    print(f'{len(instantaneas)} mapas, {len(nombres)} nombres ({traducidos} traducidos), {tamano / 1e6:.1f} MB')
+    escribir_fuentes(commit, fecha, len(instantaneas), len(nombres), traducidos, descartadas, desde, len(rellenos))
+    tamano = sum((SALIDA / a).stat().st_size for a in ('fronteras.topojson', 'rellenos.topojson', 'indice.json'))
+    print(f'{len(instantaneas)} mapas (antes de {desde}) y {len(rellenos)} rellenos, {len(nombres)} nombres ({traducidos} traducidos), '
+          f'{tamano / 1e6:.1f} MB')
     for motivo, n in descartadas.items():
         print(f'  descartadas: {n} ({motivo})')
 
 
-def escribir_fuentes(commit, fecha, n_mapas, n_nombres, traducidos, descartadas):
+def escribir_fuentes(commit, fecha, n_mapas, n_nombres, traducidos, descartadas, desde, n_rellenos):
     lineas = '\n'.join(f'  - {motivo}: {n} formas.' for motivo, n in descartadas.items())
     (SALIDA / 'FUENTES.md').write_text(f"""# Fronteras históricas
 
 - Fuente: [historical-basemaps](https://github.com/aourednik/historical-basemaps), de André Ourednik y colaboradores, versión del {fecha} (commit `{commit[:12]}`).
-- Licencia: **GPL-3.0** (ver `LICENSE.txt`). Esta carpeta es una obra derivada de esos datos y se distribuye con la misma licencia; el resto de la app no.
-- Generado con `herramientas/importar_fronteras.py`: {n_mapas} mapas, del 123000 a. C. a 2012, con las formas de todos los mapas en una sola topología (cada frontera y cada costa se guarda una vez; antes se juntan los vértices casi iguales, porque una misma frontera viene a veces con distinto número de decimales a cada lado), simplificadas a unos 500 m y con las coordenadas a unos 40 m.
+- Licencia: **GPL-3.0** (ver `LICENSE.txt`). `fronteras.topojson` y `rellenos.topojson` son obras derivadas de esos datos y se distribuyen con la misma licencia; el resto de la app no (las fronteras desde {desde} son de OpenHistoricalMap: ver `FUENTES-OHM.md`).
+- Generado con `herramientas/importar_fronteras.py`: {n_mapas} mapas, del 123000 a. C. a {desde}, con las formas de todos los mapas en una sola topología (cada frontera y cada costa se guarda una vez; antes se juntan los vértices casi iguales, porque una misma frontera viene a veces con distinto número de decimales a cada lado), simplificadas a unos 500 m y con las coordenadas a unos 40 m. Las franjas de tierra junto a la costa que quedan fuera de todo estado (las costas del original son más toscas que las del mapa) pasan al estado más cercano, hasta unos 30 km de él.
+- Rellenos (`rellenos.topojson`): desde {desde}, año a año, las partes de los estados de historical-basemaps que no cubre ningún estado de OpenHistoricalMap ({n_rellenos} piezas).
 - Nombres: {n_nombres}, en inglés en el original; {traducidos} traducidos al español y al alemán con `herramientas/fronteras_nombres.csv`. Los demás (casi siempre nombres propios de pueblos) se escriben igual en los tres idiomas.
 - Descartado al importar:
 {lineas}

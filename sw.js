@@ -16,11 +16,11 @@
  * a ESENCIALES y subir VERSION.
  */
 
-const VERSION = '0.4.0';
+const VERSION = '0.5.0';
 const CACHE = `mapa-historico-${VERSION}`;
 const PREFIJO = 'mapa-historico-';
 
-const MODULOS = ['app', 'ajustes', 'almacen', 'config', 'csv', 'datos', 'deslizador', 'fechas', 'fronteras', 'github', 'iconos', 'mapa', 'markdown', 'modelo', 'paneles', 'paquete', 'tiempo', 'zip'];
+const MODULOS = ['app', 'ajustes', 'almacen', 'config', 'csv', 'datos', 'deslizador', 'fechas', 'fronteras', 'github', 'iconos', 'manchas', 'mapa', 'markdown', 'modelo', 'paneles', 'paquete', 'tiempo', 'zip'];
 const RANGOS_GLIFOS = ['0-255', '256-511', '512-767', '768-1023', '1024-1279', '7680-7935', '8192-8447', '8448-8703', '8704-8959'];
 const ICONOS_CATEGORIAS = ['campfire', 'coins', 'compass', 'crown', 'flask', 'palette', 'pray', 'swords', 'users-group'];
 
@@ -41,9 +41,12 @@ const ESENCIALES = [
   ...['idiomas', 'interfaz', 'categorias', 'calendarios', 'ajustes'].map(n => `config/${n}.csv`),
   ...ICONOS_CATEGORIAS.map(n => `config/iconos/${n}.svg`),
   ...['tierra', 'oceano', 'costa', 'rios', 'lagos'].map(n => `base/fisica/${n}.geojson`),
-  // Las fronteras históricas (unos 8 MB): la capa base se ve siempre, así que se guardan con la app.
+  // Las fronteras históricas (unos 21 MB): la capa base se ve siempre, así que se guardan con la app.
   'base/fronteras/fronteras.topojson',
+  'base/fronteras/rellenos.topojson',
   'base/fronteras/indice.json',
+  'base/fronteras/ohm.topojson',
+  'base/fronteras/ohm-indice.json',
   'base/lugares.csv',
   'base/nombres.csv',
   'iconos/icono.svg',

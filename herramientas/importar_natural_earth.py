@@ -43,10 +43,15 @@ RAIZ = pathlib.Path(__file__).resolve().parent.parent
 SALIDA = RAIZ / "base" / "fisica"
 
 
+_descargados = {}
+
+
 def descargar(nombre):
-    """Descarga y decodifica un GeoJSON de Natural Earth."""
-    with urllib.request.urlopen(URL_BASE + nombre + ".geojson", timeout=120) as respuesta:
-        return json.load(respuesta)
+    """Descarga y decodifica un GeoJSON de Natural Earth (una vez por archivo)."""
+    if nombre not in _descargados:
+        with urllib.request.urlopen(URL_BASE + nombre + ".geojson", timeout=120) as respuesta:
+            _descargados[nombre] = json.load(respuesta)
+    return _descargados[nombre]
 
 
 def redondear_linea(puntos):
@@ -148,6 +153,52 @@ def es_canal(p):
     return "Canal" in nombre or "Csatorna" in nombre
 
 
+def punto_medio(geometria):
+    """El punto a mitad de camino de una línea (o de la primera de una MultiLineString)."""
+    puntos = geometria["coordinates"] if geometria["type"] == "LineString" else geometria["coordinates"][0]
+    tramos = [((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5 for a, b in zip(puntos, puntos[1:])]
+    resto = sum(tramos) / 2
+    for (a, b), largo in zip(zip(puntos, puntos[1:]), tramos):
+        if resto <= largo:
+            t = resto / largo if largo else 0
+            return a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+        resto -= largo
+    return puntos[-1][0], puntos[-1][1]
+
+
+def dentro_de(x, y, geometria):
+    """Si el punto cae dentro de un polígono o multipolígono GeoJSON (con sus huecos)."""
+    poligonos = [geometria["coordinates"]] if geometria["type"] == "Polygon" else geometria["coordinates"]
+    dentro = False
+    for poligono in poligonos:
+        for anillo in poligono:
+            for (ax, ay, *_), (bx, by, *_) in zip(anillo, anillo[1:]):
+                if (ay > y) != (by > y) and x < (bx - ax) * (y - ay) / (by - ay) + ax:
+                    dentro = not dentro
+    return dentro
+
+
+def en_lago_natural(p, geometria):
+    """
+    Si un tramo de río «por un lago» (Lake Centerline) cruza un lago natural,
+    que ya se dibuja (el Nilo por el lago Victoria). Los que cruzan embalses
+    (el Nilo por el lago Nasser, el Volga, el Zambeze por el Kariba) o lagos
+    que no están en el mapa son el curso del río antes de la presa y se
+    dibujan: si no, el río se cortaría ahí.
+    """
+    x, y = punto_medio(geometria)
+    for lago in descargar("ne_50m_lakes")["features"]:
+        if lago["properties"].get("featurecla") not in ("Lake", "Alkaline Lake"):
+            continue
+        coords = lago["geometry"]["coordinates"]
+        anillos = [coords[0]] if lago["geometry"]["type"] == "Polygon" else [pol[0] for pol in coords]
+        xs = [q[0] for anillo in anillos for q in anillo]
+        ys = [q[1] for anillo in anillos for q in anillo]
+        if min(xs) <= x <= max(xs) and min(ys) <= y <= max(ys) and dentro_de(x, y, lago["geometry"]):
+            return True
+    return False
+
+
 def entero(valor, defecto):
     try:
         return int(round(float(valor)))
@@ -157,21 +208,23 @@ def entero(valor, defecto):
 
 # Qué capa sale de cada archivo, qué objetos se quedan y con qué propiedades.
 # Los embalses se descartan: son obras modernas y no pintan nada en un mapa
-# histórico. Los cambios con fechas (el mar de Aral, por ejemplo) van en la
-# capa propia del repositorio de datos.
+# histórico (pero el río sí sigue por donde hoy está el embalse). Los cambios
+# con fechas (el mar de Aral, por ejemplo) van en la capa propia del
+# repositorio de datos.
 CAPAS = {
-    "tierra": ("ne_50m_land", lambda p: True, lambda p: {}),
+    "tierra": ("ne_50m_land", lambda p, g: True, lambda p: {}),
     # El mar como polígonos: se dibuja encima de las fronteras y de las áreas para recortarlas por la costa.
-    "oceano": ("ne_50m_ocean", lambda p: True, lambda p: {}),
-    "costa": ("ne_50m_coastline", lambda p: True, lambda p: {}),
+    "oceano": ("ne_50m_ocean", lambda p, g: True, lambda p: {}),
+    "costa": ("ne_50m_coastline", lambda p, g: True, lambda p: {}),
     "rios": (
         "ne_50m_rivers_lake_centerlines",
-        lambda p: p.get("featurecla") == "River" and not es_canal(p),
+        lambda p, g: not es_canal(p) and (p.get("featurecla") == "River"
+                                          or (p.get("featurecla") == "Lake Centerline" and not en_lago_natural(p, g))),
         propiedades_rio,
     ),
     "lagos": (
         "ne_50m_lakes",
-        lambda p: p.get("featurecla") in ("Lake", "Alkaline Lake"),
+        lambda p, g: p.get("featurecla") in ("Lake", "Alkaline Lake"),
         propiedades_lago,
     ),
 }
@@ -184,7 +237,7 @@ def main():
         objetos = []
         for objeto in datos["features"]:
             p = objeto.get("properties") or {}
-            if not conservar(p):
+            if not conservar(p, objeto["geometry"]):
                 continue
             geometria = simplificar_geometria(objeto["geometry"])
             if geometria:
@@ -201,7 +254,7 @@ Generado por `herramientas/importar_natural_earth.py` el {hoy}. No se edita a ma
 
 - Fuente: [Natural Earth](https://www.naturalearthdata.com/), versión {VERSION_NE}, escala 1:50 millones.
 - Licencia: dominio público.
-- Archivos: `tierra` (ne_50m_land), `oceano` (ne_50m_ocean: la app lo dibuja encima de las fronteras y las áreas de tierra para recortarlas por la costa), `costa` (ne_50m_coastline), `rios` (ne_50m_rivers_lake_centerlines, solo ríos, sin canales) y `lagos` (ne_50m_lakes, sin embalses).
+- Archivos: `tierra` (ne_50m_land), `oceano` (ne_50m_ocean: la app lo dibuja encima de las fronteras y las áreas de tierra para recortarlas por la costa), `costa` (ne_50m_coastline), `rios` (ne_50m_rivers_lake_centerlines, sin canales; con los tramos de río por los embalses, pero no por los lagos naturales, que ya se dibujan) y `lagos` (ne_50m_lakes, sin embalses).
 - Nombres de los ríos en español y alemán: `herramientas/rios_nombres.csv`. Los de los lagos principales, y desde cuándo existen los que son obra moderna, de `herramientas/lagos_nombres.csv`; los demás, de Natural Earth.
 - Coordenadas redondeadas a {DECIMALES} decimales.
 """,

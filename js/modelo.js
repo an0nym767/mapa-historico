@@ -12,6 +12,7 @@ import { csvToObjects } from './csv.js';
 import { leerFecha, periodo } from './fechas.js';
 import { calcularSpan, SIEMPRE_ANTES, SIEMPRE_DESPUES } from './tiempo.js';
 import { puntoParaNombre } from './fronteras.js';
+import { kmDifusa } from './manchas.js';
 
 const TIPOS = ['evento', 'desarrollo', 'persona', 'periodo'];
 const TIPOS_RELACION = ['parte_de', 'causa_de', 'influye_en', 'participa_en', 'relacionado_con'];
@@ -152,9 +153,10 @@ export async function cargarModelo(fuente, fuenteApp, cfg) {
         }
         tiempos = props.tiempos.map(f => periodo(leerFecha(String(f)))[0]);
       }
-      const forma = tiempos ? 'ruta' : esLinea ? 'linea' : props.difusa === 'si' ? 'difusa' : 'area';
+      const difusa = esLinea ? 0 : kmDifusa(props.difusa); // km de difuminado («si»: el medio)
+      const forma = tiempos ? 'ruta' : esLinea ? 'linea' : difusa ? 'difusa' : 'area';
       // Las áreas se recortan por la costa, salvo las que son también de mar (una zona naval, un mar interior).
-      elemento.geometrias.push({ id: props.id, forma, desde, hasta, tiempos, feature, mar: props.mar === 'si' });
+      elemento.geometrias.push({ id: props.id, forma, desde, hasta, tiempos, feature, mar: props.mar === 'si', difusa });
     } catch (error) {
       avisos.push(`geometrias.geojson, «${props.id}»: ${error.message}`);
     }
@@ -240,7 +242,7 @@ export function geojsonGeometrias(modelo, cfg) {
       if (g.forma === 'ruta') continue;
       const duracion = g.hasta - g.desde;
       const properties = {
-        id: g.id, elemento: el.id, forma: g.forma, color, mar: g.mar, ...momentos(el.span),
+        id: g.id, elemento: el.id, forma: g.forma, color, mar: g.mar, difusa: g.difusa, ...momentos(el.span),
         gDesde: g.desde, gHasta: g.hasta,
         // Fundido entre áreas fechadas: una quinta parte de su duración, como mucho 10 años.
         gFundido: Number.isFinite(duracion) && duracion < 1e6 ? Math.min(10, Math.max(0.05, duracion / 5)) : 0.0001,

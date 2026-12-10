@@ -1,5 +1,20 @@
 # Cambios
 
+## 0.5.0 · 10 de diciembre de 2026
+
+- **Fronteras desde 1800 de [OpenHistoricalMap](https://www.openhistoricalmap.org)** (dominio público): cada estado con las fechas de cada cambio de frontera, al día, en vez de un mapa cada pocas décadas, y mucho más precisas. Hasta 1800 siguen las de historical-basemaps; desde 1800, donde OpenHistoricalMap no tiene ningún estado (Arabia, partes de Asia Central y de África en el siglo XIX), se ven las de historical-basemaps.
+  - Si un estado cae dentro de otro (los Estados Confederados dentro de los Estados Unidos, una ocupación, una reclamación), se ve el menor encima, con su frontera, y el nombre del mayor en lo que queda de él.
+  - Las colonias llevan el color de su imperio, y un estado se escribe donde está su capital (Francia, en Francia y no en Argelia).
+  - Se extraen del planet de OpenHistoricalMap con `herramientas/ohm_extraer.sh` (osmium) y se importan con `herramientas/importar_ohm.py`.
+- **Bordes contra tierra sin estado:** donde un estado no limita con otro ni con el mar, su color se desvanece hacia el borde en el mapa político; con solo líneas, el borde es discontinuo.
+- **Costas sin huecos:** las franjas de tierra que quedaban en blanco junto a la costa (las costas de historical-basemaps son más toscas que las del mapa) pasan al estado más cercano, y las bolsas pequeñas que solo tocan un estado (fiordos y lagos que el original dibuja donde el mapa tiene tierra), a ese estado. Las islas que no tocan ningún estado se quedan sin color. Las fronteras de OpenHistoricalMap ya llegan a la costa.
+- **Colores:** opacos (se ven igual, pero una forma encima de otra ya no se oscurece) y, entre vecinos, ni iguales ni parecidos en lo posible.
+- **Manchas difusas de verdad:** las áreas difusas se pintan desenfocadas, cada vez más tenues hacia fuera, y cada una dice cuánto (`difusa` = `si`, unos 30 km, o los km que se quieran: `60` para una zona de influencia).
+- **Ríos:** siguen por los embalses (el Nilo por el lago Nasser, el Volga, el Zambeze, el Paraná…), donde antes se cortaban.
+- **Datos de ejemplo:** el Imperio Antiguo de Egipto sigue el Nilo de la app (ningún tramo queda fuera), con el difuminado medio, y tiene aparte su zona de influencia (el Sinaí, la Baja Nubia, el oasis de Dajla, el uadi Hammamat), más difusa.
+- **Esquema de datos 4** (en el repositorio de datos): `difusa` admite los km de difuminado; las ids de OpenHistoricalMap (`ohm-…`) y de los rellenos se pueden corregir como las demás. El skill de Claude dibuja las áreas que siguen un río a partir del río de la app y comprueba que lo cubren, separa núcleo e influencia y pregunta cuánto difuminar.
+- Las fronteras pesan ahora unos 21 MB (unos 7 MB al descargarlas), que se guardan para usarlas sin conexión.
+
 ## 0.4.0 · 10 de diciembre de 2026
 
 - **Fronteras históricas:** los estados de cada época, de [historical-basemaps](https://github.com/aourednik/historical-basemaps) (59 mapas del mundo, del 123000 a. C. a 2012; licencia GPL-3.0). Cada mapa se ve desde su año hasta el del siguiente. Unos 8 MB (3 MB al descargarlos), que se guardan para usarlos sin conexión.
