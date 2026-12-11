@@ -1,10 +1,17 @@
 #!/usr/bin/env python3
-"""Reduce ETOPO 2022 (NOAA NCEI) a lo que necesita el mapa histórico: el relieve y las plataformas continentales.
+"""Reduce ETOPO 2022 (NOAA NCEI) o GEBCO a lo que necesita el mapa histórico: el relieve y las plataformas continentales.
 
-ETOPO 2022 es un modelo de la altura del terreno y del fondo del mar de todo el mundo. Para el mapa
-basta la versión de 60″ «ice surface elevation» (la superficie, con el hielo de Groenlandia y la
-Antártida encima), en NetCDF (ETOPO_2022_v1_60s_N90W180_surface.nc) o en GeoTIFF
-(ETOPO_2022_v1_60s_N90W180_surface.tif). Este script la reduce a unos 15-20 MB:
+ETOPO 2022 y GEBCO son modelos de la altura del terreno y del fondo del mar de todo el mundo (en el
+mar, ETOPO 2022 usa GEBCO). Sirve cualquiera de los dos, en la versión con la superficie del hielo
+de Groenlandia y la Antártida encima:
+
+  - ETOPO 2022 de 60″ «ice surface elevation», en NetCDF (ETOPO_2022_v1_60s_N90W180_surface.nc,
+    unos 480 MB) o en GeoTIFF (ETOPO_2022_v1_60s_N90W180_surface.tif);
+  - GEBCO (por ejemplo, GEBCO_2026 Grid, «ice surface elevation»), el archivo mundial en NetCDF
+    (GEBCO_2026.nc, unos 7 GB descomprimido; sus celdas son de 15″). Las teselas en GeoTIFF no
+    sirven: el script necesita un solo archivo con todo el mundo.
+
+Este script los reduce a unos 15-20 MB:
 
   - el relieve, en una rejilla de 2′ (unos 3,7 km; cada celda, la media de 2 × 2 de las de 60″),
     con el fondo del mar recortado a -400 m: del mar solo hacen falta con detalle las plataformas
@@ -14,8 +21,11 @@ Antártida encima), en NetCDF (ETOPO_2022_v1_60s_N90W180_surface.nc) o en GeoTIF
 Uso:
     pip install numpy netCDF4          (si netCDF4 da problemas, sirve h5py; para el GeoTIFF, tifffile e imagecodecs)
     python extraer_relieve.py ETOPO_2022_v1_60s_N90W180_surface.nc
+    python extraer_relieve.py GEBCO_2026.nc
 
-Deja junto al archivo de entrada `relieve-etopo2022.zip` con:
+Lee el archivo por franjas, así que basta con 1-2 GB de memoria libre aunque el de GEBCO pese 7 GB
+(tarda más: unos minutos). Deja junto al archivo de entrada `relieve-etopo2022.zip` (o
+`relieve-gebco.zip`) con:
     elevacion.d16    la altura (m) en la rejilla de 2′, recortada por abajo a -400 m
     profundidad.d16  la altura (m) en la rejilla de 10′, sin recortar
     meta.json        rejillas, atributos del archivo, huella de la entrada y estadísticas
@@ -43,7 +53,7 @@ try:
 except ImportError:
     sys.exit('Falta numpy. Instálalo con:  pip install numpy netCDF4')
 
-VERSION = '1'
+VERSION = '2'
 TROZO = 25 * 1024 * 1024
 EJES = {
     'latitud': ('lat', 'latitude', 'y'),
@@ -300,8 +310,8 @@ def main():
         except (AttributeError, ValueError):
             pass
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('archivo', help='ETOPO_2022_v1_60s_N90W180_surface.nc (o .tif)')
-    p.add_argument('-o', '--salida', help='zip de salida (por defecto relieve-etopo2022.zip junto al archivo)')
+    p.add_argument('archivo', help='ETOPO_2022_v1_60s_N90W180_surface.nc (o .tif), o el NetCDF mundial de GEBCO')
+    p.add_argument('-o', '--salida', help='zip de salida (por defecto relieve-etopo2022.zip o relieve-gebco.zip junto al archivo)')
     p.add_argument('--minutos', type=float, default=2, help='lado de las celdas del relieve, en minutos de arco (por defecto 2)')
     p.add_argument('--fondo', type=float, default=-400, help='por debajo de esta altura (m) el relieve se recorta (por defecto -400)')
     p.add_argument('--minutos-mar', type=float, default=10, help='lado de las celdas del fondo del mar (por defecto 10)')
@@ -311,7 +321,8 @@ def main():
     ruta = os.path.abspath(args.archivo)
     if not os.path.isfile(ruta):
         sys.exit(f'No existe {ruta}')
-    salida = os.path.abspath(args.salida or os.path.join(os.path.dirname(ruta), 'relieve-etopo2022.zip'))
+    fuente = 'gebco' if 'gebco' in os.path.basename(ruta).lower() else 'etopo2022'
+    salida = os.path.abspath(args.salida or os.path.join(os.path.dirname(ruta), f'relieve-{fuente}.zip'))
     lector = abrir(ruta, args.lector)
     variables = lector.variables()
     print(f'Archivo: {ruta} ({os.path.getsize(ruta) / 1e6:.0f} MB), leído con {lector.nombre}')
@@ -337,7 +348,8 @@ def main():
     fm = max(1, int(round(args.minutos_mar / 60 / paso)))
     if alto % f or ancho % f or alto % fm or ancho % fm:
         sys.exit(f'La rejilla ({alto} × {ancho}) no se divide en bloques de {f} y {fm}: prueba otros --minutos.')
-    filas_bloque = int(np.lcm(f, fm)) * max(1, 600 // int(np.lcm(f, fm)))
+    # Franjas de unos 150 MB (en números de 64 bits), con un número de filas que divida los dos bloques.
+    filas_bloque = int(np.lcm(f, fm)) * max(1, int(150e6 / (ancho * 8)) // int(np.lcm(f, fm)))
     while alto % filas_bloque:
         filas_bloque -= int(np.lcm(f, fm))
     # De oeste a este desde -180 (por si las longitudes van de 0 a 360); de norte a sur al final.
