@@ -1,4 +1,6 @@
-"""Piezas comunes de importar_fronteras.py (historical-basemaps) e importar_ohm.py (OpenHistoricalMap).
+"""Piezas comunes de los importadores de fronteras: importar_fronteras.py
+(historical-basemaps), importar_ohm.py (OpenHistoricalMap) e
+importar_cliopatria.py (Cliopatria).
 
 - La física de la capa base (tierra, agua y costa de Natural Earth) como formas de shapely.
 - Una rejilla de celdas de tierra para comparar coberturas rápido.
@@ -6,6 +8,10 @@
 - Qué líneas son costa (o van por el mar): las fronteras «contra nada» que no lo son
   se dibujan como un borde que se desvanece.
 - Dónde escribir el nombre de un estado.
+- Para las fuentes con versiones fechadas (OHM y Cliopatria): qué versiones
+  coinciden en el tiempo y el espacio, qué líneas caen dentro de otro estado o
+  tienen otro a pocos km, y dónde va el nombre del mayor cuando otro menor está
+  dentro de él.
 """
 
 import collections
@@ -17,10 +23,12 @@ from pathlib import Path
 import numpy as np
 import shapely
 import shapely.affinity
-from shapely.geometry import shape
+from shapely.geometry import LineString, shape
 from shapely.ops import polylabel, unary_union
 
 RAIZ = Path(__file__).resolve().parent.parent
+SALIDA = RAIZ / 'base' / 'fronteras'
+HOY = 2030                # para medir la vida de los estados que siguen existiendo
 COLORES = 8               # tamaño de la paleta de la app (js/fronteras.js)
 # Pares de colores de la paleta que, mezclados con el papel del mapa, casi no se distinguen
 # (diferencia de color CIELAB menor que 7,5): dos vecinos con colores así parecen el mismo estado.
@@ -136,18 +144,19 @@ def colorear(vecinos, semillas=None):
     return colores
 
 
-def clasificar_costa(lineas, entre_estados=None):
+def clasificar_costa(lineas, entre_estados=None, cerca_costa=CERCA_COSTA):
     """
     Para cada línea ([[lon, lat], …] como array), sus trozos y si cada uno es
     costa: puntos en el mar (o en un lago), en el antimeridiano o cerca de la
-    costa o de la orilla de un lago: a menos de 3 km (las costas de las fuentes
-    no son las de Natural Earth) o, si la línea separa dos estados, a menos de
+    costa o de la orilla de un lago: a menos de `cerca_costa` km (3 por
+    defecto: las costas de las fuentes no son las de Natural Earth; más en una
+    fuente de costas toscas) o, si la línea separa dos estados, a menos de
     1 km (para no comerse el final de las fronteras). Las líneas se parten donde cambian,
     sin dejar trozos sueltos de un solo segmento.
     """
     agua = shapely.make_valid(unary_union([fisica('oceano'), fisica('lagos')]))
     orilla = unary_union([fisica('costa'), fisica('lagos').boundary])  # la costa del mar y las orillas de los lagos
-    zonas = {d: shapely.make_valid(unary_union([agua, buffer_km(orilla, d)])) for d in (CERCA_COSTA, CERCA_FRONTERA)}
+    zonas = {d: shapely.make_valid(unary_union([agua, buffer_km(orilla, d)])) for d in {cerca_costa, CERCA_FRONTERA}}
     for zona in zonas.values():
         shapely.prepare(zona)
     resultado = []
@@ -155,7 +164,7 @@ def clasificar_costa(lineas, entre_estados=None):
         if es_islote(c):
             resultado.append(([c], [True]))
             continue
-        zona = zonas[CERCA_FRONTERA if entre_estados is not None and entre_estados[i] else CERCA_COSTA]
+        zona = zonas[CERCA_FRONTERA if entre_estados is not None and entre_estados[i] else cerca_costa]
         es = shapely.contains_xy(zona, c[:, 0], c[:, 1]) | (np.abs(c[:, 0]) >= 179.999)
         for k in range(1, len(es) - 1):  # un punto suelto distinto de sus dos vecinos es ruido
             if es[k] != es[k - 1] and es[k] != es[k + 1]:
@@ -251,7 +260,7 @@ def cuantizar(arcos, n=1_000_000):
     return {'scale': [float(sx), float(sy)], 'translate': [float(x0), float(y0)]}, salida
 
 
-def partir_arcos(topo, entre_estados=None):
+def partir_arcos(topo, entre_estados=None, cerca_costa=CERCA_COSTA):
     """
     Parte los arcos de un TopoJSON donde dejan de ser costa (las referencias de
     las geometrías se cambian por las de sus trozos) y devuelve la lista de
@@ -259,7 +268,7 @@ def partir_arcos(topo, entre_estados=None):
     """
     arcos = arcos_topojson(topo)
     nuevos_de, nuevos, clases = [], [], []
-    for trozos, cls in clasificar_costa(arcos, entre_estados):
+    for trozos, cls in clasificar_costa(arcos, entre_estados, cerca_costa):
         nuevos_de.append(list(range(len(nuevos), len(nuevos) + len(trozos))))
         nuevos += trozos
         clases += cls
@@ -277,3 +286,166 @@ def partir_arcos(topo, entre_estados=None):
                 g['arcs'] = cambiar(g['arcs'])
     topo['transform'], topo['arcs'] = cuantizar(nuevos)
     return clases
+
+
+# ── Fuentes con versiones fechadas (OHM, Cliopatria) ─────────────────────────
+
+class Vidas:
+    """Cajas y fechas de una lista de versiones, para buscar rápido las que coinciden en el espacio y en el tiempo."""
+
+    def __init__(self, versiones):
+        self.versiones = versiones
+        self.caja = np.array([v['forma'].bounds if v['forma'] is not None else (0, 0, -1, -1) for v in versiones]).reshape(-1, 4)
+        self.desde = np.array([v['desde'] for v in versiones])
+        self.hasta = np.array([v['hasta'] if v['hasta'] is not None else math.inf for v in versiones])
+
+    def coinciden(self, v, minimo=0.0):
+        """Índices de las versiones que se cruzan con v (por su caja) y viven a la vez que ella al menos `minimo` de la vida de v."""
+        x0, y0, x1, y1 = v['forma'].bounds
+        hasta = v['hasta'] if v['hasta'] is not None else math.inf
+        comun = np.minimum(self.hasta, hasta) - np.maximum(self.desde, v['desde'])
+        vida = min(hasta, HOY) - v['desde']
+        ok = (self.caja[:, 0] <= x1) & (self.caja[:, 2] >= x0) & (self.caja[:, 1] <= y1) & (self.caja[:, 3] >= y0)
+        ok &= comun > 0 if minimo == 0 else comun >= minimo * max(vida, 1e-6)
+        return np.nonzero(ok)[0]
+
+
+def se_solapan(a, b):
+    return a['desde'] < (b['hasta'] or math.inf) and b['desde'] < (a['hasta'] or math.inf)
+
+
+def parte_cubierta(celdas, otras):
+    """Qué parte de `celdas` está también en alguna de las listas `otras`."""
+    if len(celdas) == 0:
+        return 0.0
+    cubierta = np.zeros(len(celdas), bool)
+    for o in otras:
+        cubierta |= np.isin(celdas, o, assume_unique=True)
+    return cubierta.mean()
+
+
+def pares_solapados(piezas):
+    """(menor, mayor, celdas en común) de las piezas que coinciden a la vez en al menos 3 celdas o una quinta parte de la menor."""
+    vidas = Vidas(piezas)
+    tam = [len(r['celdas']) for r in piezas]
+    pares = []
+    for k, r in enumerate(piezas):
+        if tam[k] == 0:
+            continue
+        for j in vidas.coinciden(r):
+            if j == k or (tam[j], j) < (tam[k], k):
+                continue
+            comun = len(np.intersect1d(r['celdas'], piezas[j]['celdas'], assume_unique=True))
+            if comun >= 3 or comun > 0.2 * tam[k]:
+                pares.append((k, j, comun))
+    return pares
+
+
+def contenedores(piezas, arcos, por_arco):
+    """
+    Arcos que caen dentro de otra pieza que vive a la vez que alguna de las
+    suyas (la frontera norte de los Estados Confederados, dentro de los Estados
+    Unidos): arco → índices de esas piezas. Con eso la app sabe si un arco con
+    un solo estado es una frontera con el estado de fuera (si el suyo es el
+    menor, que se pinta encima) o queda tapado (si es el mayor).
+    """
+    arbol = shapely.STRtree([r['forma'] for r in piezas])
+    resultado = {}
+    for a, c in enumerate(arcos):
+        medio = len(c) // 2
+        punto = shapely.Point((c[medio - 1] + c[medio]) / 2 if len(c) % 2 == 0 else c[medio])
+        suyas = por_arco.get(a, [])
+        lista = [int(k) for k in arbol.query(punto, predicate='within')
+                 if all(piezas[k] is not r for r in suyas) and any(se_solapan(piezas[k], r) for r in suyas)]
+        if lista:
+            resultado[a] = sorted(lista)
+    return resultado
+
+
+def cercanos(piezas, arcos, por_arco, costa, distancia=0.15):
+    """
+    Arcos de un solo estado que tienen otro estado al otro lado a pocos km
+    (hasta ~15): en OHM, dos vecinos no siempre comparten sus líneas, y cada
+    uno dibuja la suya, separadas por una tira sin estado. Para la app, eso no
+    es un borde contra tierra sin estado, sino una frontera (que dibuja solo el
+    arco del mayor). Se buscan arcos de otros estados cerca de tres puntos del
+    arco (con arcos, cortos, es mucho más rápido que con los contornos
+    enteros). Arco → índices de esas piezas.
+    """
+    lineas = [LineString(c) if len(c) > 1 else shapely.Point(c[0]) for c in arcos]
+    arbol = shapely.STRtree(lineas)
+    indice = {id(r): k for k, r in enumerate(piezas)}
+    resultado = {}
+    for a, linea in enumerate(lineas):
+        suyas = por_arco.get(a, [])
+        if costa[a] or not suyas or linea.geom_type != 'LineString':
+            continue
+        muestras = shapely.line_interpolate_point(linea, [0.25, 0.5, 0.75], normalized=True)
+        votos = collections.Counter()
+        for punto in muestras:
+            vistas = set()
+            for b in arbol.query(punto, predicate='dwithin', distance=distancia):
+                if b == a:
+                    continue
+                for otra in por_arco.get(int(b), []):
+                    k = indice[id(otra)]
+                    if k in vistas or any(otra is r for r in suyas) or not any(se_solapan(otra, r) for r in suyas):
+                        continue
+                    vistas.add(k)
+                    votos[k] += 1
+        cerca = sorted(k for k, v in votos.items() if v >= 2)
+        if cerca:
+            resultado[a] = cerca
+    return resultado
+
+
+def etiquetas_por_tiempo(piezas):
+    """
+    Los estados que tienen otros menores dentro a la vez (los Estados
+    Confederados en los Estados Unidos, una ocupación, una reclamación, una
+    colonia en una federación): la app pinta encima el menor, y el nombre del
+    mayor tiene que ir en lo que queda de él. Devuelve, por pieza, una lista de
+    [desde, hasta, lon, lat, z, tam] (o [desde, hasta] si no queda casi nada).
+    """
+    grupos = collections.defaultdict(list)
+    for k, j, comun in pares_solapados(piezas):
+        grupos[j].append(k)
+    resultado = {}
+    for j, menores in grupos.items():
+        mayor = piezas[j]
+        fin = mayor['hasta'] if mayor['hasta'] is not None else math.inf
+        cortes = sorted({mayor['desde'], fin} | {t for k in menores for t in (piezas[k]['desde'], piezas[k]['hasta'])
+                                                  if t is not None and mayor['desde'] < t < fin})
+        lista = []
+        for t0, t1 in zip(cortes, cortes[1:]):
+            activos = [piezas[k]['forma'] for k in menores if piezas[k]['desde'] < t1 and (piezas[k]['hasta'] or math.inf) > t0]
+            if not activos:
+                continue
+            resto = shapely.make_valid(mayor['forma'].difference(unary_union(activos)))
+            punto = punto_para_nombre(resto, mayor['centros']) if resto.area >= 0.15 * mayor['forma'].area else None
+            lista.append([round(t0, 4), None if t1 == math.inf else round(t1, 4)] + (punto or []))
+        if lista:
+            resultado[j] = lista
+    return resultado
+
+
+def colores_de_historical_basemaps():
+    """
+    Nombre en español → color en historical-basemaps (los mapas que se ven tal
+    cual y los rellenos), si ya está importado: así un estado que también está
+    en otra fuente conserva su color.
+    """
+    if not (SALIDA / 'indice.json').exists():
+        return {}
+    indice = json.loads((SALIDA / 'indice.json').read_text(encoding='utf-8'))
+    colores = {}
+    for archivo in ('fronteras.topo.json', 'rellenos.topo.json'):
+        if not (SALIDA / archivo).exists():
+            continue
+        topo = json.loads((SALIDA / archivo).read_text(encoding='utf-8'))
+        for objeto in topo['objects'].values():
+            for g in objeto['geometries']:
+                p = g.get('properties') or {}
+                if p.get('n', -1) >= 0 and 'c' in p:
+                    colores.setdefault(indice['nombres'][p['n']][1], p['c'])
+    return colores

@@ -100,6 +100,14 @@ ajustes.fronteras_auto,Automático (colores en el mapa político),Automatic (col
 ajustes.fronteras_colores,Colores suaves,Soft colours,Sanfte Farben
 ajustes.fronteras_lineas,Solo líneas,Lines only,Nur Linien
 ajustes.fronteras_ocultas,Ocultas,Hidden,Ausgeblendet
+ajustes.paisaje,Paisaje,Landscape,Landschaft
+ajustes.paisaje_ninguno,Ninguno,None,Keine
+ajustes.paisaje_biomas,Biomas (vegetación natural simulada),Biomes (simulated natural vegetation),Biome (simulierte natürliche Vegetation)
+paisaje.leyenda,Biomas,Biomes,Biome
+paisaje.nota,"Vegetación natural según un modelo del clima, sin la acción humana (Beyer y otros, 2020).","Natural vegetation according to a climate model, without human impact (Beyer et al., 2020).","Natürliche Vegetation nach einem Klimamodell, ohne menschlichen Einfluss (Beyer u. a., 2020)."
+paisaje.modelo,Modelo para hace {anios} años,Model for {anios} years ago,Modell für vor {anios} Jahren
+paisaje.preindustrial,Modelo para la época preindustrial,Model for pre-industrial times,Modell für die vorindustrielle Zeit
+paisaje.error,No se pudieron cargar los biomas,Could not load the biomes,Die Biome konnten nicht geladen werden
 ajustes.datos,Datos,Data,Daten
 ajustes.repositorio,Repositorio de datos (usuario/repositorio),Data repository (user/repository),Datenrepository (Benutzer/Repository)
 ajustes.token,Token de acceso,Access token,Zugriffstoken

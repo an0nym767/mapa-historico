@@ -24,17 +24,18 @@ import { formatearRango, leerFecha, astro } from './fechas.js';
 import { opacidadEn } from './tiempo.js';
 import { abrirPaquete } from './paquete.js';
 
-export const VERSION = '0.5.0';
+export const VERSION = '0.6.0';
 
 const CLAVE_VISTA = 'mapa-historico.vista';
 const CLAVE_IDIOMA = 'mapa-historico.idioma';
 const CLAVE_FRONTERAS = 'mapa-historico.fronteras'; // estilo de las fronteras elegido en este dispositivo
+const CLAVE_PAISAJE = 'mapa-historico.paisaje'; // paisaje de fondo elegido en este dispositivo
 const $ = selector => document.querySelector(selector);
 
 const fuenteApp = new HttpSource('./');
 
 /** Estado compartido de la app. */
-const app = { fuente: null, modo: 'ejemplo', cfg: null, modelo: null, mapa: null, deslizador: null, paneles: null, ajustes: null, vistaPrevia: null };
+const app = { fuente: null, modo: 'ejemplo', cfg: null, modelo: null, mapa: null, deslizador: null, paneles: null, ajustes: null, vistaPrevia: null, ultimaComprobacion: null };
 
 // ── Pantalla de carga y avisos ────────────────────────────────────────────
 
@@ -308,26 +309,44 @@ function cambiarIdioma(codigo) {
 
 /**
  * Abre el diálogo de ajustes. Con `soloRefrescar` solo lo vuelve a dibujar si
- * sigue abierto: leer el estado es asíncrono y, si el usuario lo cerró
- * mientras tanto, no hay que volver a abrirlo.
+ * está abierto. Se abre enseguida, con la fecha de la última comprobación que
+ * se conoce: la de verdad está en IndexedDB (asíncrono) y, cuando llega, solo
+ * se cambia ese texto (si el diálogo esperara a leerla, podría abrirse cuando
+ * el usuario ya está en otra cosa, como la vista previa de un paquete).
  */
 async function abrirAjustes(soloRefrescar = false) {
+  if (soloRefrescar && !$('#ajustes').open) return;
   const conexion = leerConexion();
-  const estado = {
+  app.ajustes.abrir(app.cfg, {
     modo: app.modo,
     repo: conexion.repo || '',
-    ultimaSincronizacion: await store.getMeta('ultimaComprobacion'),
+    ultimaSincronizacion: app.ultimaComprobacion ?? null,
     avisos: [...app.modelo.avisos, ...(app.mapa.fronteras?.avisos || [])],
     version: VERSION,
     fronteras: app.mapa.estiloFronteras,
-  };
-  if (soloRefrescar && !$('#ajustes').open) return;
-  app.ajustes.abrir(app.cfg, estado);
+    paisaje: app.mapa.modoPaisaje,
+  });
+  const fecha = await store.getMeta('ultimaComprobacion');
+  if (fecha !== app.ultimaComprobacion) {
+    app.ultimaComprobacion = fecha;
+    app.ajustes.actualizarEstado({ ultimaSincronizacion: fecha });
+  }
 }
 
 function cambiarFronteras(modo) {
   localStorage.setItem(CLAVE_FRONTERAS, modo);
   app.mapa.setEstiloFronteras(modo);
+}
+
+/** Paisaje de fondo ('ninguno' o 'biomas'): se guarda en este dispositivo. */
+async function cambiarPaisaje(modo) {
+  localStorage.setItem(CLAVE_PAISAJE, modo);
+  try {
+    await app.mapa.setPaisaje(modo);
+  } catch (error) {
+    console.warn(error);
+    avisar(app.cfg.t('paisaje.error'), { error: true });
+  }
 }
 
 /** Comprueba el token, guarda la conexión y descarga los datos. Lanza un Error con mensaje si algo falla. */
@@ -431,6 +450,8 @@ async function iniciar() {
   app.mapa = new Mapa($('#mapa'), cfg, { onSeleccion: id => abrirElemento(id), contenidoAviso });
   await app.mapa.iniciar({ anio: vista.anio, centro: vista.centro, zoom: vista.zoom });
   app.mapa.setEstiloFronteras(localStorage.getItem(CLAVE_FRONTERAS) || cfg.ajuste('mapa.fronteras', 'auto'));
+  const paisaje = localStorage.getItem(CLAVE_PAISAJE) || cfg.ajuste('mapa.paisaje', 'ninguno');
+  if (paisaje !== 'ninguno') app.mapa.setPaisaje(paisaje).catch(error => console.warn('Biomas no disponibles', error));
   app.mapa.cargarDatos(modelo, simbolos);
 
   app.paneles = new Paneles($('#panel'), {
@@ -445,7 +466,7 @@ async function iniciar() {
   app.deslizador = new Deslizador($('#deslizador'), cfg, { anio: vista.anio, ventana: vista.ventana, onCambio: alCambiarAnio });
   app.deslizador.setMarcas(marcasDeslizador());
 
-  app.ajustes = new Ajustes($('#ajustes'), { onIdioma: cambiarIdioma, onFronteras: cambiarFronteras, onConectar: conectar, onSincronizar: () => sincronizar(true), onDesconectar: desconectar, onPaquete: verPaquete });
+  app.ajustes = new Ajustes($('#ajustes'), { onIdioma: cambiarIdioma, onFronteras: cambiarFronteras, onPaisaje: cambiarPaisaje, onConectar: conectar, onSincronizar: () => sincronizar(true), onDesconectar: desconectar, onPaquete: verPaquete });
   // Un paquete .zip arrastrado sobre la app se abre en vista previa.
   window.addEventListener('dragover', e => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); });
   window.addEventListener('drop', e => {

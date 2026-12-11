@@ -1,6 +1,6 @@
 /**
- * Diálogo de ajustes: idioma, estilo de las fronteras, conexión con el
- * repositorio de datos, vista previa de paquetes y avisos.
+ * Diálogo de ajustes: idioma, estilo de las fronteras, paisaje de fondo,
+ * conexión con el repositorio de datos, vista previa de paquetes y avisos.
  *
  * La conexión (repositorio y token) se guarda solo en este dispositivo. El
  * token nunca se muestra después de guardarlo.
@@ -37,6 +37,14 @@ export class Ajustes {
     if (!this.dialogo.open) this.dialogo.showModal();
   }
 
+  /** Cambia parte del estado sin volver a dibujar el diálogo: solo el texto del estado de la conexión. */
+  actualizarEstado(cambios) {
+    if (!this.estado) return;
+    Object.assign(this.estado, cambios);
+    const parrafo = this.dialogo.querySelector('.ajustes-estado');
+    if (parrafo) parrafo.textContent = this.textoEstado();
+  }
+
   textoEstado() {
     const { cfg, estado } = this;
     if (estado.modo === 'github') {
@@ -66,6 +74,11 @@ export class Ajustes {
         <label class="ajustes-campo">${escapar(cfg.t('ajustes.fronteras'))}
           <select name="fronteras">${['auto', 'colores', 'lineas', 'ocultas'].map(v =>
             `<option value="${v}" ${v === estado.fronteras ? 'selected' : ''}>${escapar(cfg.t(`ajustes.fronteras_${v}`))}</option>`).join('')}</select>
+        </label>
+
+        <label class="ajustes-campo">${escapar(cfg.t('ajustes.paisaje'))}
+          <select name="paisaje">${['ninguno', 'biomas'].map(v =>
+            `<option value="${v}" ${v === estado.paisaje ? 'selected' : ''}>${escapar(cfg.t(`ajustes.paisaje_${v}`))}</option>`).join('')}</select>
         </label>
 
         <fieldset class="ajustes-datos">
@@ -108,6 +121,7 @@ export class Ajustes {
     const form = this.dialogo.querySelector('form');
     form.idioma.addEventListener('change', () => this.acciones.onIdioma(form.idioma.value));
     form.fronteras.addEventListener('change', () => this.acciones.onFronteras?.(form.fronteras.value));
+    form.paisaje.addEventListener('change', () => this.acciones.onPaisaje?.(form.paisaje.value));
     form.querySelectorAll('[data-accion]').forEach(boton => boton.addEventListener('click', () => this.ejecutar(boton.dataset.accion, form, boton)));
     form.paquete.addEventListener('change', () => {
       const archivo = form.paquete.files[0];

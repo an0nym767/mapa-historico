@@ -1,6 +1,13 @@
 # Fronteras desde 1800: OpenHistoricalMap
 
-- Fuente: [OpenHistoricalMap](https://www.openhistoricalmap.org) (OHM), planet del 2026-12-09, recortado con `herramientas/ohm_extraer.sh`.
+- Fuente: [OpenHistoricalMap](https://www.openhistoricalmap.org) (OHM), planet del 2026-12-09, recortado con `herramientas/ohm_extraer.sh` (osmium): las fronteras administrativas de los niveles 1 a 4 con sus líneas, las cronologías y los lugares que son capital.
 - Licencia: **CC0 1.0** (dominio público). La app lo cita igualmente en la atribución del mapa.
-- Generado con `herramientas/importar_ohm.py`: 2491 versiones de estados que existen desde 1800 (2432 de nivel 2; y 22 de nivel 3 y 37 de nivel 4 que no caen dentro de un estado de nivel 2, como vasallos o territorios), con 29581 líneas simplificadas a unos 500 m (8328 de costa o por el mar).
-- Antes de 1800, las fronteras son las de historical-basemaps (`FUENTES.md`); desde 1800, donde OHM no tiene ningún estado, la app pone los de historical-basemaps.
+- Qué es: cada estado en versiones (relaciones), cada una con su fecha de inicio y de fin; las fronteras son líneas que comparten los vecinos.
+- Generado con `herramientas/importar_ohm.py`:
+  - Versiones: 2491 que existen desde 1800: 2432 de nivel 2 y, de los niveles 3 y 4, las que no caen dentro de un estado de nivel 2 (22 y 37: vasallos y territorios que OHM no dibuja como estados).
+  - Contornos: se arman con las líneas de cada relación; cada línea se guarda una vez, partida donde se juntan varias y simplificada a unos 500 m (29581 líneas, 8328 de costa o por el mar). Si a un contorno le falta un tramo corto, se cierra con un tramo recto; 34 relaciones sin contorno cerrado se descartan.
+  - Versiones del mismo estado que se pisan en el tiempo (fechas que no casan): la anterior acaba cuando empieza la siguiente.
+  - Un estado dentro de otro a la vez (una ocupación, una reclamación): la app pinta encima el menor y escribe el nombre del mayor en lo que queda de él. Dos vecinos que no comparten línea, a pocos km: se tratan como frontera.
+  - Colores: las colonias, el de su imperio; los demás, el que tienen en historical-basemaps si se llaman igual, y distintos de sus vecinos. El nombre se escribe en la parte donde está la capital.
+- Nombres: los de OHM en inglés, español y alemán; si faltan, las traducciones de historical-basemaps o el inglés.
+- Antes de 1800, las fronteras son las de Cliopatria (`FUENTES-CLIOPATRIA.md`); desde 1800, donde OHM no tiene ningún estado, la app pone los de historical-basemaps (`FUENTES.md`).

@@ -14,7 +14,8 @@ import { filtroVisible, opacidadVisible, filtroGeometria, factorGeometria, filtr
 import { geojsonElementos, geojsonGeometrias, geojsonLugares, geojsonRutas } from './modelo.js';
 import { PIXEL_RATIO } from './iconos.js';
 import { Fronteras, PALETA } from './fronteras.js';
-import { Manchas } from './manchas.js';
+import { Manchas, UMBRAL_RESALTE } from './manchas.js';
+import { Paisaje } from './paisaje.js';
 
 const VACIO = { type: 'FeatureCollection', features: [] };
 
@@ -29,6 +30,7 @@ const COLOR = {
 };
 
 const ATRIBUCION_FRONTERAS = '<a href="https://github.com/aourednik/historical-basemaps" target="_blank" rel="noopener">historical-basemaps</a> (GPL-3.0), '
+  + '<a href="https://github.com/Seshat-Global-History-Databank/cliopatria" target="_blank" rel="noopener">Cliopatria</a> (Seshat, CC BY 4.0), '
   + '<a href="https://www.openhistoricalmap.org" target="_blank" rel="noopener">OpenHistoricalMap</a> (CC0)';
 
 /** Mezcla de dos colores #rrggbb: `a` del primero y el resto del segundo. */
@@ -57,6 +59,17 @@ const COLOR_FRONTERA = ['match', ['get', 'c'], ...OPACOS.flatMap((color, i) => [
 const DESVANECER_KM = 50;
 const porZoom = factor => ['interpolate', ['exponential', 2], ['zoom'], 0, factor * DESVANECER_KM / 78.27, 10, factor * DESVANECER_KM / 78.27 * 1024];
 
+/**
+ * Debajo de los colores, el contorno de cada estado se dibuja otra vez, ancho
+ * y de su color: donde dos vecinos no comparten su frontera (en Cliopatria y
+ * OHM cada uno dibuja a veces la suya, con una rendija de unos km entre las
+ * dos), la rendija se rellena con el color del estado y no se ve como una
+ * franja blanca. Donde no hay rendija, lo tapan los colores de encima.
+ */
+const RENDIJA_KM = 8;
+/** Lo mismo junto a la costa en Cliopatria, cuyas costas son toscas: su color llega hasta el mar (que lo recorta). */
+const COSTA_KM = 20;
+
 /** Las formas propias de las fronteras se ven entre su «desde» y su «hasta». */
 const EN_SUS_FECHAS = ['all', ['<=', ['get', 'desde'], ['global-state', 'anio']], ['<', ['global-state', 'anio'], ['get', 'hasta']]];
 
@@ -71,10 +84,10 @@ const ESTILOS_FRONTERA = {
   colores: { relleno: true, nitida: { ancho: 0.9, color: COLOR.frontera }, difusa: { ancho: 3, desenfoque: 2.5, color: '#a6937c' } },
   lineas: { relleno: false, nitida: { ancho: 1.6, color: COLOR.fronteraFuerte }, difusa: { ancho: 4.5, desenfoque: 3, color: '#7f6e5a' } },
 };
-const CAPAS_FRONTERA = ['fronteras-relleno', 'fronteras-relleno-propio', 'fronteras-frente', 'fronteras-frente-linea', 'fronteras-linea-difusa',
+const CAPAS_FRONTERA = ['fronteras-rendija', 'fronteras-costa', 'fronteras-relleno', 'fronteras-relleno-propio', 'fronteras-frente', 'fronteras-frente-linea', 'fronteras-linea-difusa',
   'fronteras-linea', 'fronteras-linea-propia-difusa', 'fronteras-linea-propia', 'fronteras-nombre', 'fronteras-nombre-propio'];
 // Capas que solo se ven en un estilo: los colores (y el desvanecido de sus bordes) en el político; la línea discontinua de esos bordes, en el de líneas.
-const SOLO_COLORES = ['fronteras-relleno', 'fronteras-relleno-propio', 'fronteras-frente'];
+const SOLO_COLORES = ['fronteras-rendija', 'fronteras-costa', 'fronteras-relleno', 'fronteras-relleno-propio', 'fronteras-frente'];
 const SOLO_LINEAS = ['fronteras-frente-linea'];
 
 /**
@@ -130,6 +143,8 @@ function capasDeArea(mar, opacidadGeometria, esForma) {
   const sufijo = mar ? '-mar' : '';
   const enSuSitio = ['==', ['get', 'mar'], mar];
   const area = ['in', ['get', 'forma'], ['literal', ['area', 'difusa']]];
+  // Las manchas muy difusas con imagen se resaltan con un halo desenfocado (js/manchas.js), no con estas líneas.
+  const conLinea = ['!', ['all', ['==', ['get', 'imagen'], true], ['>=', ['coalesce', ['get', 'difusa'], 0], UMBRAL_RESALTE]]];
   return [
     { id: `geo-area${sufijo}`, type: 'fill', source: 'geometrias', filter: ['all', esForma('area'), enSuSitio, filtroGeometria], paint: { 'fill-color': ['get', 'color'], 'fill-opacity': opacidadGeometria(0.22) } },
     { id: `geo-area-borde${sufijo}`, type: 'line', source: 'geometrias', filter: ['all', esForma('area'), enSuSitio, filtroGeometria], paint: { 'line-color': ['get', 'color'], 'line-width': 1.2, 'line-opacity': opacidadGeometria(0.8) } },
@@ -146,10 +161,10 @@ function capasDeArea(mar, opacidadGeometria, esForma) {
         'line-blur': ['interpolate', ['exponential', 2], ['zoom'], 2, 6, 4.5, 10, 6, 24, 9, 190],
       },
     },
-    { id: `geo-resaltada${sufijo}`, type: 'line', source: 'geometrias', filter: ['all', area, enSuSitio, ['==', ['get', 'elemento'], ['global-state', 'seleccion']], filtroGeometria], paint: { 'line-color': COLOR.seleccion, 'line-width': 2, 'line-dasharray': [2, 1.5], 'line-opacity': opacidadGeometria(1) } },
+    { id: `geo-resaltada${sufijo}`, type: 'line', source: 'geometrias', filter: ['all', area, conLinea, enSuSitio, ['==', ['get', 'elemento'], ['global-state', 'seleccion']], filtroGeometria], paint: { 'line-color': COLOR.seleccion, 'line-width': 2, 'line-dasharray': [2, 1.5], 'line-opacity': opacidadGeometria(1) } },
     // Forma resaltada desde un enlace del texto de un panel: un halo de su color.
-    { id: `geo-forma-relleno${sufijo}`, type: 'fill', source: 'geometrias', filter: ['all', area, enSuSitio, ['==', ['get', 'id'], ['global-state', 'forma']], filtroGeometria], paint: { 'fill-color': ['get', 'color'], 'fill-opacity': opacidadGeometria(0.3) } },
-    { id: `geo-forma-halo${sufijo}`, type: 'line', source: 'geometrias', filter: ['all', area, enSuSitio, ['==', ['get', 'id'], ['global-state', 'forma']], filtroGeometria], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 9, 'line-blur': 3, 'line-opacity': opacidadGeometria(0.55) } },
+    { id: `geo-forma-relleno${sufijo}`, type: 'fill', source: 'geometrias', filter: ['all', area, conLinea, enSuSitio, ['==', ['get', 'id'], ['global-state', 'forma']], filtroGeometria], paint: { 'fill-color': ['get', 'color'], 'fill-opacity': opacidadGeometria(0.3) } },
+    { id: `geo-forma-halo${sufijo}`, type: 'line', source: 'geometrias', filter: ['all', area, conLinea, enSuSitio, ['==', ['get', 'id'], ['global-state', 'forma']], filtroGeometria], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 9, 'line-blur': 3, 'line-opacity': opacidadGeometria(0.55) } },
   ];
 }
 
@@ -190,6 +205,14 @@ function estilo(cfg, anio) {
       { id: 'tierra', type: 'fill', source: 'tierra', paint: { 'fill-color': COLOR.tierra } },
 
       // Fronteras históricas: colores por estado y líneas entre estados (las aproximadas, difuminadas).
+      {
+        id: 'fronteras-rendija', type: 'line', source: 'fronteras', layout: { 'line-join': 'round' },
+        paint: { 'line-color': COLOR_FRONTERA, 'line-width': porZoom(2 * RENDIJA_KM / DESVANECER_KM) },
+      },
+      {
+        id: 'fronteras-costa', type: 'line', source: 'fronteras-lineas', filter: ['==', ['get', 'tipo'], 'costa'], layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': COLOR_FRONTERA, 'line-width': porZoom(2 * COSTA_KM / DESVANECER_KM) },
+      },
       { id: 'fronteras-relleno', type: 'fill', source: 'fronteras', paint: { 'fill-color': COLOR_FRONTERA } },
       { id: 'fronteras-relleno-propio', type: 'fill', source: 'fronteras-propias', filter: EN_SUS_FECHAS, paint: { 'fill-color': COLOR_FRONTERA } },
       // Bordes contra tierra sin estado: el color se desvanece (político) o una línea discontinua (líneas).
@@ -323,6 +346,7 @@ export class Mapa {
     this.anio = 0;
     this.margen = 0;
     this.estiloFronteras = 'auto';
+    this.modoPaisaje = 'ninguno';
     this.epocaFronteras = null; // época de las fronteras que se ve (ver js/fronteras.js)
   }
 
@@ -339,6 +363,8 @@ export class Mapa {
     });
     this.map.touchZoomRotate.disableRotation();
     this.manchas = new Manchas(this.map);
+    // Los biomas van debajo de las fronteras (y del mar, que los recorta por la costa).
+    this.paisaje = new Paisaje(this.map, new URL('.', location.href).href, 'fronteras-rendija', COLOR.tierra);
     this.map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     this.prepararInteraccion();
     return new Promise(resolve => this.map.once('load', () => {
@@ -380,16 +406,18 @@ export class Mapa {
 
   /**
    * Estilo de las fronteras: 'colores', 'lineas', 'ocultas' o 'auto' (según el
-   * modo del mapa: colores en el político, que es el único por ahora).
+   * paisaje de fondo: colores sin él, líneas con los biomas, que los colores
+   * taparían).
    */
   setEstiloFronteras(modo) {
     this.estiloFronteras = modo;
-    const estilo = ESTILOS_FRONTERA[modo === 'lineas' ? 'lineas' : 'colores'];
+    const efectivo = modo === 'auto' ? (this.modoPaisaje === 'biomas' ? 'lineas' : 'colores') : modo;
+    const estilo = ESTILOS_FRONTERA[efectivo === 'lineas' ? 'lineas' : 'colores'];
     for (const capa of CAPAS_FRONTERA) {
-      const visible = modo !== 'ocultas' && !(SOLO_COLORES.includes(capa) && !estilo.relleno) && !(SOLO_LINEAS.includes(capa) && estilo.relleno);
+      const visible = efectivo !== 'ocultas' && !(SOLO_COLORES.includes(capa) && !estilo.relleno) && !(SOLO_LINEAS.includes(capa) && estilo.relleno);
       this.map.setLayoutProperty(capa, 'visibility', visible ? 'visible' : 'none');
     }
-    if (modo === 'ocultas') return;
+    if (efectivo === 'ocultas') return;
     for (const capa of ['fronteras-linea', 'fronteras-linea-propia']) {
       this.map.setPaintProperty(capa, 'line-width', estilo.nitida.ancho);
       this.map.setPaintProperty(capa, 'line-color', estilo.nitida.color);
@@ -415,7 +443,7 @@ export class Mapa {
 
     this.map.on('click', evento => {
       const objetivo = this.objetivoEn(evento.point, conRaton ? 6 : 14);
-      if (!objetivo) { this.quitarAviso(); return; }
+      if (!objetivo) { this.quitarAviso(); this.mostrarBioma(evento.lngLat); return; }
       if (objetivo.tipo === 'forma' && !conRaton) {
         this.mostrarAviso(objetivo, evento.lngLat, { abrir: () => { this.quitarAviso(); this.onSeleccion(objetivo.elemento); } });
         return;
@@ -461,6 +489,68 @@ export class Mapa {
   quitarAviso() {
     this.aviso?.remove();
     this.avisoDe = '';
+  }
+
+  /** Con los biomas puestos, un clic en el mapa (fuera de los elementos) dice qué bioma hay ahí. */
+  mostrarBioma(lngLat) {
+    if (this.modoPaisaje !== 'biomas') return;
+    const bioma = this.paisaje.biomaEn(lngLat.lng, lngLat.lat, this.anio, this.cfg.idioma);
+    if (!bioma) return;
+    const caja = document.createElement('div');
+    caja.className = 'aviso-bioma';
+    const titulo = document.createElement('strong');
+    titulo.textContent = bioma.grupo;
+    titulo.style.setProperty('--color-bioma', bioma.color);
+    caja.append(titulo);
+    if (bioma.clase !== bioma.grupo) caja.append(Object.assign(document.createElement('span'), { textContent: bioma.clase }));
+    // Los mapas del modelo son de «hace tantos años» (antes de 1950); el último, de la época preindustrial.
+    const hace = 1950 - bioma.anio;
+    const texto = hace <= 0 ? this.cfg.t('paisaje.preindustrial') : this.cfg.t('paisaje.modelo', { anios: hace.toLocaleString(this.cfg.idioma) });
+    caja.append(Object.assign(document.createElement('small'), { textContent: texto }));
+    this.aviso.setDOMContent(caja).setOffset(10).setLngLat(lngLat);
+    this.avisoDe = 'bioma';
+    if (!this.aviso.isOpen()) this.aviso.addTo(this.map);
+  }
+
+  /**
+   * Paisaje de fondo: 'ninguno' o 'biomas'. Con los biomas, las fronteras en
+   * modo automático pasan a líneas. Lanza un Error si no se pueden cargar.
+   */
+  async setPaisaje(modo) {
+    this.modoPaisaje = modo === 'biomas' ? 'biomas' : 'ninguno';
+    this.setEstiloFronteras(this.estiloFronteras);
+    try {
+      await this.paisaje.poner(this.modoPaisaje === 'biomas', this.anio);
+    } catch (error) {
+      this.modoPaisaje = 'ninguno';
+      this.setEstiloFronteras(this.estiloFronteras);
+      throw error;
+    } finally {
+      this.ponerLeyenda();
+    }
+  }
+
+  /** La leyenda de los biomas (plegable), en la esquina de abajo a la derecha, si están puestos. */
+  ponerLeyenda() {
+    if (!this.leyenda) {
+      this.leyenda = document.createElement('details');
+      this.leyenda.className = 'leyenda-paisaje';
+      this.leyenda.open = !window.matchMedia('(max-width: 700px)').matches; // en el móvil, plegada
+      document.body.append(this.leyenda);
+    }
+    this.leyenda.hidden = this.modoPaisaje !== 'biomas';
+    if (this.leyenda.hidden) return;
+    const resumen = Object.assign(document.createElement('summary'), { textContent: this.cfg.t('paisaje.leyenda') });
+    const lista = document.createElement('ul');
+    for (const { nombre, color } of this.paisaje.leyenda(this.cfg.idioma)) {
+      const fila = document.createElement('li');
+      const muestra = Object.assign(document.createElement('span'), { className: 'muestra' });
+      muestra.style.background = color;
+      fila.append(muestra, document.createTextNode(nombre));
+      lista.append(fila);
+    }
+    const nota = Object.assign(document.createElement('p'), { textContent: this.cfg.t('paisaje.nota') });
+    this.leyenda.replaceChildren(resumen, lista, nota);
   }
 
   /** Carga (o recarga) los datos y los símbolos en el mapa. */
@@ -525,6 +615,7 @@ export class Mapa {
   /** Resalta una forma (línea, área o ruta) por su id, o ninguna con ''. */
   resaltarForma(id) {
     this.map.setGlobalStateProperty('forma', id || '');
+    this.manchas.resaltar('forma', id);
   }
 
   /**
@@ -578,6 +669,7 @@ export class Mapa {
     this.actualizarRutas();
     this.actualizarFronteras();
     this.manchas.actualizar(anio, margen);
+    this.paisaje.actualizar(anio);
   }
 
   actualizarRutas() {
@@ -596,11 +688,13 @@ export class Mapa {
       this.map.setLayoutProperty(`geo-etiqueta-${tipo}`, 'text-field', campoIdioma(this.cfg, 'etiqueta'));
       this.map.setFilter(`geo-etiqueta-${tipo}`, filtroEtiqueta(this.cfg, tipo));
     }
+    this.ponerLeyenda();
   }
 
   /** Marca un elemento como seleccionado (o ninguno, con ''). */
   seleccionar(id) {
     this.map.setGlobalStateProperty('seleccion', id || '');
+    this.manchas.resaltar('elemento', id);
   }
 
   /** Lleva la vista a un punto si no se ve en el hueco libre (`margen`, como en mostrarForma). */

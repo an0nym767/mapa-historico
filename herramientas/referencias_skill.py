@@ -11,13 +11,16 @@ CARPETA suele ser skill/referencias/ del repositorio de datos. Escribe:
 - rios.geojson: las líneas de los ríos de la app (con su id), para dibujar
   áreas que sigan un río (el valle del Nilo) y comprobar que lo cubren;
 - fronteras.csv: cada forma con nombre de las fronteras históricas, con su
-  id, de dónde sale (el año del mapa de historical-basemaps, «relleno» u
-  «ohm»), desde y hasta cuándo se ve en la app, sus nombres, su precisión y
-  el punto donde la app escribe el nombre, para corregirla, ocultarla o
-  renombrarla desde base/propio/fronteras.geojson.
+  id, de dónde sale (el año del mapa de historical-basemaps, «relleno»,
+  «clio», «clio-agrupacion» u «ohm»; las agrupaciones de Cliopatria, como el
+  Sacro Imperio, solo tienen nombre), desde cuándo se ve en la app y desde cuándo ya no (años
+  como en los datos: negativos antes de Cristo, sin año 0), sus nombres, su
+  precisión y el punto donde la app escribe el nombre, para corregirla,
+  ocultarla o renombrarla desde base/propio/fronteras.geojson.
 
 Hay que volver a generarlas cada vez que cambie la capa base (después de
-importar_natural_earth.py, importar_ohm.py o importar_fronteras.py).
+importar_natural_earth.py, importar_ohm.py, importar_cliopatria.py o
+importar_fronteras.py).
 """
 
 import csv
@@ -36,10 +39,12 @@ def anio_texto(anio):
 
 
 def fecha_texto(t):
-    """Año decimal (astronómico, desde 1800) → AAAA o AAAA-MM-DD, como en los datos."""
+    """Año astronómico (con decimales desde 1800) → AAAA o AAAA-MM-DD, como en los datos (el 1 a. C. es -1)."""
     if t is None:
         return ''
     anio = math.floor(t)
+    if anio <= 0:
+        return str(anio - 1)
     resto = t - anio
     if resto < 1e-6:
         return str(anio)
@@ -76,13 +81,14 @@ def rios_lagos(destino):
 
 def fronteras(destino):
     carpeta = RAIZ / 'base' / 'fronteras'
-    topo = json.loads((carpeta / 'fronteras.topojson').read_text(encoding='utf-8'))
+    topo = json.loads((carpeta / 'fronteras.topo.json').read_text(encoding='utf-8'))
     indice = json.loads((carpeta / 'indice.json').read_text(encoding='utf-8'))
     instantaneas = indice['instantaneas']
     filas = []
     # historical-basemaps, hasta 1800: una forma por mapa.
     for i, inst in enumerate(instantaneas):
-        siguiente = instantaneas[i + 1]['anio'] if i + 1 < len(instantaneas) else indice.get('hasta')
+        # El último mapa se ve hasta el primer año de Cliopatria (`hasta` del índice, astronómico).
+        siguiente = anio_texto(instantaneas[i + 1]['anio']) if i + 1 < len(instantaneas) else fecha_texto(indice.get('hasta'))
         puntos = {n: (lon, lat) for lon, lat, n, *_ in indice['etiquetas'].get(inst['objeto'], [])}
         for g in topo['objects'][inst['objeto']]['geometries']:
             n = (g.get('properties') or {}).get('n')
@@ -92,12 +98,12 @@ def fronteras(destino):
             lon, lat = puntos.get(n, ('', ''))
             filas.append({
                 'id': g['id'], 'mapa': anio_texto(inst['anio']), 'desde': anio_texto(inst['anio']),
-                'hasta': anio_texto(siguiente) if siguiente is not None else '',
+                'hasta': siguiente,
                 'nombre_es': es, 'nombre_en': en, 'nombre_de': de, 'precision': g['properties'].get('p', 1),
                 'lon_nombre': lon, 'lat_nombre': lat,
             })
-    # Rellenos de historical-basemaps desde 1800: una fila por id (puede ser varias piezas en distintos años).
-    rellenos = json.loads((carpeta / 'rellenos.topojson').read_text(encoding='utf-8'))
+    # Rellenos de historical-basemaps (desde el 3400 a. C.): una fila por id (puede ser varias piezas en distintos años).
+    rellenos = json.loads((carpeta / 'rellenos.topo.json').read_text(encoding='utf-8'))
     por_id = {}
     for g, etiqueta in zip(rellenos['objects']['rellenos']['geometries'], indice['rellenos']['etiquetas']):
         p = g['properties']
@@ -112,8 +118,23 @@ def fronteras(destino):
         filas.append({'id': fila['id'], 'mapa': 'relleno', 'desde': fecha_texto(fila['desde']), 'hasta': fecha_texto(fila['hasta']),
                       'nombre_es': es, 'nombre_en': en, 'nombre_de': de, 'precision': fila['precision'],
                       'lon_nombre': fila['punto'][0] if fila['punto'] else '', 'lat_nombre': fila['punto'][1] if fila['punto'] else ''})
+    # Cliopatria, del 3400 a. C. a 1800: una fila por fila de Cliopatria.
+    clio = json.loads((carpeta / 'clio.topo.json').read_text(encoding='utf-8'))
+    indice_clio = json.loads((carpeta / 'clio-indice.json').read_text(encoding='utf-8'))
+    for g, etiqueta in zip(clio['objects']['clio']['geometries'], indice_clio['etiquetas']):
+        p = g['properties']
+        en, es, de = indice_clio['nombres'][p['n']]
+        filas.append({'id': g['id'], 'mapa': 'clio', 'desde': fecha_texto(p['d']), 'hasta': fecha_texto(p.get('h')),
+                      'nombre_es': es, 'nombre_en': en, 'nombre_de': de, 'precision': p.get('p', 1),
+                      'lon_nombre': etiqueta[0] if etiqueta else '', 'lat_nombre': etiqueta[1] if etiqueta else ''})
+    # Los nombres de las agrupaciones de Cliopatria (el Sacro Imperio, las taifas…): no tienen forma propia (la cubren
+    # sus miembros), pero con su id se pueden renombrar u ocultar.
+    for desde, hasta, n, lon, lat, _z, _tam, id_grupo in (g for g in indice_clio.get('agrupaciones', []) if len(g) > 7):
+        en, es, de = indice_clio['nombres'][n]
+        filas.append({'id': id_grupo, 'mapa': 'clio-agrupacion', 'desde': fecha_texto(desde), 'hasta': fecha_texto(hasta),
+                      'nombre_es': es, 'nombre_en': en, 'nombre_de': de, 'precision': '', 'lon_nombre': lon, 'lat_nombre': lat})
     # OpenHistoricalMap, desde 1800: una fila por versión (si una versión quedó partida en el tiempo, la primera y la última fecha).
-    ohm = json.loads((carpeta / 'ohm.topojson').read_text(encoding='utf-8'))
+    ohm = json.loads((carpeta / 'ohm.topo.json').read_text(encoding='utf-8'))
     indice_ohm = json.loads((carpeta / 'ohm-indice.json').read_text(encoding='utf-8'))
     por_id = {}
     for g, etiqueta in zip(ohm['objects']['ohm']['geometries'], indice_ohm['etiquetas']):

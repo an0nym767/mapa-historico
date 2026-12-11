@@ -7,8 +7,10 @@
  * - Cada versión de la app cambia VERSION. El navegador detecta que este
  *   archivo ha cambiado, instala la versión nueva con su propia caché y borra
  *   la anterior; la app avisa de que hay versión nueva y ofrece recargar.
- * - El resto de archivos de la app (los datos de ejemplo) se piden primero a
- *   la red y, si no hay conexión, se sirven de la caché.
+ * - El resto de archivos de la app (los datos de ejemplo, los biomas) se piden
+ *   primero a la red y, si no hay conexión, se sirven de la caché: los biomas
+ *   (~1 MB) solo se descargan si se encienden, y desde entonces funcionan sin
+ *   conexión.
  * - Las peticiones a otros dominios (la API de GitHub) no pasan por aquí: los
  *   datos sincronizados se guardan aparte, en IndexedDB (ver js/almacen.js).
  *
@@ -16,11 +18,11 @@
  * a ESENCIALES y subir VERSION.
  */
 
-const VERSION = '0.5.0';
+const VERSION = '0.6.0';
 const CACHE = `mapa-historico-${VERSION}`;
 const PREFIJO = 'mapa-historico-';
 
-const MODULOS = ['app', 'ajustes', 'almacen', 'config', 'csv', 'datos', 'deslizador', 'fechas', 'fronteras', 'github', 'iconos', 'manchas', 'mapa', 'markdown', 'modelo', 'paneles', 'paquete', 'tiempo', 'zip'];
+const MODULOS = ['app', 'ajustes', 'almacen', 'config', 'csv', 'datos', 'deslizador', 'fechas', 'fronteras', 'github', 'iconos', 'manchas', 'mapa', 'markdown', 'modelo', 'paisaje', 'paneles', 'paquete', 'tiempo', 'zip'];
 const RANGOS_GLIFOS = ['0-255', '256-511', '512-767', '768-1023', '1024-1279', '7680-7935', '8192-8447', '8448-8703', '8704-8959'];
 const ICONOS_CATEGORIAS = ['campfire', 'coins', 'compass', 'crown', 'flask', 'palette', 'pray', 'swords', 'users-group'];
 
@@ -41,11 +43,13 @@ const ESENCIALES = [
   ...['idiomas', 'interfaz', 'categorias', 'calendarios', 'ajustes'].map(n => `config/${n}.csv`),
   ...ICONOS_CATEGORIAS.map(n => `config/iconos/${n}.svg`),
   ...['tierra', 'oceano', 'costa', 'rios', 'lagos'].map(n => `base/fisica/${n}.geojson`),
-  // Las fronteras históricas (unos 21 MB): la capa base se ve siempre, así que se guardan con la app.
-  'base/fronteras/fronteras.topojson',
-  'base/fronteras/rellenos.topojson',
+  // Las fronteras históricas: la capa base se ve siempre, así que se guardan con la app.
+  'base/fronteras/fronteras.topo.json',
+  'base/fronteras/rellenos.topo.json',
   'base/fronteras/indice.json',
-  'base/fronteras/ohm.topojson',
+  'base/fronteras/clio.topo.json',
+  'base/fronteras/clio-indice.json',
+  'base/fronteras/ohm.topo.json',
   'base/fronteras/ohm-indice.json',
   'base/lugares.csv',
   'base/nombres.csv',

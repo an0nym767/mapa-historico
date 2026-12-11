@@ -179,6 +179,21 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 @keyframes girar { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .carga-globo { animation: none; } }
 
+/* ── Leyenda de los biomas (paisaje): abajo a la derecha, sobre el deslizador ── */
+.leyenda-paisaje {
+  position: fixed; right: 12px; bottom: calc(var(--alto-deslizador) + 24px); z-index: 4;
+  max-width: 230px; padding: 6px 10px; border-radius: var(--radio); font-size: 12.5px;
+  background: color-mix(in srgb, var(--papel) 94%, transparent); box-shadow: var(--sombra);
+}
+.leyenda-paisaje summary { cursor: pointer; font-weight: 600; }
+.leyenda-paisaje ul { list-style: none; margin: 6px 0 4px; padding: 0; display: grid; gap: 3px; }
+.leyenda-paisaje li { display: flex; align-items: center; gap: 7px; }
+.leyenda-paisaje .muestra { width: 14px; height: 11px; border-radius: 3px; border: 1px solid var(--borde); flex: none; }
+.leyenda-paisaje p { margin: 4px 0 0; font-size: 11px; color: var(--tinta-suave); line-height: 1.35; }
+.aviso-bioma { display: grid; gap: 2px; font-size: 13px; }
+.aviso-bioma strong { border-left: 10px solid var(--color-bioma, transparent); padding-left: 6px; }
+.aviso-bioma small { color: var(--tinta-suave); }
+
 /* Controles del mapa por debajo de la barra superior en pantallas estrechas */
 .maplibregl-ctrl-top-right { top: 4px; }
 
@@ -190,6 +205,7 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
   .desl-fecha { font-size: 17px; }
   .panel { top: auto; left: 6px; right: 6px; width: auto; bottom: calc(var(--alto-deslizador) + 12px); max-height: 56vh; }
   .maplibregl-ctrl-top-right { display: none; } /* en el móvil se hace zoom con los dedos */
+  .leyenda-paisaje { right: 6px; bottom: calc(var(--alto-deslizador) + 14px); }
 }
 
 /* Enlaces del texto a una línea o un área del mapa: del color de la forma, subrayados como sus líneas */

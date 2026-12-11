@@ -1,12 +1,26 @@
-# Fronteras históricas
+# Fronteras históricas: historical-basemaps
 
 - Fuente: [historical-basemaps](https://github.com/aourednik/historical-basemaps), de André Ourednik y colaboradores, versión del 2026-12-01 (commit `2bc211ee968e`).
-- Licencia: **GPL-3.0** (ver `LICENSE.txt`). `fronteras.topojson` y `rellenos.topojson` son obras derivadas de esos datos y se distribuyen con la misma licencia; el resto de la app no (las fronteras desde 1800 son de OpenHistoricalMap: ver `FUENTES-OHM.md`).
-- Generado con `herramientas/importar_fronteras.py`: 40 mapas, del 123000 a. C. a 1800, con las formas de todos los mapas en una sola topología (cada frontera y cada costa se guarda una vez; antes se juntan los vértices casi iguales, porque una misma frontera viene a veces con distinto número de decimales a cada lado), simplificadas a unos 500 m y con las coordenadas a unos 40 m. Las franjas de tierra junto a la costa que quedan fuera de todo estado (las costas del original son más toscas que las del mapa) pasan al estado más cercano, hasta unos 30 km de él.
-- Rellenos (`rellenos.topojson`): desde 1800, año a año, las partes de los estados de historical-basemaps que no cubre ningún estado de OpenHistoricalMap (1918 piezas).
-- Nombres: 2952, en inglés en el original; 1030 traducidos al español y al alemán con `herramientas/fronteras_nombres.csv`. Los demás (casi siempre nombres propios de pueblos) se escriben igual en los tres idiomas.
+- Licencia: **GPL-3.0** (ver `LICENSE.txt`). `fronteras.topo.json` y `rellenos.topo.json` son obras derivadas de esos datos y se distribuyen con la misma licencia; el resto de la app no.
+- Qué es: 59 mapas del mundo, del 123000 a. C. a 2012, uno cada uno o varios siglos. El propio autor advierte de que son aproximados, pensados para la escala de un continente.
+- Generado con `herramientas/importar_fronteras.py`:
+  - 5 mapas se ven tal cual, hasta el 3400 a. C., cuando empieza Cliopatria (`FUENTES-CLIOPATRIA.md`).
+  - Desde ahí, los «rellenos» (`rellenos.topo.json`, 10569 piezas): año a año, las partes de los estados de historical-basemaps que no cubre ningún estado de la fuente principal (Cliopatria hasta 1800; OpenHistoricalMap desde entonces, ver `FUENTES-OHM.md`). Antes de 1800, un estado de historical-basemaps ocupado en más de un 30 % por Cliopatria no rellena nada: su mapa es de otra época y lo que quedara de él sería un resto anacrónico.
+  - Costas: la tierra junto a la costa que queda fuera de todo estado (las costas del original son más toscas que las del mapa) pasa al estado más cercano, hasta unos 30 km de él; los huecos pequeños y vacíos dentro de un estado (lagos dibujados más grandes) se tapan.
+  - Rendijas entre vecinos: muchas fronteras están dibujadas dos veces, una por cada lado, y no casan. Los solapes pasan al estado menor; los huecos sin estado de menos de unos 30 km de ancho entre dos o más estados se reparten entre ellos por cercanía; y en las uniones en T (el vértice donde se juntan tres estados que falta en el contorno del tercero) se añade el vértice. Así los vecinos comparten una sola frontera.
+  - Todas las formas de todos los mapas van en una sola topología (cada frontera y cada costa se guarda una vez; antes se juntan los vértices casi iguales), simplificadas a unos 500 m y con las coordenadas a unos 40 m.
+- Nombres: 2953, en inglés en el original; 1031 traducidos al español y al alemán con `herramientas/fronteras_nombres.csv`. Los demás (casi siempre nombres propios de pueblos) se escriben igual en los tres idiomas.
 - Descartado al importar:
   - lagos: 3 formas.
   - reservas y comunidades actuales en 1492: 50 formas.
-- Precisión: el propio autor advierte de que son mapas aproximados, pensados para la escala de un continente, y que conviene contrastarlos. Las fronteras marcadas como aproximadas (`BORDERPRECISION` 1 y 2) se dibujan difuminadas; las fijadas por tratados (3), nítidas.
+- Corregido a mano (errores claros de historical-basemaps que se verían como relleno; lista `CORREGIDAS` del script):
+  - `1500ac-arameos`: no se usa (arameos en el 1500 a. C., unos cuatro siglos antes de que aparezcan en las fuentes).
+  - `1500ac-urartu`: no se usa (Urartu en el 1500 a. C., siglos antes de que se forme el reino).
+  - `1500ac-sociedades-estatales-y-reinos-arameos`: no se usa («state societies and Aramaean kingdoms» en el Sinaí, que no tuvo ni lo uno ni lo otro).
+  - `1000ac-sociedades-estatales-y-reinos-arameos`: no se usa («state societies and Aramaean kingdoms» en el Sinaí, que no tuvo ni lo uno ni lo otro).
+  - `700ac-sociedades-estatales-y-reinos-arameos`: no se usa («state societies and Aramaean kingdoms» en el Sinaí, que no tuvo ni lo uno ni lo otro).
+  - `1500ac-sociedades-estatales-y-reinos-arameos-2`: se llama «state societies» (en el Zagros hubo sociedades con Estado, pero no reinos arameos).
+  - `1000ac-sociedades-estatales-y-reinos-arameos-2`: se llama «state societies» (en el Zagros hubo sociedades con Estado, pero no reinos arameos).
+  - `700ac-sociedades-estatales-y-reinos-arameos-2`: se llama «state societies» (en el Zagros hubo sociedades con Estado, pero no reinos arameos).
+- Precisión: las fronteras marcadas como aproximadas (`BORDERPRECISION` 1 y 2) se dibujan difuminadas; las fijadas por tratados (3), nítidas.
 - Correcciones propias: en `base/propio/fronteras.geojson` del repositorio de datos (ver su esquema).

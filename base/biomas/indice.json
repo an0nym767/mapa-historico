@@ -1,0 +1,428 @@
+{
+ "fuente": {
+  "nombre": "Late Quaternary climate, bioclimate and vegetation (Beyer, Krapp y Manica, 2020)",
+  "url": "https://doi.org/10.6084/m9.figshare.12293345",
+  "articulo": "https://doi.org/10.1038/s41597-020-0552-1",
+  "archivo": "LateQuaternary_Environment.nc",
+  "sha256": "7312280854bab9e95f8721c80050c0889b29ad3087a00bd264e7500d33d19857"
+ },
+ "rejilla": {
+  "filas": 300,
+  "columnas": 720,
+  "paso": 0.5,
+  "norte": 90.0,
+  "sur": -60.0,
+  "oeste": -180.0,
+  "este": 180.0
+ },
+ "sinDato": 255,
+ "anios": [
+  -118050,
+  -116050,
+  -114050,
+  -112050,
+  -110050,
+  -108050,
+  -106050,
+  -104050,
+  -102050,
+  -100050,
+  -98050,
+  -96050,
+  -94050,
+  -92050,
+  -90050,
+  -88050,
+  -86050,
+  -84050,
+  -82050,
+  -80050,
+  -78050,
+  -76050,
+  -74050,
+  -72050,
+  -70050,
+  -68050,
+  -66050,
+  -64050,
+  -62050,
+  -60050,
+  -58050,
+  -56050,
+  -54050,
+  -52050,
+  -50050,
+  -48050,
+  -46050,
+  -44050,
+  -42050,
+  -40050,
+  -38050,
+  -36050,
+  -34050,
+  -32050,
+  -30050,
+  -28050,
+  -26050,
+  -24050,
+  -22050,
+  -20050,
+  -19050,
+  -18050,
+  -17050,
+  -16050,
+  -15050,
+  -14050,
+  -13050,
+  -12050,
+  -11050,
+  -10050,
+  -9050,
+  -8050,
+  -7050,
+  -6050,
+  -5050,
+  -4050,
+  -3050,
+  -2050,
+  -1050,
+  -50,
+  950,
+  1950
+ ],
+ "grupos": [
+  {
+   "id": "selva",
+   "color": "#5f8f4e",
+   "nombre": {
+    "es": "Selva tropical",
+    "en": "Tropical forest",
+    "de": "Tropischer Regenwald"
+   }
+  },
+  {
+   "id": "bosque-tropical-seco",
+   "color": "#93a85c",
+   "nombre": {
+    "es": "Bosque tropical seco",
+    "en": "Tropical dry forest",
+    "de": "Tropischer Trockenwald"
+   }
+  },
+  {
+   "id": "bosque-templado",
+   "color": "#7fa06a",
+   "nombre": {
+    "es": "Bosque templado",
+    "en": "Temperate forest",
+    "de": "Gemäßigter Wald"
+   }
+  },
+  {
+   "id": "taiga",
+   "color": "#6f8f7e",
+   "nombre": {
+    "es": "Taiga",
+    "en": "Boreal forest",
+    "de": "Taiga"
+   }
+  },
+  {
+   "id": "sabana",
+   "color": "#c2bd74",
+   "nombre": {
+    "es": "Sabana y bosque abierto",
+    "en": "Savanna and open woodland",
+    "de": "Savanne und lichter Wald"
+   }
+  },
+  {
+   "id": "matorral",
+   "color": "#cbb57f",
+   "nombre": {
+    "es": "Matorral seco",
+    "en": "Dry shrubland",
+    "de": "Trockenbusch"
+   }
+  },
+  {
+   "id": "estepa",
+   "color": "#d9cf8c",
+   "nombre": {
+    "es": "Pradera y estepa",
+    "en": "Grassland and steppe",
+    "de": "Grasland und Steppe"
+   }
+  },
+  {
+   "id": "desierto",
+   "color": "#e9d8ad",
+   "nombre": {
+    "es": "Desierto",
+    "en": "Desert",
+    "de": "Wüste"
+   }
+  },
+  {
+   "id": "estepa-tundra",
+   "color": "#c4c19b",
+   "nombre": {
+    "es": "Estepa-tundra",
+    "en": "Steppe-tundra",
+    "de": "Steppentundra"
+   }
+  },
+  {
+   "id": "tundra",
+   "color": "#b3bcaa",
+   "nombre": {
+    "es": "Tundra",
+    "en": "Tundra",
+    "de": "Tundra"
+   }
+  },
+  {
+   "id": "hielo",
+   "color": "#f3f5f4",
+   "nombre": {
+    "es": "Hielo",
+    "en": "Ice",
+    "de": "Eis"
+   }
+  }
+ ],
+ "clases": [
+  {
+   "grupo": null,
+   "nombre": {
+    "es": "Masas de agua",
+    "en": "Water bodies",
+    "de": "Gewässer"
+   }
+  },
+  {
+   "grupo": 0,
+   "nombre": {
+    "es": "Bosque tropical perennifolio",
+    "en": "Tropical evergreen forest",
+    "de": "Tropischer immergrüner Wald"
+   }
+  },
+  {
+   "grupo": 0,
+   "nombre": {
+    "es": "Bosque tropical semicaducifolio",
+    "en": "Tropical semi-deciduous forest",
+    "de": "Tropischer halbimmergrüner Wald"
+   }
+  },
+  {
+   "grupo": 1,
+   "nombre": {
+    "es": "Bosque tropical caducifolio",
+    "en": "Tropical deciduous forest/woodland",
+    "de": "Tropischer laubabwerfender Wald"
+   }
+  },
+  {
+   "grupo": 2,
+   "nombre": {
+    "es": "Bosque templado caducifolio",
+    "en": "Temperate deciduous forest",
+    "de": "Sommergrüner Laubwald"
+   }
+  },
+  {
+   "grupo": 2,
+   "nombre": {
+    "es": "Bosque templado de coníferas",
+    "en": "Temperate conifer forest",
+    "de": "Gemäßigter Nadelwald"
+   }
+  },
+  {
+   "grupo": 2,
+   "nombre": {
+    "es": "Bosque mixto cálido",
+    "en": "Warm mixed forest",
+    "de": "Warmer Mischwald"
+   }
+  },
+  {
+   "grupo": 2,
+   "nombre": {
+    "es": "Bosque mixto fresco",
+    "en": "Cool mixed forest",
+    "de": "Kühler Mischwald"
+   }
+  },
+  {
+   "grupo": 2,
+   "nombre": {
+    "es": "Bosque fresco de coníferas",
+    "en": "Cool conifer forest",
+    "de": "Kühler Nadelwald"
+   }
+  },
+  {
+   "grupo": 3,
+   "nombre": {
+    "es": "Bosque mixto frío",
+    "en": "Cold mixed forest",
+    "de": "Kalter Mischwald"
+   }
+  },
+  {
+   "grupo": 3,
+   "nombre": {
+    "es": "Taiga perennifolia",
+    "en": "Evergreen taiga/montane forest",
+    "de": "Immergrüne Taiga"
+   }
+  },
+  {
+   "grupo": 3,
+   "nombre": {
+    "es": "Taiga caducifolia",
+    "en": "Deciduous taiga/montane forest",
+    "de": "Sommergrüne Taiga"
+   }
+  },
+  {
+   "grupo": 4,
+   "nombre": {
+    "es": "Sabana tropical",
+    "en": "Tropical savanna",
+    "de": "Tropische Savanne"
+   }
+  },
+  {
+   "grupo": 5,
+   "nombre": {
+    "es": "Matorral xerófilo tropical",
+    "en": "Tropical xerophytic shrubland",
+    "de": "Tropisches Trockengebüsch"
+   }
+  },
+  {
+   "grupo": 5,
+   "nombre": {
+    "es": "Matorral xerófilo templado",
+    "en": "Temperate xerophytic shrubland",
+    "de": "Gemäßigtes Trockengebüsch"
+   }
+  },
+  {
+   "grupo": 4,
+   "nombre": {
+    "es": "Bosque esclerófilo templado",
+    "en": "Temperate sclerophyll woodland",
+    "de": "Hartlaubwald"
+   }
+  },
+  {
+   "grupo": 4,
+   "nombre": {
+    "es": "Sabana templada de frondosas",
+    "en": "Temperate broadleaved savanna",
+    "de": "Gemäßigte Laubbaumsavanne"
+   }
+  },
+  {
+   "grupo": 4,
+   "nombre": {
+    "es": "Bosque abierto de coníferas",
+    "en": "Open conifer woodland",
+    "de": "Lichter Nadelwald"
+   }
+  },
+  {
+   "grupo": 4,
+   "nombre": {
+    "es": "Parque boreal",
+    "en": "Boreal parkland",
+    "de": "Boreale Parklandschaft"
+   }
+  },
+  {
+   "grupo": 6,
+   "nombre": {
+    "es": "Pradera tropical",
+    "en": "Tropical grassland",
+    "de": "Tropisches Grasland"
+   }
+  },
+  {
+   "grupo": 6,
+   "nombre": {
+    "es": "Pradera templada",
+    "en": "Temperate grassland",
+    "de": "Gemäßigtes Grasland"
+   }
+  },
+  {
+   "grupo": 7,
+   "nombre": {
+    "es": "Desierto",
+    "en": "Desert",
+    "de": "Wüste"
+   }
+  },
+  {
+   "grupo": 8,
+   "nombre": {
+    "es": "Estepa-tundra",
+    "en": "Steppe tundra",
+    "de": "Steppentundra"
+   }
+  },
+  {
+   "grupo": 9,
+   "nombre": {
+    "es": "Tundra arbustiva",
+    "en": "Shrub tundra",
+    "de": "Strauchtundra"
+   }
+  },
+  {
+   "grupo": 9,
+   "nombre": {
+    "es": "Tundra de arbustos enanos",
+    "en": "Dwarf shrub tundra",
+    "de": "Zwergstrauchtundra"
+   }
+  },
+  {
+   "grupo": 9,
+   "nombre": {
+    "es": "Tundra de arbustos rastreros",
+    "en": "Prostrate shrub tundra",
+    "de": "Kriechstrauchtundra"
+   }
+  },
+  {
+   "grupo": 9,
+   "nombre": {
+    "es": "Tundra de líquenes y musgos",
+    "en": "Cushion forb lichen moss tundra",
+    "de": "Flechten- und Moostundra"
+   }
+  },
+  {
+   "grupo": 7,
+   "nombre": {
+    "es": "Suelo desnudo",
+    "en": "Barren",
+    "de": "Kahler Boden"
+   }
+  },
+  {
+   "grupo": 10,
+   "nombre": {
+    "es": "Hielo",
+    "en": "Land ice",
+    "de": "Eis"
+   }
+  }
+ ]
+}

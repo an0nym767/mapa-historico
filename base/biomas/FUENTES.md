@@ -1,0 +1,8 @@
+# Biomas
+
+- Fuente: Beyer, R. M., Krapp, M. y Manica, A. (2020), «High-resolution terrestrial climate, bioclimate and vegetation for the last 120,000 years», *Scientific Data* 7, 236 ([artículo](https://doi.org/10.1038/s41597-020-0552-1)); datos en figshare: «Late Quaternary climate, bioclimate and vegetation» ([doi:10.6084/m9.figshare.12293345](https://doi.org/10.6084/m9.figshare.12293345)), archivo `LateQuaternary_Environment.nc` (sha256 `7312280854bab9e9…`).
+- Licencia: la del conjunto de datos en figshare; el artículo es CC BY 4.0. La app los cita en la atribución del mapa.
+- Qué es: el bioma de cada celda de 0,5° (unos 55 km) de tierra, simulado con el modelo de vegetación BIOME4 a partir de un modelo del clima corregido con datos actuales. Es la vegetación natural que permitía el clima de cada época, sin agricultura ni talas: no un mapa de lo que había de verdad. El hielo de los glaciares viene de la reconstrucción ICE-6G.
+- Cómo se sacó: `herramientas/extraer_biomas.py` lee del archivo original (1,34 GB, con el clima mensual) solo la variable de biomas; `herramientas/importar_biomas.py` pone el norte arriba, deja el mar y los lagos sin dato y agrupa los 28 tipos de BIOME4 en 11 grupos para el mapa.
+- Tiempo: 72 mapas, de hace 120 000 años (el 118051 a. C.) a la época preindustrial («antes del presente» cuenta desde 1950, así que la app pone el último en 1950): cada 2000 años hasta hace 22 000 y cada 1000 desde entonces. La app funde cada mapa con el siguiente.
+- Costa: la app recorta los biomas por la costa actual, también en las épocas en que el mar estaba más bajo.

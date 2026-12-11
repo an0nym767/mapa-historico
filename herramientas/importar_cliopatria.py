@@ -1,0 +1,317 @@
+"""Importa los estados de Cliopatria (Seshat) del 3400 a. C. a 1800 a base/fronteras/.
+
+Uso:
+    python3 herramientas/importar_cliopatria.py [--fuente RUTA]
+
+RUTA es cliopatria.geojson, el cliopatria.geojson.zip del repositorio o una
+copia del repositorio; sin --fuente, se clona.
+
+Cliopatria (https://github.com/Seshat-Global-History-Databank/cliopatria, del
+proyecto Seshat; licencia CC BY 4.0) tiene más de 1600 entidades políticas, del
+3400 a. C. a hoy, en filas: cada una, las fronteras de una entidad durante unos
+años (la mitad de las filas, 8 años o menos). Antes de 1800 es mucho más fina
+en el tiempo que historical-basemaps, que tiene un mapa cada uno o varios
+siglos. Este script:
+
+- toma las entidades hasta 1800 (desde ahí manda OpenHistoricalMap), no las
+  relaciones (como «alianza entre Elam y Babilonia»);
+- las agrupaciones (nombre entre paréntesis, como «(Holy Roman Empire)») no se
+  pintan, porque sus miembros las cubren enteras: solo ponen su nombre y, si
+  son un mismo estado o imperio (no un conjunto de reinos rivales, como las
+  taifas), el color de todos sus miembros;
+- junta las formas de todas las filas en una sola topología con mapshaper
+  (cada frontera se guarda una vez), simplificada a unos 500 m;
+- traduce los nombres con herramientas/cliopatria_nombres.csv (y, si no están
+  ahí, con los de historical-basemaps);
+- da a cada fila una id («clio-neo-assyrian-empire-700ac»: nombre y primer año
+  de la fila), un color (el que tiene en historical-basemaps si se llama igual,
+  y distinto del de sus vecinos) y un punto para escribir su nombre;
+- marca qué líneas son costa, cuáles caen dentro de otro estado y cuáles
+  tienen otro estado a pocos km al otro lado, como en importar_ohm.py.
+
+Escribe base/fronteras/clio.topo.json, clio-indice.json, FUENTES-CLIOPATRIA.md y
+LICENSE-CLIOPATRIA.txt, y deja en tmp/clio-formas.pkl las formas de cada fila
+para importar_fronteras.py, que rellena con historical-basemaps lo que
+Cliopatria no cubre. Necesita Node (usa mapshaper con npx), shapely 2 y, sin
+--fuente, git.
+"""
+
+import argparse
+import base64
+import collections
+import csv
+import io
+import json
+import pickle
+import re
+import subprocess
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+import shapely
+from shapely.geometry import mapping, shape
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fronteras_comun import (Rejilla, arcos_topojson, bitset, cercanos, colorear, colores_de_historical_basemaps,  # noqa: E402
+                             contenedores, etiquetas_por_tiempo, partir_arcos, punto_para_nombre, se_solapan)
+from importar_fronteras import (astronomico, etiqueta_anio, forma_de, leer_traducciones, legible, mapshaper,  # noqa: E402
+                                slug, solo_poligonos)
+
+RAIZ = Path(__file__).resolve().parent.parent
+SALIDA = RAIZ / 'base' / 'fronteras'
+TMP = RAIZ / 'tmp'
+REPOSITORIO = 'https://github.com/Seshat-Global-History-Databank/cliopatria.git'
+HASTA = 1800                 # desde aquí, OpenHistoricalMap
+PRECISA_DESDE = 1500         # antes, las fronteras se dibujan como aproximadas (difuminadas)
+# Las costas de Cliopatria son toscas: un borde de una sola entidad a menos de estos km de la costa es costa
+# (no un borde contra tierra sin estado, que se desvanecería); la app rellena con su color lo que queda hasta el mar.
+CERCA_COSTA_CLIO = 20
+# Nombres que Cliopatria da a una fila de otra entidad: el Imperio neoasirio de 650 a 616 a. C.,
+# con Egipto, sale como «Assyrian Egypt» (con la misma id de Wikidata que el imperio).
+ALIAS = {'Assyrian Egypt': 'Neo-Assyrian Empire'}
+# Agrupaciones que son un mismo estado o imperio: sus miembros llevan su color. Si una fila es
+# miembro de varias, manda la primera de esta lista (la más concreta: Austria, en el Imperio y
+# en la monarquía de los Habsburgo, lleva el color de los Habsburgo).
+PARAGUAS_COLOR = [
+    '(Habsburg Monarchy)', '(Kingdom of Bohemia)', '(Kingdom of England)', '(Kingdom of France)', '(Kingdom of Poland)',
+    '(Duchies of Poland)', '(Polish-Lithuania Kingdom)', '(Kalmar Union)', '(Spanish Empire)', '(Portuguese Empire)',
+    '(Dutch Republic)', '(British Empire)', '(Batavian Republic)', '(French First Republic)', '(French Directory)', '(Bahrain)',
+    '(Delhi Sultanate)', '(Merovingian Empire)', '(Kingdom of the Franks)', '(Carolingian Empire)', '(Macedonian Empire)',
+    '(Phoenician Empire)', '(Holy Roman Empire)',
+]
+
+
+def leer_nombres():
+    """Traducciones propias de los nombres de Cliopatria: inglés → (español, alemán)."""
+    with open(Path(__file__).with_name('cliopatria_nombres.csv'), encoding='utf-8') as f:
+        return {fila['en']: (fila['es'], fila['de']) for fila in csv.DictReader(f)}
+
+
+def leer_fuente(ruta):
+    """Las features de Cliopatria desde un .geojson, el .zip o la carpeta del repositorio."""
+    if ruta.is_dir():
+        ruta = ruta / 'cliopatria.geojson.zip'
+    if ruta.suffix == '.zip':
+        with zipfile.ZipFile(ruta) as z:
+            nombre = next(n for n in z.namelist() if n.endswith('.geojson'))
+            return json.load(io.TextIOWrapper(z.open(nombre), encoding='utf-8'))['features']
+    return json.loads(ruta.read_text(encoding='utf-8'))['features']
+
+
+def version_de(carpeta):
+    """Versión (etiqueta de git) y fecha del último commit de la copia del repositorio, si lo es."""
+    if not (carpeta / '.git').exists():
+        return '', ''
+    git = lambda *a: subprocess.run(['git', '-C', str(carpeta), *a], capture_output=True, text=True).stdout.strip()  # noqa: E731
+    return git('describe', '--tags', '--always'), git('log', '-1', '--format=%cs')
+
+
+def visible(nombre):
+    """El nombre sin los paréntesis de las agrupaciones: «(Holy Roman Empire)» → «Holy Roman Empire»."""
+    return nombre[1:-1] if nombre.startswith('(') and nombre.endswith(')') else nombre
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--fuente', type=Path, help='cliopatria.geojson, su .zip o la carpeta del repositorio (si no, se clona)')
+    args = parser.parse_args()
+    propios, de_hb = leer_nombres(), leer_traducciones()
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        fuente = args.fuente
+        if fuente is None:
+            fuente = tmp / 'cliopatria'
+            subprocess.run(['git', 'clone', '--depth', '1', '-q', REPOSITORIO, str(fuente)], check=True)
+        version, fecha = version_de(fuente if fuente.is_dir() else fuente.parent)
+        licencia = next((p for p in ((fuente if fuente.is_dir() else fuente.parent) / n for n in ('LICENSE.md', 'LICENSE', 'LICENSE.txt')) if p.exists()), None)
+        features = leer_fuente(fuente)
+
+        # 1. Filas: entidades hasta 1800, con años astronómicos ([desde, hasta): la fila de -700 a -676 es [-699, -675)).
+        filas, agrupaciones, descartadas = [], [], collections.Counter()
+        usadas = collections.Counter()
+        for f in features:
+            p = f['properties']
+            if p.get('Type') != 'POLITY':
+                descartadas['relaciones entre entidades'] += 1
+                continue
+            if p['FromYear'] >= HASTA:
+                continue
+            nombre = ALIAS.get(p['Name'], p['Name'])
+            fila = {
+                'original': p['Name'], 'nombre_en': visible(nombre), 'desde': astronomico(p['FromYear']),
+                'hasta': min(astronomico(p['ToYear']) + 1, HASTA), 'anio': p['FromYear'],
+                'miembro_de': [m.strip() for m in (p.get('MemberOf') or '').split(';') if m.strip()],
+                'wikidata': p.get('Wikidata') or '',
+            }
+            geo = solo_poligonos(shape({'type': f['geometry']['type'], 'coordinates': quitar_z(f['geometry']['coordinates'])}))
+            if geo.is_empty:
+                descartadas['sin forma'] += 1
+                continue
+            fila['geo'] = geo
+            # Las agrupaciones no tienen forma en la app, solo nombre, y su id lleva «grupo» para no chocar con la de
+            # un miembro que se llama igual («(Kingdom of France)» y «Kingdom of France» empiezan el mismo año).
+            base = f'clio-{"grupo-" if nombre.startswith("(") else ""}{slug(fila["nombre_en"])}-{etiqueta_anio(p["FromYear"])}'
+            usadas[base] += 1
+            fila['id'] = base if usadas[base] == 1 else f'{base}-{usadas[base]}'
+            (agrupaciones if nombre.startswith('(') else filas).append(fila)
+        print(f'{len(filas)} filas de {len({f["nombre_en"] for f in filas})} entidades y {len(agrupaciones)} de agrupaciones, '
+              f'del {min(f["anio"] for f in filas)} al {HASTA}')
+
+        # 2. Topología: todas las filas en un TopoJSON con las fronteras compartidas, simplificado a unos 500 m.
+        capa = tmp / 'clio.geojson'
+        capa.write_text(json.dumps({'type': 'FeatureCollection', 'features': [
+            {'type': 'Feature', 'properties': {'id': f['id']}, 'geometry': mapping(f['geo'])} for f in filas]}), encoding='utf-8')
+        topo = mapshaper([str(capa)], tmp / 'clio.topo.json', simplificar=True)
+        geometrias = topo['objects']['clio']['geometries']
+        assert [g.get('id') for g in geometrias] == [f['id'] for f in filas], 'mapshaper ha cambiado el orden de las filas'
+
+    # 3. Nombres, identidad (por nombre) y clave de color (la de su agrupación si es un mismo estado).
+    nombres, num = [], {}
+
+    def numero(en):
+        if en not in num:
+            es, de = propios.get(en) or de_hb.get(en) or (en, en)
+            num[en] = len(nombres)
+            nombres.append([legible(en), legible(es), legible(de)])
+        return num[en]
+    for f in filas + agrupaciones:
+        f['n'] = numero(f['nombre_en'])
+        f['identidad'] = f['nombre_en']
+        grupo = next((g for g in PARAGUAS_COLOR if g in f['miembro_de']), None)
+        f['clave'] = f'grupo-{grupo}' if grupo else f'nombre-{f["nombre_en"]}'
+    traducidos = sum(1 for n in nombres if n[1] != n[0] or n[2] != n[0])
+
+    # 4. Formas simplificadas (las que verá la app) y sus celdas, para los cálculos de abajo y los rellenos.
+    arcos = arcos_topojson(topo)
+    rejilla = Rejilla()
+    for f, g in zip(filas, geometrias):
+        f['forma'] = forma_de(g, arcos)
+        f['celdas'] = rejilla.celdas(f['forma'])
+        f['centros'] = []
+
+    # 5. Costa: los arcos se parten donde dejan de serlo; los de una sola entidad, a menos de CERCA_COSTA_CLIO km
+    #    de la costa; los que separan dos entidades a la vez, solo si van por el mar o pegados a él.
+    por_arco = arcos_por_pieza(geometrias, filas)
+    entre = [any(a['identidad'] != b['identidad'] and se_solapan(a, b) for i, a in enumerate(por_arco.get(k, [])) for b in por_arco[k][i + 1:])
+             for k in range(len(arcos))]
+    costa = partir_arcos(topo, entre, CERCA_COSTA_CLIO)
+    arcos = arcos_topojson(topo)
+    por_arco = arcos_por_pieza(geometrias, filas)
+
+    # 6. Arcos dentro de otra entidad, con otra a pocos km al otro lado, y nombres del mayor con otro menor dentro.
+    dentro = contenedores(filas, arcos, por_arco)
+    cerca = cercanos(filas, arcos, por_arco, costa)
+    for a, lista in dentro.items():
+        if a in cerca:
+            cerca[a] = [k for k in cerca[a] if k not in lista]
+            if not cerca[a]:
+                del cerca[a]
+    por_tiempo = etiquetas_por_tiempo(filas)
+    print(f'  {len(arcos)} líneas ({sum(costa)} de costa); {len(dentro)} dentro de otra entidad; {len(cerca)} con otra cerca; '
+          f'{len(por_tiempo)} entidades con otra dentro a la vez')
+
+    # 7. Colores: distintos entre vecinos a la vez (a menos de ~2 km); el de historical-basemaps si se llama igual.
+    vecinos = collections.defaultdict(set)
+    arbol = shapely.STRtree([f['forma'] for f in filas])
+    for k, f in enumerate(filas):
+        vecinos[f['clave']]
+        for j in arbol.query(f['forma'], predicate='dwithin', distance=0.02):
+            o = filas[j]
+            if j != k and o['clave'] != f['clave'] and se_solapan(f, o):
+                vecinos[f['clave']].add(o['clave'])
+                vecinos[o['clave']].add(f['clave'])
+    color_hb = colores_de_historical_basemaps()
+    semillas = {}
+    for f in filas:
+        nombre_es = nombres[f['n']][1] if f['clave'].startswith('nombre-') else nombres[numero(visible(f['clave'][6:]))][1]
+        if f['clave'] not in semillas and nombre_es in color_hb:
+            semillas[f['clave']] = color_hb[nombre_es]
+    colores = colorear(vecinos, semillas)
+
+    # 8. Nombres: uno por fila (salvo si es el mismo que el de su agrupación, que ya lo pone) y uno por agrupación.
+    etiquetas = [punto_para_nombre(f['forma']) for f in filas]
+    sin_nombre = [k for k, f in enumerate(filas) if any(visible(g) == f['nombre_en'] for g in f['miembro_de'])]
+    nombres_grupos = []
+    for g in agrupaciones:
+        punto = punto_para_nombre(g['geo'])
+        if punto:
+            nombres_grupos.append([g['desde'], g['hasta'], g['n'], *punto, g['id']])
+
+    for g, f in zip(geometrias, filas):
+        g['properties'] = {'d': f['desde'], 'h': f['hasta'], 'n': f['n'], 'c': colores.get(f['clave'], 0),
+                           'p': 3 if f['anio'] >= PRECISA_DESDE else 1}
+    SALIDA.mkdir(parents=True, exist_ok=True)
+    (SALIDA / 'clio.topo.json').write_text(json.dumps(topo, separators=(',', ':')), encoding='utf-8')
+    indice = {
+        'fuente': {'nombre': 'Cliopatria (Seshat Global History Databank)', 'url': 'https://github.com/Seshat-Global-History-Databank/cliopatria',
+                   'version': version, 'fecha': fecha, 'licencia': 'CC BY 4.0'},
+        'desde': min(f['desde'] for f in filas), 'hasta': HASTA, 'nombres': nombres, 'etiquetas': etiquetas,
+        'etiquetasPorTiempo': {str(k): v for k, v in por_tiempo.items()},
+        'dentro': {str(k): v for k, v in sorted(dentro.items())},
+        'cerca': {str(k): v for k, v in sorted(cerca.items())},
+        'costa': base64.b64encode(bitset(costa)).decode('ascii'),
+        # Nombres de las agrupaciones: [desde, hasta, nombre, lon, lat, z, tam, id] (la id, para las correcciones).
+        'agrupaciones': nombres_grupos,
+        # Filas que no escriben su nombre porque es el de su agrupación («Kingdom of France» en «(Kingdom of France)»).
+        'sinNombre': sin_nombre,
+    }
+    (SALIDA / 'clio-indice.json').write_text(json.dumps(indice, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    if licencia:
+        (SALIDA / 'LICENSE-CLIOPATRIA.txt').write_text(licencia.read_text(encoding='utf-8'), encoding='utf-8')
+    TMP.mkdir(exist_ok=True)
+    with open(TMP / 'clio-formas.pkl', 'wb') as fp:
+        pickle.dump({'formas': [{'id': f['id'], 'desde': f['desde'], 'hasta': f['hasta'], 'nombre': nombres[f['n']], 'forma': f['forma'],
+                                 'celdas': f['celdas']} for f in filas]}, fp)
+    escribir_fuentes(version, fecha, filas, agrupaciones, len(nombres), traducidos, descartadas, len(arcos))
+    tam = sum((SALIDA / a).stat().st_size for a in ('clio.topo.json', 'clio-indice.json'))
+    print(f'{len(filas)} filas, {len(nombres)} nombres ({traducidos} traducidos), {tam / 1e6:.1f} MB')
+    sin = sorted({n[0] for n in nombres if n[1] == n[0] and n[2] == n[0] and re.search(r'[a-z]', n[0])})
+    if sin:
+        print(f'  sin traducir ({len(sin)}): ' + ', '.join(sin[:20]) + (' …' if len(sin) > 20 else ''))
+
+
+def quitar_z(c):
+    """Coordenadas sin altura (por si alguna la trae)."""
+    return c[:2] if c and isinstance(c[0], (int, float)) else [quitar_z(x) for x in c]
+
+
+def arcos_por_pieza(geometrias, filas):
+    """Arco → filas que lo usan."""
+    por_arco = collections.defaultdict(list)
+    for g, f in zip(geometrias, filas):
+        for a in {a if a >= 0 else ~a for a in iterar_arcos(g.get('arcs') or [])}:
+            por_arco[a].append(f)
+    return por_arco
+
+
+def iterar_arcos(x):
+    if isinstance(x, int):
+        yield x
+    else:
+        for y in x:
+            yield from iterar_arcos(y)
+
+
+def escribir_fuentes(version, fecha, filas, agrupaciones, n_nombres, traducidos, descartadas, n_arcos):
+    lineas = '\n'.join(f'  - {motivo}: {n} filas.' for motivo, n in descartadas.items())
+    (SALIDA / 'FUENTES-CLIOPATRIA.md').write_text(f"""# Fronteras del 3400 a. C. a 1800: Cliopatria
+
+- Fuente: [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria), del Seshat Global History Databank, versión {version or '¿?'} ({fecha or 'fecha desconocida'}). Descripción: Bennett, J. S. et al. (2025), «Cliopatria – A geospatial database of world-wide political entities from 3400BCE to 2024CE», *Scientific Data* 12, 247.
+- Licencia: **CC BY 4.0** (ver `LICENSE-CLIOPATRIA.txt`): se puede usar y transformar citando la fuente. La app la cita en la atribución del mapa (el botón ⓘ).
+- Qué es: entidades políticas en filas; cada fila, las fronteras de una entidad durante un intervalo de años. Sus autores advierten de que es una versión posible de esos territorios, no la única.
+- Generado con `herramientas/importar_cliopatria.py`: {len(filas)} filas de {len({f['nombre_en'] for f in filas})} entidades hasta {HASTA} (desde ese año manda OpenHistoricalMap), con las formas de todas las filas en una sola topología ({n_arcos} líneas, simplificadas a unos 500 m). Las líneas que van por el mar o pegadas a la costa (las de una sola entidad, a menos de {CERCA_COSTA_CLIO} km: las costas de Cliopatria son toscas) se marcan como costa, y la app rellena con el color de la entidad lo que queda hasta el mar.
+- Agrupaciones (nombres entre paréntesis, como «(Holy Roman Empire)»): {len(agrupaciones)} filas. Sus miembros las cubren enteras, así que no se pintan: ponen su nombre y, las que son un mismo estado o imperio (lista en el script), el color de sus miembros.
+- Corregido al importar: el Imperio neoasirio de 650 a 616 a. C. viene como «Assyrian Egypt»; se le da su nombre.
+- Descartado:
+{lineas}
+- Nombres: {n_nombres}, en inglés en el original; {traducidos} traducidos al español y al alemán con `herramientas/cliopatria_nombres.csv` (traducción propia) o, si no están ahí, con los de historical-basemaps. Los demás se escriben igual en los tres idiomas.
+- Precisión: las fronteras anteriores a {PRECISA_DESDE} se dibujan como aproximadas (difuminadas); las posteriores, nítidas.
+- Donde Cliopatria no tiene ninguna entidad (pueblos sin estado, regiones sin datos), la app pone lo que tiene historical-basemaps (`FUENTES.md`).
+""", encoding='utf-8')
+
+
+if __name__ == '__main__':
+    main()

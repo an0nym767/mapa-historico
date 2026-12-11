@@ -41,16 +41,26 @@ La fecha de arriba se ajusta al zoom: con poco zoom se redondea y lleva ≈, por
 - Una ruta discontinua con un punto es algo que se mueve con el tiempo (un ejército, un viaje, los lugares donde vivió alguien): el punto marca dónde estaba en el año del deslizador.
 - Los ríos y lagos llevan su nombre en el idioma elegido: los grandes desde lejos, los demás al acercarse. Algunos cambian de nombre con la época (el IJsselmeer es el Zuiderzee antes de 1932) y los embalses y lagos modernos no aparecen antes de existir.
 - Las áreas de un elemento son de tierra: el mar las recorta por la costa. Las que también son de mar (una zona de batallas navales) se dibujan encima del mar.
+- Al seleccionar un elemento, sus áreas se marcan con una línea discontinua; las muy difusas (un imperio sin fronteras claras, una zona de influencia), que no tienen un borde que seguir, se intensifican y se rodean de un halo desenfocado.
 
 ## Las fronteras
 
 - Debajo de todo están los estados de cada época, con un color suave cada uno y su nombre.
-  - Hasta 1800 vienen de [historical-basemaps](https://github.com/aourednik/historical-basemaps): 40 mapas del mundo, desde el 123000 a. C., y cada uno se ve desde su año hasta el del siguiente (el de 1500, hasta 1530). Son mapas aproximados, pensados para ver un continente; conviene no tomarlos al pie de la letra en los detalles.
-  - Desde 1800 vienen de [OpenHistoricalMap](https://www.openhistoricalmap.org), mucho más precisos y con las fechas de cada cambio; donde OpenHistoricalMap no tiene ningún estado, se ven los de historical-basemaps.
-- Las fronteras fijadas por tratados son líneas nítidas; las aproximadas, difuminadas. Donde un estado limita con tierra sin estado, su color se desvanece hacia ese borde (con solo líneas, el borde es discontinuo). El mismo estado conserva su color en todas las épocas, y las colonias llevan el de su imperio.
-- ⚙ → *Fronteras*: *Automático* (colores suaves; cuando exista el mapa físico, allí solo líneas), *Colores suaves*, *Solo líneas* (más marcadas, sin colores) u *Ocultas*. Lo que elijas se guarda en ese dispositivo.
+  - Antes del 3400 a. C. vienen de [historical-basemaps](https://github.com/aourednik/historical-basemaps): mapas del mundo del 123000, 10000, 8000, 5000 y 4000 a. C., cada uno visible hasta el siguiente. Son aproximados, pensados para ver un continente.
+  - Del 3400 a. C. a 1800 vienen de [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria) (proyecto Seshat): cada estado cambia cada pocos años (el Imperio neoasirio crece en varias etapas, cae y lo sustituyen el neobabilónico y el medo). Los estados que formaban parte de otro mayor (los feudos del Reino de Francia, los territorios del Sacro Imperio) llevan su color, y el nombre del conjunto se ve de lejos; al acercarse, los de cada parte.
+  - Desde 1800 vienen de [OpenHistoricalMap](https://www.openhistoricalmap.org), mucho más precisos y con las fechas de cada cambio.
+  - Donde la fuente de cada época no tiene ningún estado (pueblos y culturas sin estado, regiones sin datos), se ven los de historical-basemaps.
+- Las fronteras fijadas son líneas nítidas; las aproximadas (en la Antigüedad y la Edad Media, casi todas), difuminadas. Donde un estado limita con tierra sin estado, su color se desvanece hacia ese borde (con solo líneas, el borde es discontinuo). El mismo estado conserva su color en todas las épocas, y las colonias llevan el de su imperio.
+- ⚙ → *Fronteras*: *Automático* (colores suaves; con los biomas de fondo, solo líneas), *Colores suaves*, *Solo líneas* (más marcadas, sin colores) u *Ocultas*. Lo que elijas se guarda en ese dispositivo.
 - Si una frontera o un nombre está mal, se corrige en el repositorio de datos (`base/propio/fronteras.geojson`): Claude puede preparar el paquete con la corrección. Si la app encuentra en ese archivo una id que parece de una frontera y no existe, lo dice en ⚙ → *Avisos de los datos*.
-- La atribución de los mapas (Natural Earth, historical-basemaps, OpenHistoricalMap) está en el botón ⓘ de abajo a la derecha.
+- La atribución de los mapas (Natural Earth, historical-basemaps, Cliopatria, OpenHistoricalMap y, con los biomas, Beyer y otros) está en el botón ⓘ de abajo a la derecha.
+
+## El paisaje (biomas)
+
+- ⚙ → *Paisaje* → *Biomas* colorea la tierra con la vegetación natural de cada época: selva, bosque templado, taiga, sabana, estepa, desierto, estepa-tundra, tundra, hielo… Sale una leyenda abajo a la derecha (se puede plegar), y un clic en el mapa dice qué bioma hay ahí y para qué año es el mapa del modelo.
+- Viene de un modelo del clima y de la vegetación ([Beyer, Krapp y Manica, 2020](https://doi.org/10.1038/s41597-020-0552-1)): es la vegetación que permitía el clima, sin agricultura ni talas, no un mapa de lo que había. Hay un mapa cada 2000 años hasta hace 22 000 años y cada 1000 después, hasta la época preindustrial; entre dos mapas, uno se funde con el siguiente. Las celdas miden unos 55 km.
+- Con los biomas, las fronteras automáticas pasan a solo líneas, para que se vea el paisaje.
+- Los datos (algo más de 1 MB) se descargan la primera vez que se encienden y desde entonces funcionan sin conexión.
 
 ## Los paneles
 
@@ -67,7 +77,7 @@ Los paquetes que prepara Claude (archivos .zip) se pueden mirar en el mapa antes
 
 ## Sin conexión y varios dispositivos
 
-Cada dispositivo, y cada navegador, guarda su propia copia: la app (unos 35 MB, con el mapa, las fronteras y las letras; unos 12 MB de descarga, porque viajan comprimidos) en cuanto se abre con internet, y tus datos al conectarlos. Sin internet, la app abre con la última copia y lo avisa arriba. Con internet, cada vez que se abre pregunta a GitHub y descarga solo lo que cambió.
+Cada dispositivo, y cada navegador, guarda su propia copia: la app (unos 39 MB, con el mapa, las fronteras y las letras; unos 12 MB de descarga, porque viajan comprimidos; los biomas, algo más de 1 MB, solo si se encienden) en cuanto se abre con internet, y tus datos al conectarlos. Sin internet, la app abre con la última copia y lo avisa arriba. Con internet, cada vez que se abre pregunta a GitHub y descarga solo lo que cambió.
 
 Los dispositivos no hablan entre sí: todos leen el mismo repositorio de datos, así que lo que añadas allí llega a cada uno la próxima vez que se abra con internet. Solo leen, nunca escriben, de modo que no puede haber conflictos.
 

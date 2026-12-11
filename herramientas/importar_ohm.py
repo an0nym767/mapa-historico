@@ -27,7 +27,7 @@ historical-basemaps; antes le faltan muchos estados. Este script:
 - marca qué líneas son costa (o van por el mar), para que la app no las
   trate como bordes contra tierra sin estado.
 
-Escribe base/fronteras/ohm.topojson, base/fronteras/ohm-indice.json y
+Escribe base/fronteras/ohm.topo.json, base/fronteras/ohm-indice.json y
 base/fronteras/FUENTES-OHM.md, y deja en tmp/ohm-formas.pkl las formas de
 cada versión para importar_fronteras.py, que rellena con historical-basemaps
 lo que OHM no cubre. Tarda unos minutos y usa unos 3 GB de memoria.
@@ -50,7 +50,9 @@ from shapely.geometry import LineString, Polygon
 from shapely.ops import unary_union
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fronteras_comun import Rejilla, bitset, clasificar_costa, colorear, cuantizar, punto_para_nombre  # noqa: E402
+from fronteras_comun import (Rejilla, Vidas, bitset, cercanos, clasificar_costa, colorear, colores_de_historical_basemaps,  # noqa: E402
+                             contenedores, cuantizar, etiquetas_por_tiempo, pares_solapados, parte_cubierta, punto_para_nombre,
+                             se_solapan)
 from importar_fronteras import con_glifos, legible, leer_traducciones  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -60,7 +62,6 @@ DESDE = 1800             # año desde el que manda OHM (antes, historical-basema
 TOLERANCIA = 0.005       # simplificación de las líneas, en grados (~500 m)
 MAX_DENTRO = 0.25        # un nivel 3 o 4 entra si menos de esta parte cae en estados ya elegidos
 MAX_SOLAPE = 0.5         # una versión que en vida cae en más de esta parte dentro de otras mayores, sobra
-HOY = 2030              # para medir la vida de los estados que siguen existiendo
 # Imperios coloniales: las colonias (etiquetas colony_of, dependency_of o empire de OHM) y la
 # metrópoli (por su nombre en inglés) llevan el mismo color, el de la metrópoli en
 # historical-basemaps (el primero de «hb» que encuentre).
@@ -326,7 +327,7 @@ def poligonos(anillos, simples):
     """
     Agrupa los anillos en polígonos: los que están dentro de un número par de
     anillos son exteriores (en el sentido de las agujas del reloj, como en
-    fronteras.topojson) y los demás, huecos (al revés) del exterior más
+    fronteras.topo.json) y los demás, huecos (al revés) del exterior más
     pequeño que los contiene. Devuelve los anillos orientados de cada polígono
     y la forma de cada uno (shapely, válida).
     """
@@ -365,40 +366,6 @@ def poligonos(anillos, simples):
 
 
 # ── Coberturas en el espacio y en el tiempo ──────────────────────────────────
-
-class Vidas:
-    """Cajas y fechas de una lista de versiones, para buscar rápido las que coinciden en el espacio y en el tiempo."""
-
-    def __init__(self, versiones):
-        self.versiones = versiones
-        self.caja = np.array([v['forma'].bounds if v['forma'] is not None else (0, 0, -1, -1) for v in versiones]).reshape(-1, 4)
-        self.desde = np.array([v['desde'] for v in versiones])
-        self.hasta = np.array([v['hasta'] if v['hasta'] is not None else math.inf for v in versiones])
-
-    def coinciden(self, v, minimo=0.0):
-        """Índices de las versiones que se cruzan con v (por su caja) y viven a la vez que ella al menos `minimo` de la vida de v."""
-        x0, y0, x1, y1 = v['forma'].bounds
-        hasta = v['hasta'] if v['hasta'] is not None else math.inf
-        comun = np.minimum(self.hasta, hasta) - np.maximum(self.desde, v['desde'])
-        vida = min(hasta, HOY) - v['desde']
-        ok = (self.caja[:, 0] <= x1) & (self.caja[:, 2] >= x0) & (self.caja[:, 1] <= y1) & (self.caja[:, 3] >= y0)
-        ok &= comun > 0 if minimo == 0 else comun >= minimo * max(vida, 1e-6)
-        return np.nonzero(ok)[0]
-
-
-def se_solapan(a, b):
-    return a['desde'] < (b['hasta'] or math.inf) and b['desde'] < (a['hasta'] or math.inf)
-
-
-def parte_cubierta(celdas, otras):
-    """Qué parte de `celdas` está también en alguna de las listas `otras`."""
-    if len(celdas) == 0:
-        return 0.0
-    cubierta = np.zeros(len(celdas), bool)
-    for o in otras:
-        cubierta |= np.isin(celdas, o, assume_unique=True)
-    return cubierta.mean()
-
 
 # ── Principal ────────────────────────────────────────────────────────────────
 
@@ -550,7 +517,7 @@ def main():
     topo = {'type': 'Topology', 'transform': transform,
             'objects': {'ohm': {'type': 'GeometryCollection', 'geometries': geometrias}}, 'arcs': arcos_q}
     SALIDA.mkdir(parents=True, exist_ok=True)
-    (SALIDA / 'ohm.topojson').write_text(json.dumps(topo, separators=(',', ':')), encoding='utf-8')
+    (SALIDA / 'ohm.topo.json').write_text(json.dumps(topo, separators=(',', ':')), encoding='utf-8')
     fecha_planet = leer_fecha_planet(a12)
     indice = {
         'fuente': {'nombre': 'OpenHistoricalMap', 'url': 'https://www.openhistoricalmap.org', 'fecha': fecha_planet, 'licencia': 'CC0-1.0'},
@@ -567,31 +534,14 @@ def main():
     TMP.mkdir(exist_ok=True)
     with open(TMP / 'ohm-formas.pkl', 'wb') as f:
         pickle.dump({'formas': formas}, f)
-    escribir_fuentes(fecha_planet, elegidas, len(arcos), sum(costa))
-    tam = sum((SALIDA / a).stat().st_size for a in ('ohm.topojson', 'ohm-indice.json'))
+    escribir_fuentes(fecha_planet, elegidas, len(arcos), sum(costa), len(sin_contorno))
+    tam = sum((SALIDA / a).stat().st_size for a in ('ohm.topo.json', 'ohm-indice.json'))
     print(f'{len(geometrias)} versiones, {len(nombres)} nombres, {len(arcos)} arcos ({sum(costa)} de costa), '
           f'{sum(len(c) for c in arcos)} puntos, {tam / 1e6:.1f} MB')
     if sin_contorno:
         print('  sin contorno cerrado (no salen): ' + ', '.join(
             f'{limpiar(r["tags"].get("name"))} ({r["id"]})' for r in sorted(sin_contorno, key=lambda r: r['nivel'])[:15])
             + (' …' if len(sin_contorno) > 15 else ''))
-
-
-def pares_solapados(piezas):
-    """(menor, mayor, celdas en común) de las piezas que coinciden a la vez en al menos 3 celdas o una quinta parte de la menor."""
-    vidas = Vidas(piezas)
-    tam = [len(r['celdas']) for r in piezas]
-    pares = []
-    for k, r in enumerate(piezas):
-        if tam[k] == 0:
-            continue
-        for j in vidas.coinciden(r):
-            if j == k or (tam[j], j) < (tam[k], k):
-                continue
-            comun = len(np.intersect1d(r['celdas'], piezas[j]['celdas'], assume_unique=True))
-            if comun >= 3 or comun > 0.2 * tam[k]:
-                pares.append((k, j, comun))
-    return pares
 
 
 def ordenar_sucesiones(piezas):
@@ -623,94 +573,6 @@ def ordenar_sucesiones(piezas):
     return piezas
 
 
-def contenedores(piezas, arcos, por_arco):
-    """
-    Arcos que caen dentro de otra pieza que vive a la vez que alguna de las
-    suyas (la frontera norte de los Estados Confederados, dentro de los Estados
-    Unidos): arco → índices de esas piezas. Con eso la app sabe si un arco con
-    un solo estado es una frontera con el estado de fuera (si el suyo es el
-    menor, que se pinta encima) o queda tapado (si es el mayor).
-    """
-    arbol = shapely.STRtree([r['forma'] for r in piezas])
-    resultado = {}
-    for a, c in enumerate(arcos):
-        medio = len(c) // 2
-        punto = shapely.Point((c[medio - 1] + c[medio]) / 2 if len(c) % 2 == 0 else c[medio])
-        suyas = por_arco.get(a, [])
-        lista = [int(k) for k in arbol.query(punto, predicate='within')
-                 if all(piezas[k] is not r for r in suyas) and any(se_solapan(piezas[k], r) for r in suyas)]
-        if lista:
-            resultado[a] = sorted(lista)
-    return resultado
-
-
-def cercanos(piezas, arcos, por_arco, costa, distancia=0.15):
-    """
-    Arcos de un solo estado que tienen otro estado al otro lado a pocos km
-    (hasta ~15): en OHM, dos vecinos no siempre comparten sus líneas, y cada
-    uno dibuja la suya, separadas por una tira sin estado. Para la app, eso no
-    es un borde contra tierra sin estado, sino una frontera (que dibuja solo el
-    arco del mayor). Se buscan arcos de otros estados cerca de tres puntos del
-    arco (con arcos, cortos, es mucho más rápido que con los contornos
-    enteros). Arco → índices de esas piezas.
-    """
-    lineas = [LineString(c) if len(c) > 1 else shapely.Point(c[0]) for c in arcos]
-    arbol = shapely.STRtree(lineas)
-    indice = {id(r): k for k, r in enumerate(piezas)}
-    resultado = {}
-    for a, linea in enumerate(lineas):
-        suyas = por_arco.get(a, [])
-        if costa[a] or not suyas or linea.geom_type != 'LineString':
-            continue
-        muestras = shapely.line_interpolate_point(linea, [0.25, 0.5, 0.75], normalized=True)
-        votos = collections.Counter()
-        for punto in muestras:
-            vistas = set()
-            for b in arbol.query(punto, predicate='dwithin', distance=distancia):
-                if b == a:
-                    continue
-                for otra in por_arco.get(int(b), []):
-                    k = indice[id(otra)]
-                    if k in vistas or any(otra is r for r in suyas) or not any(se_solapan(otra, r) for r in suyas):
-                        continue
-                    vistas.add(k)
-                    votos[k] += 1
-        cerca = sorted(k for k, v in votos.items() if v >= 2)
-        if cerca:
-            resultado[a] = cerca
-    return resultado
-
-
-def etiquetas_por_tiempo(piezas):
-    """
-    Los estados que tienen otros menores dentro a la vez (los Estados
-    Confederados en los Estados Unidos, una ocupación, una reclamación, una
-    colonia en una federación): la app pinta encima el menor, y el nombre del
-    mayor tiene que ir en lo que queda de él. Devuelve, por pieza, una lista de
-    [desde, hasta, lon, lat, z, tam] (o [desde, hasta] si no queda casi nada).
-    """
-    grupos = collections.defaultdict(list)
-    for k, j, comun in pares_solapados(piezas):
-        grupos[j].append(k)
-    resultado = {}
-    for j, menores in grupos.items():
-        mayor = piezas[j]
-        fin = mayor['hasta'] if mayor['hasta'] is not None else math.inf
-        cortes = sorted({mayor['desde'], fin} | {t for k in menores for t in (piezas[k]['desde'], piezas[k]['hasta'])
-                                                  if t is not None and mayor['desde'] < t < fin})
-        lista = []
-        for t0, t1 in zip(cortes, cortes[1:]):
-            activos = [piezas[k]['forma'] for k in menores if piezas[k]['desde'] < t1 and (piezas[k]['hasta'] or math.inf) > t0]
-            if not activos:
-                continue
-            resto = shapely.make_valid(mayor['forma'].difference(unary_union(activos)))
-            punto = punto_para_nombre(resto, mayor['centros']) if resto.area >= 0.15 * mayor['forma'].area else None
-            lista.append([round(t0, 4), None if t1 == math.inf else round(t1, 4)] + (punto or []))
-        if lista:
-            resultado[j] = lista
-    return resultado
-
-
 def imperio_de(r):
     """El imperio de una colonia (por sus etiquetas) o de su metrópoli (por su nombre), si es uno de METROPOLIS."""
     for clave in ('colony_of', 'dependency_of', 'empire'):
@@ -734,35 +596,27 @@ def precision(tags):
     return 1 if tipo in ('postulated', 'tribal', 'tribal_kingdom', 'claim') or lugar in ('claim',) else 3
 
 
-def colores_de_historical_basemaps():
-    """Nombre en español → color en fronteras.topojson (historical-basemaps), si ya está importado."""
-    if not (SALIDA / 'indice.json').exists():
-        return {}
-    topo = json.loads((SALIDA / 'fronteras.topojson').read_text(encoding='utf-8'))
-    indice = json.loads((SALIDA / 'indice.json').read_text(encoding='utf-8'))
-    colores = {}
-    for objeto in topo['objects'].values():
-        for g in objeto['geometries']:
-            p = g.get('properties') or {}
-            if p.get('n', -1) >= 0 and 'c' in p:
-                colores[indice['nombres'][p['n']][1]] = p['c']
-    return colores
-
-
 def leer_fecha_planet(archivo):
     cabecera = osmium.io.Reader(str(archivo), osmium.osm.osm_entity_bits.NOTHING).header()
     marca = cabecera.get('osmosis_replication_timestamp') or cabecera.get('timestamp') or ''
     return marca[:10] or 'desconocida'
 
 
-def escribir_fuentes(fecha_planet, elegidas, n_arcos, n_costa):
+def escribir_fuentes(fecha_planet, elegidas, n_arcos, n_costa, n_sin_contorno=0):
     niveles = collections.Counter(r['nivel'] for r in elegidas)
     (SALIDA / 'FUENTES-OHM.md').write_text(f"""# Fronteras desde {DESDE}: OpenHistoricalMap
 
-- Fuente: [OpenHistoricalMap](https://www.openhistoricalmap.org) (OHM), planet del {fecha_planet}, recortado con `herramientas/ohm_extraer.sh`.
+- Fuente: [OpenHistoricalMap](https://www.openhistoricalmap.org) (OHM), planet del {fecha_planet}, recortado con `herramientas/ohm_extraer.sh` (osmium): las fronteras administrativas de los niveles 1 a 4 con sus líneas, las cronologías y los lugares que son capital.
 - Licencia: **CC0 1.0** (dominio público). La app lo cita igualmente en la atribución del mapa.
-- Generado con `herramientas/importar_ohm.py`: {len(elegidas)} versiones de estados que existen desde {DESDE} ({niveles[2]} de nivel 2; y {niveles[3]} de nivel 3 y {niveles[4]} de nivel 4 que no caen dentro de un estado de nivel 2, como vasallos o territorios), con {n_arcos} líneas simplificadas a unos 500 m ({n_costa} de costa o por el mar).
-- Antes de {DESDE}, las fronteras son las de historical-basemaps (`FUENTES.md`); desde {DESDE}, donde OHM no tiene ningún estado, la app pone los de historical-basemaps.
+- Qué es: cada estado en versiones (relaciones), cada una con su fecha de inicio y de fin; las fronteras son líneas que comparten los vecinos.
+- Generado con `herramientas/importar_ohm.py`:
+  - Versiones: {len(elegidas)} que existen desde {DESDE}: {niveles[2]} de nivel 2 y, de los niveles 3 y 4, las que no caen dentro de un estado de nivel 2 ({niveles[3]} y {niveles[4]}: vasallos y territorios que OHM no dibuja como estados).
+  - Contornos: se arman con las líneas de cada relación; cada línea se guarda una vez, partida donde se juntan varias y simplificada a unos 500 m ({n_arcos} líneas, {n_costa} de costa o por el mar). Si a un contorno le falta un tramo corto, se cierra con un tramo recto; {n_sin_contorno or 'algunas'} relaciones sin contorno cerrado se descartan.
+  - Versiones del mismo estado que se pisan en el tiempo (fechas que no casan): la anterior acaba cuando empieza la siguiente.
+  - Un estado dentro de otro a la vez (una ocupación, una reclamación): la app pinta encima el menor y escribe el nombre del mayor en lo que queda de él. Dos vecinos que no comparten línea, a pocos km: se tratan como frontera.
+  - Colores: las colonias, el de su imperio; los demás, el que tienen en historical-basemaps si se llaman igual, y distintos de sus vecinos. El nombre se escribe en la parte donde está la capital.
+- Nombres: los de OHM en inglés, español y alemán; si faltan, las traducciones de historical-basemaps o el inglés.
+- Antes de {DESDE}, las fronteras son las de Cliopatria (`FUENTES-CLIOPATRIA.md`); desde {DESDE}, donde OHM no tiene ningún estado, la app pone los de historical-basemaps (`FUENTES.md`).
 """, encoding='utf-8')
 
 
