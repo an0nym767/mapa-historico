@@ -71,7 +71,8 @@ from shapely.geometry import LineString, MultiPolygon, Point, Polygon, mapping, 
 from shapely.ops import unary_union
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fronteras_comun import Rejilla, arcos_topojson, bitset, buffer_km, colorear, fisica, partir_arcos, punto_para_nombre  # noqa: E402
+from fronteras_comun import (Rejilla, arcos_topojson, bitset, buffer_km, colorear, densificar, fisica, largos_km,  # noqa: E402
+                             partir_arcos, partir_topologia, punto_para_nombre, rangos)
 
 RAIZ = Path(__file__).resolve().parent.parent
 SALIDA = RAIZ / 'base' / 'fronteras'
@@ -651,36 +652,116 @@ def calcular_rellenos(mapas, principales, desde, rejilla):
     return piezas
 
 
-def costuras(topo_r, rellenos, topos_principales):
-    """
-    Qué arcos de los rellenos van pegados a una línea de una fuente principal
-    (costuras: esa frontera la dibuja la fuente principal) y, para cada arco de
-    cada fuente principal, junto a qué rellenos va (para que la app sepa que al
-    otro lado hay un estado y no tierra vacía). Devuelve la lista de costuras
-    y, por fuente, {arco: [rellenos]}.
-    """
-    def medio(c):
-        m = len(c) // 2
-        return Point((c[m - 1] + c[m]) / 2 if len(c) % 2 == 0 else c[m])
+COSTURA = 0.0005  # grados (~50 m): un arco de un relleno a esta distancia de una línea principal va por ella
+PASO_COSTURA = 1  # km: cada cuánto se mira si un arco de un relleno va por una línea principal
+MIN_COSTURA_KM = 3  # un trozo más corto (de costura o no) se junta con el anterior
+MUESTRAS = (0.1, 0.3, 0.5, 0.7, 0.9)  # puntos de un arco (en fracción de su largo) para ver por dónde va
 
+
+def muestras(arco, fracciones=MUESTRAS):
+    """Puntos interiores de un arco (sin sus extremos, que tocan los arcos que se cruzan con él)."""
+    if len(arco) < 2:
+        return [Point(arco[0])] * len(fracciones)
+    linea = LineString(arco)
+    return [linea.interpolate(f, normalized=True) for f in fracciones]
+
+
+def fracciones_cada(arco, km):
+    """Fracciones del largo de un arco para tomar un punto cada `km` (sin acercarse a los extremos)."""
+    largo = float(largos_km(arco).sum()) if len(arco) > 1 else 0.0
+    n = max(len(MUESTRAS), int(math.ceil(largo / km)))
+    return np.linspace(0.02, 0.98, n)
+
+
+def costuras(topo_r, costa_r, rellenos, topos_principales):
+    """
+    Las costuras entre los rellenos y las fuentes principales. Los rellenos se
+    recortan con los estados principales, así que su borde con ellos va por
+    las líneas de la fuente principal: la frontera la dibuja ella y el relleno
+    solo si ella no (si su línea es de costa, la tapa otro estado…; ver
+    js/fronteras.js). Por eso los arcos de los rellenos se parten donde
+    empiezan y acaban de ir por una línea principal.
+
+    Cambia los arcos de topo_r y devuelve: la costa de los arcos nuevos; por
+    fuente principal, {arco del relleno: [arcos de la fuente por los que va]};
+    y por fuente principal, {arco de la fuente: [rellenos pegados a él]} (para
+    que la app sepa que al otro lado hay un estado y no tierra vacía; cuenta
+    si la mayoría de los puntos de MUESTRAS van por el borde del relleno).
+    """
     arcos_r = arcos_topojson(topo_r)
-    medios_r = [medio(c) for c in arcos_r]
-    costura = [False] * len(arcos_r)
+    lineas = [arcos_topojson(topo) for topo in topos_principales]
+    arboles = [shapely.STRtree([LineString(a) if len(a) > 1 else Point(a[0]) for a in arcos]) for arcos in lineas]
+
+    # 1. Cada PASO_COSTURA km de cada arco del relleno (que no sea de costa), si va por una línea de cada fuente
+    #    principal (con los puntos del arco no basta: un tramo largo de historical-basemaps puede ir de una línea
+    #    principal a otra sin ir por ninguna).
+    densos = [densificar(c, PASO_COSTURA) if not costa_r[i] and len(c) > 1 else (c, np.ones(len(c), bool)) for i, c in enumerate(arcos_r)]
+    largos = np.array([len(d) for d, _ in densos], dtype=np.int64)
+    inicio = np.concatenate([[0], np.cumsum(largos)])
+    puntos = shapely.points(np.concatenate([d for d, _ in densos]))
+    junto_a = np.zeros((len(arboles), len(puntos)), bool)
+    for s, arbol in enumerate(arboles):
+        pt, _ = arbol.query(puntos, predicate='dwithin', distance=COSTURA)
+        junto_a[s, pt] = True
+
+    # 2. Partir los arcos donde eso cambia (sin hacer caso de un punto suelto ni de trozos de menos de MIN_COSTURA_KM),
+    #    con sus puntos originales y los de los cortes.
+    etiquetado = []
+    for i, c in enumerate(arcos_r):
+        d, propios = densos[i]
+        if costa_r[i] or len(d) < 3:
+            etiquetado.append(([c], [costa_r[i]]))
+            continue
+        clase = [tuple(junto_a[:, k]) for k in range(inicio[i], inicio[i + 1])]
+        for k in range(1, len(clase) - 1):
+            if clase[k] != clase[k - 1] and clase[k - 1] == clase[k + 1]:
+                clase[k] = clase[k - 1]
+        # Un segmento va por la línea si van sus dos extremos.
+        segs = [tuple(x and y for x, y in zip(clase[k], clase[k + 1])) for k in range(len(clase) - 1)]
+        km = np.concatenate([[0], np.cumsum(largos_km(d))])
+        cortes = [0] + [k for k in range(1, len(segs)) if segs[k] != segs[k - 1]] + [len(segs)]
+        tramos = [[x, y] for x, y in zip(cortes, cortes[1:])]
+        juntos = [tramos[0]]
+        for x, y in tramos[1:]:
+            if km[y] - km[x] < MIN_COSTURA_KM or km[juntos[-1][1]] - km[juntos[-1][0]] < MIN_COSTURA_KM:
+                juntos[-1][1] = y
+            else:
+                juntos.append([x, y])
+        trozos = []
+        for x, y in juntos:
+            quedan = propios[x:y + 1].copy()
+            quedan[0] = quedan[-1] = True
+            trozos.append(d[x:y + 1][quedan])
+        etiquetado.append((trozos, [False] * len(trozos)))
+    costa = partir_topologia(topo_r, etiquetado)
+    arcos_r = arcos_topojson(topo_r)
+
+    # 3. Por qué líneas principales va cada arco del relleno (las que pasan junto a alguno de sus puntos, tomados
+    #    cada 2 km: las líneas principales están partidas en muchos trozos y la app tiene que saberlos todos).
+    costura = []
+    puntos_r = [None if costa[i] else muestras(c, fracciones_cada(c, 2)) for i, c in enumerate(arcos_r)]
+    for arbol in arboles:
+        tabla = {}
+        for i, ms in enumerate(puntos_r):
+            if ms is None:
+                continue
+            _, k = arbol.query(ms, predicate='dwithin', distance=COSTURA)
+            if len(k):
+                tabla[str(i)] = rangos(k)
+        costura.append(tabla)
+
+    # 4. Qué rellenos van pegados a cada línea principal.
     juntos = []
-    for topo in topos_principales:
-        arcos = arcos_topojson(topo)
-        arbol = shapely.STRtree([LineString(a) if len(a) > 1 else Point(a[0]) for a in arcos])
-        for i, m in enumerate(medios_r):
-            if not costura[i] and len(arbol.query(m, predicate='dwithin', distance=0.0005)):
-                costura[i] = True
+    for arcos, arbol in zip(lineas, arboles):
         junto = collections.defaultdict(set)
+        puntos_m = [muestras(a) for a in arcos]
         for i, r in enumerate(rellenos):
             borde = r['geo'].boundary
-            for k in arbol.query(borde, predicate='dwithin', distance=0.0005):
-                if borde.distance(medio(arcos[k])) < 0.0005:
+            for k in arbol.query(borde, predicate='dwithin', distance=COSTURA):
+                if sum(borde.distance(m) < COSTURA for m in puntos_m[k]) * 2 > len(MUESTRAS):
                     junto[int(k)].add(i)
         juntos.append({str(k): sorted(v) for k, v in sorted(junto.items())})
-    return costura, juntos
+    return costa, costura, juntos
 
 
 # ── Principal ────────────────────────────────────────────────────────────────
@@ -827,8 +908,7 @@ def main():
 
         # 5. Costas y costuras.
         costa = partir_arcos(topo)
-        costa_r = partir_arcos(topo_r)
-        costura, (junto_clio, junto_ohm) = costuras(topo_r, rellenos, topos_principales)
+        costa_r, (costura_clio, costura_ohm), (junto_clio, junto_ohm) = costuras(topo_r, partir_arcos(topo_r), rellenos, topos_principales)
 
         SALIDA.mkdir(parents=True, exist_ok=True)
         (SALIDA / 'fronteras.topo.json').write_text(json.dumps(topo, separators=(',', ':'), ensure_ascii=False), encoding='utf-8')
@@ -844,7 +924,10 @@ def main():
             'rellenos': {
                 'etiquetas': etiquetas_rellenos,
                 'costa': base64.b64encode(bitset(costa_r)).decode('ascii'),
-                'costura': base64.b64encode(bitset(costura)).decode('ascii'),
+                # Arcos de los rellenos que van por una línea de una fuente principal (arco → esas líneas).
+                'costuraClio': costura_clio,
+                'costuraOhm': costura_ohm,
+                # Líneas de las fuentes principales con un relleno al otro lado (línea → rellenos).
                 'juntoClio': junto_clio,
                 'juntoOhm': junto_ohm,
             },
@@ -873,7 +956,7 @@ def escribir_fuentes(commit, fecha, n_mapas, n_nombres, traducidos, descartadas,
 - Qué es: 59 mapas del mundo, del 123000 a. C. a 2012, uno cada uno o varios siglos. El propio autor advierte de que son aproximados, pensados para la escala de un continente.
 - Generado con `herramientas/importar_fronteras.py`:
   - {n_mapas} mapas se ven tal cual, hasta el {inicio}, cuando empieza Cliopatria (`FUENTES-CLIOPATRIA.md`).
-  - Desde ahí, los «rellenos» (`rellenos.topo.json`, {n_rellenos} piezas): año a año, las partes de los estados de historical-basemaps que no cubre ningún estado de la fuente principal (Cliopatria hasta {desde_ohm}; OpenHistoricalMap desde entonces, ver `FUENTES-OHM.md`). Antes de {desde_ohm}, un estado de historical-basemaps ocupado en más de un {round(MAX_CUBIERTO * 100)} % por Cliopatria no rellena nada: su mapa es de otra época y lo que quedara de él sería un resto anacrónico.
+  - Desde ahí, los «rellenos» (`rellenos.topo.json`, {n_rellenos} piezas): año a año, las partes de los estados de historical-basemaps que no cubre ningún estado de la fuente principal (Cliopatria hasta {desde_ohm}; OpenHistoricalMap desde entonces, ver `FUENTES-OHM.md`). Antes de {desde_ohm}, un estado de historical-basemaps ocupado en más de un {round(MAX_CUBIERTO * 100)} % por Cliopatria no rellena nada: su mapa es de otra época y lo que quedara de él sería un resto anacrónico. Sus bordes que van por una línea de la fuente principal (costuras) se parten donde empiezan y acaban de ir por ella; la app solo los dibuja si esa línea no se dibuja (es costa, la tapa otro estado o no existe en ese año), para que el contorno del relleno no quede abierto.
   - Costas: la tierra junto a la costa que queda fuera de todo estado (las costas del original son más toscas que las del mapa) pasa al estado más cercano, hasta unos 30 km de él; los huecos pequeños y vacíos dentro de un estado (lagos dibujados más grandes) se tapan.
   - Rendijas entre vecinos: muchas fronteras están dibujadas dos veces, una por cada lado, y no casan. Los solapes pasan al estado menor; los huecos sin estado de menos de unos {ANCHO_RENDIJA} km de ancho entre dos o más estados se reparten entre ellos por cercanía; y en las uniones en T (el vértice donde se juntan tres estados que falta en el contorno del tercero) se añade el vértice. Así los vecinos comparten una sola frontera.
   - Todas las formas de todos los mapas van en una sola topología (cada frontera y cada costa se guarda una vez; antes se juntan los vértices casi iguales), simplificadas a unos 500 m y con las coordenadas a unos 40 m.

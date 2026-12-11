@@ -16,6 +16,7 @@ import { PIXEL_RATIO } from './iconos.js';
 import { Fronteras, PALETA } from './fronteras.js';
 import { Manchas, UMBRAL_RESALTE } from './manchas.js';
 import { Paisaje } from './paisaje.js';
+import { Hielo } from './hielo.js';
 
 const VACIO = { type: 'FeatureCollection', features: [] };
 
@@ -27,7 +28,9 @@ const COLOR = {
   mar: '#c3d3d6', tierra: '#efe6d0', rio: '#7fa2b1', costa: '#8c7d63', reticula: '#a89a7c',
   texto: '#2f251b', textoLugar: '#4a3c2d', halo: '#f7f1e3', seleccion: '#b5402a', textoAgua: '#3f6b80',
   frontera: '#7a6650', fronteraFuerte: '#5a4632', textoFrontera: '#6b5a47',
+  hielo: '#f4f7f9', hieloBorde: '#a9bcc8',
 };
+const ATRIBUCION_HIELO = 'Hielo: ICE-6G_C (Peltier, Argus y Drummond, 2015)';
 
 const ATRIBUCION_FRONTERAS = '<a href="https://github.com/aourednik/historical-basemaps" target="_blank" rel="noopener">historical-basemaps</a> (GPL-3.0), '
   + '<a href="https://github.com/Seshat-Global-History-Databank/cliopatria" target="_blank" rel="noopener">Cliopatria</a> (Seshat, CC BY 4.0), '
@@ -189,6 +192,7 @@ function estilo(cfg, anio) {
       'fronteras-propias': { type: 'geojson', data: VACIO },
       'fronteras-nombres-propios': { type: 'geojson', data: VACIO },
       costa: { type: 'geojson', data: `${base}base/fisica/costa.geojson` },
+      hielo: { type: 'geojson', data: VACIO, attribution: ATRIBUCION_HIELO },
       rios: { type: 'geojson', data: `${base}base/fisica/rios.geojson` },
       lagos: { type: 'geojson', data: `${base}base/fisica/lagos.geojson` },
       reticula: { type: 'geojson', data: reticula() },
@@ -248,6 +252,13 @@ function estilo(cfg, anio) {
       { id: 'rios-grandes', type: 'line', source: 'rios', filter: ['<=', ['get', 'rango'], 4], paint: { 'line-color': COLOR.rio, 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.6, 6, 1.6] } },
       { id: 'rios', type: 'line', source: 'rios', minzoom: 3, filter: ['>', ['get', 'rango'], 4], paint: { 'line-color': COLOR.rio, 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 0.4, 6, 1.1] } },
       { id: 'costa', type: 'line', source: 'costa', paint: { 'line-color': COLOR.costa, 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.5, 6, 1] } },
+      // El hielo de cada época (hielo.js), encima del mar (hay hielo que flota), de los ríos y de las costas;
+      // debajo de las líneas de las fronteras, que siguen viéndose, y del contenido.
+      { id: 'hielo', type: 'fill', source: 'hielo', filter: ['in', ['get', 'parte'], ['literal', ['comun', 'viejo', 'nuevo']]],
+        paint: { 'fill-color': COLOR.hielo, 'fill-opacity': 0, 'fill-antialias': false } },
+      { id: 'hielo-borde', type: 'line', source: 'hielo', filter: ['in', ['get', 'parte'], ['literal', ['bordeA', 'bordeB']]],
+        layout: { 'line-join': 'round' },
+        paint: { 'line-color': COLOR.hieloBorde, 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.4, 6, 1.1], 'line-opacity': 0 } },
 
       // Áreas que son también de mar (mar = si), encima del mar.
       ...capasDeArea(true, opacidadGeometria, esForma),
@@ -365,6 +376,7 @@ export class Mapa {
     this.manchas = new Manchas(this.map);
     // Los biomas van debajo de las fronteras (y del mar, que los recorta por la costa).
     this.paisaje = new Paisaje(this.map, new URL('.', location.href).href, 'fronteras-rendija', COLOR.tierra);
+    this.hielo = new Hielo(this.map, new URL('.', location.href).href);
     this.map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     this.prepararInteraccion();
     return new Promise(resolve => this.map.once('load', () => {
@@ -372,6 +384,7 @@ export class Mapa {
       this.contenedor.querySelector('.maplibregl-compact-show')?.classList.remove('maplibregl-compact-show');
       // Las fronteras (unos 21 MB) se cargan después, sin hacer esperar al mapa.
       this.cargarFronteras().catch(error => console.warn('Fronteras históricas no disponibles', error));
+      this.hielo.cargar().then(() => this.hielo.actualizar(this.anio)).catch(error => console.warn('Hielo no disponible', error));
       resolve();
     }));
   }
@@ -492,17 +505,28 @@ export class Mapa {
   }
 
   /** Con los biomas puestos, un clic en el mapa (fuera de los elementos) dice qué bioma hay ahí. */
+  /** Si en ese punto de la pantalla se ve hielo, el año de su mapa (el más cercano al del deslizador); si no, null. */
+  hieloEn(punto) {
+    if (!this.hielo.pasos) return null;
+    const [i, j, f] = this.hielo.entre(this.anio);
+    const partes = new Set(this.map.queryRenderedFeatures(punto, { layers: ['hielo'] }).map(x => x.properties.parte));
+    const visible = partes.has('comun') || (partes.has('viejo') && f < 0.5) || (partes.has('nuevo') && f >= 0.5);
+    return visible ? this.hielo.pasos[f < 0.5 ? i : j].anio : null;
+  }
+
   mostrarBioma(lngLat) {
     if (this.modoPaisaje !== 'biomas') return;
-    const bioma = this.paisaje.biomaEn(lngLat.lng, lngLat.lat, this.anio, this.cfg.idioma);
-    if (!bioma) return;
+    // Donde se ve el hielo (hielo.js, de otra fuente que los biomas), el aviso dice «hielo» y la fecha de su mapa.
+    const hielo = this.hieloEn(this.map.project(lngLat));
+    const bioma = hielo !== null ? { ...this.paisaje.hielo(this.cfg.idioma), clase: null, anio: hielo } : this.paisaje.biomaEn(lngLat.lng, lngLat.lat, this.anio, this.cfg.idioma);
+    if (!bioma?.grupo) return;
     const caja = document.createElement('div');
     caja.className = 'aviso-bioma';
     const titulo = document.createElement('strong');
     titulo.textContent = bioma.grupo;
     titulo.style.setProperty('--color-bioma', bioma.color);
     caja.append(titulo);
-    if (bioma.clase !== bioma.grupo) caja.append(Object.assign(document.createElement('span'), { textContent: bioma.clase }));
+    if (bioma.clase && bioma.clase !== bioma.grupo) caja.append(Object.assign(document.createElement('span'), { textContent: bioma.clase }));
     // Los mapas del modelo son de «hace tantos años» (antes de 1950); el último, de la época preindustrial.
     const hace = 1950 - bioma.anio;
     const texto = hace <= 0 ? this.cfg.t('paisaje.preindustrial') : this.cfg.t('paisaje.modelo', { anios: hace.toLocaleString(this.cfg.idioma) });
@@ -670,6 +694,7 @@ export class Mapa {
     this.actualizarFronteras();
     this.manchas.actualizar(anio, margen);
     this.paisaje.actualizar(anio);
+    this.hielo.actualizar(anio);
   }
 
   actualizarRutas() {

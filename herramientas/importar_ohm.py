@@ -50,9 +50,9 @@ from shapely.geometry import LineString, Polygon
 from shapely.ops import unary_union
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fronteras_comun import (Rejilla, Vidas, bitset, cercanos, clasificar_costa, colorear, colores_de_historical_basemaps,  # noqa: E402
-                             contenedores, cuantizar, etiquetas_por_tiempo, pares_solapados, parte_cubierta, punto_para_nombre,
-                             se_solapan)
+from fronteras_comun import (Rejilla, Vidas, bitset, clasificar_lineas, colorear, colores_de_historical_basemaps,  # noqa: E402
+                             cuantizar, etiquetas_por_tiempo, pares_solapados, parte_cubierta, punto_para_nombre,
+                             rangos, se_solapan)
 from importar_fronteras import con_glifos, legible, leer_traducciones  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -449,20 +449,26 @@ def main():
         if r['clave'] not in semillas and color is not None:
             semillas[r['clave']] = color
 
-    # Tramos usados por las elegidas; los de costa se parten donde dejan de serlo.
-    # Los que separan dos estados a la vez solo son costa si van por el mar o pegados a él.
+    # Tramos usados por las elegidas, partidos donde cambia lo que hay al otro lado: el mar, otro estado que lo
+    # contiene u otro a pocos km (en OHM, a veces cada lado dibuja su línea). Los que separan dos estados a la vez
+    # solo son costa si van por el mar o pegados a él. El orden de las elegidas es ya el de las geometrías.
+    elegidas.sort(key=lambda r: (r['desde'], r['id']))
     usuarios = collections.defaultdict(list)
-    for r in elegidas:
+    for k, r in enumerate(elegidas):
         for t in {t for parte in r['partes'] for anillo in parte for t, _ in anillo}:
-            usuarios[t].append(r)
+            usuarios[t].append(k)
     usados = sorted(usuarios)
-    entre_estados = [any(a['identidad'] != b['identidad'] and se_solapan(a, b) for i, a in enumerate(usuarios[t]) for b in usuarios[t][i + 1:])
-                     for t in usados]
-    nuevos_de, arcos, costa = {}, [], []
-    for t, (trozos, clases) in zip(usados, clasificar_costa([simples[t] for t in usados], entre_estados)):
+    entre_estados = [any(elegidas[a]['identidad'] != elegidas[b]['identidad'] and se_solapan(elegidas[a], elegidas[b])
+                         for i, a in enumerate(usuarios[t]) for b in usuarios[t][i + 1:]) for t in usados]
+    nuevos_de, arcos, lados = {}, [], []
+    for t, (trozos, clases) in zip(usados, clasificar_lineas([simples[t] for t in usados], [usuarios[t] for t in usados],
+                                                             elegidas, entre_estados)):
         nuevos_de[t] = list(range(len(arcos), len(arcos) + len(trozos)))
         arcos += trozos
-        costa += clases
+        lados += clases
+    costa = [e[0] for e in lados]
+    dentro = {a: list(e[1]) for a, e in enumerate(lados) if not e[0] and e[1]}
+    paralelos = {a: rangos(e[3]) for a, e in enumerate(lados) if not e[0] and e[3]}
 
     def refs(anillo):
         lista = []
@@ -471,13 +477,8 @@ def main():
         return lista
 
     # Vecinos (claves que comparten una línea a la vez) y colores.
-    por_arco = collections.defaultdict(list)
     for r in elegidas:
         r['arcos'] = [[refs(anillo) for anillo in parte] for parte in r['partes']]
-        for parte in r['arcos']:
-            for anillo in parte:
-                for a in anillo:
-                    por_arco[a if a >= 0 else ~a].append(r)
     # Vecinos: a menos de ~2 km a la vez (no siempre comparten líneas: en OHM, a veces cada lado dibuja la suya).
     vecinos = collections.defaultdict(set)
     arbol = shapely.STRtree([r['forma'] for r in elegidas])
@@ -492,17 +493,9 @@ def main():
 
     # TopoJSON: arcos cuantizados y en diferencias, una geometría por versión.
     transform, arcos_q = cuantizar(arcos)
-    elegidas.sort(key=lambda r: (r['desde'], r['id']))
     por_tiempo = etiquetas_por_tiempo(elegidas)
-    dentro = contenedores(elegidas, arcos, por_arco)
-    cerca = cercanos(elegidas, arcos, por_arco, costa)
-    for a, lista in dentro.items():  # los que contienen el arco ya están en «dentro»
-        if a in cerca:
-            cerca[a] = [k for k in cerca[a] if k not in lista]
-            if not cerca[a]:
-                del cerca[a]
     print(f'  {len(por_tiempo)} versiones con otros estados dentro; {len(dentro)} arcos dentro de otro estado; '
-          f'{len(cerca)} con otro estado cerca al otro lado')
+          f'{len(paralelos)} con líneas de otro estado al lado')
     geometrias, etiquetas, formas = [], [], []
     for r in elegidas:
         props = {'d': round(r['desde'], 4), 'n': r['n'], 'c': colores.get(r['clave'], 0), 'p': precision(r['tags'])}
@@ -526,8 +519,9 @@ def main():
         'etiquetasPorTiempo': {str(k): v for k, v in por_tiempo.items()},
         # Arcos que caen dentro de otro estado (arco → piezas que lo tienen dentro); ver js/fronteras.js.
         'dentro': {str(k): v for k, v in sorted(dentro.items())},
-        # Arcos con otro estado a pocos km al otro lado (arco → esas piezas): una frontera, no un borde contra nada.
-        'cerca': {str(k): v for k, v in sorted(cerca.items())},
+        # Arcos con líneas de otro estado a pocos km (arco → esos arcos): una frontera, no un borde contra nada, de
+        # la que la app dibuja una sola línea.
+        'paralelos': {str(k): v for k, v in sorted(paralelos.items())},
         'costa': base64.b64encode(bitset(costa)).decode('ascii'),
     }
     (SALIDA / 'ohm-indice.json').write_text(json.dumps(indice, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
@@ -613,7 +607,7 @@ def escribir_fuentes(fecha_planet, elegidas, n_arcos, n_costa, n_sin_contorno=0)
   - Versiones: {len(elegidas)} que existen desde {DESDE}: {niveles[2]} de nivel 2 y, de los niveles 3 y 4, las que no caen dentro de un estado de nivel 2 ({niveles[3]} y {niveles[4]}: vasallos y territorios que OHM no dibuja como estados).
   - Contornos: se arman con las líneas de cada relación; cada línea se guarda una vez, partida donde se juntan varias y simplificada a unos 500 m ({n_arcos} líneas, {n_costa} de costa o por el mar). Si a un contorno le falta un tramo corto, se cierra con un tramo recto; {n_sin_contorno or 'algunas'} relaciones sin contorno cerrado se descartan.
   - Versiones del mismo estado que se pisan en el tiempo (fechas que no casan): la anterior acaba cuando empieza la siguiente.
-  - Un estado dentro de otro a la vez (una ocupación, una reclamación): la app pinta encima el menor y escribe el nombre del mayor en lo que queda de él. Dos vecinos que no comparten línea, a pocos km: se tratan como frontera.
+  - Un estado dentro de otro a la vez (una ocupación, una reclamación): la app pinta encima el menor y escribe el nombre del mayor en lo que queda de él. Dos vecinos que no comparten línea, a pocos km: se tratan como frontera. Cada línea se mira cada 10 km (costa, dentro de otro estado, línea de otro estado a menos de 25 km) y se parte donde eso cambia; de dos líneas paralelas, la app dibuja solo la del estado mayor si se dibuja, y si no la del menor.
   - Colores: las colonias, el de su imperio; los demás, el que tienen en historical-basemaps si se llaman igual, y distintos de sus vecinos. El nombre se escribe en la parte donde está la capital.
 - Nombres: los de OHM en inglés, español y alemán; si faltan, las traducciones de historical-basemaps o el inglés.
 - Antes de {DESDE}, las fronteras son las de Cliopatria (`FUENTES-CLIOPATRIA.md`); desde {DESDE}, donde OHM no tiene ningún estado, la app pone los de historical-basemaps (`FUENTES.md`).

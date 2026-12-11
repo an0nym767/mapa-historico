@@ -6,25 +6,26 @@
  *
  * Los datos (base/biomas/biomas.bin.gz, ~1 MB) solo se descargan al encender
  * la capa. Cada mapa se pinta en un canvas en la proyección de Mercator (la de
- * las imágenes de MapLibre), con los colores de los grupos de biomas, y se
- * pone como una imagen georreferenciada debajo de las fronteras. Para que los
- * cambios no sean a saltos, hay dos imágenes, la del mapa anterior al año y la
- * del siguiente, y la de encima se va haciendo opaca entre los dos.
+ * las imágenes de MapLibre), con los colores de los grupos de biomas y los
+ * bordes suavizados (paisaje-celdas.js; se pinta en otro hilo,
+ * paisaje-pintor.js), y se pone como una imagen georreferenciada debajo de las
+ * fronteras. Para que los cambios no sean a saltos, hay dos imágenes, la del
+ * mapa anterior al año y la del siguiente, y la de encima se va haciendo opaca
+ * entre los dos.
  *
  * La costa la pone el mar de la capa base, que va encima: antes de pintar, las
  * celdas de mar junto a la tierra toman el bioma de su vecina, para que los
- * biomas lleguen siempre hasta la costa actual (las celdas son de unos 55 km).
+ * biomas lleguen siempre hasta la costa del mapa (las celdas son de unos
+ * 55 km). El hielo no se pinta aquí: lo pone la capa de hielo (hielo.js).
  */
 
-const ANCHO = 1440;              // píxeles de la imagen para 360° (dos por celda)
+import { SIN_GRUPO, mercator, pintarMapa, posicionesMercator, prepararCeldas } from './paisaje-celdas.js';
+
+const ANCHO = 2880;              // píxeles de la imagen para 360° (cuatro por celda)
 const NORTE = 85.0511;           // la proyección de Mercator llega hasta aquí
-const DILATAR = 3;               // celdas que se extiende la tierra sobre el mar antes de pintar
 const MAX_IMAGENES = 8;          // imágenes ya pintadas que se guardan
 const ATRIBUCION = '<a href="https://doi.org/10.1038/s41597-020-0552-1" target="_blank" rel="noopener">Biomas: Beyer, Krapp &amp; Manica (2020)</a>';
 const CAPAS = ['paisaje-a', 'paisaje-b', 'paisaje-atribucion'];
-
-const RAD = Math.PI / 180;
-const mercator = lat => Math.log(Math.tan(Math.PI / 4 + lat * RAD / 2));
 
 /** Mezcla de dos colores #rrggbb (`a` del primero y el resto del segundo), como [r, g, b]. */
 function mezclarColor(color, fondo, a) {
@@ -73,31 +74,60 @@ export class Paisaje {
       : comprimido;
     this.indice = indice;
     this.datos = new Uint8Array(crudo);
-    const { filas, columnas } = indice.rejilla;
+    const { filas, columnas, sur } = indice.rejilla;
     if (this.datos.length !== indice.anios.length * filas * columnas) throw new Error('biomas.bin.gz no tiene el tamaño esperado');
-    // Color de cada clase (el de su grupo, mezclado con el papel del mapa), como enteros RGBA para el canvas.
-    this.colores = new Uint32Array(256);
-    indice.clases.forEach((clase, codigo) => {
-      if (clase.grupo === null) return;
-      const [r, g, b] = mezclarColor(indice.grupos[clase.grupo].color, this.colorTierra, 0.85);
-      this.colores[codigo] = (255 << 24) | (b << 16) | (g << 8) | r; // en memoria: R, G, B, A
+    // Grupo de cada clase y color de cada grupo (mezclado con el papel del mapa), como enteros RGBA para el canvas.
+    this.grupoDe = new Uint8Array(256).fill(SIN_GRUPO);
+    indice.clases.forEach((clase, codigo) => { if (clase.grupo !== null) this.grupoDe[codigo] = clase.grupo; });
+    this.colorDe = new Uint32Array(indice.grupos.length);
+    indice.grupos.forEach((grupo, i) => {
+      const [r, g, b] = mezclarColor(grupo.color, this.colorTierra, 0.85);
+      this.colorDe[i] = (255 << 24) | (b << 16) | (g << 8) | r; // en memoria: R, G, B, A
     });
-    // Qué fila y columna de la rejilla corresponde a cada fila y columna de la imagen.
-    const { norte, sur, oeste, este, paso } = indice.rejilla;
-    this.alto = Math.round(ANCHO * (mercator(NORTE) - mercator(Math.max(sur, -NORTE))) / (2 * Math.PI));
+    this.grupoHielo = indice.grupos.findIndex(g => g.id === 'hielo');
     this.sur = Math.max(sur, -NORTE);
-    this.filaDe = new Int32Array(this.alto);
-    for (let y = 0; y < this.alto; y++) {
-      const m = mercator(NORTE) - (y + 0.5) / this.alto * (mercator(NORTE) - mercator(this.sur));
-      const lat = Math.atan(Math.sinh(m)) / RAD;
-      const fila = Math.floor((norte - lat) / paso);
-      this.filaDe[y] = fila >= 0 && fila < filas ? fila : -1;
+    this.alto = Math.round(ANCHO * (mercator(NORTE) - mercator(this.sur)) / (2 * Math.PI));
+    this.pintor = this.crearPintor();
+  }
+
+  /** El hilo que pinta los mapas (si el navegador no puede, se pintan en este). */
+  crearPintor() {
+    try {
+      const pintor = new Worker(new URL('./paisaje-pintor.js', import.meta.url), { type: 'module' });
+      pintor.postMessage({ tipo: 'datos', rejilla: this.indice.rejilla, datos: this.datos, grupoDe: this.grupoDe, grupoHielo: this.grupoHielo,
+                           colorDe: this.colorDe, ancho: ANCHO, alto: this.alto, norte: NORTE, sur: this.sur });
+      this.esperando = new Map(); // paso → [resolve, reject]
+      pintor.onmessage = ({ data }) => {
+        const promesa = this.esperando.get(data.paso);
+        this.esperando.delete(data.paso);
+        promesa?.[0](data.pixeles);
+      };
+      pintor.onerror = error => {
+        console.warn('Biomas: el hilo de pintar falló; se pinta en el principal', error);
+        for (const [, [, reject]] of this.esperando) reject(error);
+        this.esperando.clear();
+        this.pintor = null;
+      };
+      return pintor;
+    } catch (error) {
+      console.warn('Biomas: sin hilo para pintar', error);
+      return null;
     }
-    this.columnaDe = new Int32Array(ANCHO);
-    for (let x = 0; x < ANCHO; x++) {
-      const lon = oeste + (x + 0.5) / ANCHO * (este - oeste);
-      this.columnaDe[x] = Math.min(columnas - 1, Math.max(0, Math.floor((lon - oeste) / paso)));
+  }
+
+  /** Los píxeles de un mapa, pintados en el otro hilo (o en este, si no hay). */
+  pixeles(paso) {
+    if (!this.pintor) {
+      const { filas, columnas } = this.indice.rejilla;
+      const celdas = prepararCeldas(this.datos.subarray(paso * filas * columnas, (paso + 1) * filas * columnas), this.indice.rejilla, this.grupoDe, this.grupoHielo);
+      return Promise.resolve(pintarMapa(celdas, this.indice.rejilla, posicionesMercator(this.indice.rejilla, ANCHO, this.alto, NORTE, this.sur), this.colorDe));
     }
+    if (!this.esperando.has(paso)) {
+      const promesa = new Promise((resolve, reject) => this.esperando.set(paso, [resolve, reject]));
+      this.esperando.get(paso).push(promesa);
+      this.pintor.postMessage({ tipo: 'pintar', paso });
+    }
+    return this.esperando.get(paso)[2];
   }
 
   /** Enciende o apaga la capa. */
@@ -165,27 +195,19 @@ export class Paisaje {
   }
 
   /** Pinta un mapa en un canvas de Mercator y lo devuelve como PNG. */
-  pintar(paso) {
-    const { filas, columnas } = this.indice.rejilla;
-    const celdas = dilatar(this.datos.subarray(paso * filas * columnas, (paso + 1) * filas * columnas), filas, columnas, this.indice.sinDato, DILATAR);
-    const imagen = new ImageData(ANCHO, this.alto);
-    const pixeles = new Uint32Array(imagen.data.buffer);
-    for (let y = 0; y < this.alto; y++) {
-      const fila = this.filaDe[y];
-      if (fila < 0) continue;
-      const base = fila * columnas;
-      for (let x = 0; x < ANCHO; x++) pixeles[y * ANCHO + x] = this.colores[celdas[base + this.columnaDe[x]]];
-    }
+  async pintar(paso) {
+    const pixeles = await this.pixeles(paso);
+    const imagen = new ImageData(new Uint8ClampedArray(pixeles.buffer), ANCHO, this.alto);
     const crudo = document.createElement('canvas');
     crudo.width = ANCHO;
     crudo.height = this.alto;
     crudo.getContext('2d').putImageData(imagen, 0, 0);
-    // Un poco desenfocado: las celdas no se ven como cuadros y los biomas pasan de uno a otro con suavidad.
+    // Un poco desenfocado, para que los bordes no salgan dentados y un bioma pase al otro con suavidad.
     const canvas = document.createElement('canvas');
     canvas.width = ANCHO;
     canvas.height = this.alto;
     const ctx = canvas.getContext('2d');
-    ctx.filter = 'blur(1.2px)';
+    ctx.filter = 'blur(1px)';
     ctx.drawImage(crudo, 0, 0);
     return new Promise((resolve, reject) => canvas.toBlob(b => (b ? resolve(b) : reject(new Error('toBlob'))), 'image/png'));
   }
@@ -202,42 +224,29 @@ export class Paisaje {
     if (fila < 0 || fila >= filas || columna < 0 || columna >= columnas) return null;
     const codigo = this.datos[cerca * filas * columnas + fila * columnas + columna];
     const clase = this.indice.clases[codigo];
-    if (!clase || clase.grupo === null) return null;
-    const grupo = this.indice.grupos[clase.grupo];
-    return { grupo: grupo.nombre[idioma] || grupo.nombre.en, clase: clase.nombre[idioma] || clase.nombre.en, color: grupo.color, anio: anios[cerca] };
+    let g = clase ? clase.grupo : null, nombreClase = null;
+    if (g === null || g === this.grupoHielo) {
+      // Mar o hielo en el modelo: lo que se ha pintado ahí (el bioma vecino), sin la clase exacta.
+      if (this.celdasCerca?.[0] !== cerca) {
+        this.celdasCerca = [cerca, prepararCeldas(this.datos.subarray(cerca * filas * columnas, (cerca + 1) * filas * columnas), this.indice.rejilla, this.grupoDe, this.grupoHielo)];
+      }
+      g = this.celdasCerca[1][fila * columnas + columna];
+      if (g === SIN_GRUPO) return null;
+    } else {
+      nombreClase = clase.nombre[idioma] || clase.nombre.en;
+    }
+    const grupo = this.indice.grupos[g];
+    return { grupo: grupo.nombre[idioma] || grupo.nombre.en, clase: nombreClase, color: grupo.color, anio: anios[cerca] };
+  }
+
+  /** El grupo del hielo, para el aviso de un punto con hielo (lo pinta hielo.js): {grupo, color}. */
+  hielo(idioma) {
+    const grupo = this.indice?.grupos[this.grupoHielo];
+    return grupo ? { grupo: grupo.nombre[idioma] || grupo.nombre.en, color: grupo.color } : null;
   }
 
   /** Los grupos de biomas, para la leyenda: [{nombre, color}] en el idioma pedido. */
   leyenda(idioma) {
     return (this.indice?.grupos || []).map(g => ({ nombre: g.nombre[idioma] || g.nombre.en, color: g.color }));
   }
-}
-
-/**
- * Las celdas sin dato (mar, lagos) junto a la tierra toman el valor de una
- * vecina, `veces` veces: así los biomas llegan hasta la costa del mapa, que
- * no es la de esta rejilla de celdas grandes. La rejilla da la vuelta al mundo.
- */
-function dilatar(capa, filas, columnas, sinDato, veces) {
-  let actual = capa.slice();
-  for (let v = 0; v < veces; v++) {
-    const siguiente = actual.slice();
-    for (let f = 0; f < filas; f++) {
-      for (let c = 0; c < columnas; c++) {
-        const i = f * columnas + c;
-        if (actual[i] !== sinDato) continue;
-        const vecinas = [
-          f > 0 ? actual[i - columnas] : sinDato,
-          f < filas - 1 ? actual[i + columnas] : sinDato,
-          actual[f * columnas + (c + columnas - 1) % columnas],
-          actual[f * columnas + (c + 1) % columnas],
-        ];
-        for (const valor of vecinas) {
-          if (valor !== sinDato) { siguiente[i] = valor; break; }
-        }
-      }
-    }
-    actual = siguiente;
-  }
-  return actual;
 }

@@ -54,8 +54,8 @@ import shapely
 from shapely.geometry import mapping, shape
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fronteras_comun import (Rejilla, arcos_topojson, bitset, cercanos, colorear, colores_de_historical_basemaps,  # noqa: E402
-                             contenedores, etiquetas_por_tiempo, partir_arcos, punto_para_nombre, se_solapan)
+from fronteras_comun import (Rejilla, arcos_topojson, bitset, clasificar_lineas, colorear, colores_de_historical_basemaps,  # noqa: E402
+                             etiquetas_por_tiempo, partir_topologia, punto_para_nombre, rangos, se_solapan)
 from importar_fronteras import (astronomico, etiqueta_anio, forma_de, leer_traducciones, legible, mapshaper,  # noqa: E402
                                 slug, solo_poligonos)
 
@@ -192,25 +192,24 @@ def main():
         f['celdas'] = rejilla.celdas(f['forma'])
         f['centros'] = []
 
-    # 5. Costa: los arcos se parten donde dejan de serlo; los de una sola entidad, a menos de CERCA_COSTA_CLIO km
-    #    de la costa; los que separan dos entidades a la vez, solo si van por el mar o pegados a él.
+    # 5. Qué hay al otro lado de cada punto de cada arco: el mar, otra entidad que lo contiene u otra con su línea
+    #    a pocos km (dos vecinas no suelen compartir su línea). Los arcos se parten donde cambia, para que la app lo
+    #    decida tramo a tramo. Costa: en el agua o pegados a ella; los de una sola entidad, también a menos de
+    #    CERCA_COSTA_CLIO km si no tienen ninguna vecina cerca.
     por_arco = arcos_por_pieza(geometrias, filas)
     entre = [any(a['identidad'] != b['identidad'] and se_solapan(a, b) for i, a in enumerate(por_arco.get(k, [])) for b in por_arco[k][i + 1:])
              for k in range(len(arcos))]
-    costa = partir_arcos(topo, entre, CERCA_COSTA_CLIO)
+    indice = {id(f): k for k, f in enumerate(filas)}
+    duenos = [[indice[id(f)] for f in por_arco.get(k, [])] for k in range(len(arcos))]
+    etiquetas = partir_topologia(topo, clasificar_lineas(arcos, duenos, filas, entre, CERCA_COSTA_CLIO))
     arcos = arcos_topojson(topo)
-    por_arco = arcos_por_pieza(geometrias, filas)
+    costa = [e[0] for e in etiquetas]
+    dentro = {a: list(e[1]) for a, e in enumerate(etiquetas) if not e[0] and e[1]}
+    paralelos = {a: rangos(e[3]) for a, e in enumerate(etiquetas) if not e[0] and e[3]}
 
-    # 6. Arcos dentro de otra entidad, con otra a pocos km al otro lado, y nombres del mayor con otro menor dentro.
-    dentro = contenedores(filas, arcos, por_arco)
-    cerca = cercanos(filas, arcos, por_arco, costa)
-    for a, lista in dentro.items():
-        if a in cerca:
-            cerca[a] = [k for k in cerca[a] if k not in lista]
-            if not cerca[a]:
-                del cerca[a]
+    # 6. Nombres del mayor cuando tiene otro menor dentro.
     por_tiempo = etiquetas_por_tiempo(filas)
-    print(f'  {len(arcos)} líneas ({sum(costa)} de costa); {len(dentro)} dentro de otra entidad; {len(cerca)} con otra cerca; '
+    print(f'  {len(arcos)} líneas ({sum(costa)} de costa); {len(dentro)} dentro de otra entidad; {len(paralelos)} con otra al lado; '
           f'{len(por_tiempo)} entidades con otra dentro a la vez')
 
     # 7. Colores: distintos entre vecinos a la vez (a menos de ~2 km); el de historical-basemaps si se llama igual.
@@ -251,7 +250,8 @@ def main():
         'desde': min(f['desde'] for f in filas), 'hasta': HASTA, 'nombres': nombres, 'etiquetas': etiquetas,
         'etiquetasPorTiempo': {str(k): v for k, v in por_tiempo.items()},
         'dentro': {str(k): v for k, v in sorted(dentro.items())},
-        'cerca': {str(k): v for k, v in sorted(cerca.items())},
+        # Arcos con líneas de otra entidad a pocos km (arco → esos arcos): la app dibuja una sola de las dos.
+        'paralelos': {str(k): v for k, v in sorted(paralelos.items())},
         'costa': base64.b64encode(bitset(costa)).decode('ascii'),
         # Nombres de las agrupaciones: [desde, hasta, nombre, lon, lat, z, tam, id] (la id, para las correcciones).
         'agrupaciones': nombres_grupos,
@@ -302,7 +302,7 @@ def escribir_fuentes(version, fecha, filas, agrupaciones, n_nombres, traducidos,
 - Fuente: [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria), del Seshat Global History Databank, versión {version or '¿?'} ({fecha or 'fecha desconocida'}). Descripción: Bennett, J. S. et al. (2025), «Cliopatria – A geospatial database of world-wide political entities from 3400BCE to 2024CE», *Scientific Data* 12, 247.
 - Licencia: **CC BY 4.0** (ver `LICENSE-CLIOPATRIA.txt`): se puede usar y transformar citando la fuente. La app la cita en la atribución del mapa (el botón ⓘ).
 - Qué es: entidades políticas en filas; cada fila, las fronteras de una entidad durante un intervalo de años. Sus autores advierten de que es una versión posible de esos territorios, no la única.
-- Generado con `herramientas/importar_cliopatria.py`: {len(filas)} filas de {len({f['nombre_en'] for f in filas})} entidades hasta {HASTA} (desde ese año manda OpenHistoricalMap), con las formas de todas las filas en una sola topología ({n_arcos} líneas, simplificadas a unos 500 m). Las líneas que van por el mar o pegadas a la costa (las de una sola entidad, a menos de {CERCA_COSTA_CLIO} km: las costas de Cliopatria son toscas) se marcan como costa, y la app rellena con el color de la entidad lo que queda hasta el mar.
+- Generado con `herramientas/importar_cliopatria.py`: {len(filas)} filas de {len({f['nombre_en'] for f in filas})} entidades hasta {HASTA} (desde ese año manda OpenHistoricalMap), con las formas de todas las filas en una sola topología ({n_arcos} líneas, simplificadas a unos 500 m). Las líneas que van por el mar o pegadas a la costa (las de una sola entidad, a menos de {CERCA_COSTA_CLIO} km: las costas de Cliopatria son toscas) se marcan como costa, y la app rellena con el color de la entidad lo que queda hasta el mar. Cada línea se mira cada 10 km: si va por la costa, si cae dentro de otra entidad o si tiene a menos de 25 km una línea de otra que existe a la vez (dos vecinas no suelen compartir su línea: cada una dibujó la suya), y se parte donde eso cambia. Con eso la app decide tramo a tramo qué se dibuja: de dos líneas paralelas, solo la de la entidad mayor si se dibuja; si no, la de la menor, para que ningún contorno quede abierto.
 - Agrupaciones (nombres entre paréntesis, como «(Holy Roman Empire)»): {len(agrupaciones)} filas. Sus miembros las cubren enteras, así que no se pintan: ponen su nombre y, las que son un mismo estado o imperio (lista en el script), el color de sus miembros.
 - Corregido al importar: el Imperio neoasirio de 650 a 616 a. C. viene como «Assyrian Egypt»; se le da su nombre.
 - Descartado:

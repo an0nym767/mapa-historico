@@ -1,5 +1,17 @@
 # Cambios
 
+## 0.7.0 · 11 de diciembre de 2026
+
+- **Fronteras con solo líneas que rodean cada estado:** en Cliopatria y OpenHistoricalMap dos vecinos no suelen compartir su frontera (cada uno dibujó la suya, a veces a varios km) y la app dibujaba solo la del mayor; si esa no se dibujaba en un tramo, o solo pasaba cerca en parte, el contorno del menor quedaba abierto (en la India del año 1000, o en el antiguo Oriente con Elam, Babilonia y los estados de Levante). Ahora:
+  - cada línea se mira cada 10 km (antes, en sus puntos, y Cliopatria tiene tramos rectos de cientos de km) y se parte donde cambia lo que hay al otro lado: la costa, otro estado que la contiene o líneas de otro estado a menos de 25 km;
+  - de dos líneas paralelas se dibuja la del mayor si se dibuja de verdad en ese tramo; si no, la del menor;
+  - los bordes de los rellenos de historical-basemaps que van por una línea de Cliopatria u OpenHistoricalMap se dibujan si esa línea no se dibuja (antes se daba por hecho, y algunos rellenos, como los Pratiharas en el año 1000, quedaban casi sin contorno).
+  - Medido en ocho zonas y épocas de prueba, la parte del contorno de cada estado que se ve con solo líneas pasa del 97,8 % al 98,8 %, y los estados con algún tramo sin línea de más de 30 km, de 60 a 40 (en la India del año 1000, de 3 a 0; en Oriente en el 900 a. C., de 5 a 1). Los que quedan son sobre todo fronteras por lagos (los Grandes Lagos, el Victoria), que se ven como agua.
+  - Las fronteras pesan algo más: unos 8,5 MB al descargarlas (antes, 7,1).
+- **Hielo de cada época:** los casquetes de los últimos 26 000 años según ICE-6G_C (Peltier, Argus y Drummond, 2015), un mapa cada 500 años hasta hace 21 000 y cada 1000 hasta hace 26 000, y antes, hasta hace 120 000 años, el hielo de los biomas. Con bordes suaves (las máscaras de ICE-6G_C vienen de una rejilla de 1° y se veían en escalera), y de un mapa al siguiente lo que sigue igual no cambia y solo se funde lo que llega o se va. Se ve siempre, con o sin biomas; con los biomas, un clic en el hielo dice de qué época es su mapa. Unos 1,1 MB, que se guardan con la app. Los datos salen de los 48 archivos de ICE-6G_C (1,7 GB) con `herramientas/extraer_hielo.py`, que se ejecuta donde estén, y se importan con `herramientas/importar_hielo.py`.
+- **Biomas sin escalones:** se pintan con los bordes suavizados (cada píxel, por votación ponderada de las celdas de alrededor) en un hilo aparte, sin bloquear el mapa. El hielo ya no sale en celdas de 55 km: lo pone la capa de hielo, y debajo de ella los biomas siguen sin huecos.
+- **Para la próxima versión:** `herramientas/extraer_relieve.py` reduce ETOPO 2022 (el relieve con el fondo del mar; comprueba que el archivo esté entero). Con él llegarán el relieve sombreado y las costas de la prehistoria, cuando el mar estaba más bajo (ICE-6G_C ya trae cuánto, y `extraer_hielo.py` lo guarda).
+
 ## 0.6.0 · 11 de diciembre de 2026
 
 - **Fronteras de [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria) del 3400 a. C. a 1800** (proyecto Seshat; licencia CC BY 4.0): unas 1100 entidades políticas, cada una con sus fronteras cada pocos años (la mitad de los tramos, 8 años o menos), en vez de un mapa cada uno o varios siglos. En el antiguo Oriente se ven ahora el Imperio neoasirio en sus etapas, su caída, el neobabilónico, el reino medo, Urartu, Lidia, Frigia, Elam o Kush, y el avance aqueménida año a año; antes, del 700 al 500 a. C. seguía el mismo mapa, con los hititas y el reino de David y Salomón.

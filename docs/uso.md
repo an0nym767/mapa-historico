@@ -51,16 +51,23 @@ La fecha de arriba se ajusta al zoom: con poco zoom se redondea y lleva ≈, por
   - Desde 1800 vienen de [OpenHistoricalMap](https://www.openhistoricalmap.org), mucho más precisos y con las fechas de cada cambio.
   - Donde la fuente de cada época no tiene ningún estado (pueblos y culturas sin estado, regiones sin datos), se ven los de historical-basemaps.
 - Las fronteras fijadas son líneas nítidas; las aproximadas (en la Antigüedad y la Edad Media, casi todas), difuminadas. Donde un estado limita con tierra sin estado, su color se desvanece hacia ese borde (con solo líneas, el borde es discontinuo). El mismo estado conserva su color en todas las épocas, y las colonias llevan el de su imperio.
+- Con solo líneas, cada estado queda rodeado por las suyas o por las de sus vecinos. Donde dos vecinos dibujaron cada uno su frontera, a pocos km la una de la otra, se ve una sola. Las fronteras por un lago no se dibujan: se ve el agua.
 - ⚙ → *Fronteras*: *Automático* (colores suaves; con los biomas de fondo, solo líneas), *Colores suaves*, *Solo líneas* (más marcadas, sin colores) u *Ocultas*. Lo que elijas se guarda en ese dispositivo.
 - Si una frontera o un nombre está mal, se corrige en el repositorio de datos (`base/propio/fronteras.geojson`): Claude puede preparar el paquete con la corrección. Si la app encuentra en ese archivo una id que parece de una frontera y no existe, lo dice en ⚙ → *Avisos de los datos*.
-- La atribución de los mapas (Natural Earth, historical-basemaps, Cliopatria, OpenHistoricalMap y, con los biomas, Beyer y otros) está en el botón ⓘ de abajo a la derecha.
+- La atribución de los mapas (Natural Earth, historical-basemaps, Cliopatria, OpenHistoricalMap, ICE-6G_C y, con los biomas, Beyer y otros) está en el botón ⓘ de abajo a la derecha.
 
 ## El paisaje (biomas)
 
 - ⚙ → *Paisaje* → *Biomas* colorea la tierra con la vegetación natural de cada época: selva, bosque templado, taiga, sabana, estepa, desierto, estepa-tundra, tundra, hielo… Sale una leyenda abajo a la derecha (se puede plegar), y un clic en el mapa dice qué bioma hay ahí y para qué año es el mapa del modelo.
-- Viene de un modelo del clima y de la vegetación ([Beyer, Krapp y Manica, 2020](https://doi.org/10.1038/s41597-020-0552-1)): es la vegetación que permitía el clima, sin agricultura ni talas, no un mapa de lo que había. Hay un mapa cada 2000 años hasta hace 22 000 años y cada 1000 después, hasta la época preindustrial; entre dos mapas, uno se funde con el siguiente. Las celdas miden unos 55 km.
+- Viene de un modelo del clima y de la vegetación ([Beyer, Krapp y Manica, 2020](https://doi.org/10.1038/s41597-020-0552-1)): es la vegetación que permitía el clima, sin agricultura ni talas, no un mapa de lo que había. Hay un mapa cada 2000 años hasta hace 22 000 años y cada 1000 después, hasta la época preindustrial; entre dos mapas, uno se funde con el siguiente. Las celdas miden unos 55 km; los bordes entre biomas se dibujan suavizados.
+- El hielo no es parte de los biomas: es su propia capa (ver abajo). Con los biomas, un clic en el hielo dice de qué época es su mapa.
 - Con los biomas, las fronteras automáticas pasan a solo líneas, para que se vea el paisaje.
 - Los datos (algo más de 1 MB) se descargan la primera vez que se encienden y desde entonces funcionan sin conexión.
+
+## El hielo de cada época
+
+- Los casquetes de hielo de cada época se ven siempre: los de los últimos 26 000 años, de la reconstrucción ICE-6G_C (un mapa cada 500 o 1000 años); los de antes, hasta hace 120 000 años, de los biomas. Entre dos mapas, el hielo que llega o se va se funde poco a poco. La atribución (ICE-6G_C) está en el botón ⓘ.
+- Las costas siguen siendo las de hoy también en la prehistoria, cuando el mar estaba más bajo: llegarán en una próxima versión.
 
 ## Los paneles
 

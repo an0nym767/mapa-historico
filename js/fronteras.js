@@ -65,6 +65,19 @@ function decodificar(topo) {
   return { coords, inicio };
 }
 
+/**
+ * Una lista de enteros con las tiradas de seguidos abreviadas (ver rangos() en
+ * herramientas/fronteras_comun.py): [5, -3, 12, -1] → [5, 6, 7, 8, 12, 13].
+ */
+export function expandir(lista) {
+  const salida = [];
+  for (const x of lista) {
+    if (x >= 0) salida.push(x);
+    else for (let k = 0, ultimo = salida[salida.length - 1]; k < -x; k++) salida.push(ultimo + k + 1);
+  }
+  return salida;
+}
+
 /** Un bitset en base64 (un bit por arco) → función arco → si está puesto. */
 function bits(base64) {
   const bytes = Uint8Array.from(atob(base64 || ''), c => c.charCodeAt(0));
@@ -105,12 +118,21 @@ export class Fronteras {
       ['fronteras.topo.json', 'indice.json', 'rellenos.topo.json', 'ohm.topo.json', 'ohm-indice.json', 'clio.topo.json', 'clio-indice.json'].map(leer));
     this.fuentes = [topoHb, topoRellenos, topoOhm, topoClio].map(decodificar);
     this.costa = [bits(indice.costa), bits(indice.rellenos.costa), bits(indiceOhm.costa), bits(indiceClio.costa)];
-    this.costura = bits(indice.rellenos.costura); // arcos de los rellenos pegados a una fuente principal: la frontera la pone ella
-    const tabla = objeto => new Map(Object.entries(objeto || {}).map(([k, v]) => [Number(k), v]));
-    // Por fuente principal: arcos dentro de otro estado, con otro estado cerca al otro lado y con rellenos pegados.
+    const tabla = (objeto, abreviada = false) => new Map(Object.entries(objeto || {}).map(([k, v]) => [Number(k), abreviada ? expandir(v) : v]));
+    // Arcos de los rellenos que van por líneas de una fuente principal (arco → [[fuente, línea], …]): esa frontera la
+    // dibuja la fuente principal, y el relleno solo si ella no.
+    this.costuras = new Map();
+    for (const [fuente, objeto] of [[CLIO, indice.rellenos.costuraClio], [OHM, indice.rellenos.costuraOhm]]) {
+      for (const [a, lineas] of tabla(objeto, true)) {
+        if (!this.costuras.has(a)) this.costuras.set(a, []);
+        for (const b of lineas) this.costuras.get(a).push([fuente, b]);
+      }
+    }
+    // Por fuente principal: arcos dentro de otro estado, con líneas de otro estado al lado (arco → esos arcos) y con
+    // rellenos pegados.
     this.principal = {
-      [OHM]: { dentro: tabla(indiceOhm.dentro), cerca: tabla(indiceOhm.cerca), junto: tabla(indice.rellenos.juntoOhm), indice: [] },
-      [CLIO]: { dentro: tabla(indiceClio.dentro), cerca: tabla(indiceClio.cerca), junto: tabla(indice.rellenos.juntoClio), indice: [] },
+      [OHM]: { dentro: tabla(indiceOhm.dentro), paralelos: tabla(indiceOhm.paralelos, true), junto: tabla(indice.rellenos.juntoOhm), indice: [] },
+      [CLIO]: { dentro: tabla(indiceClio.dentro), paralelos: tabla(indiceClio.paralelos, true), junto: tabla(indice.rellenos.juntoClio), indice: [] },
     };
     this.fuente = indice.fuente;
     this.instantaneas = indice.instantaneas; // los mapas de historical-basemaps: {objeto, anio, inicio}
@@ -253,9 +275,26 @@ export class Fronteras {
     const nitidas = [], difusas = [], frentes = [];
     const costas = new Map(); // color → costas de Cliopatria de ese color (ver abajo)
     const exacta = ks => ks.every(k => (this.piezas[k].p || 1) >= 3); // nítida solo si lo es para todos sus lados
+    const mayor = (k, yo) => this.piezas[k].tam > this.piezas[yo].tam || (this.piezas[k].tam === this.piezas[yo].tam && k > yo);
+    const dibujados = [new Set(), new Set(), new Set(), new Set()];
+    const pendientes = [], costuras = [];
+    const emitir = (fuente, a, ks, todos) => {
+      const conNombre = todos.filter(k => this.piezas[k].n !== undefined);
+      const distintos = new Set(conNombre.map(k => nombreEs(this.piezas[k]))).size;
+      if (distintos >= 2) (exacta(todos) ? nitidas : difusas).push(this.arco(fuente, a));
+      // Un estado contra nada (ni otro estado ni costa, solo tierra sin estado): un borde que se desvanece.
+      // No si al otro lado había una forma oculta o sustituida: ahí dibuja sus bordes la sustituta.
+      else if (conNombre.length === 1 && todos.length === ks.length && !tapadas[fuente].has(a)) frentes.push(this.arco(fuente, a));
+      else return;
+      dibujados[fuente].add(a);
+    };
     for (const fuente of [HB, RELLENO, OHM, CLIO]) {
+      const principal = PRINCIPALES.includes(fuente);
+      const tablas = this.principal[fuente];
       for (const [a, ks] of lados[fuente]) {
-        if (this.costa[fuente](a)) {
+        // Los rellenos pegados a este arco: con ellos es una frontera, aunque ande cerca de la costa.
+        const junto = principal ? (tablas.junto.get(a) || []).map(i => this.indiceRelleno[i]).filter(k => esVisible[k]) : [];
+        if (this.costa[fuente](a) && !junto.length) {
           // Las costas de Cliopatria son toscas y a veces quedan tierra adentro: una línea ancha de su color,
           // debajo de los colores, rellena hasta el mar (el mar, encima, la recorta por la costa).
           if (fuente === CLIO && ks.length === 1) {
@@ -265,34 +304,52 @@ export class Fronteras {
           }
           continue;
         }
-        if (fuente === RELLENO && this.costura(a)) continue; // la frontera con una fuente principal la dibuja su arco
+        if (fuente === RELLENO && this.costuras.has(a)) {
+          costuras.push([a, ks]); // se decide al final, cuando se sepa qué líneas principales se dibujan
+          continue;
+        }
         let todos = ks;
-        if (PRINCIPALES.includes(fuente)) {
-          const tablas = this.principal[fuente];
+        if (principal) {
           // Arcos dentro de otro estado visible: si ese estado es menor que los suyos, lo tapa (no se ve);
-          // si es mayor, este arco es la frontera entre los dos. Y los rellenos que van pegados a este arco.
+          // si es mayor, este arco es la frontera entre los dos.
           const dentro = (tablas.dentro.get(a) || []).map(i => tablas.indice[i]).filter(k => esVisible[k] && !ks.includes(k));
           const menor = Math.min(...ks.map(k => this.piezas[k].tam));
           if (dentro.some(k => this.piezas[k].tam < menor)) continue;
-          const junto = (tablas.junto.get(a) || []).map(i => this.indiceRelleno[i]).filter(k => esVisible[k]);
           todos = [...ks, ...dentro, ...junto];
-          // Otro estado al otro lado, a pocos km: dos vecinos no siempre comparten sus líneas y cada uno dibuja
-          // la suya. Es una frontera, no un borde contra nada, y se dibuja solo la línea del mayor.
-          const cerca = ks.length === 1 && !dentro.length && !junto.length
-            ? (tablas.cerca.get(a) || []).map(i => tablas.indice[i]).filter(k => esVisible[k] && !ks.includes(k)) : [];
-          if (cerca.length) {
+          if (ks.length === 1 && !dentro.length && !junto.length) {
+            // Líneas de otro estado al lado (dos vecinos no siempre comparten sus líneas y cada uno dibuja la suya):
+            // es una frontera, no un borde contra nada, y basta una de las dos líneas, la del mayor si se dibuja.
             const [yo] = ks;
-            if (cerca.some(k => this.piezas[k].tam > this.piezas[yo].tam || (this.piezas[k].tam === this.piezas[yo].tam && k > yo))) continue;
-            todos = [...ks, ...cerca];
+            const paralelos = (tablas.paralelos.get(a) || []).filter(b => lados[fuente].has(b));
+            const vecinos = [...new Set(paralelos.flatMap(b => lados[fuente].get(b)))].filter(k => k !== yo);
+            if (vecinos.length) {
+              todos = [...ks, ...vecinos];
+              const mayores = paralelos.filter(b => lados[fuente].get(b).some(k => mayor(k, yo)));
+              if (mayores.length) {
+                pendientes.push({ fuente, a, ks, todos, mayores, yo });
+                continue;
+              }
+            }
           }
         }
-        const conNombre = todos.filter(k => this.piezas[k].n !== undefined);
-        const distintos = new Set(conNombre.map(k => nombreEs(this.piezas[k]))).size;
-        if (distintos >= 2) (exacta(todos) ? nitidas : difusas).push(this.arco(fuente, a));
-        // Un estado contra nada (ni otro estado ni costa, solo tierra sin estado): un borde que se desvanece.
-        // No si al otro lado había una forma oculta o sustituida: ahí dibuja sus bordes la sustituta.
-        else if (conNombre.length === 1 && todos.length === ks.length && !tapadas[fuente].has(a)) frentes.push(this.arco(fuente, a));
+        emitir(fuente, a, ks, todos);
       }
+    }
+    // De mayor a menor (en el orden de `mayor`): si las líneas de los estados mayores que van a su lado se han
+    // dibujado todas, esta sobra; si alguna no (la tapa otro estado, es costa…), esta se dibuja, para que el
+    // contorno no quede abierto.
+    pendientes.sort((x, y) => this.piezas[y.yo].tam - this.piezas[x.yo].tam || y.yo - x.yo);
+    for (const p of pendientes) {
+      if (!p.mayores.every(b => dibujados[p.fuente].has(b))) emitir(p.fuente, p.a, p.ks, p.todos);
+    }
+    // Las costuras de los rellenos: si las líneas principales por las que van se ven y se dibujan todas, sobran; si
+    // no (una no se ve en este año, la tapa otro estado, es costa…), el relleno dibuja la suya: frontera con los
+    // estados de esas líneas que se ven, o borde si no se ve ninguno.
+    for (const [a, ks] of costuras) {
+      const lineas = this.costuras.get(a);
+      if (lineas.every(([f, b]) => dibujados[f].has(b))) continue;
+      const otros = lineas.flatMap(([f, b]) => lados[f].get(b) || []);
+      emitir(RELLENO, a, ks, [...new Set([...ks, ...otros])]);
     }
     const lineas = { type: 'FeatureCollection', features: [
       { type: 'Feature', properties: { tipo: 'nitida' }, geometry: { type: 'MultiLineString', coordinates: unirLineas(nitidas) } },

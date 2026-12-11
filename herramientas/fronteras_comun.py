@@ -37,6 +37,9 @@ CERCA_COSTA = 3           # un punto a menos de 3 km de la costa cuenta como cos
 CERCA_FRONTERA = 1        # …o a menos de 1 km, si la línea separa dos estados
 PASO_REJILLA = 0.25       # celdas de la rejilla, en grados
 MAX_ISLOTE = 2500         # un anillo cerrado de menos de ~2500 km² (un islote, una isla de una fuente que no está en la otra) cuenta como costa
+VECINO_KM = 25            # otro estado a menos de esto al otro lado de un borde es un vecino (cada uno dibujó su línea)
+PASO_KM = 10              # al clasificar, ningún tramo de línea mide más (Cliopatria tiene tramos rectos de cientos de km)
+MIN_TROZO_KM = 10         # un trozo más corto se junta con el de al lado
 
 
 @lru_cache(maxsize=None)
@@ -184,6 +187,265 @@ def clasificar_costa(lineas, entre_estados=None, cerca_costa=CERCA_COSTA):
             trozos, clases = juntos, cls
         resultado.append((trozos, clases))
     return resultado
+
+
+def rangos(lista):
+    """
+    Una lista de enteros (≥ 0) ordenada y sin repetidos, con las tiradas de
+    seguidos abreviadas: [5, 6, 7, 8, 12, 13] → [5, -3, 12, -1] (un negativo
+    -n tras un número son los n siguientes). La app la expande con expandir().
+    """
+    lista = sorted(set(int(x) for x in lista))
+    salida, i = [], 0
+    while i < len(lista):
+        j = i
+        while j + 1 < len(lista) and lista[j + 1] == lista[j] + 1:
+            j += 1
+        salida.append(lista[i])
+        if j > i:
+            salida.append(i - j)
+        i = j + 1
+    return salida
+
+
+def largos_km(c):
+    """Lo que mide cada tramo de una línea [[lon, lat], …], en km (aproximado, para distancias cortas)."""
+    d = np.diff(c, axis=0)
+    return np.hypot(d[:, 0] * np.cos(np.radians((c[:-1, 1] + c[1:, 1]) / 2)), d[:, 1]) * 111.32
+
+
+def densificar(c, paso_km=PASO_KM):
+    """
+    La línea con puntos añadidos en sus tramos para que ninguno mida más de
+    paso_km, y cuáles de sus puntos son los originales.
+    """
+    if len(c) < 2:
+        return c, np.ones(len(c), bool)
+    n = np.maximum(1, np.ceil(largos_km(c) / paso_km).astype(np.int64))
+    if (n == 1).all():
+        return c, np.ones(len(c), bool)
+    tramo = np.repeat(np.arange(len(c) - 1), n)
+    paso = np.arange(int(n.sum())) - np.repeat(np.cumsum(n) - n, n)
+    puntos = c[tramo] + (paso / n[tramo])[:, None] * (c[tramo + 1] - c[tramo])
+    return np.vstack([puntos, c[-1:]]), np.r_[paso == 0, True]
+
+
+def clasificar_lineas(lineas, duenos, piezas, entre_estados=None, cerca_costa=CERCA_COSTA, vecino_km=VECINO_KM):
+    """
+    Qué hay al otro lado de cada punto de cada línea, para las fuentes con
+    versiones fechadas (Cliopatria, OHM), donde dos vecinos no suelen compartir
+    sus líneas. `lineas`: arrays [[lon, lat], …]; `duenos[i]`: índices en
+    `piezas` (con forma, desde y hasta) de las que usan la línea i.
+
+    Para cada punto: si es costa (en el mar o en un lago, en el antimeridiano,
+    a menos de 1 km de la orilla o, si la línea es de un solo estado y no
+    tiene ningún vecino cerca, a menos de `cerca_costa` km), dentro de qué
+    otras piezas cae y qué líneas de otras piezas pasan a menos de
+    `vecino_km` (las de piezas que viven a la vez que alguna de las suyas).
+    Cada línea se parte donde eso cambia, para que la app lo decida tramo a
+    tramo (antes se decidía para la línea entera con tres puntos, y una línea
+    con un vecino solo en parte desaparecía o se dibujaba mal).
+
+    Devuelve, por línea, (trozos, etiquetas), con etiqueta = (costa, dentro,
+    cerca, paralelos): costa, True o False; dentro y cerca, tuplas de índices
+    de piezas (las que contienen el trozo y las que tienen una línea cerca);
+    paralelos, los trozos de otras piezas que van a su lado, numerados como
+    quedan los trozos de todas las líneas uno detrás de otro (ver
+    partir_topologia). La app dibuja solo una de dos líneas paralelas: la del
+    estado mayor, si se dibuja.
+    """
+    n = len(lineas)
+    # Se clasifica cada PASO_KM como mucho (con los puntos de la línea no basta: en un tramo recto largo puede
+    # haber un vecino al lado de un extremo y no del otro). Los trozos se quedan luego con sus puntos originales.
+    originales = lineas
+    lineas, propios = zip(*(densificar(c) for c in originales)) if n else ((), ())
+    largos = np.array([len(c) for c in lineas], dtype=np.int64)
+    inicio = np.concatenate([[0], np.cumsum(largos)])
+    xy = np.concatenate(lineas) if n else np.zeros((0, 2))
+    linea_de = np.repeat(np.arange(n), largos)
+    puntos = shapely.points(xy)
+    num = len(piezas)
+    p_desde = np.array([p['desde'] for p in piezas], dtype=float)
+    p_hasta = np.array([p['hasta'] if p['hasta'] is not None else math.inf for p in piezas], dtype=float)
+    # Las fechas en que vive alguna dueña de cada línea (la envolvente basta: la app mira luego quién se ve).
+    l_desde = np.array([min((p_desde[k] for k in d), default=math.inf) for d in duenos])
+    l_hasta = np.array([max((p_hasta[k] for k in d), default=-math.inf) for d in duenos])
+    es_dueno = set()
+    for i, d in enumerate(duenos):
+        for k in d:
+            es_dueno.add(i * num + k)
+    es_dueno = np.fromiter(es_dueno, dtype=np.int64, count=len(es_dueno))
+    es_dueno.sort()
+
+    def valen(pt, pz):
+        """Las piezas que cuentan para el punto: ni dueñas de su línea ni de otras épocas que la suya."""
+        li = linea_de[pt]
+        clave = li * num + pz
+        pos = np.searchsorted(es_dueno, clave)
+        propia = (pos < len(es_dueno)) & (es_dueno[np.minimum(pos, len(es_dueno) - 1)] == clave)
+        return ~propia & (p_desde[pz] < l_hasta[li]) & (l_desde[li] < p_hasta[pz])
+
+    def agrupar(pt, otro):
+        """Punto → tupla ordenada de los valores que lo acompañan."""
+        if not len(pt):
+            return {}
+        orden = np.lexsort((otro, pt))
+        pt, otro = pt[orden], otro[orden]
+        cortes = np.flatnonzero(np.diff(pt)) + 1
+        return {int(a[0]): tuple(int(x) for x in np.unique(b)) for a, b in zip(np.split(pt, cortes), np.split(otro, cortes))}
+
+    vacio = np.zeros(0, np.int64)
+    # Los puntos van en un árbol y se le pregunta con las formas grandes (piezas y líneas), que GEOS prepara: así
+    # cada comprobación es rápida aunque una pieza tenga miles de vértices.
+    arbol_p = shapely.STRtree(puntos)
+
+    # 1. Dentro de qué piezas cae cada punto (los de su propio contorno no cuentan: están en el borde, no dentro).
+    pt_d, pz_d = [vacio], [vacio]
+    for a in range(0, num, 500):
+        pz, pt = arbol_p.query([p['forma'] for p in piezas[a:a + 500]], predicate='contains')
+        pz = pz + a
+        ok = valen(pt, pz)
+        pt_d.append(pt[ok])
+        pz_d.append(pz[ok])
+    dentro = agrupar(np.concatenate(pt_d), np.concatenate(pz_d))
+
+    # 2. Qué líneas de otras piezas pasan a menos de vecino_km de cada punto (en grados, más anchos hacia los polos).
+    d_ptr = np.zeros(n + 1, np.int64)
+    d_ptr[1:] = np.cumsum([len(d) for d in duenos])
+    d_idx = np.array([k for d in duenos for k in d], dtype=np.int64)
+    geometrias_l = [LineString(c) if len(c) > 1 else shapely.Point(c[0]) for c in originales]
+    grados = np.array([vecino_km / 111.32 / math.sqrt(max(math.cos(math.radians(float(np.mean(c[:, 1])))), 0.3)) for c in lineas])
+    pt_c, pz_c, pt_l, li_l = [vacio], [vacio], [vacio], [vacio]
+    for a in range(0, n, 2000):
+        li, pt = arbol_p.query(geometrias_l[a:a + 2000], predicate='dwithin', distance=grados[a:a + 2000])
+        li = li + a
+        otra = li != linea_de[pt]
+        pt, li = pt[otra], li[otra]
+        # Cada par (punto, línea) pasa a un par por cada dueña de la línea; cuentan las que valen.
+        cuantos = d_ptr[li + 1] - d_ptr[li]
+        desde = np.repeat(d_ptr[li], cuantos)
+        paso = np.arange(int(cuantos.sum())) - np.repeat(np.cumsum(cuantos) - cuantos, cuantos)
+        pt3, li3, pz3 = np.repeat(pt, cuantos), np.repeat(li, cuantos), d_idx[desde + paso]
+        ok = valen(pt3, pz3)
+        pt_c.append(pt3[ok])
+        pz_c.append(pz3[ok])
+        pt_l.append(pt3[ok])
+        li_l.append(li3[ok])
+    cerca = agrupar(np.concatenate(pt_c), np.concatenate(pz_c))
+    cerca_l = agrupar(np.concatenate(pt_l), np.concatenate(li_l))
+
+    # 3. Costa: en el agua, en el antimeridiano o junto a la orilla (más lejos, solo sin vecinos ni nada alrededor).
+    agua = shapely.make_valid(unary_union([fisica('oceano'), fisica('lagos')]))
+    orilla = unary_union([fisica('costa'), fisica('lagos').boundary])
+    zonas = {d: shapely.make_valid(unary_union([agua, buffer_km(orilla, d)])) for d in {cerca_costa, CERCA_FRONTERA}}
+    en_zona = {d: shapely.contains_xy(z, xy[:, 0], xy[:, 1]) if len(xy) else np.zeros(0, bool) for d, z in zonas.items()}
+    junto = en_zona[CERCA_FRONTERA] | (np.abs(xy[:, 0]) >= 179.999) if len(xy) else np.zeros(0, bool)
+
+    def unir(e0, e1):
+        """La etiqueta de un tramo con dos etiquetas: costa si lo son las dos; si no, todo lo de las que no lo son."""
+        if e0[0] and e1[0]:
+            return e0
+        otras = [e for e in (e0, e1) if not e[0]]
+        return (False,) + tuple(tuple(sorted(set().union(*(e[i] for e in otras)))) for i in (1, 2, 3))
+
+    resultado = []
+    for i, c in enumerate(lineas):
+        if es_islote(originales[i]):
+            resultado.append(([originales[i]], [(True, (), (), ())]))
+            continue
+        a, b = inicio[i], inicio[i + 1]
+        entre = entre_estados is not None and entre_estados[i]
+        etiquetas = []
+        for k in range(a, b):
+            dn, cr, cl = dentro.get(k, ()), cerca.get(k, ()), cerca_l.get(k, ())
+            if dn:
+                cr = tuple(x for x in cr if x not in dn)
+            es_costa = junto[k] or (not entre and en_zona[cerca_costa][k] and not dn and not cr)
+            etiquetas.append((True, (), (), ()) if es_costa else (False, dn, cr, cl))
+        for k in range(1, len(etiquetas) - 1):  # un punto suelto distinto de sus dos vecinos es ruido
+            if etiquetas[k] != etiquetas[k - 1] and etiquetas[k - 1] == etiquetas[k + 1]:
+                etiquetas[k] = etiquetas[k - 1]
+        segs = [etiquetas[k] if etiquetas[k] == etiquetas[k + 1] else unir(etiquetas[k], etiquetas[k + 1]) for k in range(len(etiquetas) - 1)]
+        if not segs:
+            resultado.append(([originales[i]], [etiquetas[0] if etiquetas else (False, (), (), ())]))
+            continue
+        # Trozos donde cambia la etiqueta, como tramos [desde, hasta] de la línea densificada; los de menos de
+        # MIN_TROZO_KM se juntan con el anterior (el primero, con el siguiente).
+        km = np.concatenate([[0], np.cumsum(largos_km(c))])
+        cortes = [0] + [k for k in range(1, len(segs)) if segs[k] != segs[k - 1]] + [len(segs)]
+        tramos = [[x, y, segs[x]] for x, y in zip(cortes, cortes[1:])]
+        juntos = [tramos[0]]
+        for x, y, cl in tramos[1:]:
+            if cl == juntos[-1][2] or km[y] - km[x] < MIN_TROZO_KM:
+                juntos[-1][1] = y
+                juntos[-1][2] = juntos[-1][2] if cl == juntos[-1][2] else unir(juntos[-1][2], cl)
+            else:
+                juntos.append([x, y, cl])
+        if len(juntos) > 1 and km[juntos[0][1]] - km[juntos[0][0]] < MIN_TROZO_KM:
+            juntos[1] = [juntos[0][0], juntos[1][1], unir(juntos[0][2], juntos[1][2]) if juntos[0][2] != juntos[1][2] else juntos[1][2]]
+            juntos = juntos[1:]
+        # Cada trozo, con los puntos originales de la línea y sus dos extremos.
+        trozos = []
+        for x, y, _ in juntos:
+            quedan = propios[i][x:y + 1].copy()
+            quedan[0] = quedan[-1] = True
+            trozos.append(c[x:y + 1][quedan])
+        resultado.append((trozos, [cl for _, _, cl in juntos]))
+
+    # 4. Las líneas cercanas, de líneas de antes de partir a trozos: los trozos de esa línea a menos de vecino_km del
+    #    trozo (numerados como quedan todos los trozos uno detrás de otro, que es como los deja partir_topologia).
+    #    Solo las de líneas con alguna dueña que viva a la vez que alguna de las de esta (no basta la envolvente:
+    #    en Cliopatria una línea la usan a veces entidades de siglos muy distintos).
+    primero = np.concatenate([[0], np.cumsum([len(tr) for tr, _ in resultado])])
+    trozos_l = [LineString(tr) if len(tr) > 1 else shapely.Point(tr[0]) for trozos, _ in resultado for tr in trozos]
+    vidas = [[(p_desde[k], p_hasta[k]) for k in d] for d in duenos]
+    a_la_vez = {}
+
+    def comun(i, j):
+        if (i, j) not in a_la_vez:
+            a_la_vez[i, j] = a_la_vez[j, i] = any(a < d and c < b for a, b in vidas[i] for c, d in vidas[j])
+        return a_la_vez[i, j]
+
+    final = []
+    for i, (trozos, clases) in enumerate(resultado):
+        nuevas = []
+        for k, (tr, cl) in enumerate(zip(trozos, clases)):
+            lineas_cerca = [li for li in cl[3] if comun(i, li)] if not cl[0] else []
+            if not lineas_cerca:
+                nuevas.append(cl[:3] + ((),))
+                continue
+            candidatos = [j for li in lineas_cerca for j in range(primero[li], primero[li + 1])]
+            distancias = shapely.distance(trozos_l[primero[i] + k], [trozos_l[j] for j in candidatos])
+            nuevas.append(cl[:3] + (tuple(int(j) for j, d in zip(candidatos, distancias) if d <= grados[i]),))
+        final.append((trozos, nuevas))
+    return final
+
+
+def partir_topologia(topo, etiquetado):
+    """
+    Cambia los arcos de un TopoJSON por los trozos de `etiquetado` (lo que
+    devuelve clasificar_lineas con sus arcos): las referencias de las
+    geometrías pasan a los trozos. Devuelve las etiquetas de los arcos nuevos.
+    """
+    nuevos_de, nuevos, etiquetas = [], [], []
+    for trozos, cls in etiquetado:
+        nuevos_de.append(list(range(len(nuevos), len(nuevos) + len(trozos))))
+        nuevos += trozos
+        etiquetas += cls
+
+    def cambiar(x):
+        if isinstance(x, int):
+            return [~k for k in reversed(nuevos_de[~x])] if x < 0 else list(nuevos_de[x])
+        if x and isinstance(x[0], int):  # un anillo
+            return [k for a in x for k in cambiar(a)]
+        return [cambiar(y) for y in x]
+
+    for objeto in topo['objects'].values():
+        for g in objeto['geometries']:
+            if g.get('arcs'):
+                g['arcs'] = cambiar(g['arcs'])
+    topo['transform'], topo['arcs'] = cuantizar(nuevos)
+    return etiquetas
 
 
 def es_islote(c):
@@ -339,64 +601,6 @@ def pares_solapados(piezas):
             if comun >= 3 or comun > 0.2 * tam[k]:
                 pares.append((k, j, comun))
     return pares
-
-
-def contenedores(piezas, arcos, por_arco):
-    """
-    Arcos que caen dentro de otra pieza que vive a la vez que alguna de las
-    suyas (la frontera norte de los Estados Confederados, dentro de los Estados
-    Unidos): arco → índices de esas piezas. Con eso la app sabe si un arco con
-    un solo estado es una frontera con el estado de fuera (si el suyo es el
-    menor, que se pinta encima) o queda tapado (si es el mayor).
-    """
-    arbol = shapely.STRtree([r['forma'] for r in piezas])
-    resultado = {}
-    for a, c in enumerate(arcos):
-        medio = len(c) // 2
-        punto = shapely.Point((c[medio - 1] + c[medio]) / 2 if len(c) % 2 == 0 else c[medio])
-        suyas = por_arco.get(a, [])
-        lista = [int(k) for k in arbol.query(punto, predicate='within')
-                 if all(piezas[k] is not r for r in suyas) and any(se_solapan(piezas[k], r) for r in suyas)]
-        if lista:
-            resultado[a] = sorted(lista)
-    return resultado
-
-
-def cercanos(piezas, arcos, por_arco, costa, distancia=0.15):
-    """
-    Arcos de un solo estado que tienen otro estado al otro lado a pocos km
-    (hasta ~15): en OHM, dos vecinos no siempre comparten sus líneas, y cada
-    uno dibuja la suya, separadas por una tira sin estado. Para la app, eso no
-    es un borde contra tierra sin estado, sino una frontera (que dibuja solo el
-    arco del mayor). Se buscan arcos de otros estados cerca de tres puntos del
-    arco (con arcos, cortos, es mucho más rápido que con los contornos
-    enteros). Arco → índices de esas piezas.
-    """
-    lineas = [LineString(c) if len(c) > 1 else shapely.Point(c[0]) for c in arcos]
-    arbol = shapely.STRtree(lineas)
-    indice = {id(r): k for k, r in enumerate(piezas)}
-    resultado = {}
-    for a, linea in enumerate(lineas):
-        suyas = por_arco.get(a, [])
-        if costa[a] or not suyas or linea.geom_type != 'LineString':
-            continue
-        muestras = shapely.line_interpolate_point(linea, [0.25, 0.5, 0.75], normalized=True)
-        votos = collections.Counter()
-        for punto in muestras:
-            vistas = set()
-            for b in arbol.query(punto, predicate='dwithin', distance=distancia):
-                if b == a:
-                    continue
-                for otra in por_arco.get(int(b), []):
-                    k = indice[id(otra)]
-                    if k in vistas or any(otra is r for r in suyas) or not any(se_solapan(otra, r) for r in suyas):
-                        continue
-                    vistas.add(k)
-                    votos[k] += 1
-        cerca = sorted(k for k, v in votos.items() if v >= 2)
-        if cerca:
-            resultado[a] = cerca
-    return resultado
 
 
 def etiquetas_por_tiempo(piezas):
