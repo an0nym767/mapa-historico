@@ -118,6 +118,9 @@ export class Fronteras {
       ['fronteras.topo.json', 'indice.json', 'rellenos.topo.json', 'ohm.topo.json', 'ohm-indice.json', 'clio.topo.json', 'clio-indice.json'].map(leer));
     this.fuentes = [topoHb, topoRellenos, topoOhm, topoClio].map(decodificar);
     this.costa = [bits(indice.costa), bits(indice.rellenos.costa), bits(indiceOhm.costa), bits(indiceClio.costa)];
+    // Líneas de las fuentes principales junto a la costa con otros estados al lado (de otros años o pequeños): son
+    // costa si en el año que se ve no hay ninguno.
+    this.costaPosible = [bits(''), bits(''), bits(indiceOhm.costaPosible), bits(indiceClio.costaPosible)];
     const tabla = (objeto, abreviada = false) => new Map(Object.entries(objeto || {}).map(([k, v]) => [Number(k), abreviada ? expandir(v) : v]));
     // Arcos de los rellenos que van por líneas de una fuente principal (arco → [[fuente, línea], …]): esa frontera la
     // dibuja la fuente principal, y el relleno solo si ella no.
@@ -278,6 +281,14 @@ export class Fronteras {
     const mayor = (k, yo) => this.piezas[k].tam > this.piezas[yo].tam || (this.piezas[k].tam === this.piezas[yo].tam && k > yo);
     const dibujados = [new Set(), new Set(), new Set(), new Set()];
     const pendientes = [], costuras = [];
+    // Las costas de Cliopatria son toscas y a veces quedan tierra adentro: una línea ancha de su color, debajo de
+    // los colores, rellena hasta el mar (el mar, encima, la recorta por la costa).
+    const costa = (fuente, a, ks) => {
+      if (fuente !== CLIO || ks.length !== 1) return;
+      const c = this.recoloreadas.get(this.piezas[ks[0]].id) ?? this.piezas[ks[0]].c ?? 0;
+      if (!costas.has(c)) costas.set(c, []);
+      costas.get(c).push(this.arco(fuente, a));
+    };
     const emitir = (fuente, a, ks, todos) => {
       const conNombre = todos.filter(k => this.piezas[k].n !== undefined);
       const distintos = new Set(conNombre.map(k => nombreEs(this.piezas[k]))).size;
@@ -295,13 +306,7 @@ export class Fronteras {
         // Los rellenos pegados a este arco: con ellos es una frontera, aunque ande cerca de la costa.
         const junto = principal ? (tablas.junto.get(a) || []).map(i => this.indiceRelleno[i]).filter(k => esVisible[k]) : [];
         if (this.costa[fuente](a) && !junto.length) {
-          // Las costas de Cliopatria son toscas y a veces quedan tierra adentro: una línea ancha de su color,
-          // debajo de los colores, rellena hasta el mar (el mar, encima, la recorta por la costa).
-          if (fuente === CLIO && ks.length === 1) {
-            const c = this.recoloreadas.get(this.piezas[ks[0]].id) ?? this.piezas[ks[0]].c ?? 0;
-            if (!costas.has(c)) costas.set(c, []);
-            costas.get(c).push(this.arco(fuente, a));
-          }
+          costa(fuente, a, ks);
           continue;
         }
         if (fuente === RELLENO && this.costuras.has(a)) {
@@ -329,6 +334,10 @@ export class Fronteras {
                 pendientes.push({ fuente, a, ks, todos, mayores, yo });
                 continue;
               }
+            } else if (this.costaPosible[fuente](a)) {
+              // Junto a la costa y sin nadie al lado en este año: costa, no un borde contra nada.
+              costa(fuente, a, ks);
+              continue;
             }
           }
         }

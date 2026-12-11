@@ -154,6 +154,8 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .ajustes-cerrar { width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; cursor: pointer; display: grid; place-items: center; }
 .ajustes-cerrar svg { width: 18px; height: 18px; }
 .ajustes-campo { display: flex; flex-direction: column; gap: 4px; margin: 12px 0; font-size: 14px; font-weight: 600; }
+.ajustes-casilla { display: flex; align-items: center; gap: 8px; margin: 12px 0; font-size: 14px; font-weight: 600; cursor: pointer; }
+.ajustes-casilla input { width: 18px; height: 18px; accent-color: var(--tinta); }
 .ajustes-campo input, .ajustes-campo select { font: 15px var(--letra-ui); font-weight: 400; padding: 8px 10px; border: 1px solid var(--borde); border-radius: 8px; background: #fffdf7; color: var(--tinta); }
 .ajustes-datos { border: 1px solid var(--borde); border-radius: 10px; padding: 4px 14px 10px; margin: 16px 0; }
 .ajustes-datos legend { font-weight: 600; padding: 0 6px; }

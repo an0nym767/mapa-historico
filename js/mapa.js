@@ -17,6 +17,7 @@ import { Fronteras, PALETA } from './fronteras.js';
 import { Manchas, UMBRAL_RESALTE } from './manchas.js';
 import { Paisaje } from './paisaje.js';
 import { Hielo } from './hielo.js';
+import { Costas } from './costas.js';
 
 const VACIO = { type: 'FeatureCollection', features: [] };
 
@@ -30,7 +31,9 @@ const COLOR = {
   frontera: '#7a6650', fronteraFuerte: '#5a4632', textoFrontera: '#6b5a47',
   hielo: '#f4f7f9', hieloBorde: '#a9bcc8',
 };
-const ATRIBUCION_HIELO = 'Hielo: ICE-6G_C (Peltier, Argus y Drummond, 2015)';
+// El hielo se ve siempre; su atribución lleva también la de las costas de la prehistoria (que no tienen capa propia).
+const ATRIBUCION_HIELO = 'Hielo y costas de la prehistoria: ICE-6G_C (Peltier, Argus y Drummond, 2015), Spratt y Lisiecki (2016), GEBCO';
+const ATRIBUCION_RELIEVE = 'Relieve: GEBCO_2026 Grid';
 
 const ATRIBUCION_FRONTERAS = '<a href="https://github.com/aourednik/historical-basemaps" target="_blank" rel="noopener">historical-basemaps</a> (GPL-3.0), '
   + '<a href="https://github.com/Seshat-Global-History-Databank/cliopatria" target="_blank" rel="noopener">Cliopatria</a> (Seshat, CC BY 4.0), '
@@ -183,7 +186,11 @@ function estilo(cfg, anio) {
     state: { anio: { default: anio }, margen: { default: 0 }, seleccion: { default: '' }, forma: { default: '' } },
     sources: {
       tierra: { type: 'geojson', data: `${base}base/fisica/tierra.geojson` },
+      // El mar de encima: el de hoy o, hace más de unos 7000 años, el de la época (js/costas.js).
       oceano: { type: 'geojson', data: `${base}base/fisica/oceano.geojson` },
+      // Alturas para el relieve sombreado (base/relieve/, ver herramientas/importar_relieve.py): teselas de 512
+      // píxeles hasta el zoom 4; más cerca, MapLibre las interpola.
+      relieve: { type: 'raster-dem', tiles: [`${base}base/relieve/{z}/{x}/{y}.webp`], tileSize: 512, maxzoom: 4, encoding: 'terrarium', attribution: ATRIBUCION_RELIEVE },
       // Fronteras históricas del año del deslizador (las arma js/fronteras.js) y las correcciones propias.
       // La atribución va en las tres fuentes: MapLibre solo la muestra si se ve alguna de sus capas.
       fronteras: { type: 'geojson', data: VACIO, attribution: ATRIBUCION_FRONTERAS },
@@ -244,6 +251,14 @@ function estilo(cfg, anio) {
       // Áreas de los elementos que son de tierra: el mar las tapa por la costa.
       ...capasDeArea(false, opacidadGeometria, esForma),
 
+      // El relieve sombreado, encima de los colores (de los biomas, las fronteras y las áreas): sombras y luces
+      // semitransparentes, más marcadas de lejos (con teselas de poco detalle, el relieve se aplana). Se apaga en los
+      // ajustes.
+      {
+        id: 'relieve', type: 'hillshade', source: 'relieve', layout: { visibility: 'none' },
+        paint: { 'hillshade-method': 'igor', 'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 1, 0.9, 4, 0.6, 8, 0.5], 'hillshade-shadow-color': 'rgba(74, 54, 36, 0.55)',
+                 'hillshade-highlight-color': 'rgba(255, 252, 240, 0.35)', 'hillshade-accent-color': 'rgba(74, 54, 36, 0.25)' },
+      },
       // El mar encima: recorta por la costa los colores de las fronteras y las áreas de tierra.
       { id: 'oceano', type: 'fill', source: 'oceano', paint: { 'fill-color': COLOR.mar } },
       { id: 'reticula', type: 'line', source: 'reticula', paint: { 'line-color': COLOR.reticula, 'line-width': 0.5, 'line-opacity': 0.3 } },
@@ -358,6 +373,7 @@ export class Mapa {
     this.margen = 0;
     this.estiloFronteras = 'auto';
     this.modoPaisaje = 'ninguno';
+    this.relieve = false;
     this.epocaFronteras = null; // época de las fronteras que se ve (ver js/fronteras.js)
   }
 
@@ -373,10 +389,17 @@ export class Mapa {
       dragRotate: false,
     });
     this.map.touchZoomRotate.disableRotation();
+    // Sin conexión, las teselas del relieve que no se habían visto no llegan: esa parte se queda sin sombrear, sin más.
+    // Los demás errores del mapa se anotan en la consola, como haría MapLibre sin este manejador.
+    this.map.on('error', evento => {
+      if (evento.sourceId === 'relieve') return;
+      console.error(evento.error || evento);
+    });
     this.manchas = new Manchas(this.map);
     // Los biomas van debajo de las fronteras (y del mar, que los recorta por la costa).
     this.paisaje = new Paisaje(this.map, new URL('.', location.href).href, 'fronteras-rendija', COLOR.tierra);
     this.hielo = new Hielo(this.map, new URL('.', location.href).href);
+    this.costas = new Costas(this.map, new URL('.', location.href).href, { mar: COLOR.mar, tierra: COLOR.tierra });
     this.map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     this.prepararInteraccion();
     return new Promise(resolve => this.map.once('load', () => {
@@ -385,6 +408,7 @@ export class Mapa {
       // Las fronteras (unos 21 MB) se cargan después, sin hacer esperar al mapa.
       this.cargarFronteras().catch(error => console.warn('Fronteras históricas no disponibles', error));
       this.hielo.cargar().then(() => this.hielo.actualizar(this.anio)).catch(error => console.warn('Hielo no disponible', error));
+      this.costas.cargarIndice().then(() => this.costas.actualizar(this.anio)).catch(error => console.warn('Costas de la prehistoria no disponibles', error));
       resolve();
     }));
   }
@@ -540,6 +564,12 @@ export class Mapa {
    * Paisaje de fondo: 'ninguno' o 'biomas'. Con los biomas, las fronteras en
    * modo automático pasan a líneas. Lanza un Error si no se pueden cargar.
    */
+  /** Enciende o apaga el relieve sombreado. */
+  setRelieve(encendido) {
+    this.relieve = !!encendido;
+    this.map.setLayoutProperty('relieve', 'visibility', this.relieve ? 'visible' : 'none');
+  }
+
   async setPaisaje(modo) {
     this.modoPaisaje = modo === 'biomas' ? 'biomas' : 'ninguno';
     this.setEstiloFronteras(this.estiloFronteras);
@@ -695,6 +725,7 @@ export class Mapa {
     this.manchas.actualizar(anio, margen);
     this.paisaje.actualizar(anio);
     this.hielo.actualizar(anio);
+    this.costas.actualizar(anio).catch(error => console.warn('Costas de la prehistoria no disponibles', error));
   }
 
   actualizarRutas() {

@@ -247,12 +247,16 @@ def clasificar_lineas(lineas, duenos, piezas, entre_estados=None, cerca_costa=CE
     con un vecino solo en parte desaparecía o se dibujaba mal).
 
     Devuelve, por línea, (trozos, etiquetas), con etiqueta = (costa, dentro,
-    cerca, paralelos): costa, True o False; dentro y cerca, tuplas de índices
-    de piezas (las que contienen el trozo y las que tienen una línea cerca);
-    paralelos, los trozos de otras piezas que van a su lado, numerados como
-    quedan los trozos de todas las líneas uno detrás de otro (ver
-    partir_topologia). La app dibuja solo una de dos líneas paralelas: la del
-    estado mayor, si se dibuja.
+    cerca, paralelos, junto_a_costa): costa, True o False; dentro y cerca,
+    tuplas de índices de piezas (las que contienen el trozo y las que tienen
+    una línea cerca); paralelos, los trozos de otras piezas que van a su lado,
+    numerados como quedan los trozos de todas las líneas uno detrás de otro
+    (ver partir_topologia); junto_a_costa, si un trozo que no es costa va
+    junto a ella (a menos de `cerca_costa` km, en una línea de un solo
+    estado): solo tiene al lado otros estados de otros años o que la app
+    puede no dibujar, así que es costa si en el año que se ve no hay ninguno.
+    La app dibuja solo una de dos líneas paralelas: la del estado mayor, si se
+    dibuja.
     """
     n = len(lineas)
     # Se clasifica cada PASO_KM como mucho (con los puntos de la línea no basta: en un tramo recto largo puede
@@ -342,16 +346,20 @@ def clasificar_lineas(lineas, duenos, piezas, entre_estados=None, cerca_costa=CE
     junto = en_zona[CERCA_FRONTERA] | (np.abs(xy[:, 0]) >= 179.999) if len(xy) else np.zeros(0, bool)
 
     def unir(e0, e1):
-        """La etiqueta de un tramo con dos etiquetas: costa si lo son las dos; si no, todo lo de las que no lo son."""
+        """
+        La etiqueta de un tramo con dos etiquetas: costa si lo son las dos; si
+        no, todo lo de las que no lo son (y junto a la costa si lo son todas).
+        """
         if e0[0] and e1[0]:
             return e0
         otras = [e for e in (e0, e1) if not e[0]]
-        return (False,) + tuple(tuple(sorted(set().union(*(e[i] for e in otras)))) for i in (1, 2, 3))
+        return ((False,) + tuple(tuple(sorted(set().union(*(e[i] for e in otras)))) for i in (1, 2, 3))
+                + (all(e[4] for e in otras),))
 
     resultado = []
     for i, c in enumerate(lineas):
         if es_islote(originales[i]):
-            resultado.append(([originales[i]], [(True, (), (), ())]))
+            resultado.append(([originales[i]], [(True, (), (), (), False)]))
             continue
         a, b = inicio[i], inicio[i + 1]
         entre = entre_estados is not None and entre_estados[i]
@@ -360,14 +368,15 @@ def clasificar_lineas(lineas, duenos, piezas, entre_estados=None, cerca_costa=CE
             dn, cr, cl = dentro.get(k, ()), cerca.get(k, ()), cerca_l.get(k, ())
             if dn:
                 cr = tuple(x for x in cr if x not in dn)
-            es_costa = junto[k] or (not entre and en_zona[cerca_costa][k] and not dn and not cr)
-            etiquetas.append((True, (), (), ()) if es_costa else (False, dn, cr, cl))
+            zona = not entre and en_zona[cerca_costa][k]
+            es_costa = junto[k] or (zona and not dn and not cr)
+            etiquetas.append((True, (), (), (), False) if es_costa else (False, dn, cr, cl, bool(zona)))
         for k in range(1, len(etiquetas) - 1):  # un punto suelto distinto de sus dos vecinos es ruido
             if etiquetas[k] != etiquetas[k - 1] and etiquetas[k - 1] == etiquetas[k + 1]:
                 etiquetas[k] = etiquetas[k - 1]
         segs = [etiquetas[k] if etiquetas[k] == etiquetas[k + 1] else unir(etiquetas[k], etiquetas[k + 1]) for k in range(len(etiquetas) - 1)]
         if not segs:
-            resultado.append(([originales[i]], [etiquetas[0] if etiquetas else (False, (), (), ())]))
+            resultado.append(([originales[i]], [etiquetas[0] if etiquetas else (False, (), (), (), False)]))
             continue
         # Trozos donde cambia la etiqueta, como tramos [desde, hasta] de la línea densificada; los de menos de
         # MIN_TROZO_KM se juntan con el anterior (el primero, con el siguiente).
@@ -412,11 +421,11 @@ def clasificar_lineas(lineas, duenos, piezas, entre_estados=None, cerca_costa=CE
         for k, (tr, cl) in enumerate(zip(trozos, clases)):
             lineas_cerca = [li for li in cl[3] if comun(i, li)] if not cl[0] else []
             if not lineas_cerca:
-                nuevas.append(cl[:3] + ((),))
+                nuevas.append(cl[:3] + ((), cl[4]))
                 continue
             candidatos = [j for li in lineas_cerca for j in range(primero[li], primero[li + 1])]
             distancias = shapely.distance(trozos_l[primero[i] + k], [trozos_l[j] for j in candidatos])
-            nuevas.append(cl[:3] + (tuple(int(j) for j, d in zip(candidatos, distancias) if d <= grados[i]),))
+            nuevas.append(cl[:3] + (tuple(int(j) for j, d in zip(candidatos, distancias) if d <= grados[i]), cl[4]))
         final.append((trozos, nuevas))
     return final
 

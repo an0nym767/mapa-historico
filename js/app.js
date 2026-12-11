@@ -24,12 +24,13 @@ import { formatearRango, leerFecha, astro } from './fechas.js';
 import { opacidadEn } from './tiempo.js';
 import { abrirPaquete } from './paquete.js';
 
-export const VERSION = '0.7.0';
+export const VERSION = '0.8.0';
 
 const CLAVE_VISTA = 'mapa-historico.vista';
 const CLAVE_IDIOMA = 'mapa-historico.idioma';
 const CLAVE_FRONTERAS = 'mapa-historico.fronteras'; // estilo de las fronteras elegido en este dispositivo
 const CLAVE_PAISAJE = 'mapa-historico.paisaje'; // paisaje de fondo elegido en este dispositivo
+const CLAVE_RELIEVE = 'mapa-historico.relieve'; // relieve sombreado en este dispositivo ('si' o 'no')
 const $ = selector => document.querySelector(selector);
 
 const fuenteApp = new HttpSource('./');
@@ -325,6 +326,7 @@ async function abrirAjustes(soloRefrescar = false) {
     version: VERSION,
     fronteras: app.mapa.estiloFronteras,
     paisaje: app.mapa.modoPaisaje,
+    relieve: app.mapa.relieve,
   });
   const fecha = await store.getMeta('ultimaComprobacion');
   if (fecha !== app.ultimaComprobacion) {
@@ -336,6 +338,12 @@ async function abrirAjustes(soloRefrescar = false) {
 function cambiarFronteras(modo) {
   localStorage.setItem(CLAVE_FRONTERAS, modo);
   app.mapa.setEstiloFronteras(modo);
+}
+
+/** Relieve sombreado: se guarda en este dispositivo. */
+function cambiarRelieve(encendido) {
+  localStorage.setItem(CLAVE_RELIEVE, encendido ? 'si' : 'no');
+  app.mapa.setRelieve(encendido);
 }
 
 /** Paisaje de fondo ('ninguno' o 'biomas'): se guarda en este dispositivo. */
@@ -452,6 +460,7 @@ async function iniciar() {
   app.mapa.setEstiloFronteras(localStorage.getItem(CLAVE_FRONTERAS) || cfg.ajuste('mapa.fronteras', 'auto'));
   const paisaje = localStorage.getItem(CLAVE_PAISAJE) || cfg.ajuste('mapa.paisaje', 'ninguno');
   if (paisaje !== 'ninguno') app.mapa.setPaisaje(paisaje).catch(error => console.warn('Biomas no disponibles', error));
+  app.mapa.setRelieve((localStorage.getItem(CLAVE_RELIEVE) || cfg.ajuste('mapa.relieve', 'si')) === 'si');
   app.mapa.cargarDatos(modelo, simbolos);
 
   app.paneles = new Paneles($('#panel'), {
@@ -466,7 +475,7 @@ async function iniciar() {
   app.deslizador = new Deslizador($('#deslizador'), cfg, { anio: vista.anio, ventana: vista.ventana, onCambio: alCambiarAnio });
   app.deslizador.setMarcas(marcasDeslizador());
 
-  app.ajustes = new Ajustes($('#ajustes'), { onIdioma: cambiarIdioma, onFronteras: cambiarFronteras, onPaisaje: cambiarPaisaje, onConectar: conectar, onSincronizar: () => sincronizar(true), onDesconectar: desconectar, onPaquete: verPaquete });
+  app.ajustes = new Ajustes($('#ajustes'), { onIdioma: cambiarIdioma, onFronteras: cambiarFronteras, onPaisaje: cambiarPaisaje, onRelieve: cambiarRelieve, onConectar: conectar, onSincronizar: () => sincronizar(true), onDesconectar: desconectar, onPaquete: verPaquete });
   // Un paquete .zip arrastrado sobre la app se abre en vista previa.
   window.addEventListener('dragover', e => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); });
   window.addEventListener('drop', e => {

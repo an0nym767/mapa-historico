@@ -9,5 +9,6 @@ deslizador.zoom_min_dias,4,Ventana mínima del zoom en días
 mapa.proyeccion,globo,globo o mercator
 mapa.fronteras,auto,"estilo de las fronteras por defecto: auto (colores; líneas si el paisaje son los biomas), colores, lineas u ocultas; cada dispositivo puede cambiarlo en los ajustes"
 mapa.paisaje,ninguno,"paisaje de fondo por defecto: ninguno o biomas (vegetación natural simulada); cada dispositivo puede cambiarlo en los ajustes"
+mapa.relieve,si,"relieve sombreado por defecto: si o no; cada dispositivo puede cambiarlo en los ajustes"
 idioma.defecto,es,Idioma al abrir la app por primera vez
 paneles.mover_deslizador,si,si: las flechas de un panel llevan el deslizador al inicio de cada fase

@@ -81,6 +81,10 @@ export class Ajustes {
             `<option value="${v}" ${v === estado.paisaje ? 'selected' : ''}>${escapar(cfg.t(`ajustes.paisaje_${v}`))}</option>`).join('')}</select>
         </label>
 
+        <label class="ajustes-casilla">
+          <input type="checkbox" name="relieve" ${estado.relieve ? 'checked' : ''}> ${escapar(cfg.t('ajustes.relieve'))}
+        </label>
+
         <fieldset class="ajustes-datos">
           <legend>${escapar(cfg.t('ajustes.datos'))}</legend>
           <p class="ajustes-estado">${escapar(this.textoEstado())}</p>
@@ -122,6 +126,7 @@ export class Ajustes {
     form.idioma.addEventListener('change', () => this.acciones.onIdioma(form.idioma.value));
     form.fronteras.addEventListener('change', () => this.acciones.onFronteras?.(form.fronteras.value));
     form.paisaje.addEventListener('change', () => this.acciones.onPaisaje?.(form.paisaje.value));
+    form.relieve.addEventListener('change', () => this.acciones.onRelieve?.(form.relieve.checked));
     form.querySelectorAll('[data-accion]').forEach(boton => boton.addEventListener('click', () => this.ejecutar(boton.dataset.accion, form, boton)));
     form.paquete.addEventListener('change', () => {
       const archivo = form.paquete.files[0];

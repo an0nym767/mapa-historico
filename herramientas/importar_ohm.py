@@ -469,6 +469,7 @@ def main():
     costa = [e[0] for e in lados]
     dentro = {a: list(e[1]) for a, e in enumerate(lados) if not e[0] and e[1]}
     paralelos = {a: rangos(e[3]) for a, e in enumerate(lados) if not e[0] and e[3]}
+    costa_posible = [not e[0] and e[4] for e in lados]
 
     def refs(anillo):
         lista = []
@@ -523,6 +524,8 @@ def main():
         # la que la app dibuja una sola línea.
         'paralelos': {str(k): v for k, v in sorted(paralelos.items())},
         'costa': base64.b64encode(bitset(costa)).decode('ascii'),
+        # Líneas junto a la costa con otros estados al lado (de otros años o pequeños): costa si no se ve ninguno.
+        'costaPosible': base64.b64encode(bitset(costa_posible)).decode('ascii'),
     }
     (SALIDA / 'ohm-indice.json').write_text(json.dumps(indice, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     TMP.mkdir(exist_ok=True)
@@ -607,7 +610,7 @@ def escribir_fuentes(fecha_planet, elegidas, n_arcos, n_costa, n_sin_contorno=0)
   - Versiones: {len(elegidas)} que existen desde {DESDE}: {niveles[2]} de nivel 2 y, de los niveles 3 y 4, las que no caen dentro de un estado de nivel 2 ({niveles[3]} y {niveles[4]}: vasallos y territorios que OHM no dibuja como estados).
   - Contornos: se arman con las líneas de cada relación; cada línea se guarda una vez, partida donde se juntan varias y simplificada a unos 500 m ({n_arcos} líneas, {n_costa} de costa o por el mar). Si a un contorno le falta un tramo corto, se cierra con un tramo recto; {n_sin_contorno or 'algunas'} relaciones sin contorno cerrado se descartan.
   - Versiones del mismo estado que se pisan en el tiempo (fechas que no casan): la anterior acaba cuando empieza la siguiente.
-  - Un estado dentro de otro a la vez (una ocupación, una reclamación): la app pinta encima el menor y escribe el nombre del mayor en lo que queda de él. Dos vecinos que no comparten línea, a pocos km: se tratan como frontera. Cada línea se mira cada 10 km (costa, dentro de otro estado, línea de otro estado a menos de 25 km) y se parte donde eso cambia; de dos líneas paralelas, la app dibuja solo la del estado mayor si se dibuja, y si no la del menor.
+  - Un estado dentro de otro a la vez (una ocupación, una reclamación): la app pinta encima el menor y escribe el nombre del mayor en lo que queda de él. Dos vecinos que no comparten línea, a pocos km: se tratan como frontera. Cada línea se mira cada 10 km (costa, dentro de otro estado, línea de otro estado a menos de 25 km) y se parte donde eso cambia; de dos líneas paralelas, la app dibuja solo la del estado mayor si se dibuja, y si no la del menor. Junto a la costa, una línea con la de otro estado al lado cuenta como costa si en el año que se ve ese otro no está.
   - Colores: las colonias, el de su imperio; los demás, el que tienen en historical-basemaps si se llaman igual, y distintos de sus vecinos. El nombre se escribe en la parte donde está la capital.
 - Nombres: los de OHM en inglés, español y alemán; si faltan, las traducciones de historical-basemaps o el inglés.
 - Antes de {DESDE}, las fronteras son las de Cliopatria (`FUENTES-CLIOPATRIA.md`); desde {DESDE}, donde OHM no tiene ningún estado, la app pone los de historical-basemaps (`FUENTES.md`).

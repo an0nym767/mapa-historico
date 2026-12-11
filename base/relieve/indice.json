@@ -1,0 +1,19 @@
+{
+ "fuente": {
+  "nombre": "The GEBCO_2026 Grid - a continuous terrain model for oceans and land at 15 arc-second intervals",
+  "archivo": "GEBCO_2026.nc",
+  "sha256": "71ceeb56a4b917a3f2d9fe3c6da8e7c5c5e6d8185b373eca6bac9a4d61cb3223",
+  "doi": "10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa",
+  "extraccion": {
+   "nombre": "extraer_relieve.py",
+   "version": "2",
+   "fecha": "2026-12-11T21:23:43+00:00"
+  }
+ },
+ "teselas": "{z}/{x}/{y}.webp",
+ "tamTesela": 512,
+ "zoomMax": 4,
+ "codificacion": "terrarium",
+ "pasoM": 5,
+ "fondoM": -150
+}

@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.8.0 · 11 de diciembre de 2026
+
+- **Relieve sombreado** (⚙ → *Relieve sombreado*, encendido por defecto): montañas y valles de GEBCO_2026 (el modelo del terreno y del fondo del mar de GEBCO y Seabed 2030), encima de los colores, de los biomas y de las áreas, y debajo del mar. MapLibre lo dibuja a partir de teselas de alturas (unos 16 MB en total, de las que la app descarga solo las que se ven). Los datos salen del archivo de GEBCO (7 GB) con `herramientas/extraer_relieve.py` y se importan con `herramientas/importar_relieve.py`.
+- **Costas de la prehistoria:** antes de hace unos 7000 años el mar estaba más bajo (unos 120 m en el último máximo glacial) y las plataformas continentales estaban al aire: el Doggerland entre Gran Bretaña y el continente, el canal de la Mancha seco, Beringia, la Sonda, Sahul, el golfo Pérsico… Hasta hace 26 000 años, cada 500 o 1000 años, según ICE-6G_C, que incluye lo que hundió la corteza el peso del hielo (hace 10 000 años, el mar cubría buena parte de Finlandia, y hace 8000, las tierras bajas alrededor de la bahía de Hudson); antes, hasta hace 120 000 años, según la curva del nivel del mar de Spratt y Lisiecki (2016). Las costas siguen el relieve de GEBCO en celdas de 2′ (unos 3,7 km). Los lagos y el Caspio conservan su forma de hoy. Cada costa (unos 130 kB) se descarga la primera vez que hace falta. Las genera `herramientas/importar_costas.py`.
+- **Corregido:** desde la 0.7, en el mapa político salía una franja blanca a lo largo de muchas costas (por ejemplo, las del Imperio romano en el año 30). Las líneas de costa de Cliopatria que tienen cerca la costa de otra entidad (de otros años, casi siempre) dejaron de contar como costa y, sin ningún vecino a la vista, se dibujaban como un borde contra tierra sin estado, que se desvanece. Ahora son costa salvo si en ese año hay un estado al lado.
+- `herramientas/extraer_relieve.py` lee también el NetCDF mundial de GEBCO (por franjas, con 1-2 GB de memoria).
+
 ## 0.7.0 · 11 de diciembre de 2026
 
 - **Fronteras con solo líneas que rodean cada estado:** en Cliopatria y OpenHistoricalMap dos vecinos no suelen compartir su frontera (cada uno dibujó la suya, a veces a varios km) y la app dibujaba solo la del mayor; si esa no se dibujaba en un tramo, o solo pasaba cerca en parte, el contorno del menor quedaba abierto (en la India del año 1000, o en el antiguo Oriente con Elam, Babilonia y los estados de Levante). Ahora:

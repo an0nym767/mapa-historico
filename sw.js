@@ -7,10 +7,11 @@
  * - Cada versión de la app cambia VERSION. El navegador detecta que este
  *   archivo ha cambiado, instala la versión nueva con su propia caché y borra
  *   la anterior; la app avisa de que hay versión nueva y ofrece recargar.
- * - El resto de archivos de la app (los datos de ejemplo, los biomas) se piden
- *   primero a la red y, si no hay conexión, se sirven de la caché: los biomas
- *   (~1 MB) solo se descargan si se encienden, y desde entonces funcionan sin
- *   conexión.
+ * - El resto de archivos de la app (los datos de ejemplo, los biomas, el
+ *   relieve, las costas de la prehistoria) se piden primero a la red y, si no
+ *   hay conexión, se sirven de la caché: los biomas (~1 MB) solo se descargan
+ *   si se encienden; del relieve, las teselas que se ven; de las costas, las
+ *   de las épocas que se visitan. Desde entonces funcionan sin conexión.
  * - Las peticiones a otros dominios (la API de GitHub) no pasan por aquí: los
  *   datos sincronizados se guardan aparte, en IndexedDB (ver js/almacen.js).
  *
@@ -18,11 +19,11 @@
  * a ESENCIALES y subir VERSION.
  */
 
-const VERSION = '0.7.0';
+const VERSION = '0.8.0';
 const CACHE = `mapa-historico-${VERSION}`;
 const PREFIJO = 'mapa-historico-';
 
-const MODULOS = ['app', 'ajustes', 'almacen', 'config', 'csv', 'datos', 'deslizador', 'fechas', 'fronteras', 'github', 'hielo', 'iconos', 'manchas', 'mapa', 'markdown', 'modelo', 'paisaje', 'paisaje-celdas', 'paisaje-pintor', 'paneles', 'paquete', 'tiempo', 'zip'];
+const MODULOS = ['app', 'ajustes', 'almacen', 'config', 'costas', 'csv', 'datos', 'deslizador', 'fechas', 'fronteras', 'github', 'hielo', 'iconos', 'manchas', 'mapa', 'markdown', 'modelo', 'paisaje', 'paisaje-celdas', 'paisaje-pintor', 'paneles', 'paquete', 'tiempo', 'zip'];
 const RANGOS_GLIFOS = ['0-255', '256-511', '512-767', '768-1023', '1024-1279', '7680-7935', '8192-8447', '8448-8703', '8704-8959'];
 const ICONOS_CATEGORIAS = ['campfire', 'coins', 'compass', 'crown', 'flask', 'palette', 'pray', 'swords', 'users-group'];
 

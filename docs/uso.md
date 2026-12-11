@@ -64,10 +64,17 @@ La fecha de arriba se ajusta al zoom: con poco zoom se redondea y lleva ≈, por
 - Con los biomas, las fronteras automáticas pasan a solo líneas, para que se vea el paisaje.
 - Los datos (algo más de 1 MB) se descargan la primera vez que se encienden y desde entonces funcionan sin conexión.
 
-## El hielo de cada época
+## El relieve
 
-- Los casquetes de hielo de cada época se ven siempre: los de los últimos 26 000 años, de la reconstrucción ICE-6G_C (un mapa cada 500 o 1000 años); los de antes, hasta hace 120 000 años, de los biomas. Entre dos mapas, el hielo que llega o se va se funde poco a poco. La atribución (ICE-6G_C) está en el botón ⓘ.
-- Las costas siguen siendo las de hoy también en la prehistoria, cuando el mar estaba más bajo: llegarán en una próxima versión.
+- ⚙ → *Relieve sombreado* (encendido por defecto) sombrea montañas y valles, encima de los colores de los estados y de los biomas. Viene de GEBCO_2026, el modelo del terreno y del fondo del mar de GEBCO y Seabed 2030, en celdas de unos 3,7 km: sirve para ver el terreno de una región, no para detalles de pocos km.
+- Se descarga a trozos, solo lo que se ve, y desde entonces funciona sin conexión. Lo que elijas se guarda en ese dispositivo.
+
+## El hielo y el mar de cada época
+
+- Los casquetes de hielo de cada época se ven siempre: los de los últimos 26 000 años, de la reconstrucción ICE-6G_C (un mapa cada 500 o 1000 años); los de antes, hasta hace 120 000 años, de los biomas. Entre dos mapas, el hielo que llega o se va se funde poco a poco.
+- Hasta hace unos 7000 años el mar estaba más bajo (en el último máximo glacial, hace unos 21 000 años, unos 120 m) y había tierra donde hoy hay mar: Gran Bretaña unida al continente (el Doggerland), el canal de la Mancha seco, Beringia entre Siberia y Alaska, la Sonda, Sahul, el golfo Pérsico. Al llevar el deslizador tan atrás, la costa cambia con la época: cada 500 o 1000 años hasta hace 26 000; antes, cada 2000. Junto a los casquetes, el peso del hielo hundía la tierra y el mar entraba donde hoy no llega (hace 10 000 años, en buena parte de Finlandia; hace 8000, alrededor de la bahía de Hudson). Los lagos y el Caspio se ven como hoy.
+- Cada costa se descarga la primera vez que hace falta (unos 130 kB) y desde entonces funciona sin conexión. Son aproximadas: sirven para ver qué estaba al aire, no para trazar una costa exacta.
+- La atribución (ICE-6G_C, Spratt y Lisiecki, GEBCO) está en el botón ⓘ.
 
 ## Los paneles
 

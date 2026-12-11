@@ -12,7 +12,7 @@ La app es una web estática sin servidor propio: todo el trabajo lo hace el nave
 | `sw.js` | Service worker: funcionamiento sin conexión y actualizaciones |
 | `manifest.webmanifest`, `iconos/` | Lo que hace falta para instalarla como app |
 | `config/` | Configuración por defecto (textos, categorías, iconos, calendarios, ajustes); la del repositorio de datos manda sobre ella |
-| `base/` | Capa base importada: geografía física de Natural Earth, fronteras históricas de historical-basemaps, Cliopatria y OpenHistoricalMap, biomas de Beyer et al. (2020) y el hielo de cada época según ICE-6G_C ([base/LEEME.md](../base/LEEME.md)) |
+| `base/` | Capa base importada: geografía física de Natural Earth, fronteras históricas de historical-basemaps, Cliopatria y OpenHistoricalMap, biomas de Beyer et al. (2020), el hielo de cada época según ICE-6G_C, el relieve de GEBCO y las costas de la prehistoria ([base/LEEME.md](../base/LEEME.md)) |
 | `ejemplo/` | Datos de ejemplo con la estructura del repositorio de datos, para cuando no hay ninguno conectado |
 | `vendor/` | Bibliotecas externas con su licencia ([vendor/LEEME.md](../vendor/LEEME.md)) |
 | `herramientas/` | Scripts para preparar datos y para pruebas; la app no los usa |
@@ -36,6 +36,7 @@ La app es una web estática sin servidor propio: todo el trabajo lo hace el nave
 | `paisaje.js` | Paisaje de fondo: los biomas de cada época como imágenes en el mapa, la leyenda y el bioma de un punto |
 | `paisaje-celdas.js`, `paisaje-pintor.js` | Las cuentas para pintar un mapa de biomas (preparar las celdas, votar el color de cada píxel) y el hilo aparte (Web Worker) que lo pinta |
 | `hielo.js` | El hielo de cada época: lee `base/hielo/` y pone en el mapa el del año, fundiendo un mapa con el siguiente |
+| `costas.js` | El mar y la costa de cada época antes de hace unos 7000 años: arma cada costa de `base/costas/` con el mar de hoy y la pone en el mapa |
 | `iconos.js` | Dibuja los símbolos (forma según el tipo, color e icono según la categoría) |
 | `mapa.js` | MapLibre GL JS: estilo construido en el código, capas, clics y avisos al pasar el ratón |
 | `deslizador.js` | La regla de tiempo: zoom, modo fino, modo directo, marcas y barras de contenido |
@@ -77,15 +78,16 @@ Las áreas de un mismo elemento con fechas propias se suceden con un fundido de 
 
 El estilo de MapLibre se construye en `mapa.js`, sin servidores de mapas. Las capas, de abajo arriba:
 
-1. el mar (el fondo) y la tierra;
+1. el fondo (del color del mar; con las costas de la prehistoria, del de la tierra) y la tierra;
 2. los biomas, si están encendidos (imágenes);
 3. las fronteras: colores de los estados, el desvanecido de sus bordes contra tierra sin estado y las líneas (difuminadas las aproximadas);
 4. las áreas de tierra de los elementos (las difusas, como imágenes desenfocadas);
-5. el mar otra vez (`base/fisica/oceano.geojson`), que tapa por la costa los colores de las fronteras, los biomas y las áreas de tierra: así no hace falta recortarlos de verdad, que multiplicaría el tamaño de las fronteras;
-6. la retícula, los lagos, los ríos y las costas;
-7. el hielo y su borde;
-8. las áreas que son también de mar (`mar` = `si`), las líneas y las rutas;
-9. los nombres: ríos y lagos, estados, áreas y líneas, lugares; y los símbolos de los elementos.
+5. el relieve sombreado (capa `hillshade`), si está encendido;
+6. el mar otra vez (`base/fisica/oceano.geojson` o el de la época), que tapa por la costa los colores de las fronteras, los biomas, el relieve y las áreas de tierra: así no hace falta recortarlos de verdad, que multiplicaría el tamaño de las fronteras;
+7. la retícula, los lagos, los ríos y las costas (las de hoy o las de la época);
+8. el hielo y su borde;
+9. las áreas que son también de mar (`mar` = `si`), las líneas y las rutas;
+10. los nombres: ríos y lagos, estados, áreas y líneas, lugares; y los símbolos de los elementos.
 
 Cuando dos nombres chocan, MapLibre coloca primero los de las capas de arriba: los del contenido ganan a los de los estados, y estos a los de ríos y lagos. Los símbolos se dibujan en un canvas (`iconos.js`) a partir del color y el icono SVG de cada categoría.
 
@@ -95,6 +97,8 @@ Cuando dos nombres chocan, MapLibre coloca primero los de las capas de arriba: l
 - `clio.topo.json`: las entidades de Cliopatria del 3400 a. C. a 1800, cada fila con su intervalo de años (`d` y `h`). `clio-indice.json` trae lo mismo que el de OpenHistoricalMap y, además, los nombres de las agrupaciones (el Sacro Imperio, las taifas…), que no tienen forma propia porque las cubren sus miembros, con su id (`clio-grupo-…`, para las correcciones), y qué filas no escriben su nombre porque es el de su agrupación.
 - `ohm.topo.json`: los estados de OpenHistoricalMap desde 1800, cada versión con su fecha de inicio y de fin (`d` y `h`, años decimales). `ohm-indice.json` trae los nombres, un punto por versión (y otro mientras tiene otro estado dentro), qué líneas son costa, qué líneas caen dentro de otro estado (`dentro`: línea → piezas) y qué líneas de otros estados van a su lado, a menos de 25 km (`paralelos`: línea → líneas).
 - `rellenos.topo.json`: desde el 3400 a. C., año a año, las partes de los estados de historical-basemaps que la fuente principal (Cliopatria hasta 1800, OpenHistoricalMap después) no cubre; en `indice.json`, qué líneas suyas van por una de la fuente principal y por cuáles (costuras: `costuraClio`, `costuraOhm`) y, para cada línea de Cliopatria y de OpenHistoricalMap, junto a qué rellenos va (`juntoClio`, `juntoOhm`).
+
+En las fuentes principales, `costaPosible` (un bitset, como `costa`) marca las líneas que van junto a la costa pero tienen al lado líneas de otros estados (casi siempre, la costa de otra entidad de otros años): son costa salvo si en el año que se ve está ese estado.
 
 Las listas de líneas (`paralelos`, `costura…`) abrevian las tiradas de números seguidos (`[5, -3]` es `[5, 6, 7, 8]`; ver `expandir()`). Los importadores parten cada línea donde cambia lo que hay al otro lado, mirándolo cada 10 km (`clasificar_lineas` en `herramientas/fronteras_comun.py`), y los bordes de los rellenos donde empiezan y acaban de ir por una línea principal: así la app decide tramo a tramo.
 
@@ -114,6 +118,10 @@ Los colores los eligen los importadores: los mismos para un estado en todas sus 
 **Paisaje** (`paisaje.js`). Con el ajuste *Paisaje* en «Biomas», debajo de las fronteras van los biomas de Beyer, Krapp y Manica (2020): `base/biomas/biomas.bin.gz` (unos 1 MB, que solo se descarga al encenderlo) tiene 72 mapas de celdas de 0,5° con el código de BIOME4 de cada una, e `indice.json` sus años, sus clases y los 11 grupos del mapa con su color y sus nombres. Cada mapa se pinta en un canvas en Mercator de 2880 píxeles de ancho, en un hilo aparte (`paisaje-pintor.js`; si el navegador no puede, en el principal). Antes (`prepararCeldas` en `paisaje-celdas.js`), las celdas de hielo toman el grupo de su vecina más cercana que no lo es (el hielo lo pone su propia capa) y las de mar junto a la tierra, el de la suya, para que el bioma llegue hasta la costa del mapa, que lo recorta. Cada píxel toma el grupo que más pesa entre 4 × 4 puntos repartidos por él, cada uno con el de su celda y el de las vecinas con un peso gaussiano según la distancia: los bordes entre biomas salen suaves en vez de en escalones de 55 km. La imagen va al mapa como una fuente de imagen. Hay dos, la del mapa anterior al año y la del siguiente, y la de encima se hace opaca poco a poco entre los dos; las imágenes pintadas se guardan (las ocho últimas). Con los biomas, las fronteras automáticas pasan a líneas, sale una leyenda plegable y un clic en el mapa dice qué bioma hay ahí.
 
 **Hielo** (`hielo.js`). `base/hielo/hielo.topo.json` trae un polígono por mapa (`paso-i`: los 48 de ICE-6G_C hasta hace 26 000 años y los de los biomas antes) y, entre cada mapa y el siguiente, lo que tienen en común, lo que se va y lo que llega (`comun-i`, `viejo-i`, `nuevo-i`); `indice.json`, sus años. Entre dos mapas, lo común se pinta con la opacidad de siempre y lo demás se funde, así el hielo que sigue no se aclara a medio camino. Los polígonos salen de las máscaras de celdas difuminadas, ampliadas con interpolación lineal y cortadas por la mitad (`herramientas/vectorizar.py`), que es lo que les da los bordes suaves.
+
+**Relieve.** `base/relieve/{z}/{x}/{y}.webp` son teselas de alturas de 512 píxeles hasta el zoom 4, codificadas como «terrarium» (altura + 32768 = R·256 + G + B/256), que la fuente `raster-dem` de MapLibre lee y la capa `hillshade` sombrea (método «igor», con sombras y luces semitransparentes). Más cerca del zoom 4, MapLibre las interpola. El fondo del mar está aplanado por debajo de −150 m: solo hace falta el de las plataformas que quedaron al aire, y el resto lo tapa el mar.
+
+**Costas de la prehistoria** (`costas.js`). `base/costas/indice.json` trae las épocas (año, fuente, nivel del mar si sale de la curva y el número de su costa) y el año desde el que valen las costas de hoy (`hasta`, hace unos 7250 años). Cada `costa-<n>.json` es el mar de esa época en piezas: tramos de los anillos del mar de hoy (`[anillo, primer vértice, ±cuántos]`, en el orden en que están en `base/fisica/oceano.geojson`) y tramos nuevos (`[-1, x, y, dx, dy, …]`, en milésimas de grado). Así cada costa pesa poco, porque lo que no cambia ya está en la app. Antes de `hasta`, `costas.js` arma los polígonos de la época más cercana (guarda los cuatro últimos), pone su mar en la fuente `oceano` y su borde (sin los tramos del antimeridiano y los polos) en `costa`, y cambia el color del fondo al de la tierra: lo que estaba al aire queda de ese color, y debajo de los biomas y las fronteras no hace falta otra capa. Después, vuelve a los datos de `base/fisica/` y al fondo del color del mar.
 
 **Áreas.** Las manchas difusas se redondean (Chaikin) y se dibujan como imágenes desenfocadas (`manchas.js`): la forma se pinta en un canvas, en la proyección de Mercator, se desenfoca tanto como diga su `difusa` (en km) y va al mapa como una fuente de imagen georreferenciada, debajo del mar si es de tierra. Su polígono sigue en la capa de áreas, sin pintar, para pulsarla y resaltarla. Como las capas de imagen no leen el estado global, la opacidad de cada mancha según el año se calcula en `manchas.js` con las mismas fórmulas que `tiempo.js`. Las que cruzan el antimeridiano se dibujan como antes: relleno suave y borde difuminado. Una mancha muy difusa (desde 15 km) seleccionada o resaltada desde un enlace no lleva la línea discontinua de las demás áreas (iría por un borde que no se ve): se intensifica y su franja de transición se marca con un halo desenfocado (otra imagen, con el contorno pintado en vez del relleno). El nombre de un área va en un punto propio (el más alejado del borde, `puntoParaNombre`): si se nombrara el polígono, MapLibre lo escribiría una vez por tesela.
 
