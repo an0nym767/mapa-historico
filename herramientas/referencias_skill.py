@@ -96,9 +96,12 @@ def fronteras(destino):
                 continue  # tierras sin estado: no tienen nombre ni color
             en, es, de = indice['nombres'][n]
             lon, lat = puntos.get(n, ('', ''))
+            # Una corrección puede acortar las fechas de una forma (d y h, años astronómicos; fronteras_correcciones.csv).
+            p = g['properties']
             filas.append({
-                'id': g['id'], 'mapa': anio_texto(inst['anio']), 'desde': anio_texto(inst['anio']),
-                'hasta': siguiente,
+                'id': g['id'], 'mapa': anio_texto(inst['anio']),
+                'desde': fecha_texto(p['d']) if p.get('d') is not None else anio_texto(inst['anio']),
+                'hasta': fecha_texto(p['h']) if p.get('h') is not None else siguiente,
                 'nombre_es': es, 'nombre_en': en, 'nombre_de': de, 'precision': g['properties'].get('p', 1),
                 'lon_nombre': lon, 'lat_nombre': lat,
             })

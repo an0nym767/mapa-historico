@@ -147,7 +147,7 @@ def colorear(vecinos, semillas=None):
     return colores
 
 
-def clasificar_costa(lineas, entre_estados=None, cerca_costa=CERCA_COSTA):
+def clasificar_costa(lineas, entre_estados=None, cerca_costa=CERCA_COSTA, paleo=None, es_tierra_antigua=None):
     """
     Para cada línea ([[lon, lat], …] como array), sus trozos y si cada uno es
     costa: puntos en el mar (o en un lago), en el antimeridiano o cerca de la
@@ -156,6 +156,10 @@ def clasificar_costa(lineas, entre_estados=None, cerca_costa=CERCA_COSTA):
     fuente de costas toscas) o, si la línea separa dos estados, a menos de
     1 km (para no comerse el final de las fronteras). Las líneas se parten donde cambian,
     sin dejar trozos sueltos de un solo segmento.
+
+    Las líneas marcadas en `paleo` (de mapas de la prehistoria, con las
+    entidades extendidas por la tierra que estaba al aire) no son costa donde
+    `es_tierra_antigua(lon, lat)`: por ahí, en su época, había tierra.
     """
     agua = shapely.make_valid(unary_union([fisica('oceano'), fisica('lagos')]))
     orilla = unary_union([fisica('costa'), fisica('lagos').boundary])  # la costa del mar y las orillas de los lagos
@@ -169,6 +173,8 @@ def clasificar_costa(lineas, entre_estados=None, cerca_costa=CERCA_COSTA):
             continue
         zona = zonas[CERCA_FRONTERA if entre_estados is not None and entre_estados[i] else cerca_costa]
         es = shapely.contains_xy(zona, c[:, 0], c[:, 1]) | (np.abs(c[:, 0]) >= 179.999)
+        if paleo is not None and paleo[i] and es_tierra_antigua is not None:
+            es &= ~es_tierra_antigua(c[:, 0], c[:, 1])
         for k in range(1, len(es) - 1):  # un punto suelto distinto de sus dos vecinos es ruido
             if es[k] != es[k - 1] and es[k] != es[k + 1]:
                 es[k] = es[k - 1]
@@ -531,15 +537,15 @@ def cuantizar(arcos, n=1_000_000):
     return {'scale': [float(sx), float(sy)], 'translate': [float(x0), float(y0)]}, salida
 
 
-def partir_arcos(topo, entre_estados=None, cerca_costa=CERCA_COSTA):
+def partir_arcos(topo, entre_estados=None, cerca_costa=CERCA_COSTA, paleo=None, es_tierra_antigua=None):
     """
     Parte los arcos de un TopoJSON donde dejan de ser costa (las referencias de
     las geometrías se cambian por las de sus trozos) y devuelve la lista de
-    clases (True = costa) de los arcos nuevos.
+    clases (True = costa) de los arcos nuevos (ver clasificar_costa).
     """
     arcos = arcos_topojson(topo)
     nuevos_de, nuevos, clases = [], [], []
-    for trozos, cls in clasificar_costa(arcos, entre_estados, cerca_costa):
+    for trozos, cls in clasificar_costa(arcos, entre_estados, cerca_costa, paleo, es_tierra_antigua):
         nuevos_de.append(list(range(len(nuevos), len(nuevos) + len(trozos))))
         nuevos += trozos
         clases += cls

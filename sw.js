@@ -19,11 +19,11 @@
  * a ESENCIALES y subir VERSION.
  */
 
-const VERSION = '0.8.0';
+const VERSION = '0.9.0';
 const CACHE = `mapa-historico-${VERSION}`;
 const PREFIJO = 'mapa-historico-';
 
-const MODULOS = ['app', 'ajustes', 'almacen', 'config', 'costas', 'csv', 'datos', 'deslizador', 'fechas', 'fronteras', 'github', 'hielo', 'iconos', 'manchas', 'mapa', 'markdown', 'modelo', 'paisaje', 'paisaje-celdas', 'paisaje-pintor', 'paneles', 'paquete', 'tiempo', 'zip'];
+const MODULOS = ['app', 'ajustes', 'almacen', 'config', 'costas', 'csv', 'datos', 'deslizador', 'fechas', 'fronteras', 'fronteras-cliente', 'fronteras-hilo', 'github', 'hielo', 'iconos', 'manchas', 'mapa', 'markdown', 'modelo', 'paisaje', 'paisaje-celdas', 'paisaje-pintor', 'paneles', 'paquete', 'tiempo', 'ultimo', 'zip'];
 const RANGOS_GLIFOS = ['0-255', '256-511', '512-767', '768-1023', '1024-1279', '7680-7935', '8192-8447', '8448-8703', '8704-8959'];
 const ICONOS_CATEGORIAS = ['campfire', 'coins', 'compass', 'crown', 'flask', 'palette', 'pray', 'swords', 'users-group'];
 

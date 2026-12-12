@@ -73,6 +73,7 @@ from shapely.ops import unary_union
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fronteras_comun import (Rejilla, arcos_topojson, bitset, buffer_km, colorear, densificar, fisica, largos_km,  # noqa: E402
                              partir_arcos, partir_topologia, punto_para_nombre, rangos)
+import tierra_emergida  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 SALIDA = RAIZ / 'base' / 'fronteras'
@@ -89,19 +90,6 @@ ANCHO_RENDIJA = 30          # km: un hueco sin estado más estrecho que esto ent
 MAX_CUBIERTO = 0.3          # antes de 1800, un estado de hb con más de esta parte ocupada por Cliopatria no rellena nada
 FIN_CLIOPATRIA = 1800       # desde aquí, los rellenos son respecto a OHM (que no tiene esa regla)
 SIN_NOMBRE = {'', '?'}
-# Correcciones a mano de formas de historical-basemaps que la app usa como relleno, solo donde el error es claro
-# (anacronismos y nombres fuera de su sitio que Cliopatria deja al descubierto): id → (nombre en inglés que se usa
-# en su lugar, o None para no usarla; motivo). Van en FUENTES.md.
-CORREGIDAS = {
-    '1500ac-arameos': (None, 'arameos en el 1500 a. C., unos cuatro siglos antes de que aparezcan en las fuentes'),
-    '1500ac-urartu': (None, 'Urartu en el 1500 a. C., siglos antes de que se forme el reino'),
-    '1500ac-sociedades-estatales-y-reinos-arameos': (None, '«state societies and Aramaean kingdoms» en el Sinaí, que no tuvo ni lo uno ni lo otro'),
-    '1000ac-sociedades-estatales-y-reinos-arameos': (None, '«state societies and Aramaean kingdoms» en el Sinaí, que no tuvo ni lo uno ni lo otro'),
-    '700ac-sociedades-estatales-y-reinos-arameos': (None, '«state societies and Aramaean kingdoms» en el Sinaí, que no tuvo ni lo uno ni lo otro'),
-    '1500ac-sociedades-estatales-y-reinos-arameos-2': ('state societies', 'en el Zagros hubo sociedades con Estado, pero no reinos arameos'),
-    '1000ac-sociedades-estatales-y-reinos-arameos-2': ('state societies', 'en el Zagros hubo sociedades con Estado, pero no reinos arameos'),
-    '700ac-sociedades-estatales-y-reinos-arameos-2': ('state societies', 'en el Zagros hubo sociedades con Estado, pero no reinos arameos'),
-}
 # Lagos dibujados como si fueran estados: los dibuja ya la capa de lagos.
 ES_LAGO = re.compile(r'^Lake |Nuur$')
 # En 1492, historical-basemaps incluye reservas y comunidades actuales (de Native Land):
@@ -113,6 +101,20 @@ MODERNO_EN_1492 = re.compile(r'\(Oklahoma\)|Reservation|Rancheria|First Nation|S
 def leer_traducciones():
     with open(Path(__file__).with_name('fronteras_nombres.csv'), encoding='utf-8') as f:
         return {fila['en']: (fila['es'], fila['de']) for fila in csv.DictReader(f)}
+
+
+def leer_correcciones():
+    """
+    Las correcciones a mano de herramientas/fronteras_correcciones.csv, solo
+    donde el error de historical-basemaps es claro (anacronismos, erratas):
+    id → {'nombre': nombre en inglés que se usa en su lugar, '-' para no usar
+    la forma o vacío para dejarlo; 'desde' y 'hasta': años astronómicos en que
+    se ve, si son más cortos que los de su mapa; 'motivo'}. Van en FUENTES.md.
+    """
+    with open(Path(__file__).with_name('fronteras_correcciones.csv'), encoding='utf-8') as f:
+        return {fila['id']: {'nombre': fila['nombre'].strip(), 'desde': int(fila['desde']) if fila['desde'].strip() else None,
+                             'hasta': int(fila['hasta']) if fila['hasta'].strip() else None, 'motivo': fila['motivo']}
+                for fila in csv.DictReader(f)}
 
 
 def limpiar(nombre):
@@ -456,8 +458,12 @@ def union_robusta(formas):
             return shapely.union_all(validas, grid_size=1e-9)
 
 
-def leer_mapa(archivo, anio, traducciones, numero_de, nombres, descartadas):
-    """Las formas de un mapa de historical-basemaps: id, número de nombre, precisión, clave de color y forma."""
+def leer_mapa(archivo, anio, traducciones, numero_de, nombres, descartadas, correcciones):
+    """
+    Las formas de un mapa de historical-basemaps: id, número de nombre,
+    precisión, clave de color, forma y, si una corrección se las acorta, las
+    fechas en que se ve ('d' y 'h', años astronómicos).
+    """
     datos = json.loads(archivo.read_text(encoding='utf-8'))
     formas, usadas = [], collections.Counter()
     for f in datos['features']:
@@ -481,11 +487,24 @@ def leer_mapa(archivo, anio, traducciones, numero_de, nombres, descartadas):
         id_ = base if usadas[base] == 1 else f'{base}-{usadas[base]}'
         dueno = limpiar(props.get('SUBJECTO')) or nombre
         clave = traducciones.get(dueno, (dueno, dueno))[0] if nombre else None
+        extra = {}
+        correccion = correcciones.get(id_)
+        if correccion:
+            if correccion['nombre'] == '-':
+                descartadas['corregidas a mano: no se usan'] += 1
+                continue
+            if correccion['nombre']:
+                n = numero_de(correccion['nombre'])
+                clave = traducciones.get(correccion['nombre'], (correccion['nombre'],) * 2)[0]
+            if correccion['desde'] is not None:
+                extra['d'] = correccion['desde']
+            if correccion['hasta'] is not None:
+                extra['h'] = correccion['hasta']
         # Sin alturas (algunas coordenadas las traen) y como MultiPolygon.
         geo = solo_poligonos(shape({'type': 'MultiPolygon', 'coordinates': [[[p[:2] for p in anillo] for anillo in pol] for pol in partes_crudas(g)]}))
         if geo.is_empty:
             continue
-        formas.append({'id': id_, 'n': n, 'p': precision, 'clave': clave, 'geo': geo})
+        formas.append({'id': id_, 'n': n, 'p': precision, 'clave': clave, 'geo': geo, **extra})
     return formas
 
 
@@ -774,6 +793,7 @@ def main():
                         'otra vez al relleno de costas (unos 20 minutos)')
     args = p.parse_args()
     traducciones = leer_traducciones()
+    correcciones = leer_correcciones()
     if not (TMP / 'ohm-formas.pkl').exists() or not (SALIDA / 'ohm.topo.json').exists():
         sys.exit('Falta la importación de OpenHistoricalMap: ejecuta antes herramientas/importar_ohm.py')
     if not (TMP / 'clio-formas.pkl').exists() or not (SALIDA / 'clio.topo.json').exists():
@@ -809,26 +829,39 @@ def main():
 
         # 1. Los 59 mapas, con las franjas de costa rellenas, en una sola topología.
         (tmp / 'capas').mkdir()
-        mapas, objeto_de = [], {}
+        mapas, objeto_de, extendidos = [], {}, set()
         reusar = args.reusar and (TMP / 'hb-todo.topojson').exists() and (TMP / 'hb-mapas.pkl').exists()
         if reusar:
             topo = json.loads((TMP / 'hb-todo.topojson').read_text(encoding='utf-8'))
-            mapas, objeto_de, nombres[:], descartadas = pickle.loads((TMP / 'hb-mapas.pkl').read_bytes())
+            mapas, objeto_de, nombres[:], descartadas, extendidos = pickle.loads((TMP / 'hb-mapas.pkl').read_bytes())
             archivos = []
+        # Las costas de la prehistoria: las entidades de los mapas de esas épocas se extienden por la tierra que entonces
+        # estaba al aire y hoy es mar (ver tierra_emergida.py).
+        costas = tierra_emergida.Costas() if (RAIZ / 'base' / 'costas' / 'indice.json').exists() else None
+        if costas is None:
+            print('Sin base/costas (importar_costas.py): las entidades de la prehistoria se quedan en la costa de hoy')
+        inicios = [astronomico(anio_de(a)) for a in archivos] + [math.inf]
         for orden, archivo in enumerate(archivos):
             anio = anio_de(archivo)
-            formas = leer_mapa(archivo, anio, traducciones, numero_de, nombres, descartadas)
+            formas = leer_mapa(archivo, anio, traducciones, numero_de, nombres, descartadas, correcciones)
             antes = sum(f['geo'].area for f in formas if f['n'] >= 0)
             quitar_lagos(formas)
             tapar_huecos(formas)
             rellenar_costa(formas, tierra, banda)
             cerrar_rendijas(formas, tierra)
             anudar(formas)
+            if costas is not None and astronomico(anio) < costas.hasta:
+                n_ext = tierra_emergida.extender(formas, astronomico(anio), min(inicios[orden + 1], desde), costas)
+                if n_ext:
+                    anudar(formas)  # las uniones en T nuevas, donde lo extendido llega a otra forma
+                    extendidos.add(f'{orden:02d}')
+                    print(f'{anio:>7}: {n_ext} entidades extendidas por la tierra que estaba al aire')
             despues = sum(f['geo'].area for f in formas if f['n'] >= 0)
             objeto = f'{orden:02d}'
             objeto_de[anio] = objeto
             (tmp / 'capas' / f'{objeto}.geojson').write_text(json.dumps({'type': 'FeatureCollection', 'features': [
-                {'type': 'Feature', 'properties': {'id': f['id'], 'n': f['n'], 'p': f['p']}, 'geometry': mapping(f['geo'])} for f in formas]}),
+                {'type': 'Feature', 'properties': {'id': f['id'], 'n': f['n'], 'p': f['p'], **{k: f[k] for k in ('d', 'h') if k in f}},
+                 'geometry': mapping(f['geo'])} for f in formas]}),
                 encoding='utf-8')
             mapas.append((anio, formas))
             print(f'{anio:>7}: {len(formas)} formas; área de los estados tras costa, rendijas y solapes: {(despues - antes) / max(antes, 1e-9) * 100:+.2f} %')
@@ -836,7 +869,7 @@ def main():
             topo = mapshaper(sorted(str(c) for c in (tmp / 'capas').glob('*.geojson')), tmp / 'todo.topojson', simplificar=True)
             TMP.mkdir(exist_ok=True)
             shutil.copy(tmp / 'todo.topojson', TMP / 'hb-todo.topojson')
-            (TMP / 'hb-mapas.pkl').write_bytes(pickle.dumps((mapas, objeto_de, nombres, descartadas)))
+            (TMP / 'hb-mapas.pkl').write_bytes(pickle.dumps((mapas, objeto_de, nombres, descartadas, extendidos)))
         claves = {f['id']: f['clave'] for _, formas in mapas for f in formas if f['clave']}
 
         # 2. Los mapas desde el primer año de Cliopatria, ya simplificados, sirven para los rellenos; los anteriores
@@ -850,14 +883,8 @@ def main():
             simplificadas = []
             for g in topo['objects'][objeto_de[anio]]['geometries']:
                 f = por_id[g['id']]
-                cambio = {}
-                if f['id'] in CORREGIDAS:
-                    nuevo, _ = CORREGIDAS[f['id']]
-                    if nuevo is None:
-                        continue
-                    cambio = {'n': numero_de(nuevo), 'clave': traducciones.get(nuevo, (nuevo, nuevo))[0]}
                 geo = forma_de(g, arcos)
-                simplificadas.append({**f, **cambio, 'geo': geo, 'celdas': rejilla.celdas(geo)})
+                simplificadas.append({**f, 'geo': geo, 'celdas': rejilla.celdas(geo)})
             posteriores.append((anio, simplificadas))
         rellenos = calcular_rellenos([(astronomico(a), fs) for a, fs in posteriores], clio + ohm, desde, rejilla)
         print(f'Rellenos desde {desde}: {len(rellenos)} piezas de {len({r["id"] for r in rellenos})} estados')
@@ -882,6 +909,9 @@ def main():
                 if props.get('n', -1) >= 0:
                     compactas['n'] = props['n']
                     compactas['c'] = colores.get(claves.get(g.get('id')), 0)
+                for k in ('d', 'h'):  # fechas propias, más cortas que las de su mapa (correcciones)
+                    if props.get(k) is not None:
+                        compactas[k] = props[k]
                 g['properties'] = compactas
         for g, r in zip(topo_r['objects']['rellenos']['geometries'], rellenos):
             g['properties'] = {'n': r['n'], 'p': r['p'], 'c': colores.get(r['clave_color'], 0), 'd': r['desde']}
@@ -896,7 +926,7 @@ def main():
             por_n = collections.defaultdict(list)
             for f in formas:
                 if f['n'] >= 0:
-                    por_n[f['n']].append(f['geo'])
+                    por_n[f['n']].append(f.get('geo_hoy', f['geo']))  # el nombre, en la tierra de hoy (no en la plataforma)
             puntos = []
             for n, geos in por_n.items():
                 punto = punto_para_nombre(unary_union(geos))
@@ -907,7 +937,13 @@ def main():
         etiquetas_rellenos = [punto_para_nombre(r['geo']) for r in rellenos]
 
         # 5. Costas y costuras.
-        costa = partir_arcos(topo)
+        # Las líneas de los mapas extendidos que cruzan la tierra que estaba al aire son fronteras, no costa.
+        en_extendidos, en_otros = set(), set()
+        for objeto, datos_obj in topo['objects'].items():
+            for g in datos_obj['geometries']:
+                (en_extendidos if objeto in extendidos else en_otros).update(a if a >= 0 else ~a for a in arcos_de(g))
+        paleo = [a in en_extendidos and a not in en_otros for a in range(len(topo['arcs']))]
+        costa = partir_arcos(topo, paleo=paleo, es_tierra_antigua=tierra_emergida.tierra_antigua(costas) if costas and any(paleo) else None)
         costa_r, (costura_clio, costura_ohm), (junto_clio, junto_ohm) = costuras(topo_r, partir_arcos(topo_r), rellenos, topos_principales)
 
         SALIDA.mkdir(parents=True, exist_ok=True)
@@ -936,7 +972,8 @@ def main():
         shutil.copy(fuente / 'LICENSE', SALIDA / 'LICENSE.txt')
 
     traducidos = sum(1 for n in nombres if n[1] != n[0] or n[2] != n[0])
-    escribir_fuentes(commit, fecha, len(instantaneas), len(nombres), traducidos, descartadas, desde, desde_ohm, len(rellenos))
+    escribir_fuentes(commit, fecha, len(instantaneas), len(nombres), traducidos, descartadas, desde, desde_ohm, len(rellenos),
+                     correcciones, sorted(anio for anio, _ in mapas if objeto_de[anio] in extendidos))
     tamano = sum((SALIDA / a).stat().st_size for a in ('fronteras.topo.json', 'rellenos.topo.json', 'indice.json'))
     print(f'{len(instantaneas)} mapas (antes del año {desde}) y {len(rellenos)} rellenos, {len(nombres)} nombres ({traducidos} traducidos), '
           f'{tamano / 1e6:.1f} MB')
@@ -944,10 +981,25 @@ def main():
         print(f'  descartadas: {n} ({motivo})')
 
 
-def escribir_fuentes(commit, fecha, n_mapas, n_nombres, traducidos, descartadas, desde, desde_ohm, n_rellenos):
+def fecha_legible(anio):
+    """Año astronómico → «1500 a. C.» o «1500»; los de antes del 10 000 a. C., en años antes del presente (1950)."""
+    if anio < -9999:
+        return f'hace {round((1950 - anio) / 1000) * 1000:,} años'.replace(',', ' ')
+    return f'{1 - anio} a. C.' if anio <= 0 else str(anio)
+
+
+def escribir_fuentes(commit, fecha, n_mapas, n_nombres, traducidos, descartadas, desde, desde_ohm, n_rellenos, correcciones, extendidos):
     lineas = '\n'.join(f'  - {motivo}: {n} formas.' for motivo, n in descartadas.items())
-    corregidas = '\n'.join(f'  - `{id_}`: ' + (f'se llama «{nuevo}»' if nuevo else 'no se usa') + f' ({motivo}).'
-                            for id_, (nuevo, motivo) in CORREGIDAS.items())
+
+    def cambio(c):
+        partes = ['no se usa' if c['nombre'] == '-' else f'se llama «{c["nombre"]}»' if c['nombre'] else '']
+        if c['desde'] is not None:
+            partes.append(f'se ve desde el {fecha_legible(c["desde"])}')
+        if c['hasta'] is not None:
+            partes.append(f'se ve hasta {fecha_legible(c["hasta"])}' if c['hasta'] < -9999 else f'se ve hasta el {fecha_legible(c["hasta"])}')
+        return ', '.join(x for x in partes if x)
+    corregidas = '\n'.join(f'  - `{id_}`: {cambio(c)}. Por qué: {c["motivo"].rstrip(".")}.' for id_, c in correcciones.items())
+    mapas_extendidos = ', '.join(f'{-a} a. C.' if a < 0 else str(a) for a in extendidos) or 'ninguno'
     inicio = f'{1 - desde} a. C.' if desde <= 0 else str(desde)
     (SALIDA / 'FUENTES.md').write_text(f"""# Fronteras históricas: historical-basemaps
 
@@ -963,8 +1015,9 @@ def escribir_fuentes(commit, fecha, n_mapas, n_nombres, traducidos, descartadas,
 - Nombres: {n_nombres}, en inglés en el original; {traducidos} traducidos al español y al alemán con `herramientas/fronteras_nombres.csv`. Los demás (casi siempre nombres propios de pueblos) se escriben igual en los tres idiomas.
 - Descartado al importar:
 {lineas}
-- Corregido a mano (errores claros de historical-basemaps que se verían como relleno; lista `CORREGIDAS` del script):
+- Corregido a mano (errores claros de historical-basemaps, como anacronismos o erratas; `herramientas/fronteras_correcciones.csv`). Las fechas acortan las del mapa de cada forma, que sin corrección se ve hasta el mapa siguiente:
 {corregidas}
+- Prehistoria: los mapas de antes del 5300 a. C. ({mapas_extendidos}) están dibujados con las costas de hoy, pero entonces el mar estaba más bajo (ver `../costas/FUENTES.md`). La tierra que estaba al aire mientras se ve cada mapa (y hoy es mar) se reparte entre sus entidades: cada lugar va a la tierra de hoy más cercana y, si es de una entidad, a ella (`herramientas/tierra_emergida.py`, en una rejilla de Mercator de unos 10 km, suavizada). La app dibuja el mar de cada época encima, así que solo se ve lo que entonces estaba al aire. Las líneas de esas entidades que cruzan esa tierra son fronteras, no costa; las que van por su borde con el mar de entonces, costa.
 - Precisión: las fronteras marcadas como aproximadas (`BORDERPRECISION` 1 y 2) se dibujan difuminadas; las fijadas por tratados (3), nítidas.
 - Correcciones propias: en `base/propio/fronteras.geojson` del repositorio de datos (ver su esquema).
 """, encoding='utf-8')

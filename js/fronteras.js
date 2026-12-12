@@ -151,7 +151,10 @@ export class Fronteras {
     indice.instantaneas.forEach((inst, i) => {
       const hasta = Math.min(indice.instantaneas[i + 1]?.inicio ?? fin, fin);
       for (const g of topoHb.objects[inst.objeto].geometries) {
-        this.piezas.push({ fuente: HB, g, id: g.id, desde: inst.inicio, hasta, n: g.properties.n, p: g.properties.p, c: g.properties.c, objeto: inst.objeto });
+        // Una corrección puede acortar las fechas de una forma (los neandertales del mapa del 123 000 a. C. no llegan
+        // al 10 000 a. C.; ver herramientas/fronteras_correcciones.csv).
+        const pr = g.properties;
+        this.piezas.push({ fuente: HB, g, id: g.id, desde: Math.max(inst.inicio, pr.d ?? inst.inicio), hasta: Math.min(hasta, pr.h ?? hasta), n: pr.n, p: pr.p, c: pr.c, objeto: inst.objeto });
       }
     });
     this.indiceRelleno = []; // relleno i → su posición en this.piezas

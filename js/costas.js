@@ -14,7 +14,14 @@
  * una costa antigua, el fondo del mapa es del color de la tierra: así lo que
  * estaba al aire se ve como tierra sin más capas. Cada costa se descarga la
  * primera vez que hace falta.
+ *
+ * Al mover el deslizador por la prehistoria, manda lo último (ver ultimo.js):
+ * no se descargan ni se arman las costas de las épocas por las que solo se
+ * pasa. Cada costa armada se guarda también como blob, para que MapLibre la
+ * lea en su hilo (pasarle el GeoJSON desde aquí lo copiaría cada vez).
  */
+
+import { Ultimo } from './ultimo.js';
 
 const VACIO = { type: 'FeatureCollection', features: [] };
 const ESCALA = 1000;
@@ -34,7 +41,9 @@ export class Costas {
     this.anillos = null;     // los anillos del mar de hoy, como los lee el importador
     this.armadas = new Map(); // número de costa → {mar, costa} (GeoJSON)
     this.actual = -1;         // la época que se ve (-1: la de hoy)
-    this.pedido = null;       // el último año pedido (las cargas que llegan tarde miran si sigue siendo ese)
+    this.pedido = null;       // el último año pedido
+    this.urls = typeof Blob !== 'undefined'; // pasar las costas a MapLibre como blobs (hasta que no pueda leerlos)
+    this.ultimo = new Ultimo(() => this.ponerPedido());
   }
 
   async cargarIndice() {
@@ -58,17 +67,30 @@ export class Costas {
     return this.actual >= 0 ? this.indice.pasos[this.actual].anio : null;
   }
 
-  /** Pone el mar y la costa del año t (astronómico). */
-  async actualizar(t) {
+  /** Pone el mar y la costa del año t (astronómico), cuando le toque (ver ultimo.js). */
+  actualizar(t) {
     this.pedido = t;
-    const k = this.pasoEn(t);
+    if (this.indice) this.ultimo.pedir();
+  }
+
+  async ponerPedido() {
+    const k = this.pasoEn(this.pedido);
     if (k === this.actual) return;
     if (k < 0) {
       this.poner(-1, null);
       return;
     }
     const armada = await this.armar(this.indice.pasos[k].forma);
-    if (this.pasoEn(this.pedido) === k) this.poner(k, armada); // si entre tanto se ha pedido otro año, lo pone su llamada
+    if (this.pasoEn(this.pedido) === k) this.poner(k, armada); // si entre tanto se ha pedido otra época, la pone la vuelta siguiente
+  }
+
+  /** MapLibre no ha podido leer un blob: desde ahora, el GeoJSON tal cual (y se vuelve a poner la costa). */
+  sinUrls() {
+    if (!this.urls) return;
+    this.urls = false;
+    const k = this.actual;
+    this.actual = -2;
+    if (k >= 0) this.poner(k, this.armadas.get(this.indice.pasos[k].forma));
   }
 
   /** Los anillos del mar de hoy, en el mismo orden que el importador (rasgo, polígono, anillo), sin el punto repetido. */
@@ -97,8 +119,20 @@ export class Costas {
       mar: { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: poligonos } }] },
       costa: { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: lineasDeCosta(poligonos) } }] },
     };
+    if (this.urls) {
+      armada.urlMar = URL.createObjectURL(new Blob([JSON.stringify(armada.mar)], { type: 'application/json' }));
+      armada.urlCosta = URL.createObjectURL(new Blob([JSON.stringify(armada.costa)], { type: 'application/json' }));
+    }
     this.armadas.set(n, armada);
-    if (this.armadas.size > GUARDADAS) this.armadas.delete(this.armadas.keys().next().value);
+    if (this.armadas.size > GUARDADAS) {
+      const [vieja, otra] = this.armadas.entries().next().value;
+      // La que se ve no se suelta (MapLibre puede estar leyéndola).
+      if (this.actual < 0 || this.indice.pasos[this.actual].forma !== vieja) {
+        if (otra.urlMar) URL.revokeObjectURL(otra.urlMar);
+        if (otra.urlCosta) URL.revokeObjectURL(otra.urlCosta);
+        this.armadas.delete(vieja);
+      }
+    }
     return armada;
   }
 
@@ -129,8 +163,8 @@ export class Costas {
       fuente('oceano')?.setData(new URL('base/fisica/oceano.geojson', this.base).href);
       fuente('costa')?.setData(new URL('base/fisica/costa.geojson', this.base).href);
     } else {
-      fuente('oceano')?.setData(armada.mar);
-      fuente('costa')?.setData(armada.costa);
+      fuente('oceano')?.setData(this.urls && armada.urlMar ? armada.urlMar : armada.mar);
+      fuente('costa')?.setData(this.urls && armada.urlCosta ? armada.urlCosta : armada.costa);
     }
     // Con las costas de hoy, el fondo es el mar (y la tierra, una capa); con las antiguas, el fondo es la tierra y el
     // mar de entonces la tapa: lo que estaba al aire queda del color de la tierra.

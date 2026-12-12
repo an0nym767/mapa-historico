@@ -1,0 +1,117 @@
+/**
+ * Las fronteras, armadas en otro hilo (fronteras-hilo.js).
+ *
+ * Para cada época, fronteras.js recorre todas las formas del mundo y arma el
+ * GeoJSON de las fronteras: entre 1,5 y 12 MB, y de 30 a 250 ms (y más en un
+ * equipo lento). Pasárselo a MapLibre desde el hilo principal costaba casi lo
+ * mismo otra vez (MapLibre copia los datos para su propio hilo). Así, el
+ * deslizador iba a tirones cada vez que cambiaba una frontera. Ahora el
+ * GeoJSON se arma en otro hilo, que lo deja en blobs, y aquí solo se le pasa
+ * a MapLibre su dirección: lo lee su hilo, sin pasar por este.
+ *
+ * Si el navegador no puede (sin hilos, o MapLibre no puede leer esos blobs),
+ * el otro hilo devuelve el GeoJSON tal cual; y si tampoco hay hilo, se arma
+ * aquí, como antes. Con ?fronteras=principal en la dirección (o
+ * window.fronterasEnPrincipal, que ponen las pruebas que miran las fronteras
+ * por dentro), siempre aquí.
+ */
+
+import { Fronteras } from './fronteras.js';
+
+export class ClienteFronteras {
+  /** @param {string} base  URL de la app (donde está base/fronteras/) */
+  constructor(base) {
+    this.base = base;
+    this.hilo = null;
+    this.local = null;       // Fronteras en este hilo (si no hay otro)
+    this.cortes = null;      // años en que cambia algo (para saber la época sin preguntar al hilo)
+    this.avisos = [];
+    this.urls = true;        // pedir el GeoJSON como blobs (hasta que MapLibre no pueda leerlos)
+    this.esperando = new Map();
+    this.siguienteId = 1;
+  }
+
+  async cargar() {
+    // ?fronteras=principal en la dirección (para depurar) o window.fronterasEnPrincipal (lo ponen las pruebas).
+    const enPrincipal = new URLSearchParams(location.search).get('fronteras') === 'principal' || globalThis.fronterasEnPrincipal === true;
+    if (!enPrincipal && typeof Worker !== 'undefined') {
+      try {
+        this.hilo = new Worker(new URL('./fronteras-hilo.js', import.meta.url), { type: 'module' });
+        this.hilo.onmessage = ({ data }) => this.recibir(data);
+        this.hilo.onerror = evento => this.fallar(evento.message || 'error en el hilo de las fronteras');
+        const listo = await this.pedir({ tipo: 'cargar', base: this.base });
+        this.cortes = listo.cortes;
+        this.avisos = listo.avisos;
+        return;
+      } catch (error) {
+        console.warn('Fronteras: sin otro hilo, se arman en el principal', error);
+        this.hilo?.terminate();
+        this.hilo = null;
+      }
+    }
+    this.local = new Fronteras(this.base);
+    await this.local.cargar();
+    this.cortes = this.local.cortes;
+    this.avisos = this.local.avisos;
+  }
+
+  pedir(mensaje) {
+    const id = this.siguienteId++;
+    return new Promise((resolve, reject) => {
+      this.esperando.set(id, { resolve, reject });
+      this.hilo.postMessage({ ...mensaje, id });
+    });
+  }
+
+  recibir(datos) {
+    const espera = this.esperando.get(datos.id);
+    if (!espera) return;
+    this.esperando.delete(datos.id);
+    if (datos.tipo === 'error') espera.reject(new Error(datos.mensaje));
+    else espera.resolve(datos);
+  }
+
+  fallar(mensaje) {
+    for (const { reject } of this.esperando.values()) reject(new Error(mensaje));
+    this.esperando.clear();
+  }
+
+  /** Número de la época del año t (cambia cuando cambia algo de las fronteras). */
+  epoca(t) {
+    const cortes = this.cortes;
+    let a = 0, b = cortes.length;
+    while (a < b) {
+      const m = (a + b) >> 1;
+      if (cortes[m] <= t) a = m + 1; else b = m;
+    }
+    return a;
+  }
+
+  /** Las correcciones propias; devuelve el GeoJSON de sus formas y de sus nombres. */
+  async ponerPropias(features) {
+    if (this.local) {
+      this.local.ponerPropias(features);
+      this.avisos = this.local.avisos;
+      return { propias: this.local.geojsonPropias(), nombresPropios: this.local.geojsonNombresPropios() };
+    }
+    const r = await this.pedir({ tipo: 'propias', features });
+    this.avisos = r.avisos;
+    return r;
+  }
+
+  /**
+   * El GeoJSON del año t para las fuentes de MapLibre: {formas, lineas,
+   * nombres}, cada uno como objeto o como la dirección de un blob (las dos
+   * cosas valen para setData).
+   */
+  async mapa(t, idiomas) {
+    if (this.local) return this.local.mapa(t, idiomas);
+    const r = await this.pedir({ tipo: 'mapa', t, idiomas, urls: this.urls });
+    return r.datos;
+  }
+
+  /** MapLibre no ha podido leer un blob: desde ahora, el GeoJSON tal cual. */
+  sinUrls() {
+    this.urls = false;
+  }
+}

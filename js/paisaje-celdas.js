@@ -43,25 +43,37 @@ export function prepararCeldas(capa, rejilla, grupoDe, grupoHielo) {
 }
 
 /**
- * Las celdas marcadas en `pendientes` que no tienen grupo y tienen una vecina
- * con grupo toman el de una vecina (la rejilla da la vuelta al mundo en
- * longitud). Devuelve cuántas se han llenado.
+ * Las celdas marcadas en `pendientes` que no tienen grupo y tienen alguna
+ * vecina con grupo (de las ocho de alrededor) toman el que más se repite entre
+ * ellas: así lo rellenado crece igual en todas las direcciones (tomar siempre
+ * la de arriba, si la hay, alargaba los biomas en rayas de norte a sur). La
+ * rejilla da la vuelta al mundo en longitud. Devuelve cuántas se han llenado.
  */
 function crecer(celdas, pendientes, filas, columnas) {
   const nuevas = [];
+  const cuenta = new Uint8Array(SIN_GRUPO);
+  const vistos = [];
   for (let f = 0; f < filas; f++) {
     for (let c = 0; c < columnas; c++) {
       const i = f * columnas + c;
       if (!pendientes[i] || celdas[i] !== SIN_GRUPO) continue;
-      const vecinas = [
-        f > 0 ? celdas[i - columnas] : SIN_GRUPO,
-        f < filas - 1 ? celdas[i + columnas] : SIN_GRUPO,
-        celdas[f * columnas + (c + columnas - 1) % columnas],
-        celdas[f * columnas + (c + 1) % columnas],
-      ];
-      for (const g of vecinas) {
-        if (g !== SIN_GRUPO) { nuevas.push(i, g); break; }
+      let mejor = SIN_GRUPO, maximo = 0;
+      for (let df = -1; df <= 1; df++) {
+        const ff = f + df;
+        if (ff < 0 || ff >= filas) continue;
+        for (let dc = -1; dc <= 1; dc++) {
+          if (!df && !dc) continue;
+          const g = celdas[ff * columnas + (c + dc + columnas) % columnas];
+          if (g === SIN_GRUPO) continue;
+          if (!cuenta[g]) vistos.push(g);
+          // Las de los lados (no en diagonal) pesan el doble: desempatan.
+          cuenta[g] += df && dc ? 1 : 2;
+          if (cuenta[g] > maximo) { maximo = cuenta[g]; mejor = g; }
+        }
       }
+      for (const g of vistos) cuenta[g] = 0;
+      vistos.length = 0;
+      if (mejor !== SIN_GRUPO) nuevas.push(i, mejor);
     }
   }
   for (let k = 0; k < nuevas.length; k += 2) celdas[nuevas[k]] = nuevas[k + 1];
@@ -88,56 +100,84 @@ export function posicionesMercator(rejilla, ancho, alto, norte, sur) {
   return { ancho, alto, gx, gy };
 }
 
-const SIGMA = 0.6; // anchura de la campana con la que cada píxel pesa las celdas cercanas, en celdas
+const SIGMA = 0.6; // anchura de la campana con la que cada píxel pesa las celdas cercanas, en celdas (de norte a sur)
+const MEDIO_MAX = 8; // como mucho, cuántas columnas se miran a cada lado
+
+/**
+ * Anchura de la campana de este a oeste, en columnas, a la latitud `lat`. Las
+ * celdas de la rejilla miden lo mismo de norte a sur en todas partes, pero de
+ * este a oeste se estrechan hacia los polos: a 72° N, una mide unos 17 km de
+ * ancho y 55 de alto, y las manchas de dos o tres celdas del modelo salían
+ * como rayas hacia el polo. Desde 45° la campana se va ensanchando hasta medir
+ * lo mismo en km en las dos direcciones; más al sur, como siempre.
+ */
+function sigmaColumnas(lat) {
+  const a = Math.abs(lat);
+  if (a <= 45) return SIGMA;
+  const transicion = Math.min(1, (a - 45) / 15);
+  const suave = transicion * transicion * (3 - 2 * transicion);
+  const ancha = SIGMA / Math.max(Math.cos(a * Math.PI / 180), 0.1);
+  return Math.min(SIGMA + suave * (ancha - SIGMA), MEDIO_MAX / 2.5);
+}
 
 /**
  * Pinta un mapa ya preparado (prepararCeldas) en una imagen de Mercator
  * (posicionesMercator). Cada celda pintada tal cual sale como un cuadro, y
- * los bordes entre biomas en escalera; aquí cada píxel mira las 4 × 4 celdas
- * más cercanas y toma el grupo que más pesa entre ellas, con un peso que baja
- * con la distancia (una campana de SIGMA celdas): los bordes salen curvos y
- * pasan entre las celdas. Devuelve los píxeles (RGBA en un Uint32Array).
+ * los bordes entre biomas en escalera; aquí cada píxel mira las celdas más
+ * cercanas (4 filas y, de este a oeste, más columnas hacia los polos) y toma
+ * el grupo que más pesa entre ellas, con un peso que baja con la distancia
+ * (una campana de SIGMA celdas de norte a sur y de sigmaColumnas() de este a
+ * oeste): los bordes salen curvos y pasan entre las celdas. Devuelve los
+ * píxeles (RGBA en un Uint32Array).
  */
 export function pintarMapa(celdas, rejilla, posiciones, colorDe) {
-  const { filas, columnas } = rejilla;
+  const { filas, columnas, norte, paso } = rejilla;
   const { ancho, alto, gx, gy } = posiciones;
   const pixeles = new Uint32Array(ancho * alto);
   const pesos = new Float32Array(SIN_GRUPO + 1);
-  const campana = d => Math.exp(-(d * d) / (2 * SIGMA * SIGMA));
-  // Las 4 columnas de cada x y sus pesos no dependen de la fila: se calculan una vez.
-  const columnaDe = new Int32Array(ancho * 4), wx = new Float32Array(ancho * 4);
-  for (let x = 0; x < ancho; x++) {
-    const i0 = Math.floor(gx[x]) - 1;
-    for (let b = 0; b < 4; b++) {
-      columnaDe[x * 4 + b] = (i0 + b + columnas) % columnas; // la rejilla da la vuelta al mundo
-      wx[x * 4 + b] = campana(i0 + b - gx[x]);
-    }
-  }
+  const campana = (d, s) => Math.exp(-(d * d) / (2 * s * s));
+  // Las columnas de cada x y sus pesos solo cambian con la anchura de la campana: se rehacen cuando cambia.
+  const columnaDe = new Int32Array(ancho * 2 * MEDIO_MAX), wx = new Float32Array(ancho * 2 * MEDIO_MAX);
+  let sigmaHecha = -1, ancha = 0;
   const wy = new Float32Array(4), bases = new Int32Array(4);
   for (let y = 0; y < alto; y++) {
     const fy = gy[y];
     if (fy < -1.5 || fy > filas + 0.5) continue; // fuera de la rejilla (al norte o al sur)
+    const sx = Math.round(sigmaColumnas(norte - (fy + 0.5) * paso) * 20) / 20;
+    if (sx !== sigmaHecha) {
+      sigmaHecha = sx;
+      const medio = Math.max(2, Math.ceil(2.5 * sx));
+      ancha = 2 * medio;
+      for (let x = 0; x < ancho; x++) {
+        const i0 = Math.floor(gx[x]) - (medio - 1);
+        for (let b = 0; b < ancha; b++) {
+          columnaDe[x * ancha + b] = (i0 + b + columnas) % columnas; // la rejilla da la vuelta al mundo
+          wx[x * ancha + b] = campana(i0 + b - gx[x], sx);
+        }
+      }
+    }
     const j0 = Math.floor(fy) - 1;
     for (let a = 0; a < 4; a++) {
       const fila = j0 + a;
-      wy[a] = fila >= 0 && fila < filas ? campana(fila - fy) : 0;
+      wy[a] = fila >= 0 && fila < filas ? campana(fila - fy, SIGMA) : 0;
       bases[a] = Math.min(filas - 1, Math.max(0, fila)) * columnas;
     }
     for (let x = 0; x < ancho; x++) {
       let mejor = SIN_GRUPO, maximo = 0;
+      const x0 = x * ancha;
       for (let a = 0; a < 4; a++) {
         if (wy[a] === 0) continue;
-        for (let b = 0; b < 4; b++) {
-          const g = celdas[bases[a] + columnaDe[x * 4 + b]];
+        for (let b = 0; b < ancha; b++) {
+          const g = celdas[bases[a] + columnaDe[x0 + b]];
           if (g === SIN_GRUPO) continue;
-          const p = (pesos[g] += wy[a] * wx[x * 4 + b]);
+          const p = (pesos[g] += wy[a] * wx[x0 + b]);
           if (p > maximo) { maximo = p; mejor = g; }
         }
       }
       if (mejor !== SIN_GRUPO) {
         pixeles[y * ancho + x] = colorDe[mejor];
         // Deja los pesos a cero para el píxel siguiente (solo los que se han tocado).
-        for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) pesos[celdas[bases[a] + columnaDe[x * 4 + b]]] = 0;
+        for (let a = 0; a < 4; a++) for (let b = 0; b < ancha; b++) pesos[celdas[bases[a] + columnaDe[x0 + b]]] = 0;
       }
     }
   }

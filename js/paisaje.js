@@ -20,6 +20,7 @@
  */
 
 import { SIN_GRUPO, mercator, pintarMapa, posicionesMercator, prepararCeldas } from './paisaje-celdas.js';
+import { Ultimo } from './ultimo.js';
 
 const ANCHO = 2880;              // píxeles de la imagen para 360° (cuatro por celda)
 const NORTE = 85.0511;           // la proyección de Mercator llega hasta aquí
@@ -56,7 +57,7 @@ export class Paisaje {
     this.activo = false;
     this.imagenes = new Map(); // paso → URL de la imagen pintada
     this.par = null;           // [paso de abajo, paso de encima] que se ven
-    this.turno = 0;            // para descartar imágenes que llegan tarde
+    this.imagenesUltimo = new Ultimo(() => this.ponerImagenes()); // pinta y pone el último par pedido
   }
 
   /** Descarga los datos (una vez). */
@@ -79,6 +80,8 @@ export class Paisaje {
     // Grupo de cada clase y color de cada grupo (mezclado con el papel del mapa), como enteros RGBA para el canvas.
     this.grupoDe = new Uint8Array(256).fill(SIN_GRUPO);
     indice.clases.forEach((clase, codigo) => { if (clase.grupo !== null) this.grupoDe[codigo] = clase.grupo; });
+    // Celdas rellenadas al importar (hielo del modelo y tierra que estaba al aire): relleno + grupo, sin clase exacta.
+    if (indice.relleno !== undefined) indice.grupos.forEach((_, g) => { this.grupoDe[indice.relleno + g] = g; });
     this.colorDe = new Uint32Array(indice.grupos.length);
     indice.grupos.forEach((grupo, i) => {
       const [r, g, b] = mezclarColor(grupo.color, this.colorTierra, 0.85);
@@ -167,12 +170,25 @@ export class Paisaje {
     this.map.setPaintProperty('paisaje-b', 'raster-opacity', siguiente === k ? 0 : Math.max(0, Math.min(1, f)));
     if (this.par && this.par[0] === k && this.par[1] === siguiente) return;
     this.par = [k, siguiente];
-    const turno = ++this.turno;
-    Promise.all([this.imagen(k), this.imagen(siguiente)]).then(([a, b]) => {
-      if (turno !== this.turno || !this.activo) return;
+    this.imagenesUltimo.pedir();
+  }
+
+  /**
+   * Pinta (si hace falta) y pone las imágenes del par de mapas que toca. Manda
+   * lo último (ver ultimo.js): si al mover el deslizador se pasa por varios
+   * pares mientras se pinta uno, los de en medio no se pintan.
+   */
+  async ponerImagenes() {
+    const par = this.par;
+    if (!par || !this.activo) return;
+    try {
+      const [a, b] = await Promise.all([this.imagen(par[0]), this.imagen(par[1])]);
+      if (this.par !== par || !this.activo) return; // ya toca otro par: lo pone la vuelta siguiente
       this.map.getSource('paisaje-a')?.updateImage({ url: a });
       this.map.getSource('paisaje-b')?.updateImage({ url: b });
-    }).catch(error => console.warn('Biomas: no se pudo pintar el mapa', error));
+    } catch (error) {
+      console.warn('Biomas: no se pudo pintar el mapa', error);
+    }
   }
 
   /** URL de la imagen del mapa número `paso` (se pinta la primera vez). */
@@ -226,7 +242,7 @@ export class Paisaje {
     const clase = this.indice.clases[codigo];
     let g = clase ? clase.grupo : null, nombreClase = null;
     if (g === null || g === this.grupoHielo) {
-      // Mar o hielo en el modelo: lo que se ha pintado ahí (el bioma vecino), sin la clase exacta.
+      // Mar, hielo o celda rellenada al importar: lo que se ha pintado ahí (el bioma vecino), sin la clase exacta.
       if (this.celdasCerca?.[0] !== cerca) {
         this.celdasCerca = [cerca, prepararCeldas(this.datos.subarray(cerca * filas * columnas, (cerca + 1) * filas * columnas), this.indice.rejilla, this.grupoDe, this.grupoHielo)];
       }

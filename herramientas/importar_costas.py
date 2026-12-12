@@ -52,7 +52,9 @@ from pathlib import Path
 import cv2
 import numpy as np
 import shapely
+import shapely.validation
 from shapely.geometry import MultiPolygon, Polygon
+from shapely.geometry.polygon import orient
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fronteras_comun import arcos_topojson, fisica  # noqa: E402
@@ -289,6 +291,11 @@ def anillos_de_hoy():
     return anillos
 
 
+def punto(c):
+    """Un punto como clave del índice: redondeado a milésimas de grado (la rejilla de las costas y del mar de hoy)."""
+    return (round(c[0], 3), round(c[1], 3))
+
+
 def en_piezas(coords, indice, anillos):
     """
     Un anillo (sin el punto repetido) como piezas: [anillo, primero, ±cuántos]
@@ -296,7 +303,7 @@ def en_piezas(coords, indice, anillos):
     grado) para los nuevos.
     """
     n = len(coords)
-    donde = [indice.get(c) for c in coords]
+    donde = [indice.get(punto(c)) for c in coords]
 
     def sigue(k):
         """Si el vértice k+1 continúa el tramo de hoy del k (mismo anillo, el vértice de al lado): +1, -1 o 0."""
@@ -341,8 +348,28 @@ def en_piezas(coords, indice, anillos):
     return piezas
 
 
+def en_rejilla(mar):
+    """
+    El mar listo para guardar, tal como lo armará la app: con los puntos en la
+    rejilla de milésimas de grado y sin cruces (al redondear, una costa podía
+    cruzarse consigo misma, y MapLibre rellenaba mal los triángulos de alguna
+    tesela: una cuña de tierra salía como mar), y con los anillos en el sentido
+    de GeoJSON (exterior antihorario y huecos horario): MapLibre distingue los
+    huecos por el sentido, así que tiene que ser el mismo en todos.
+    Los polígonos y sus huecos van de mayor a menor: en las teselas de poco
+    zoom, un islote simplificado puede quedar del revés, y MapLibre le da los
+    huecos que vienen detrás; si detrás solo hay islotes aún menores, no se nota.
+    """
+    exacto = solo_poligonos(shapely.set_precision(mar, 1 / ESCALA))
+    ordenados = []
+    for p in sorted((q for q in exacto.geoms if not q.is_empty), key=lambda q: -q.area):
+        huecos = sorted(p.interiors, key=lambda h: -Polygon(h).area)
+        ordenados.append(orient(Polygon(p.exterior, huecos), 1.0))
+    return MultiPolygon(ordenados)
+
+
 def a_piezas(mar, indice, anillos):
-    """El mar de una época (MultiPolygon) como polígonos de anillos en piezas."""
+    """El mar de una época (MultiPolygon, ya en_rejilla) como polígonos de anillos en piezas."""
     salida = []
     for p in getattr(mar, 'geoms', [mar]):
         if p.is_empty:
@@ -350,6 +377,37 @@ def a_piezas(mar, indice, anillos):
         anillos_p = [p.exterior] + list(p.interiors)
         salida.append([en_piezas([tuple(c) for c in a.coords[:-1]], indice, anillos) for a in anillos_p])
     return salida
+
+
+def armar(piezas_mar, anillos):
+    """Lo que arma la app (js/costas.js) con las piezas: el MultiPolygon, para comprobar que es el que se quería guardar."""
+    def anillo(piezas):
+        puntos = []
+        for pieza in piezas:
+            if pieza[0] >= 0:
+                r, i, n = pieza
+                a, paso = anillos[r], 1 if n > 0 else -1
+                puntos += [a[(i + paso * k) % len(a)] for k in range(abs(n))]
+            else:
+                q = np.cumsum(np.array(pieza[1:], np.int64).reshape(-1, 2), axis=0) / ESCALA
+                puntos += [tuple(v) for v in q.tolist()]
+        return puntos
+    return MultiPolygon([Polygon(anillo(p[0]), [anillo(h) for h in p[1:]]) for p in piezas_mar])
+
+
+def comprobar(mar, piezas_mar, anillos):
+    """Que lo que armará la app sea el mismo mar, válido y con todos los anillos en el sentido de GeoJSON."""
+    armado = armar(piezas_mar, anillos)
+    problemas = []
+    if not armado.is_valid:
+        problemas.append(shapely.validation.explain_validity(armado))
+    if not armado.normalize().equals_exact(mar.normalize(), 1e-9):
+        problemas.append('no es el mismo mar que el calculado')
+    for p in armado.geoms:
+        if not p.exterior.is_ccw or any(h.is_ccw for h in p.interiors):
+            problemas.append('anillos en un sentido que no es el de GeoJSON')
+            break
+    return problemas
 
 
 def main():
@@ -380,7 +438,7 @@ def main():
     indice = {}
     for k, a in enumerate(anillos):
         for i, c in enumerate(a):
-            indice.setdefault(c, (k, i))
+            indice.setdefault(punto(c), (k, i))
 
     # Las épocas: las de ICE-6G_C desde DESDE_KA y, antes, las de los mapas de los biomas con la curva del mar.
     indice_biomas = json.loads((BIOMAS / 'indice.json').read_text(encoding='utf-8'))
@@ -420,9 +478,13 @@ def main():
         mar = solo_poligonos(oceano_hoy.difference(emergida).union(inundada))
         # Las cubetas de la plataforma por debajo del mar pero rodeadas de tierra, si son pequeñas, se quedan en tierra
         # (serían lagunas o tierra baja; no se sabe).
-        mar = MultiPolygon([q for q in mar.geoms if km2(q) >= POZA_KM2])
+        mar = en_rejilla(MultiPolygon([q for q in mar.geoms if km2(q) >= POZA_KM2]))
         n = len(tamanos)
-        texto = json.dumps({'mar': a_piezas(mar, indice, anillos)}, separators=(',', ':'))
+        piezas_mar = a_piezas(mar, indice, anillos)
+        problemas = comprobar(mar, piezas_mar, anillos)
+        if problemas:
+            sys.exit(f'Costa de hace {x["e"]:g} mil años: ' + '; '.join(problemas))
+        texto = json.dumps({'mar': piezas_mar}, separators=(',', ':'))
         (SALIDA / f'costa-{n}.json').write_text(texto, encoding='utf-8')
         tamanos.append((len(texto), len(gzip.compress(texto.encode()))))
         hechas[clave] = x['forma'] = n

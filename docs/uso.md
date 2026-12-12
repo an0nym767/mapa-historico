@@ -32,6 +32,8 @@ La app descarga los datos y desde entonces, cada vez que se abre con conexión, 
 
 La fecha de arriba se ajusta al zoom: con poco zoom se redondea y lleva ≈, porque un año exacto sería una precisión falsa.
 
+Al arrastrar, el mapa se pone al día tan deprisa como puede el equipo: las fronteras se preparan en segundo plano, y si el deslizador ya está en otro año cuando acaban, se preparan las de ese año, sin pasar por los de en medio. En un equipo lento el mapa salta algunos años mientras arrastras, pero al soltar se queda enseguida en el año del deslizador. Lo mismo con las costas y los biomas de la prehistoria.
+
 ## El mapa
 
 - Los símbolos aparecen y se desvanecen con el tiempo. Su forma indica el tipo (círculo: evento; halo difuso: desarrollo; cuadrado redondeado: persona; hexágono: época, como un reino o una dinastía), su color e icono la categoría, y su tamaño el impacto.
@@ -42,11 +44,12 @@ La fecha de arriba se ajusta al zoom: con poco zoom se redondea y lleva ≈, por
 - Los ríos y lagos llevan su nombre en el idioma elegido: los grandes desde lejos, los demás al acercarse. Algunos cambian de nombre con la época (el IJsselmeer es el Zuiderzee antes de 1932) y los embalses y lagos modernos no aparecen antes de existir.
 - Las áreas de un elemento son de tierra: el mar las recorta por la costa. Las que también son de mar (una zona de batallas navales) se dibujan encima del mar.
 - Al seleccionar un elemento, sus áreas se marcan con una línea discontinua; las muy difusas (un imperio sin fronteras claras, una zona de influencia), que no tienen un borde que seguir, se intensifican y se rodean de un halo desenfocado.
+- La escala, abajo a la izquierda (sobre el deslizador), mide en el centro de la parte de abajo del mapa: con el globo entero a la vista, las distancias cambian mucho de un sitio a otro y es solo orientativa.
 
 ## Las fronteras
 
 - Debajo de todo están los estados de cada época, con un color suave cada uno y su nombre.
-  - Antes del 3400 a. C. vienen de [historical-basemaps](https://github.com/aourednik/historical-basemaps): mapas del mundo del 123000, 10000, 8000, 5000 y 4000 a. C., cada uno visible hasta el siguiente. Son aproximados, pensados para ver un continente.
+  - Antes del 3400 a. C. vienen de [historical-basemaps](https://github.com/aourednik/historical-basemaps): mapas del mundo del 123000, 10000, 8000, 5000 y 4000 a. C., cada uno visible hasta el siguiente. Son aproximados, pensados para ver un continente. Donde el mapa daba algo claramente falso, está corregido (los neandertales del mapa del 123000 a. C. no llegan al 10000 a. C., sino hasta hace unos 40 000 años; la lista, en `base/fronteras/FUENTES.md`). Cuando el mar estaba más bajo, cada pueblo de esos mapas se extiende por la tierra que entonces estaba al aire a su lado (los neandertales, por el Doggerland y el canal de la Mancha).
   - Del 3400 a. C. a 1800 vienen de [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria) (proyecto Seshat): cada estado cambia cada pocos años (el Imperio neoasirio crece en varias etapas, cae y lo sustituyen el neobabilónico y el medo). Los estados que formaban parte de otro mayor (los feudos del Reino de Francia, los territorios del Sacro Imperio) llevan su color, y el nombre del conjunto se ve de lejos; al acercarse, los de cada parte.
   - Desde 1800 vienen de [OpenHistoricalMap](https://www.openhistoricalmap.org), mucho más precisos y con las fechas de cada cambio.
   - Donde la fuente de cada época no tiene ningún estado (pueblos y culturas sin estado, regiones sin datos), se ven los de historical-basemaps.
@@ -59,7 +62,8 @@ La fecha de arriba se ajusta al zoom: con poco zoom se redondea y lleva ≈, por
 ## El paisaje (biomas)
 
 - ⚙ → *Paisaje* → *Biomas* colorea la tierra con la vegetación natural de cada época: selva, bosque templado, taiga, sabana, estepa, desierto, estepa-tundra, tundra, hielo… Sale una leyenda abajo a la derecha (se puede plegar), y un clic en el mapa dice qué bioma hay ahí y para qué año es el mapa del modelo.
-- Viene de un modelo del clima y de la vegetación ([Beyer, Krapp y Manica, 2020](https://doi.org/10.1038/s41597-020-0552-1)): es la vegetación que permitía el clima, sin agricultura ni talas, no un mapa de lo que había. Hay un mapa cada 2000 años hasta hace 22 000 años y cada 1000 después, hasta la época preindustrial; entre dos mapas, uno se funde con el siguiente. Las celdas miden unos 55 km; los bordes entre biomas se dibujan suavizados.
+- Viene de un modelo del clima y de la vegetación ([Beyer, Krapp y Manica, 2020](https://doi.org/10.1038/s41597-020-0552-1)): es la vegetación que permitía el clima, sin agricultura ni talas, no un mapa de lo que había. Hay un mapa cada 2000 años hasta hace 22 000 años y cada 1000 después, hasta la época preindustrial; entre dos mapas, uno se funde con el siguiente. Las celdas miden unos 55 km; los bordes entre biomas se dibujan suavizados, con la misma anchura en km en todas las direcciones (cerca del polo las celdas son estrechas y, sin eso, los biomas salían en rayas).
+- Donde el modelo no tenía tierra pero con las costas de la prehistoria la había (sobre todo en plataformas muy llanas, como la del norte de Siberia), los biomas se extienden con los de alrededor, en manchas. Un clic ahí dice el bioma, pero no el tipo exacto.
 - El hielo no es parte de los biomas: es su propia capa (ver abajo). Con los biomas, un clic en el hielo dice de qué época es su mapa.
 - Con los biomas, las fronteras automáticas pasan a solo líneas, para que se vea el paisaje.
 - Los datos (algo más de 1 MB) se descargan la primera vez que se encienden y desde entonces funcionan sin conexión.
@@ -84,6 +88,7 @@ La fecha de arriba se ajusta al zoom: con poco zoom se redondea y lleva ≈, por
 - Los enlaces de color con subrayado discontinuo son una ruta, una línea o un área del mapa: al pasar por encima se resalta en el mapa, y al pulsarlo el mapa la enseña (si no se ve en el año del deslizador, el deslizador va a un año en que se ve; en una ruta, al final del recorrido).
 - Las notas con fondo amarillo son tuyas, copiadas tal cual. En otro idioma aparecen traducidas, con un botón para ver tu original.
 - Al final: relaciones con otros elementos, fuentes y quién redactó el texto.
+- El botón de las cuatro esquinas, junto a la ✕, pone el panel en **pantalla completa**, para leer con calma (con el texto en una columna y algo más grande). Se sale con el mismo botón, con Esc o con el botón «atrás» del móvil.
 
 ## Ver un paquete antes de aplicarlo
 
@@ -96,6 +101,13 @@ Cada dispositivo, y cada navegador, guarda su propia copia: la app (unos 39 MB, 
 Los dispositivos no hablan entre sí: todos leen el mismo repositorio de datos, así que lo que añadas allí llega a cada uno la próxima vez que se abra con internet. Solo leen, nunca escriben, de modo que no puede haber conflictos.
 
 La copia vive dentro del navegador (IndexedDB), no en una carpeta que se pueda abrir. Para verla en el ordenador: F12 → *Application* (en Firefox, *Almacenamiento*) → *IndexedDB* → `mapa-historico`. Si borras los datos del sitio, o desinstalas la app en Android, se borran la copia y el token; con internet se vuelve a conectar y se descarga todo de nuevo. Nada de esto se pierde de verdad: la copia es un espejo del repositorio de datos.
+
+## Si el mapa va lento
+
+- ⚙ → *Relieve sombreado*: el sombreado se calcula en cada fotograma; apagado, la tarjeta gráfica trabaja menos.
+- ⚙ → *Menos resolución (más rápido)* (solo aparece en pantallas de mucha densidad, con dos o más píxeles por punto, como las de muchos portátiles y móviles): el mapa se dibuja con un píxel por punto. Se ve algo menos nítido y la tarjeta gráfica pinta de dos a nueve veces menos píxeles.
+- Las dos cosas se guardan en ese dispositivo.
+- Si va muy lento en un ordenador con Linux, mira en `chrome://gpu` (o `about:support` en Firefox) si WebGL usa la tarjeta gráfica: si pone que es por software, el mapa lo dibuja el procesador.
 
 ## Firefox
 

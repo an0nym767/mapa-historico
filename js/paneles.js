@@ -36,6 +36,9 @@ export class Paneles {
     this.urls = [];
     this.turno = 0; // para descartar cargas de texto que llegan tarde
     this.simbolos = new Map();
+    this.completo = false; // el panel ocupa toda la pantalla (para leer)
+    // El botón «atrás» (el del navegador o el del móvil) sale de la pantalla completa en vez de salir de la app.
+    window.addEventListener('popstate', () => { if (this.completo) this.setCompleto(false, false); });
   }
 
   /** Datos con los que trabaja (se vuelve a llamar al recargar los datos o cambiar de idioma). */
@@ -74,7 +77,36 @@ export class Paneles {
     enlace.addEventListener('click', e => { e.preventDefault(); this.onIrAForma(id); });
   }
 
+  /**
+   * Pantalla completa (para leer con calma) o no. Al entrar se apunta un paso
+   * en el historial: así el botón «atrás» del móvil sale de ella; al salir con
+   * el botón del panel o con Esc, se quita ese paso (`historial`).
+   */
+  setCompleto(completo, historial = true) {
+    if (completo === this.completo) return;
+    this.completo = completo;
+    this.contenedor.classList.toggle('panel-completo', completo);
+    if (historial) {
+      if (completo) history.pushState({ panelCompleto: true }, '');
+      else if (history.state?.panelCompleto) history.back();
+    }
+    this.ponerBotonCompleto();
+  }
+
+  ponerBotonCompleto() {
+    const boton = this.contenedor.querySelector('.panel-ampliar');
+    if (!boton) return;
+    const texto = this.cfg.t(this.completo ? 'panel.reducir' : 'panel.ampliar');
+    boton.setAttribute('aria-label', texto);
+    boton.title = texto;
+    boton.setAttribute('aria-pressed', String(this.completo));
+    boton.innerHTML = this.completo
+      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>'
+      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+  }
+
   cerrar() {
+    this.setCompleto(false);
     this.elemento = null;
     this.panel = null;
     this.contenedor.hidden = true;
@@ -154,9 +186,12 @@ export class Paneles {
     this.contenedor.innerHTML = `
       <header class="panel-cabecera">
         <span class="panel-chip"><img class="panel-simbolo" alt=""><span>${escapar(categoria ? cfg.campo(categoria, 'nombre') : el.categoria)} · ${escapar(cfg.t(`tipo.${el.tipo}`))}</span></span>
-        <button type="button" class="panel-cerrar" aria-label="${escapar(cfg.t('panel.cerrar'))}" title="${escapar(cfg.t('panel.cerrar'))}">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-        </button>
+        <span class="panel-botones">
+          <button type="button" class="panel-cerrar panel-ampliar"></button>
+          <button type="button" class="panel-cerrar" aria-label="${escapar(cfg.t('panel.cerrar'))}" title="${escapar(cfg.t('panel.cerrar'))}">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </span>
       </header>
       <h2 class="panel-titulo">${escapar(cfg.campo(el.fila, 'titulo'))}</h2>
       <p class="panel-fecha">${escapar(formatearRango(el.inicio, el.fin, cfg))}</p>
@@ -177,7 +212,9 @@ export class Paneles {
     pEpoca.textContent = epoca;
     pEpoca.hidden = !epoca;
     this.simbolo(el).then(url => { const img = this.contenedor.querySelector('.panel-simbolo'); if (img) img.src = url; });
-    this.contenedor.querySelector('.panel-cerrar').addEventListener('click', () => this.cerrar());
+    this.contenedor.querySelector('.panel-cerrar:not(.panel-ampliar)').addEventListener('click', () => this.cerrar());
+    this.contenedor.querySelector('.panel-ampliar').addEventListener('click', () => this.setCompleto(!this.completo));
+    this.ponerBotonCompleto();
     this.contenedor.querySelectorAll('.fase-boton').forEach(b => b.addEventListener('click', () => this.irAFase(Number(b.dataset.paso))));
     this.dibujarRelaciones();
     this.dibujarFuentes();

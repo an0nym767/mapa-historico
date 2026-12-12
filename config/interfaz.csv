@@ -72,6 +72,8 @@ unidad.dias,días,days,Tage
 panel.anterior,Anterior,Previous,Zurück
 panel.siguiente,Siguiente,Next,Weiter
 panel.cerrar,Cerrar,Close,Schließen
+panel.ampliar,Pantalla completa,Full screen,Vollbild
+panel.reducir,Salir de la pantalla completa,Exit full screen,Vollbild verlassen
 panel.fuentes,Fuentes,Sources,Quellen
 panel.relaciones,Relaciones,Connections,Verbindungen
 panel.sin_texto,Todavía no hay texto para esta fase.,There is no text for this phase yet.,Für diese Phase gibt es noch keinen Text.
@@ -104,6 +106,7 @@ ajustes.paisaje,Paisaje,Landscape,Landschaft
 ajustes.paisaje_ninguno,Ninguno,None,Keine
 ajustes.paisaje_biomas,Biomas (vegetación natural simulada),Biomes (simulated natural vegetation),Biome (simulierte natürliche Vegetation)
 ajustes.relieve,Relieve sombreado,Shaded relief,Reliefschattierung
+ajustes.ahorro,"Menos resolución (más rápido)","Lower resolution (faster)","Geringere Auflösung (schneller)"
 paisaje.leyenda,Biomas,Biomes,Biome
 paisaje.nota,"Vegetación natural según un modelo del clima, sin la acción humana (Beyer y otros, 2020).","Natural vegetation according to a climate model, without human impact (Beyer et al., 2020).","Natürliche Vegetation nach einem Klimamodell, ohne menschlichen Einfluss (Beyer u. a., 2020)."
 paisaje.modelo,Modelo para hace {anios} años,Model for {anios} years ago,Modell für vor {anios} Jahren

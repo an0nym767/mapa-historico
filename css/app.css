@@ -94,6 +94,14 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .panel-cerrar { width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; cursor: pointer; display: grid; place-items: center; }
 .panel-cerrar:hover { background: var(--papel-oscuro); }
 .panel-cerrar svg { width: 18px; height: 18px; }
+.panel-botones { display: flex; gap: 2px; }
+/* Pantalla completa: todo el espacio, con el texto en una columna cómoda de leer */
+.panel.panel-completo {
+  top: 0; left: 0; right: 0; bottom: 0; width: auto; max-height: none; z-index: 25; border-radius: 0;
+  padding: 14px max(18px, calc((100vw - 780px) / 2)) 40px;
+}
+.panel-completo .markdown { font-size: 17.5px; }
+.panel-completo .panel-titulo { font-size: 28px; }
 .panel-titulo { margin: 6px 0 2px; font: 600 23px/1.2 var(--letra-texto); }
 .panel-fecha { margin: 0; color: var(--tinta-suave); font-size: 14px; }
 .panel-epoca { margin: 2px 0 0; color: var(--tinta-suave); font-size: 13px; font-style: italic; }
@@ -198,6 +206,12 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 
 /* Controles del mapa por debajo de la barra superior en pantallas estrechas */
 .maplibregl-ctrl-top-right { top: 4px; }
+/* La escala: abajo a la izquierda, sobre el deslizador (como la leyenda de los biomas a la derecha) */
+.maplibregl-ctrl-bottom-left { bottom: calc(var(--alto-deslizador) + 18px); }
+.maplibregl-ctrl-bottom-left .maplibregl-ctrl-scale {
+  margin: 0 0 0 12px; padding: 0 5px; border: 1.5px solid var(--tinta-suave); border-top: 0;
+  background: color-mix(in srgb, var(--papel) 85%, transparent); color: var(--tinta); font: 11.5px/1.5 var(--letra-ui);
+}
 
 /* ── Pantallas estrechas (móvil): el panel sube desde abajo, sobre el deslizador ── */
 @media (max-width: 700px) {

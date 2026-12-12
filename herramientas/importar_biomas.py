@@ -20,7 +20,16 @@ el clima de cada época, sin agricultura ni talas. Este script:
   sin vegetación va con el desierto (en BIOME4, el centro del Sahara y los
   desiertos polares son «barren»);
 - pasa los años a la cuenta de la app (año astronómico: «antes del presente»
-  es antes de 1950).
+  es antes de 1950);
+- rellena las celdas de hielo del modelo y, si están las costas de la
+  prehistoria (base/costas/, de importar_costas.py), las de mar que con esas
+  costas estaban al aire: el modelo tiene su propia costa, en celdas grandes,
+  y en plataformas llanas (como la del norte de Siberia) le faltaba tierra.
+  Cada una toma el grupo que más pesa en la tierra del modelo de alrededor
+  (a menos de RADIO_KM, con un peso que baja con la distancia), por vueltas
+  desde la tierra hacia dentro: salen manchas, no rayas. Se guardan como
+  RELLENO + grupo (sin clase exacta). Si cambian las costas, hay que volver
+  a ejecutar este script.
 
 Escribe base/biomas/biomas.bin.gz (los 72 mapas seguidos, comprimidos),
 base/biomas/indice.json y base/biomas/FUENTES.md.
@@ -34,11 +43,16 @@ import zipfile
 from pathlib import Path
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 RAIZ = Path(__file__).resolve().parent.parent
 SALIDA = RAIZ / 'base' / 'biomas'
 SIN_DATO = 255
 PRESENTE = 1950  # «antes del presente» cuenta desde 1950
+RELLENO = 100    # código de una celda rellenada al importar: RELLENO + grupo (sin clase exacta)
+RADIO_KM = 250   # al rellenar, cuenta la tierra del modelo a menos de esto…
+SIGMA_KM = 90    # …con un peso que baja con la distancia (una campana de esta anchura)
+RADIO_TIERRA = 6371.0
 
 # Grupos del mapa: [id, color, español, inglés, alemán].
 GRUPOS = [
@@ -117,10 +131,17 @@ def main():
     datos = np.where((datos == 0) | (datos >= len(CLASES)), SIN_DATO, datos).astype(np.uint8)
     datos = np.ascontiguousarray(datos)
 
+    ids = [g[0] for g in GRUPOS]
+    anios = [int(round(PRESENTE + t)) for t in tiempo]
+    grupo_de = np.full(256, SIN_DATO, np.uint8)
+    for codigo, c in enumerate(CLASES):
+        if c[0]:
+            grupo_de[codigo] = ids.index(c[0])
+    datos, rellenadas = rellenar(datos, lat, lon, paso, anios, grupo_de, ids.index('hielo'))
+
     SALIDA.mkdir(parents=True, exist_ok=True)
     with gzip.open(SALIDA / 'biomas.bin.gz', 'wb', compresslevel=9) as f:
         f.write(datos.tobytes())
-    ids = [g[0] for g in GRUPOS]
     indice = {
         'fuente': {
             'nombre': 'Late Quaternary climate, bioclimate and vegetation (Beyer, Krapp y Manica, 2020)',
@@ -133,8 +154,10 @@ def main():
                     'norte': float(lat[0] + paso / 2), 'sur': float(lat[-1] - paso / 2),
                     'oeste': float(lon[0] - paso / 2), 'este': float(lon[-1] + paso / 2)},
         'sinDato': SIN_DATO,
+        # Celdas rellenadas al importar (hielo del modelo y tierra que estaba al aire): RELLENO + grupo, sin clase.
+        'relleno': RELLENO,
         # Año (astronómico) de cada mapa, en el orden del archivo.
-        'anios': [int(round(PRESENTE + t)) for t in tiempo],
+        'anios': anios,
         'grupos': [{'id': g[0], 'color': g[1], 'nombre': {'es': g[2], 'en': g[3], 'de': g[4]}} for g in GRUPOS],
         # Clase (código de BIOME4) → grupo (posición en «grupos»; null = no es tierra) y nombres.
         'clases': [{'grupo': ids.index(c[0]) if c[0] else None,
@@ -142,13 +165,81 @@ def main():
                    for k, c in enumerate(CLASES)],
     }
     (SALIDA / 'indice.json').write_text(json.dumps(indice, ensure_ascii=False, indent=1), encoding='utf-8')
-    escribir_fuentes(meta, indice, datos)
+    escribir_fuentes(meta, indice, datos, rellenadas)
     tam = (SALIDA / 'biomas.bin.gz').stat().st_size
     print(f'{datos.shape[0]} mapas de {datos.shape[1]} × {datos.shape[2]} celdas, del año {indice["anios"][0]} al {indice["anios"][-1]}; '
           f'biomas.bin.gz: {tam / 1e6:.2f} MB')
 
 
-def escribir_fuentes(meta, indice, datos):
+def rellenar(datos, lat, lon, paso, anios, grupo_de, hielo):
+    """
+    Rellena en cada mapa las celdas de hielo y las de mar que con las costas de
+    la prehistoria estaban al aire (las de cada mapa y las de los de al lado,
+    con los que se funde): RELLENO + el grupo que más pesa en la tierra de
+    alrededor. Devuelve los datos y cuántas celdas se han rellenado por mapa.
+    """
+    try:
+        import tierra_emergida
+        costas = tierra_emergida.Costas() if (tierra_emergida.COSTAS / 'indice.json').exists() else None
+    except ImportError:
+        costas = None
+    if costas is None:
+        print('Sin base/costas: solo se rellena el hielo (ejecuta importar_costas.py y luego otra vez este script)')
+    filas, columnas = datos.shape[1:]
+    lats, lons = np.meshgrid(lat, lon, indexing='ij')
+    fi, la = np.radians(lats).ravel(), np.radians(lons).ravel()
+    xyz = np.column_stack([np.cos(fi) * np.cos(la), np.cos(fi) * np.sin(la), np.sin(fi)])
+    cuerda = lambda km: 2 * np.sin(km / RADIO_TIERRA / 2)  # noqa: E731  (distancia en línea recta entre puntos de la esfera)
+    rellenadas = []
+    salida = datos.copy()
+    for k, anio in enumerate(anios):
+        grupos = grupo_de[datos[k].ravel()]
+        objetivo = grupos == hielo
+        if costas is not None:
+            antes, despues = anios[max(k - 1, 0)], anios[min(k + 1, len(anios) - 1)]
+            if antes < costas.hasta:
+                al_aire = costas.emergida_entre(antes, despues)
+                x, y = tierra_emergida.a_pixeles(lons.ravel(), lats.ravel())
+                dentro = (np.abs(lats.ravel()) < tierra_emergida.LAT_MAX)
+                xi = np.clip(x.astype(np.int64), 0, tierra_emergida.LADO - 1)
+                yi = np.clip(y.astype(np.int64), 0, tierra_emergida.LADO - 1)
+                aire = (al_aire[yi, xi] & dentro).reshape(filas, columnas)
+                # Una celda más alrededor (la costa del mapa pasa por dentro de las celdas del borde).
+                aire[:, :] |= np.roll(aire, 1, 0) | np.roll(aire, -1, 0) | np.roll(aire, 1, 1) | np.roll(aire, -1, 1)
+                objetivo |= (grupos == SIN_DATO) & aire.ravel()
+        fuente = (grupos != SIN_DATO) & (grupos != hielo)
+        puntos, grupos_f = xyz[fuente], grupos[fuente]
+        pendientes = np.nonzero(objetivo)[0]
+        rellenadas.append(len(pendientes))
+        nuevos = {}
+        while len(pendientes) and len(puntos):
+            arbol = cKDTree(puntos)
+            vecinos = arbol.query_ball_point(xyz[pendientes], r=cuerda(RADIO_KM))
+            asignadas, quedan = [], []
+            for i, lista in zip(pendientes, vecinos):
+                if not lista:
+                    quedan.append(i)
+                    continue
+                d = np.linalg.norm(puntos[lista] - xyz[i], axis=1) * RADIO_TIERRA
+                pesos = np.bincount(grupos_f[lista], weights=np.exp(-(d / SIGMA_KM) ** 2 / 2), minlength=len(GRUPOS))
+                asignadas.append((i, int(np.argmax(pesos))))
+            if not asignadas:  # lejos de todo (no debería pasar): la más cercana
+                _, cerca = arbol.query(xyz[quedan])
+                asignadas = [(i, int(grupos_f[c])) for i, c in zip(quedan, cerca)]
+                quedan = []
+            for i, g in asignadas:
+                nuevos[i] = g
+            # Las rellenadas cuentan para la vuelta siguiente (de la costa hacia dentro).
+            puntos = np.vstack([puntos, xyz[[i for i, _ in asignadas]]])
+            grupos_f = np.concatenate([grupos_f, np.array([g for _, g in asignadas], np.uint8)])
+            pendientes = np.array(quedan, np.int64)
+        capa = salida[k].reshape(-1)
+        for i, g in nuevos.items():
+            capa[i] = RELLENO + g
+    return salida, rellenadas
+
+
+def escribir_fuentes(meta, indice, datos, rellenadas):
     anios = indice['anios']
     (SALIDA / 'FUENTES.md').write_text(f"""# Biomas
 
@@ -157,7 +248,8 @@ def escribir_fuentes(meta, indice, datos):
 - Qué es: el bioma de cada celda de 0,5° (unos 55 km) de tierra, simulado con el modelo de vegetación BIOME4 a partir de un modelo del clima corregido con datos actuales. Es la vegetación natural que permitía el clima de cada época, sin agricultura ni talas: no un mapa de lo que había de verdad. El hielo de los glaciares viene de la reconstrucción ICE-6G.
 - Cómo se sacó: `herramientas/extraer_biomas.py` lee del archivo original (1,34 GB, con el clima mensual) solo la variable de biomas; `herramientas/importar_biomas.py` pone el norte arriba, deja el mar y los lagos sin dato y agrupa los 28 tipos de BIOME4 en {len(indice['grupos'])} grupos para el mapa.
 - Tiempo: {datos.shape[0]} mapas, de hace 120 000 años (el {-anios[0] + 1} a. C.) a la época preindustrial («antes del presente» cuenta desde 1950, así que la app pone el último en {anios[-1]}): cada 2000 años hasta hace 22 000 y cada 1000 desde entonces. La app funde cada mapa con el siguiente.
-- Costa: la app recorta los biomas por la costa actual, también en las épocas en que el mar estaba más bajo.
+- Rellenos: las celdas de hielo del modelo (debajo, la app dibuja el hielo de ICE-6G de `../hielo/`) y las de mar que con las costas de la prehistoria (`../costas/`) estaban al aire se rellenan al importar, porque el modelo tiene su propia costa, en celdas de 0,5°, y en plataformas llanas le faltaba tierra (el norte de Siberia, el de Australia…). Cada una toma el grupo que más pesa en la tierra del modelo a menos de {RADIO_KM} km, con un peso que baja con la distancia (una campana de {SIGMA_KM} km), por vueltas desde la tierra hacia dentro: así salen manchas y no rayas. Van como `{RELLENO}` + grupo, sin clase exacta ({sum(rellenadas)} celdas en los {len(rellenadas)} mapas).
+- Costa: la app dibuja encima el mar de cada época (el de hoy en los últimos 7000 años; antes, el de `../costas/`), que recorta los biomas por la costa.
 """, encoding='utf-8')
 
 

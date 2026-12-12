@@ -5,22 +5,58 @@
 - Qué es: 59 mapas del mundo, del 123000 a. C. a 2012, uno cada uno o varios siglos. El propio autor advierte de que son aproximados, pensados para la escala de un continente.
 - Generado con `herramientas/importar_fronteras.py`:
   - 5 mapas se ven tal cual, hasta el 3400 a. C., cuando empieza Cliopatria (`FUENTES-CLIOPATRIA.md`).
-  - Desde ahí, los «rellenos» (`rellenos.topo.json`, 10569 piezas): año a año, las partes de los estados de historical-basemaps que no cubre ningún estado de la fuente principal (Cliopatria hasta 1800; OpenHistoricalMap desde entonces, ver `FUENTES-OHM.md`). Antes de 1800, un estado de historical-basemaps ocupado en más de un 30 % por Cliopatria no rellena nada: su mapa es de otra época y lo que quedara de él sería un resto anacrónico. Sus bordes que van por una línea de la fuente principal (costuras) se parten donde empiezan y acaban de ir por ella; la app solo los dibuja si esa línea no se dibuja (es costa, la tapa otro estado o no existe en ese año), para que el contorno del relleno no quede abierto.
+  - Desde ahí, los «rellenos» (`rellenos.topo.json`, 10564 piezas): año a año, las partes de los estados de historical-basemaps que no cubre ningún estado de la fuente principal (Cliopatria hasta 1800; OpenHistoricalMap desde entonces, ver `FUENTES-OHM.md`). Antes de 1800, un estado de historical-basemaps ocupado en más de un 30 % por Cliopatria no rellena nada: su mapa es de otra época y lo que quedara de él sería un resto anacrónico. Sus bordes que van por una línea de la fuente principal (costuras) se parten donde empiezan y acaban de ir por ella; la app solo los dibuja si esa línea no se dibuja (es costa, la tapa otro estado o no existe en ese año), para que el contorno del relleno no quede abierto.
   - Costas: la tierra junto a la costa que queda fuera de todo estado (las costas del original son más toscas que las del mapa) pasa al estado más cercano, hasta unos 30 km de él; los huecos pequeños y vacíos dentro de un estado (lagos dibujados más grandes) se tapan.
   - Rendijas entre vecinos: muchas fronteras están dibujadas dos veces, una por cada lado, y no casan. Los solapes pasan al estado menor; los huecos sin estado de menos de unos 30 km de ancho entre dos o más estados se reparten entre ellos por cercanía; y en las uniones en T (el vértice donde se juntan tres estados que falta en el contorno del tercero) se añade el vértice. Así los vecinos comparten una sola frontera.
   - Todas las formas de todos los mapas van en una sola topología (cada frontera y cada costa se guarda una vez; antes se juntan los vértices casi iguales), simplificadas a unos 500 m y con las coordenadas a unos 40 m.
-- Nombres: 2953, en inglés en el original; 1031 traducidos al español y al alemán con `herramientas/fronteras_nombres.csv`. Los demás (casi siempre nombres propios de pueblos) se escriben igual en los tres idiomas.
+- Nombres: 2957, en inglés en el original; 1034 traducidos al español y al alemán con `herramientas/fronteras_nombres.csv`. Los demás (casi siempre nombres propios de pueblos) se escriben igual en los tres idiomas.
 - Descartado al importar:
+  - corregidas a mano: no se usan: 18 formas.
   - lagos: 3 formas.
   - reservas y comunidades actuales en 1492: 50 formas.
-- Corregido a mano (errores claros de historical-basemaps que se verían como relleno; lista `CORREGIDAS` del script):
-  - `1500ac-arameos`: no se usa (arameos en el 1500 a. C., unos cuatro siglos antes de que aparezcan en las fuentes).
-  - `1500ac-urartu`: no se usa (Urartu en el 1500 a. C., siglos antes de que se forme el reino).
-  - `1500ac-sociedades-estatales-y-reinos-arameos`: no se usa («state societies and Aramaean kingdoms» en el Sinaí, que no tuvo ni lo uno ni lo otro).
-  - `1000ac-sociedades-estatales-y-reinos-arameos`: no se usa («state societies and Aramaean kingdoms» en el Sinaí, que no tuvo ni lo uno ni lo otro).
-  - `700ac-sociedades-estatales-y-reinos-arameos`: no se usa («state societies and Aramaean kingdoms» en el Sinaí, que no tuvo ni lo uno ni lo otro).
-  - `1500ac-sociedades-estatales-y-reinos-arameos-2`: se llama «state societies» (en el Zagros hubo sociedades con Estado, pero no reinos arameos).
-  - `1000ac-sociedades-estatales-y-reinos-arameos-2`: se llama «state societies» (en el Zagros hubo sociedades con Estado, pero no reinos arameos).
-  - `700ac-sociedades-estatales-y-reinos-arameos-2`: se llama «state societies» (en el Zagros hubo sociedades con Estado, pero no reinos arameos).
+- Corregido a mano (errores claros de historical-basemaps, como anacronismos o erratas; `herramientas/fronteras_correcciones.csv`). Las fechas acortan las del mapa de cada forma, que sin corrección se ve hasta el mapa siguiente:
+  - `123000ac-homo-heidelbergensis`: se llama «Homo sapiens». Por qué: hace 125 000 años, África estaba poblada por Homo sapiens, que aparece hace unos 300 000 años (Jebel Irhoud: Hublin y otros, 2017); H. heidelbergensis es anterior.
+  - `123000ac-neandertales`: se ve hasta hace 40 000 años. Por qué: los neandertales desaparecen hace unos 40 000 años (Higham y otros, 2014); el mapa siguiente es del 10 000 a. C.
+  - `123000ac-neandertales-2`: se ve hasta hace 40 000 años. Por qué: los neandertales desaparecen hace unos 40 000 años (Higham y otros, 2014); el mapa siguiente es del 10 000 a. C.
+  - `123000ac-homo-erectus`: se ve hasta hace 108 000 años. Por qué: los últimos Homo erectus conocidos, los de Ngandong (Java), tienen entre 117 000 y 108 000 años (Rizal y otros, 2020).
+  - `10000ac-cultura-de-ojotsk`: se llama «Jōmon». Por qué: la cultura de Ojotsk es de los siglos V a XIII d. C.; entonces, Hokkaido y el norte de Honshu eran de la cultura Jōmon.
+  - `8000ac-cultura-de-ojotsk`: se llama «Jōmon». Por qué: la cultura de Ojotsk es de los siglos V a XIII d. C.; entonces, Hokkaido y el norte de Honshu eran de la cultura Jōmon.
+  - `5000ac-ainu`: se llama «Jōmon». Por qué: la cultura ainu aparece hacia el siglo XIII d. C.; entonces, Hokkaido era de la cultura Jōmon.
+  - `4000ac-ainu`: se llama «Jōmon». Por qué: la cultura ainu aparece hacia el siglo XIII d. C.; entonces, Hokkaido era de la cultura Jōmon.
+  - `10000ac-austronesios`: se llama «Hunters-gatherers». Por qué: los austronesios llegan desde Taiwán a Filipinas e Indonesia a partir del III milenio a. C.; antes, allí vivían cazadores-recolectores.
+  - `8000ac-austronesios`: se llama «Hunters-gatherers». Por qué: los austronesios llegan desde Taiwán a Filipinas e Indonesia a partir del III milenio a. C.; antes, allí vivían cazadores-recolectores.
+  - `5000ac-austronesios`: se llama «Hunters-gatherers». Por qué: los austronesios llegan desde Taiwán a Filipinas e Indonesia a partir del III milenio a. C.; antes, allí vivían cazadores-recolectores.
+  - `4000ac-austronesios`: se llama «Hunters-gatherers». Por qué: los austronesios llegan desde Taiwán a Filipinas e Indonesia a partir del III milenio a. C.; antes, allí vivían cazadores-recolectores.
+  - `8000ac-bantues`: se llama «Hunters-gatherers». Por qué: la expansión bantú empieza en el III milenio a. C., desde el oeste de Camerún; en el 8000 a. C., allí vivían cazadores-recolectores.
+  - `5000ac-bantues`: no se usa. Por qué: la expansión bantú empieza en el III milenio a. C., desde el oeste de Camerún.
+  - `4000ac-bantues`: no se usa. Por qué: la expansión bantú empieza en el III milenio a. C., desde el oeste de Camerún.
+  - `5000ac-cultura-de-kelteminar`: no se usa. Por qué: es Nueva Zelanda, que no se pobló hasta hacia el 1300 d. C.; la cultura de Kelteminar es de Asia central (y ahí está, en otra forma).
+  - `5000ac-nemay`: se llama «Neman culture». Por qué: «Nemay» es una errata: es la cultura del Niemen, del Neolítico de Lituania y Bielorrusia.
+  - `5000ac-cultura-de-los-vasos-de-embudo`: se ve desde el 4300 a. C.. Por qué: la cultura de los vasos de embudo empieza hacia el 4300 a. C.
+  - `5000ac-ghassul`: se ve desde el 4400 a. C.. Por qué: el gasuliense (Ghassul) empieza hacia el 4400 a. C.
+  - `5000ac-nagada-i`: no se usa. Por qué: Nagada I empieza hacia el 4000 a. C., cuando ya se ve el mapa siguiente.
+  - `5000ac-norte-chico`: no se usa. Por qué: la civilización de Norte Chico (Caral) empieza hacia el 3500 a. C.
+  - `4000ac-norte-chico`: se ve desde el 3500 a. C.. Por qué: la civilización de Norte Chico (Caral) empieza hacia el 3500 a. C.
+  - `5000ac-valdivia`: no se usa. Por qué: la cultura Valdivia empieza hacia el 3500 a. C.
+  - `4000ac-valdivia`: se ve desde el 3500 a. C.. Por qué: la cultura Valdivia empieza hacia el 3500 a. C.
+  - `5000ac-reinos-hurritas`: no se usa. Por qué: los primeros reinos hurritas son de finales del III milenio a. C.
+  - `4000ac-reinos-hurritas`: no se usa. Por qué: los primeros reinos hurritas son de finales del III milenio a. C.
+  - `5000ac-elam`: no se usa. Por qué: Elam (el protoelamita) empieza hacia el 3200 a. C.
+  - `4000ac-elam`: no se usa. Por qué: Elam (el protoelamita) empieza hacia el 3200 a. C.
+  - `4000ac-kerma`: no se usa. Por qué: la cultura de Kerma empieza hacia el 2500 a. C.
+  - `4000ac-minoicos`: no se usa. Por qué: la civilización minoica empieza hacia el 3100 a. C.; antes, Creta está en el Neolítico.
+  - `4000ac-cultura-cicladica`: no se usa. Por qué: la cultura cicládica, de la Edad del Bronce, empieza hacia el 3200 a. C.
+  - `4000ac-civilizacion-del-valle-del-indo`: se ve desde el 3700 a. C.. Por qué: la fase más antigua de la civilización del valle del Indo (la de Ravi, en Harappa) empieza hacia el 3700 a. C.
+  - `4000ac-egipto`: se llama «Predynastic Egypt». Por qué: Egipto se unifica hacia el 3100 a. C.; antes es el Egipto predinástico.
+  - `4000ac-ur`: se llama «Uruk period». Por qué: en el 4000 a. C., el sur de Mesopotamia está en el periodo de Uruk; Ur todavía no es un estado que la abarque.
+  - `1500ac-arameos`: no se usa. Por qué: arameos en el 1500 a. C., unos cuatro siglos antes de que aparezcan en las fuentes.
+  - `1500ac-urartu`: no se usa. Por qué: Urartu en el 1500 a. C., siglos antes de que se forme el reino.
+  - `1500ac-sociedades-estatales-y-reinos-arameos`: no se usa. Por qué: «state societies and Aramaean kingdoms» en el Sinaí, que no tuvo ni lo uno ni lo otro.
+  - `1000ac-sociedades-estatales-y-reinos-arameos`: no se usa. Por qué: «state societies and Aramaean kingdoms» en el Sinaí, que no tuvo ni lo uno ni lo otro.
+  - `700ac-sociedades-estatales-y-reinos-arameos`: no se usa. Por qué: «state societies and Aramaean kingdoms» en el Sinaí, que no tuvo ni lo uno ni lo otro.
+  - `1500ac-sociedades-estatales-y-reinos-arameos-2`: se llama «state societies». Por qué: en el Zagros hubo sociedades con Estado, pero no reinos arameos.
+  - `1000ac-sociedades-estatales-y-reinos-arameos-2`: se llama «state societies». Por qué: en el Zagros hubo sociedades con Estado, pero no reinos arameos.
+  - `700ac-sociedades-estatales-y-reinos-arameos-2`: se llama «state societies». Por qué: en el Zagros hubo sociedades con Estado, pero no reinos arameos.
+- Prehistoria: los mapas de antes del 5300 a. C. (123000 a. C., 10000 a. C., 8000 a. C.) están dibujados con las costas de hoy, pero entonces el mar estaba más bajo (ver `../costas/FUENTES.md`). La tierra que estaba al aire mientras se ve cada mapa (y hoy es mar) se reparte entre sus entidades: cada lugar va a la tierra de hoy más cercana y, si es de una entidad, a ella (`herramientas/tierra_emergida.py`, en una rejilla de Mercator de unos 10 km, suavizada). La app dibuja el mar de cada época encima, así que solo se ve lo que entonces estaba al aire. Las líneas de esas entidades que cruzan esa tierra son fronteras, no costa; las que van por su borde con el mar de entonces, costa.
 - Precisión: las fronteras marcadas como aproximadas (`BORDERPRECISION` 1 y 2) se dibujan difuminadas; las fijadas por tratados (3), nítidas.
 - Correcciones propias: en `base/propio/fronteras.geojson` del repositorio de datos (ver su esquema).

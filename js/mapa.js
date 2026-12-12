@@ -13,12 +13,16 @@ import * as maplibregl from '../vendor/maplibre-gl/maplibre-gl.mjs';
 import { filtroVisible, opacidadVisible, filtroGeometria, factorGeometria, filtroBase, SIEMPRE_ANTES, SIEMPRE_DESPUES } from './tiempo.js';
 import { geojsonElementos, geojsonGeometrias, geojsonLugares, geojsonRutas } from './modelo.js';
 import { PIXEL_RATIO } from './iconos.js';
-import { Fronteras, PALETA } from './fronteras.js';
+import { PALETA } from './fronteras.js';
+import { ClienteFronteras } from './fronteras-cliente.js';
+import { Ultimo } from './ultimo.js';
 import { Manchas, UMBRAL_RESALTE } from './manchas.js';
 import { Paisaje } from './paisaje.js';
 import { Hielo } from './hielo.js';
 import { Costas } from './costas.js';
 
+// Fuentes del mapa con las fronteras de la capa base (las arma fronteras-cliente.js).
+const FUENTES_FRONTERAS = ['fronteras', 'fronteras-lineas', 'fronteras-nombres'];
 const VACIO = { type: 'FeatureCollection', features: [] };
 
 // Capas que se pueden pulsar, de más a menos prioritaria: si bajo el dedo hay varias cosas, gana la primera.
@@ -374,7 +378,10 @@ export class Mapa {
     this.estiloFronteras = 'auto';
     this.modoPaisaje = 'ninguno';
     this.relieve = false;
+    this.ahorro = false;
     this.epocaFronteras = null; // época de las fronteras que se ve (ver js/fronteras.js)
+    this.forzarFronteras = false;
+    this.fronterasUltimo = new Ultimo(() => this.ponerFronteras());
   }
 
   /** Crea el mapa y espera a que cargue el estilo. */
@@ -393,6 +400,18 @@ export class Mapa {
     // Los demás errores del mapa se anotan en la consola, como haría MapLibre sin este manejador.
     this.map.on('error', evento => {
       if (evento.sourceId === 'relieve') return;
+      if (FUENTES_FRONTERAS.includes(evento.sourceId) && this.cliente?.urls) {
+        // MapLibre no ha podido leer los blobs del hilo de las fronteras (algún navegador no deja): sin ellos.
+        console.warn('Fronteras: sin blobs', evento.error);
+        this.cliente.sinUrls();
+        this.actualizarFronteras(true);
+        return;
+      }
+      if ((evento.sourceId === 'oceano' || evento.sourceId === 'costa') && this.costas?.urls && this.costas.actual >= 0) {
+        console.warn('Costas: sin blobs', evento.error);
+        this.costas.sinUrls();
+        return;
+      }
       console.error(evento.error || evento);
     });
     this.manchas = new Manchas(this.map);
@@ -401,6 +420,8 @@ export class Mapa {
     this.hielo = new Hielo(this.map, new URL('.', location.href).href);
     this.costas = new Costas(this.map, new URL('.', location.href).href, { mar: COLOR.mar, tierra: COLOR.tierra });
     this.map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+    // La escala (abajo a la izquierda, sobre el deslizador): en el globo vale para el centro de la parte de abajo.
+    this.map.addControl(new maplibregl.ScaleControl({ maxWidth: 110, unit: 'metric' }), 'bottom-left');
     this.prepararInteraccion();
     return new Promise(resolve => this.map.once('load', () => {
       // La atribución empieza plegada (el botón ⓘ la abre): desplegada quedaría debajo del deslizador.
@@ -414,28 +435,42 @@ export class Mapa {
   }
 
   async cargarFronteras() {
-    const fronteras = new Fronteras(new URL('.', location.href).href);
-    await fronteras.cargar();
-    this.fronteras = fronteras;
-    this.ponerFronterasPropias();
+    const cliente = new ClienteFronteras(new URL('.', location.href).href);
+    await cliente.cargar();
+    this.cliente = cliente;
+    // Las fronteras de siempre si se arman en este hilo (las pruebas las miran por dentro); si no, el cliente.
+    this.fronteras = cliente.local || cliente;
+    await this.ponerFronterasPropias();
     this.actualizarFronteras(true);
   }
 
   /** Las correcciones propias de las fronteras (base/propio/fronteras.geojson del repositorio de datos). */
-  ponerFronterasPropias() {
-    if (!this.fronteras) return;
-    this.fronteras.ponerPropias(this.modelo?.fronteras || []);
-    this.map.getSource('fronteras-propias').setData(this.fronteras.geojsonPropias());
-    this.map.getSource('fronteras-nombres-propios').setData(this.fronteras.geojsonNombresPropios());
+  async ponerFronterasPropias() {
+    if (!this.cliente) return;
+    const { propias, nombresPropios } = await this.cliente.ponerPropias(this.modelo?.fronteras || []);
+    this.map.getSource('fronteras-propias').setData(propias);
+    this.map.getSource('fronteras-nombres-propios').setData(nombresPropios);
   }
 
-  /** Pone las fronteras del año actual, si han cambiado (o siempre, con `forzar`). */
+  /**
+   * Pone las fronteras del año actual, si han cambiado (o siempre, con
+   * `forzar`). Manda lo último (ver ultimo.js): mientras se arman las de un
+   * año, los cambios de año solo se apuntan, y al acabar se arman las del año
+   * en que esté el mapa entonces.
+   */
   actualizarFronteras(forzar = false) {
-    if (!this.fronteras) return;
-    const epoca = this.fronteras.epoca(this.anio);
-    if (epoca === this.epocaFronteras && !forzar) return;
+    if (forzar) this.forzarFronteras = true;
+    this.fronterasUltimo.pedir();
+  }
+
+  async ponerFronteras() {
+    if (!this.cliente) return;
+    const anio = this.anio;
+    const epoca = this.cliente.epoca(anio);
+    if (epoca === this.epocaFronteras && !this.forzarFronteras) return;
+    this.forzarFronteras = false;
+    const { formas, lineas, nombres } = await this.cliente.mapa(anio, this.cfg.idiomas.map(idioma => idioma.codigo));
     this.epocaFronteras = epoca;
-    const { formas, lineas, nombres } = this.fronteras.mapa(this.anio, this.cfg.idiomas.map(idioma => idioma.codigo));
     this.map.getSource('fronteras').setData(formas);
     this.map.getSource('fronteras-lineas').setData(lineas);
     this.map.getSource('fronteras-nombres').setData(nombres);
@@ -570,6 +605,16 @@ export class Mapa {
     this.map.setLayoutProperty('relieve', 'visibility', this.relieve ? 'visible' : 'none');
   }
 
+  /**
+   * Menos resolución: en una pantalla de mucha densidad (dos o tres píxeles
+   * por punto), el mapa se dibuja con uno; la tarjeta gráfica pinta de dos a
+   * nueve veces menos píxeles, a cambio de algo menos de nitidez.
+   */
+  setAhorro(encendido) {
+    this.ahorro = !!encendido;
+    this.map.setPixelRatio(this.ahorro ? 1 : null); // null: la de la pantalla (y la sigue si cambia)
+  }
+
   async setPaisaje(modo) {
     this.modoPaisaje = modo === 'biomas' ? 'biomas' : 'ninguno';
     this.setEstiloFronteras(this.estiloFronteras);
@@ -625,8 +670,7 @@ export class Mapa {
     this.map.getSource('lugares').setData(geojsonLugares(modelo, this.cfg));
     this.hayRutas = [...modelo.elementos.values()].some(el => el.geometrias.some(g => g.forma === 'ruta'));
     this.actualizarRutas();
-    this.ponerFronterasPropias();
-    this.actualizarFronteras(true);
+    this.ponerFronterasPropias().then(() => this.actualizarFronteras(true)).catch(error => console.warn('Fronteras propias', error));
     this.actualizarNombresAgua().catch(error => console.warn('Nombres de ríos y lagos no disponibles', error));
   }
 
@@ -725,7 +769,7 @@ export class Mapa {
     this.manchas.actualizar(anio, margen);
     this.paisaje.actualizar(anio);
     this.hielo.actualizar(anio);
-    this.costas.actualizar(anio).catch(error => console.warn('Costas de la prehistoria no disponibles', error));
+    this.costas.actualizar(anio);
   }
 
   actualizarRutas() {
