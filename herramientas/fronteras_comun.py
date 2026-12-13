@@ -172,9 +172,10 @@ def clasificar_costa(lineas, entre_estados=None, cerca_costa=CERCA_COSTA, paleo=
             resultado.append(([c], [True]))
             continue
         zona = zonas[CERCA_FRONTERA if entre_estados is not None and entre_estados[i] else cerca_costa]
-        es = shapely.contains_xy(zona, c[:, 0], c[:, 1]) | (np.abs(c[:, 0]) >= 179.999)
+        es = shapely.contains_xy(zona, c[:, 0], c[:, 1])
         if paleo is not None and paleo[i] and es_tierra_antigua is not None:
             es &= ~es_tierra_antigua(c[:, 0], c[:, 1])
+        es |= np.abs(c[:, 0]) >= 179.999  # el antimeridiano corta las formas, pero no es frontera (tampoco en la prehistoria)
         for k in range(1, len(es) - 1):  # un punto suelto distinto de sus dos vecinos es ruido
             if es[k] != es[k - 1] and es[k] != es[k + 1]:
                 es[k] = es[k - 1]

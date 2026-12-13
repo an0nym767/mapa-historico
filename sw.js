@@ -19,7 +19,7 @@
  * a ESENCIALES y subir VERSION.
  */
 
-const VERSION = '0.9.0';
+const VERSION = '0.10.0';
 const CACHE = `mapa-historico-${VERSION}`;
 const PREFIJO = 'mapa-historico-';
 
@@ -43,7 +43,9 @@ const ESENCIALES = [
   ...['Noto Sans Regular', 'Noto Sans Italic'].flatMap(fuente => RANGOS_GLIFOS.map(r => `vendor/fuentes/${fuente}/${r}.pbf`)),
   ...['idiomas', 'interfaz', 'categorias', 'calendarios', 'ajustes'].map(n => `config/${n}.csv`),
   ...ICONOS_CATEGORIAS.map(n => `config/iconos/${n}.svg`),
-  ...['tierra', 'oceano', 'costa', 'rios', 'lagos'].map(n => `base/fisica/${n}.geojson`),
+  ...['tierra', 'oceano', 'costa'].map(n => `base/fisica/${n}.geojson`),
+  // Los ríos y los lagos de cada época.
+  ...['rios', 'lagos', 'costas'].map(n => `base/aguas/${n}.geojson`),
   // Las fronteras históricas: la capa base se ve siempre, así que se guardan con la app.
   'base/fronteras/fronteras.topo.json',
   'base/fronteras/rellenos.topo.json',

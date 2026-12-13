@@ -7,8 +7,8 @@
  * Los datos (base/biomas/biomas.bin.gz, ~1 MB) solo se descargan al encender
  * la capa. Cada mapa se pinta en un canvas en la proyección de Mercator (la de
  * las imágenes de MapLibre), con los colores de los grupos de biomas y los
- * bordes suavizados (paisaje-celdas.js; se pinta en otro hilo,
- * paisaje-pintor.js), y se pone como una imagen georreferenciada debajo de las
+ * bordes suavizados (paisaje-celdas.js; se pinta, y se hace el PNG, en otro
+ * hilo: paisaje-pintor.js), y se pone como una imagen georreferenciada debajo de las
  * fronteras. Para que los cambios no sean a saltos, hay dos imágenes, la del
  * mapa anterior al año y la del siguiente, y la de encima se va haciendo opaca
  * entre los dos.
@@ -19,7 +19,7 @@
  * 55 km). El hielo no se pinta aquí: lo pone la capa de hielo (hielo.js).
  */
 
-import { SIN_GRUPO, mercator, pintarMapa, posicionesMercator, prepararCeldas } from './paisaje-celdas.js';
+import { SIN_GRUPO, desenfocar, mercator, pintarMapa, posicionesMercator, prepararCeldas } from './paisaje-celdas.js';
 import { Ultimo } from './ultimo.js';
 
 const ANCHO = 2880;              // píxeles de la imagen para 360° (cuatro por celda)
@@ -103,7 +103,7 @@ export class Paisaje {
       pintor.onmessage = ({ data }) => {
         const promesa = this.esperando.get(data.paso);
         this.esperando.delete(data.paso);
-        promesa?.[0](data.pixeles);
+        promesa?.[0](data.png || data.pixeles); // el PNG ya hecho o, si allí no se puede, los píxeles
       };
       pintor.onerror = error => {
         console.warn('Biomas: el hilo de pintar falló; se pinta en el principal', error);
@@ -118,12 +118,13 @@ export class Paisaje {
     }
   }
 
-  /** Los píxeles de un mapa, pintados en el otro hilo (o en este, si no hay). */
+  /** Un mapa pintado en el otro hilo (o en este, si no hay): el PNG (un Blob) o sus píxeles (un Uint32Array). */
   pixeles(paso) {
     if (!this.pintor) {
       const { filas, columnas } = this.indice.rejilla;
       const celdas = prepararCeldas(this.datos.subarray(paso * filas * columnas, (paso + 1) * filas * columnas), this.indice.rejilla, this.grupoDe, this.grupoHielo);
-      return Promise.resolve(pintarMapa(celdas, this.indice.rejilla, posicionesMercator(this.indice.rejilla, ANCHO, this.alto, NORTE, this.sur), this.colorDe));
+      const pixeles = pintarMapa(celdas, this.indice.rejilla, posicionesMercator(this.indice.rejilla, ANCHO, this.alto, NORTE, this.sur), this.colorDe);
+      return Promise.resolve(desenfocar(pixeles, ANCHO, this.alto));
     }
     if (!this.esperando.has(paso)) {
       const promesa = new Promise((resolve, reject) => this.esperando.set(paso, [resolve, reject]));
@@ -210,21 +211,14 @@ export class Paisaje {
     return url;
   }
 
-  /** Pinta un mapa en un canvas de Mercator y lo devuelve como PNG. */
+  /** Un mapa pintado en Mercator (ya desenfocado, ver desenfocar()) como PNG. */
   async pintar(paso) {
-    const pixeles = await this.pixeles(paso);
-    const imagen = new ImageData(new Uint8ClampedArray(pixeles.buffer), ANCHO, this.alto);
-    const crudo = document.createElement('canvas');
-    crudo.width = ANCHO;
-    crudo.height = this.alto;
-    crudo.getContext('2d').putImageData(imagen, 0, 0);
-    // Un poco desenfocado, para que los bordes no salgan dentados y un bioma pase al otro con suavidad.
+    const pintado = await this.pixeles(paso);
+    if (pintado instanceof Blob) return pintado; // el otro hilo ya ha hecho el PNG
     const canvas = document.createElement('canvas');
     canvas.width = ANCHO;
     canvas.height = this.alto;
-    const ctx = canvas.getContext('2d');
-    ctx.filter = 'blur(1px)';
-    ctx.drawImage(crudo, 0, 0);
+    canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(pintado.buffer), ANCHO, this.alto), 0, 0);
     return new Promise((resolve, reject) => canvas.toBlob(b => (b ? resolve(b) : reject(new Error('toBlob'))), 'image/png'));
   }
 

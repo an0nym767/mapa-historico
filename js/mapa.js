@@ -82,6 +82,11 @@ const COSTA_KM = 20;
 
 /** Las formas propias de las fronteras se ven entre su «desde» y su «hasta». */
 const EN_SUS_FECHAS = ['all', ['<=', ['get', 'desde'], ['global-state', 'anio']], ['<', ['global-state', 'anio'], ['get', 'hasta']]];
+/** El ancho de las costas según el zoom (las de hoy, las de la prehistoria y las locales). */
+const ANCHO_COSTA = ['interpolate', ['linear'], ['zoom'], 1, 0.5, 6, 1];
+/** Lo mismo para los ríos y lagos de base/aguas/, donde «desde» y «hasta» pueden faltar (siempre). */
+const EN_SUS_ANIOS = ['all', ['<=', ['coalesce', ['get', 'desde'], SIEMPRE_ANTES], ['global-state', 'anio']],
+  ['<', ['global-state', 'anio'], ['coalesce', ['get', 'hasta'], SIEMPRE_DESPUES]]];
 
 /**
  * Estilos de las fronteras: colores suaves (mapa político) o solo líneas, más
@@ -204,8 +209,13 @@ function estilo(cfg, anio) {
       'fronteras-nombres-propios': { type: 'geojson', data: VACIO },
       costa: { type: 'geojson', data: `${base}base/fisica/costa.geojson` },
       hielo: { type: 'geojson', data: VACIO, attribution: ATRIBUCION_HIELO },
-      rios: { type: 'geojson', data: `${base}base/fisica/rios.geojson` },
-      lagos: { type: 'geojson', data: `${base}base/fisica/lagos.geojson` },
+      // Ríos y lagos de cada época (base/aguas/, ver herramientas/importar_aguas.py): los de Natural Earth, los ríos de la
+      // prehistoria por las plataformas que estaban al aire y los lagos con los años en que existen.
+      rios: { type: 'geojson', data: `${base}base/aguas/rios.geojson` },
+      lagos: { type: 'geojson', data: `${base}base/aguas/lagos.geojson` },
+      // Costas locales con fechas (el golfo Pérsico hasta Nasiriya, Mileto junto al mar, el Zuiderzee…): polígonos de
+      // mar o de tierra y su costa, encima del mar de cada época.
+      'costas-locales': { type: 'geojson', data: `${base}base/aguas/costas.geojson` },
       reticula: { type: 'geojson', data: reticula() },
       // Nombres de ríos y lagos, con los de cada época. Esta fuente solo sirve para colocar los nombres:
       // se simplifica mucho (tolerance), porque sobre las curvas menudas de un río no cabe ningún nombre.
@@ -263,14 +273,20 @@ function estilo(cfg, anio) {
         paint: { 'hillshade-method': 'igor', 'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 1, 0.9, 4, 0.6, 8, 0.5], 'hillshade-shadow-color': 'rgba(74, 54, 36, 0.55)',
                  'hillshade-highlight-color': 'rgba(255, 252, 240, 0.35)', 'hillshade-accent-color': 'rgba(74, 54, 36, 0.25)' },
       },
-      // El mar encima: recorta por la costa los colores de las fronteras y las áreas de tierra.
+      // Los lagos y los ríos, debajo del mar: el mar de cada época los tapa donde entonces había mar (un río de hoy
+      // en un golfo que después se rellenó, los ríos de la prehistoria por las plataformas cuando volvían a estar bajo
+      // el mar). Cada lago se ve en sus años (desde, hasta).
+      { id: 'lagos', type: 'fill', source: 'lagos', filter: EN_SUS_ANIOS, paint: { 'fill-color': COLOR.mar } },
+      { id: 'rios-grandes', type: 'line', source: 'rios', filter: ['all', ['<=', ['get', 'rango'], 4], EN_SUS_ANIOS], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': COLOR.rio, 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.6, 6, 1.6] } },
+      { id: 'rios', type: 'line', source: 'rios', minzoom: 3, filter: ['all', ['>', ['get', 'rango'], 4], EN_SUS_ANIOS], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': COLOR.rio, 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 0.4, 6, 1.1] } },
+      // El mar encima: recorta por la costa los colores de las fronteras y las áreas de tierra, y los ríos y los lagos.
       { id: 'oceano', type: 'fill', source: 'oceano', paint: { 'fill-color': COLOR.mar } },
+      { id: 'costa', type: 'line', source: 'costa', paint: { 'line-color': COLOR.costa, 'line-width': ANCHO_COSTA } },
+      // Las costas locales de cada año, encima: su mar tapa también la costa de hoy que queda dentro (y su tierra, el mar).
+      { id: 'mar-local', type: 'fill', source: 'costas-locales', filter: ['all', ['==', ['get', 'tipo'], 'mar'], EN_SUS_ANIOS], paint: { 'fill-color': COLOR.mar } },
+      { id: 'tierra-local', type: 'fill', source: 'costas-locales', filter: ['all', ['==', ['get', 'tipo'], 'tierra'], EN_SUS_ANIOS], paint: { 'fill-color': COLOR.tierra } },
+      { id: 'costa-local', type: 'line', source: 'costas-locales', filter: ['all', ['==', ['get', 'tipo'], 'costa'], EN_SUS_ANIOS], layout: { 'line-join': 'round' }, paint: { 'line-color': COLOR.costa, 'line-width': ANCHO_COSTA } },
       { id: 'reticula', type: 'line', source: 'reticula', paint: { 'line-color': COLOR.reticula, 'line-width': 0.5, 'line-opacity': 0.3 } },
-      // Los embalses y lagos modernos (con «desde») no se dibujan antes de existir.
-      { id: 'lagos', type: 'fill', source: 'lagos', filter: ['>=', ['global-state', 'anio'], ['coalesce', ['get', 'desde'], SIEMPRE_ANTES]], paint: { 'fill-color': COLOR.mar } },
-      { id: 'rios-grandes', type: 'line', source: 'rios', filter: ['<=', ['get', 'rango'], 4], paint: { 'line-color': COLOR.rio, 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.6, 6, 1.6] } },
-      { id: 'rios', type: 'line', source: 'rios', minzoom: 3, filter: ['>', ['get', 'rango'], 4], paint: { 'line-color': COLOR.rio, 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 0.4, 6, 1.1] } },
-      { id: 'costa', type: 'line', source: 'costa', paint: { 'line-color': COLOR.costa, 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.5, 6, 1] } },
       // El hielo de cada época (hielo.js), encima del mar (hay hielo que flota), de los ríos y de las costas;
       // debajo de las líneas de las fronteras, que siguen viéndose, y del contenido.
       { id: 'hielo', type: 'fill', source: 'hielo', filter: ['in', ['get', 'parte'], ['literal', ['comun', 'viejo', 'nuevo']]],
@@ -575,6 +591,8 @@ export class Mapa {
 
   mostrarBioma(lngLat) {
     if (this.modoPaisaje !== 'biomas') return;
+    // En el mar de una costa local (el golfo Pérsico de hace 6000 años) no hay bioma que decir.
+    if (this.map.queryRenderedFeatures(this.map.project(lngLat), { layers: ['mar-local'] }).length) return;
     // Donde se ve el hielo (hielo.js, de otra fuente que los biomas), el aviso dice «hielo» y la fecha de su mapa.
     const hielo = this.hieloEn(this.map.project(lngLat));
     const bioma = hielo !== null ? { ...this.paisaje.hielo(this.cfg.idioma), clase: null, anio: hielo } : this.paisaje.biomaEn(lngLat.lng, lngLat.lat, this.anio, this.cfg.idioma);
@@ -675,18 +693,19 @@ export class Mapa {
   }
 
   /**
-   * Nombres de ríos y lagos. Salen de base/fisica/ (en los tres idiomas); si
-   * base/propio/nombres.csv trae nombres de un río o lago (por su id, como
-   * «rio-danubio»), se usan esos, cada uno en su época.
+   * Nombres de ríos y lagos. Salen de base/aguas/ (en los tres idiomas), cada
+   * uno en los años en que existe su río o su lago; si base/propio/nombres.csv
+   * trae nombres de un río o lago (por su id, como «rio-danubio»), se usan
+   * esos, cada uno en su época.
    */
   async actualizarNombresAgua() {
     if (!this.aguasBase) {
       const base = new URL('.', location.href).href;
-      const [rios, lagos] = await Promise.all(['rios', 'lagos'].map(n => fetch(`${base}base/fisica/${n}.geojson`).then(r => r.json())));
+      const [rios, lagos] = await Promise.all(['rios', 'lagos'].map(n => fetch(`${base}base/aguas/${n}.geojson`).then(r => r.json())));
       this.aguasBase = [
         ...rios.features.map(f => ({ ...f, properties: { ...f.properties, clase: 'rio' } })),
         ...lagos.features.map(f => ({ ...f, properties: { ...f.properties, clase: 'lago' } })),
-      ].filter(f => f.properties.id);
+      ].filter(f => f.properties.id && f.properties.nombre_en); // los tramos de la prehistoria no llevan nombre
     }
     // Un nombre propio para un río o lago que no existe (una id mal escrita) se anota en los avisos de datos.
     const conocidos = new Set(this.aguasBase.map(f => f.properties.id));
@@ -696,15 +715,17 @@ export class Mapa {
     }
     const features = [];
     for (const f of this.aguasBase) {
-      const existe = f.properties.desde ?? SIEMPRE_ANTES; // un embalse no tiene nombre antes de existir
+      // Los años en que existe (un embalse, un lago de la prehistoria, uno bajo el hielo…).
+      const desde = f.properties.desde ?? SIEMPRE_ANTES, hasta = f.properties.hasta ?? SIEMPRE_DESPUES;
       const propios = this.modelo?.nombres.get(f.properties.id);
       if (!propios?.length) {
-        features.push({ ...f, properties: { ...f.properties, desde: existe, hasta: SIEMPRE_DESPUES } });
+        features.push({ ...f, properties: { ...f.properties, desde, hasta } });
         continue;
       }
       for (const nombre of propios) {
         const textos = Object.fromEntries(this.cfg.idiomas.map(i => [`nombre_${i.codigo}`, nombre.fila[`nombre_${i.codigo}`] || '']));
-        features.push({ type: 'Feature', geometry: f.geometry, properties: { ...f.properties, ...textos, desde: Math.max(existe, nombre.desde), hasta: nombre.hasta } });
+        const d = Math.max(desde, nombre.desde), h = Math.min(hasta, nombre.hasta);
+        if (d < h) features.push({ type: 'Feature', geometry: f.geometry, properties: { ...f.properties, ...textos, desde: d, hasta: h } });
       }
     }
     this.map.getSource('aguas').setData({ type: 'FeatureCollection', features });

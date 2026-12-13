@@ -18,6 +18,9 @@ que esas dos no tienen. Este script:
   están ahí se quedan como vienen: casi siempre nombres propios de pueblos);
 - da a cada forma una id («1500-castilla», «2000ac-egipto») para poder
   corregirla u ocultarla desde base/propio/fronteras.geojson;
+- corrige a mano los errores claros (herramientas/fronteras_correcciones.csv)
+  y, en el mapa del 123000 a. C., que se ve hasta el 10 000 a. C., hace llegar
+  a Homo sapiens a cada región en su época (herramientas/fronteras_poblamiento.csv);
 - tapa los huecos pequeños y vacíos dentro de un estado (casi siempre lagos
   más grandes que los del mapa) y rellena la tierra que queda sin estado
   porque las costas de historical-basemaps son más toscas que las del mapa:
@@ -71,7 +74,7 @@ from shapely.geometry import LineString, MultiPolygon, Point, Polygon, mapping, 
 from shapely.ops import unary_union
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fronteras_comun import (Rejilla, arcos_topojson, bitset, buffer_km, colorear, densificar, fisica, largos_km,  # noqa: E402
+from fronteras_comun import (Rejilla, arcos_topojson, bitset, buffer_km, colorear, densificar, fisica, km2, largos_km,  # noqa: E402
                              partir_arcos, partir_topologia, punto_para_nombre, rangos)
 import tierra_emergida  # noqa: E402
 
@@ -90,6 +93,8 @@ ANCHO_RENDIJA = 30          # km: un hueco sin estado más estrecho que esto ent
 MAX_CUBIERTO = 0.3          # antes de 1800, un estado de hb con más de esta parte ocupada por Cliopatria no rellena nada
 FIN_CLIOPATRIA = 1800       # desde aquí, los rellenos son respecto a OHM (que no tiene esa regla)
 SIN_NOMBRE = {'', '?'}
+POBLAMIENTO_MAPA = -123000   # el mapa al que se aplica fronteras_poblamiento.csv
+SAPIENS = 'Homo sapiens'
 # Lagos dibujados como si fueran estados: los dibuja ya la capa de lagos.
 ES_LAGO = re.compile(r'^Lake |Nuur$')
 # En 1492, historical-basemaps incluye reservas y comunidades actuales (de Native Land):
@@ -115,6 +120,118 @@ def leer_correcciones():
         return {fila['id']: {'nombre': fila['nombre'].strip(), 'desde': int(fila['desde']) if fila['desde'].strip() else None,
                              'hasta': int(fila['hasta']) if fila['hasta'].strip() else None, 'motivo': fila['motivo']}
                 for fila in csv.DictReader(f)}
+
+
+def leer_poblamiento():
+    """
+    herramientas/fronteras_poblamiento.csv: dónde y cuándo llega Homo sapiens
+    en el mapa del 123 000 a. C. (que se ve hasta el del 10 000 a. C.). Filas
+    en orden; para cada parte de una forma sin nombre vale la primera cuya
+    caja contiene su punto interior, y para una forma con nombre, la que la
+    nombra en `ids`. `llegada`: año astronómico, None si ya estaba al empezar
+    el mapa, o '-' si no llega antes del mapa siguiente.
+    """
+    filas = []
+    with open(Path(__file__).with_name('fronteras_poblamiento.csv'), encoding='utf-8') as f:
+        for fila in csv.DictReader(f):
+            llegada = fila['llegada'].strip()
+            filas.append({
+                'zona': fila['zona'].strip(),
+                'cajas': [tuple(float(x) for x in caja.split()) for caja in fila['cajas'].split(';') if caja.strip()],
+                'ids': fila['ids'].split(),
+                'llegada': None if not llegada else '-' if llegada == '-' else int(llegada),
+                'motivo': fila['motivo'],
+            })
+    return filas
+
+
+def poblar(formas, filas, numero_de, clave, prefijo):
+    """
+    Homo sapiens en el mapa del 123 000 a. C. (ver leer_poblamiento), antes de
+    arreglar las costas y las rendijas del mapa: las partes de las formas sin
+    nombre que caen en una zona con llegada se juntan en una forma por zona
+    («123000ac-homo-sapiens-japon»), que ya se trata como Homo sapiens (así se
+    le rellena la costa y se extiende por la tierra que estaba al aire) pero
+    que hasta la llegada no tendrá nombre; las formas con nombre de `ids` (los
+    neandertales, Homo erectus) serán Homo sapiens desde la llegada. Después
+    de arreglarlo todo, separar_poblamiento() parte esas formas en sus tramos
+    de años, con la misma forma. Cambia `formas` y devuelve, por zona, cuántas
+    formas de antes han tocado.
+    """
+    n = numero_de(SAPIENS)
+    por_zona = {r['zona']: r for r in filas}
+    tocadas = collections.Counter()
+    partes_de = collections.defaultdict(list)  # zona → partes de formas sin nombre
+    modelo = {}                                # zona → una forma de la que se copia el resto (precisión…)
+    quedan = []
+
+    def fila_de(punto):
+        for fila in filas:
+            if any(oeste <= punto.x <= este and sur <= punto.y <= norte for oeste, sur, este, norte in fila['cajas']):
+                return fila
+        return None
+
+    for f in formas:
+        if f['n'] >= 0:
+            fila = next((r for r in filas if f['id'].removeprefix(f'{prefijo}-') in r['ids']), None)
+            if fila and isinstance(fila['llegada'], int):
+                # Se arregla con su nombre en todos sus años; luego, Homo sapiens desde la llegada.
+                f['poblamiento'] = {'zona': fila['zona'], 'llegada': fila['llegada'], 'hasta': f.pop('h', None)}
+                tocadas[fila['zona']] += 1
+            quedan.append(f)
+            continue
+        # Sin nombre: cada parte, a su zona; las que no tienen llegada se quedan en la forma de siempre.
+        resto = []
+        partes = list(getattr(f['geo'], 'geoms', [f['geo']]))
+        for parte in partes:
+            fila = fila_de(parte.representative_point())
+            if fila is None or fila['llegada'] == '-':
+                resto.append(parte)
+                continue
+            partes_de[fila['zona']].append(parte)
+            modelo.setdefault(fila['zona'], f)
+            tocadas[fila['zona']] += 1
+        if resto:
+            quedan.append(f if len(resto) == len(partes) else {**f, 'geo': MultiPolygon(resto)})
+    for zona, partes in partes_de.items():
+        llegada = por_zona[zona]['llegada']
+        nueva = {**{k: v for k, v in modelo[zona].items() if k not in ('d', 'h')}, 'id': f'{prefijo}-homo-sapiens-{zona}', 'n': n,
+                 'clave': clave, 'geo': solo_poligonos(shapely.union_all(partes))}
+        if llegada is not None:
+            nueva['poblamiento'] = {'zona': zona, 'llegada': llegada, 'sin_nombre': True}
+        quedan.append(nueva)
+    formas[:] = quedan
+    return tocadas
+
+
+def separar_poblamiento(formas, numero_de, clave, prefijo):
+    """
+    Las formas marcadas por poblar(), ya arregladas y extendidas, en sus
+    tramos de años, con la misma forma (así comparten todas sus líneas): la
+    de una zona sin nombre, sin nombre hasta la llegada
+    («123000ac-sin-nombre-japon») y Homo sapiens desde ella; los neandertales
+    y Homo erectus, con su nombre hasta su fin y una copia que es Homo sapiens
+    desde la llegada.
+    """
+    n = numero_de(SAPIENS)
+    salida = []
+    usadas = collections.Counter(f['id'] for f in formas if 'poblamiento' not in f)
+
+    def id_nuevo(base):
+        usadas[base] += 1
+        return base if usadas[base] == 1 else f'{base}-{usadas[base]}'
+    for f in formas:
+        p = f.pop('poblamiento', None)
+        if not p:
+            salida.append(f)
+            continue
+        if p.get('sin_nombre'):
+            salida.append({**f, 'id': id_nuevo(f'{prefijo}-sin-nombre-{p["zona"]}'), 'n': -1, 'clave': None, 'h': p['llegada']})
+            salida.append({**f, 'id': id_nuevo(f['id']), 'd': p['llegada']})
+        else:
+            salida.append({**f, **({'h': p['hasta']} if p['hasta'] is not None else {})})
+            salida.append({**f, 'id': id_nuevo(f'{prefijo}-homo-sapiens-{p["zona"]}'), 'n': n, 'clave': clave, 'd': p['llegada']})
+    formas[:] = salida
 
 
 def limpiar(nombre):
@@ -458,6 +575,31 @@ def union_robusta(formas):
             return shapely.union_all(validas, grid_size=1e-9)
 
 
+PARTE_CON_NOMBRE = 0.05       # una parte de una entidad con al menos esta fracción del área de la mayor…
+PARTE_CON_NOMBRE_KM2 = 300000  # …y estos km² lleva también el nombre (Homo sapiens en cada continente)
+
+
+def puntos_para_nombre(forma):
+    """
+    Dónde escribir el nombre de una entidad de un mapa de historical-basemaps
+    (ver punto_para_nombre): en su parte mayor y, además, en cada parte
+    separada muy grande (las islas y las colonias pequeñas, no).
+    """
+    principal = punto_para_nombre(forma)
+    if not principal:
+        return []
+    partes = [g for g in getattr(forma, 'geoms', [forma]) if g.geom_type == 'Polygon' and not g.is_empty]
+    mayor = max(km2(g) for g in partes)
+    puntos = [principal]
+    for g in partes:
+        if km2(g) < max(PARTE_CON_NOMBRE * mayor, PARTE_CON_NOMBRE_KM2) or g.covers(Point(principal[0], principal[1])):
+            continue
+        punto = punto_para_nombre(g)
+        if punto:
+            puntos.append(punto)
+    return puntos
+
+
 def leer_mapa(archivo, anio, traducciones, numero_de, nombres, descartadas, correcciones):
     """
     Las formas de un mapa de historical-basemaps: id, número de nombre,
@@ -794,6 +936,7 @@ def main():
     args = p.parse_args()
     traducciones = leer_traducciones()
     correcciones = leer_correcciones()
+    poblamiento = leer_poblamiento()
     if not (TMP / 'ohm-formas.pkl').exists() or not (SALIDA / 'ohm.topo.json').exists():
         sys.exit('Falta la importación de OpenHistoricalMap: ejecuta antes herramientas/importar_ohm.py')
     if not (TMP / 'clio-formas.pkl').exists() or not (SALIDA / 'clio.topo.json').exists():
@@ -844,6 +987,10 @@ def main():
         for orden, archivo in enumerate(archivos):
             anio = anio_de(archivo)
             formas = leer_mapa(archivo, anio, traducciones, numero_de, nombres, descartadas, correcciones)
+            clave_sapiens = traducciones.get(SAPIENS, (SAPIENS,))[0]
+            if anio == POBLAMIENTO_MAPA:
+                tocadas = poblar(formas, poblamiento, numero_de, clave_sapiens, etiqueta_anio(anio))
+                print(f'{anio:>7}: Homo sapiens llega a {len(tocadas)} zonas ({sum(tocadas.values())} formas del mapa)')
             antes = sum(f['geo'].area for f in formas if f['n'] >= 0)
             quitar_lagos(formas)
             tapar_huecos(formas)
@@ -856,6 +1003,8 @@ def main():
                     anudar(formas)  # las uniones en T nuevas, donde lo extendido llega a otra forma
                     extendidos.add(f'{orden:02d}')
                     print(f'{anio:>7}: {n_ext} entidades extendidas por la tierra que estaba al aire')
+            if anio == POBLAMIENTO_MAPA:
+                separar_poblamiento(formas, numero_de, clave_sapiens, etiqueta_anio(anio))
             despues = sum(f['geo'].area for f in formas if f['n'] >= 0)
             objeto = f'{orden:02d}'
             objeto_de[anio] = objeto
@@ -918,32 +1067,70 @@ def main():
             if r['hasta'] is not None:
                 g['properties']['h'] = r['hasta']
 
-        # 4. Nombres: uno por estado en cada mapa; uno por relleno.
+        # 4. Nombres: uno por estado en cada mapa (y por cada parte grande, como Homo sapiens en cada continente); uno
+        #    por relleno. Si en un mapa hay formas con fechas propias, por tramos de años: [lon, lat, n, z, tam, d, h].
         etiquetas = {}
-        for anio, formas in mapas:
+        for orden, (anio, formas) in enumerate(mapas):
             if astronomico(anio) >= desde:
                 continue
-            por_n = collections.defaultdict(list)
-            for f in formas:
-                if f['n'] >= 0:
-                    por_n[f['n']].append(f.get('geo_hoy', f['geo']))  # el nombre, en la tierra de hoy (no en la plataforma)
-            puntos = []
-            for n, geos in por_n.items():
-                punto = punto_para_nombre(unary_union(geos))
-                if punto:
-                    puntos.append([punto[0], punto[1], n, punto[2], punto[3]])
-            puntos.sort(key=lambda q: -q[4])
-            etiquetas[objeto_de[anio]] = puntos
+            inicio = astronomico(anio)
+            fin = min(astronomico(mapas[orden + 1][0]) if orden + 1 < len(mapas) else desde, desde)
+            cortes = sorted({inicio, fin} | {f[k] for f in formas for k in ('d', 'h') if k in f and inicio < f[k] < fin})
+            puntos = {}  # (lon, lat, n, z, tam) → [[d, h], …]
+            for d, h in zip(cortes, cortes[1:]):
+                por_n = collections.defaultdict(list)
+                for f in formas:
+                    if f['n'] >= 0 and f.get('d', inicio) <= d and h <= f.get('h', fin):
+                        por_n[f['n']].append(f.get('geo_hoy', f['geo']))  # el nombre, en la tierra de hoy (no en la plataforma)
+                for n, geos in por_n.items():
+                    for punto in puntos_para_nombre(unary_union(geos)):
+                        tramos = puntos.setdefault((punto[0], punto[1], n, punto[2], punto[3]), [])
+                        if tramos and tramos[-1][1] == d:
+                            tramos[-1][1] = h  # el mismo nombre en el mismo sitio que en el tramo anterior: uno solo
+                        else:
+                            tramos.append([d, h])
+            filas = []
+            for clave, tramos in puntos.items():
+                for d, h in tramos:
+                    filas.append(list(clave) if (d, h) == (inicio, fin) else [*clave, d, h])
+            filas.sort(key=lambda q: -q[4])
+            etiquetas[objeto_de[anio]] = filas
         etiquetas_rellenos = [punto_para_nombre(r['geo']) for r in rellenos]
 
         # 5. Costas y costuras.
-        # Las líneas de los mapas extendidos que cruzan la tierra que estaba al aire son fronteras, no costa.
-        en_extendidos, en_otros = set(), set()
-        for objeto, datos_obj in topo['objects'].items():
-            for g in datos_obj['geometries']:
-                (en_extendidos if objeto in extendidos else en_otros).update(a if a >= 0 else ~a for a in arcos_de(g))
+        # Las líneas de los mapas extendidos que cruzan la tierra que estaba al aire son fronteras, no costa. Una línea
+        # que también usa un mapa sin extender (en él va por la costa de hoy, y es costa) se duplica, y cada copia se
+        # clasifica con lo suyo: si no, la costa de un mapa posterior cortaba una frontera de la prehistoria (en el
+        # golfo de Suez, seco hace 15 000 años, la frontera de Homo sapiens se quedaba a medias).
+        def usos():
+            en_extendidos, en_otros = set(), set()
+            for objeto, datos_obj in topo['objects'].items():
+                for g in datos_obj['geometries']:
+                    (en_extendidos if objeto in extendidos else en_otros).update(a if a >= 0 else ~a for a in arcos_de(g))
+            return en_extendidos, en_otros
+        en_extendidos, en_otros = usos()
+        es_tierra_antigua = tierra_emergida.tierra_antigua(costas) if costas and extendidos else None
+        arcos_grados = arcos_topojson(topo) if es_tierra_antigua else []
+        copia_de = {}
+        for a in sorted(en_extendidos & en_otros):
+            # Solo si en algún punto cambiaría su clase (si pasa por tierra que estaba al aire).
+            if es_tierra_antigua(arcos_grados[a][:, 0], arcos_grados[a][:, 1]).any():
+                copia_de[a] = len(topo['arcs'])
+                topo['arcs'].append(topo['arcs'][a])
+
+        def a_la_copia(x):
+            if isinstance(x, int):
+                a = x if x >= 0 else ~x
+                return x if a not in copia_de else copia_de[a] if x >= 0 else ~copia_de[a]
+            return [a_la_copia(y) for y in x]
+        for objeto in extendidos:
+            for g in topo['objects'][objeto]['geometries']:
+                if 'arcs' in g:
+                    g['arcs'] = a_la_copia(g['arcs'])
+        en_extendidos, en_otros = usos()
+        print(f'Líneas compartidas entre mapas extendidos y sin extender: {len(copia_de)} (duplicadas)')
         paleo = [a in en_extendidos and a not in en_otros for a in range(len(topo['arcs']))]
-        costa = partir_arcos(topo, paleo=paleo, es_tierra_antigua=tierra_emergida.tierra_antigua(costas) if costas and any(paleo) else None)
+        costa = partir_arcos(topo, paleo=paleo, es_tierra_antigua=es_tierra_antigua if any(paleo) else None)
         costa_r, (costura_clio, costura_ohm), (junto_clio, junto_ohm) = costuras(topo_r, partir_arcos(topo_r), rellenos, topos_principales)
 
         SALIDA.mkdir(parents=True, exist_ok=True)
@@ -973,7 +1160,7 @@ def main():
 
     traducidos = sum(1 for n in nombres if n[1] != n[0] or n[2] != n[0])
     escribir_fuentes(commit, fecha, len(instantaneas), len(nombres), traducidos, descartadas, desde, desde_ohm, len(rellenos),
-                     correcciones, sorted(anio for anio, _ in mapas if objeto_de[anio] in extendidos))
+                     correcciones, sorted(anio for anio, _ in mapas if objeto_de[anio] in extendidos), poblamiento)
     tamano = sum((SALIDA / a).stat().st_size for a in ('fronteras.topo.json', 'rellenos.topo.json', 'indice.json'))
     print(f'{len(instantaneas)} mapas (antes del año {desde}) y {len(rellenos)} rellenos, {len(nombres)} nombres ({traducidos} traducidos), '
           f'{tamano / 1e6:.1f} MB')
@@ -988,7 +1175,8 @@ def fecha_legible(anio):
     return f'{1 - anio} a. C.' if anio <= 0 else str(anio)
 
 
-def escribir_fuentes(commit, fecha, n_mapas, n_nombres, traducidos, descartadas, desde, desde_ohm, n_rellenos, correcciones, extendidos):
+def escribir_fuentes(commit, fecha, n_mapas, n_nombres, traducidos, descartadas, desde, desde_ohm, n_rellenos, correcciones, extendidos,
+                     poblamiento):
     lineas = '\n'.join(f'  - {motivo}: {n} formas.' for motivo, n in descartadas.items())
 
     def cambio(c):
@@ -999,6 +1187,15 @@ def escribir_fuentes(commit, fecha, n_mapas, n_nombres, traducidos, descartadas,
             partes.append(f'se ve hasta {fecha_legible(c["hasta"])}' if c['hasta'] < -9999 else f'se ve hasta el {fecha_legible(c["hasta"])}')
         return ', '.join(x for x in partes if x)
     corregidas = '\n'.join(f'  - `{id_}`: {cambio(c)}. Por qué: {c["motivo"].rstrip(".")}.' for id_, c in correcciones.items())
+
+    def llegada(fila):
+        if fila['llegada'] is None:
+            return 'Homo sapiens desde el principio del mapa'
+        if fila['llegada'] == '-':
+            return 'sin nombre (no llega antes del mapa siguiente)'
+        return f'Homo sapiens desde {fecha_legible(fila["llegada"])}'
+    pobladas = '\n'.join(f'  - {fila["zona"].replace("-", " ").capitalize()}: {llegada(fila)}. Por qué: {fila["motivo"].rstrip(".")}.'
+                          for fila in poblamiento)
     mapas_extendidos = ', '.join(f'{-a} a. C.' if a < 0 else str(a) for a in extendidos) or 'ninguno'
     inicio = f'{1 - desde} a. C.' if desde <= 0 else str(desde)
     (SALIDA / 'FUENTES.md').write_text(f"""# Fronteras históricas: historical-basemaps
@@ -1017,7 +1214,9 @@ def escribir_fuentes(commit, fecha, n_mapas, n_nombres, traducidos, descartadas,
 {lineas}
 - Corregido a mano (errores claros de historical-basemaps, como anacronismos o erratas; `herramientas/fronteras_correcciones.csv`). Las fechas acortan las del mapa de cada forma, que sin corrección se ve hasta el mapa siguiente:
 {corregidas}
-- Prehistoria: los mapas de antes del 5300 a. C. ({mapas_extendidos}) están dibujados con las costas de hoy, pero entonces el mar estaba más bajo (ver `../costas/FUENTES.md`). La tierra que estaba al aire mientras se ve cada mapa (y hoy es mar) se reparte entre sus entidades: cada lugar va a la tierra de hoy más cercana y, si es de una entidad, a ella (`herramientas/tierra_emergida.py`, en una rejilla de Mercator de unos 10 km, suavizada). La app dibuja el mar de cada época encima, así que solo se ve lo que entonces estaba al aire. Las líneas de esas entidades que cruzan esa tierra son fronteras, no costa; las que van por su borde con el mar de entonces, costa.
+- Homo sapiens en el mapa del 123000 a. C. (`herramientas/fronteras_poblamiento.csv`): ese mapa se ve hasta el del 10 000 a. C. y solo pone a Homo sapiens en el norte y el este de África y en el sur de Arabia (el resto del mundo, sin nombre, salvo los neandertales y Homo erectus). Para que encaje con lo que se sabe, Homo sapiens llega a cada región en su época: las formas sin nombre se parten por regiones (cada parte, por su punto interior, a la primera zona cuya caja lo contiene) y, desde la llegada, son Homo sapiens; los territorios de los neandertales y de Homo erectus tienen una copia que es Homo sapiens desde la llegada. Las fechas son redondeadas, de los yacimientos o fósiles más antiguos aceptados de cada región, y se cuentan en años antes del presente (1950):
+{pobladas}
+- Prehistoria: los mapas de antes del 5300 a. C. ({mapas_extendidos}) están dibujados con las costas de hoy, pero entonces el mar estaba más bajo (ver `../costas/FUENTES.md`). La tierra que estaba al aire mientras se ve cada mapa (y hoy es mar) se reparte entre sus entidades: cada lugar va a la forma del mapa más cercana de las que están unidas a él por la tierra de entonces y, si es de una entidad, a ella (`herramientas/tierra_emergida.py`, en una rejilla de Mercator de unos 10 km, suavizada; un banco o una isla al otro lado del mar se queda sin entidad); una isla de hoy que el mapa no dibuja (Qeshm, Wrangel…) se reparte con lo de alrededor si entonces estaba unida a ello, y los huecos pequeños que quedan entre entidades (donde se juntan tres, o en un estrecho) van a la que más borde comparte con cada uno. La app dibuja el mar de cada época encima, así que solo se ve lo que entonces estaba al aire. Las líneas de esas entidades que cruzan esa tierra son fronteras, no costa; las que van por su borde con el mar de entonces, costa.
 - Precisión: las fronteras marcadas como aproximadas (`BORDERPRECISION` 1 y 2) se dibujan difuminadas; las fijadas por tratados (3), nítidas.
 - Correcciones propias: en `base/propio/fronteras.geojson` del repositorio de datos (ver su esquema).
 """, encoding='utf-8')

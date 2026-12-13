@@ -378,8 +378,10 @@ export class Fronteras {
     const conForma = new Set(visibles.map(k => this.piezas[k].n));
     const renombres = new Map(visibles.filter(k => this.renombradas.has(this.piezas[k].id)).map(k => [this.piezas[k].n, this.renombradas.get(this.piezas[k].id)]));
     const objeto = visibles.map(k => this.piezas[k]).find(p => p.fuente === HB)?.objeto;
-    for (const [lon, lat, n, z, tam] of this.etiquetasHb[objeto] || []) {
-      if (conForma.has(n)) puntos.push({ lon, lat, n, z, tam });
+    // Uno por estado (y por cada parte muy grande); si el mapa tiene formas con fechas propias, cada uno con los años
+    // en que vale (d, h): Homo sapiens no se escribe en Europa antes de que llegue.
+    for (const [lon, lat, n, z, tam, d, h] of this.etiquetasHb[objeto] || []) {
+      if (conForma.has(n) && (d === undefined || (d <= t && t < h))) puntos.push({ lon, lat, n, z, tam });
     }
     const enPrincipal = new Set(visibles.filter(k => PRINCIPALES.includes(this.piezas[k].fuente)).map(k => nombreEs(this.piezas[k])));
     for (const grupo of this.agrupaciones) {

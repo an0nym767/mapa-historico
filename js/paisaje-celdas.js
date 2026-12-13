@@ -183,3 +183,71 @@ export function pintarMapa(celdas, rejilla, posiciones, colorDe) {
   }
   return pixeles;
 }
+
+const PESOS_DESENFOQUE = [1, 4, 6, 4, 1]; // una campana de un píxel (binomial: suman 16)
+
+/**
+ * Desenfoca un mapa pintado (los píxeles RGBA de pintarMapa, en el sitio) con
+ * una campana de un píxel en las dos direcciones: de un bioma al otro se pasa
+ * en unos pocos píxeles y no en escalón, y al ampliar el mapa los bordes salen
+ * suaves. Se hace aquí y no con el filtro del canvas (`ctx.filter = 'blur()'`),
+ * porque no todos los navegadores lo aplican (Firefox para Android no lo hacía,
+ * y los bordes salían en escalera al acercarse).
+ *
+ * Los colores se mezclan multiplicados por su opacidad, como hace el canvas:
+ * junto a los píxeles transparentes (el mar lejos de la costa) el color no se
+ * oscurece, solo se vuelve más transparente. La imagen da la vuelta al mundo,
+ * así que de lado a lado el borde izquierdo sigue en el derecho; arriba y
+ * abajo se repite la última fila.
+ */
+export function desenfocar(pixeles, ancho, alto) {
+  const bytes = new Uint8Array(pixeles.buffer, pixeles.byteOffset, pixeles.byteLength);
+  // Las filas ya desenfocadas de lado a lado, en un anillo de cinco: la fila y sale de las filas y - 2 … y + 2.
+  // Así se puede escribir el resultado en el sitio: cuando se escribe la fila y, la y + 2 ya está en el anillo.
+  const anillo = Array.from({ length: 5 }, () => new Uint16Array(ancho * 4));
+  const horizontal = (y, destino) => {
+    const fila = Math.min(alto - 1, Math.max(0, y)) * ancho;
+    for (let x = 0; x < ancho; x++) {
+      let r = 0, g = 0, b = 0, a = 0;
+      for (let k = 0; k < 5; k++) {
+        const i = (fila + (x + k - 2 + ancho) % ancho) * 4;
+        const alfa = bytes[i + 3];
+        if (!alfa) continue;
+        const w = PESOS_DESENFOQUE[k];
+        if (alfa === 255) {
+          r += w * bytes[i]; g += w * bytes[i + 1]; b += w * bytes[i + 2];
+        } else { // (pintarMapa solo deja píxeles opacos o transparentes; esto es por si acaso)
+          r += w * Math.round(bytes[i] * alfa / 255); g += w * Math.round(bytes[i + 1] * alfa / 255); b += w * Math.round(bytes[i + 2] * alfa / 255);
+        }
+        a += w * alfa;
+      }
+      const j = x * 4;
+      destino[j] = r; destino[j + 1] = g; destino[j + 2] = b; destino[j + 3] = a;
+    }
+  };
+  for (let k = -2; k <= 1; k++) horizontal(k, anillo[(k + 5) % 5]);
+  for (let y = 0; y < alto; y++) {
+    horizontal(y + 2, anillo[(y + 2) % 5]);
+    const filas = [anillo[(y + 3) % 5], anillo[(y + 4) % 5], anillo[y % 5], anillo[(y + 1) % 5], anillo[(y + 2) % 5]];
+    const salida = y * ancho * 4;
+    for (let j = 0; j < ancho * 4; j += 4) {
+      let a = 0;
+      for (let k = 0; k < 5; k++) a += PESOS_DESENFOQUE[k] * filas[k][j + 3];
+      if (!a) {
+        bytes[salida + j] = bytes[salida + j + 1] = bytes[salida + j + 2] = bytes[salida + j + 3] = 0;
+        continue;
+      }
+      let r = 0, g = 0, b = 0;
+      for (let k = 0; k < 5; k++) {
+        const w = PESOS_DESENFOQUE[k], f = filas[k];
+        r += w * f[j]; g += w * f[j + 1]; b += w * f[j + 2];
+      }
+      // De multiplicado por la opacidad a RGBA normal (el de ImageData). Las sumas van multiplicadas por 16 × 16.
+      bytes[salida + j] = Math.min(255, Math.round(r * 255 / a));
+      bytes[salida + j + 1] = Math.min(255, Math.round(g * 255 / a));
+      bytes[salida + j + 2] = Math.min(255, Math.round(b * 255 / a));
+      bytes[salida + j + 3] = Math.round(a / 256);
+    }
+  }
+  return pixeles;
+}

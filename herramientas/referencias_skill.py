@@ -6,9 +6,11 @@ Uso:
 CARPETA suele ser skill/referencias/ del repositorio de datos. Escribe:
 
 - rios_lagos.csv: id, clase, nombres en los tres idiomas, un punto (la media
-  de los vértices) y desde cuándo existe (los embalses), para dar nombres por
-  época a ríos y lagos;
-- rios.geojson: las líneas de los ríos de la app (con su id), para dibujar
+  de los vértices) y los años en que se ve en la app (los embalses desde que
+  existen, los lagos bajo el hielo de la prehistoria no, el mar de Aral de
+  1960…), para dar nombres por época a ríos y lagos;
+- rios.geojson: las líneas de los ríos de la app (con su id; sin los tramos
+  de la prehistoria por las plataformas, que no tienen nombre), para dibujar
   áreas que sigan un río (el valle del Nilo) y comprobar que lo cubren;
 - fronteras.csv: cada forma con nombre de las fronteras históricas, con su
   id, de dónde sale (el año del mapa de historical-basemaps, «relleno»,
@@ -19,14 +21,13 @@ CARPETA suele ser skill/referencias/ del repositorio de datos. Escribe:
   ocultarla o renombrarla desde base/propio/fronteras.geojson.
 
 Hay que volver a generarlas cada vez que cambie la capa base (después de
-importar_natural_earth.py, importar_ohm.py, importar_cliopatria.py o
-importar_fronteras.py).
+importar_natural_earth.py, importar_aguas.py, importar_ohm.py,
+importar_cliopatria.py o importar_fronteras.py).
 """
 
 import csv
 import json
 import math
-import shutil
 import sys
 from pathlib import Path
 
@@ -53,14 +54,27 @@ def fecha_texto(t):
     return f'{anio}-{mes:02d}-{dia:02d}'
 
 
+def tramo_texto(p):
+    """Los años en que se ve un río o un lago de base/aguas/ («desde..hasta», con los años como en los datos; vacío: siempre)."""
+    if p.get('desde') is None and p.get('hasta') is None:
+        return ''
+    return f"{fecha_texto(p.get('desde'))}..{fecha_texto(p.get('hasta'))}"
+
+
 def rios_lagos(destino):
     filas = {}
     for archivo, clase in [('rios', 'rio'), ('lagos', 'lago')]:
-        datos = json.loads((RAIZ / 'base' / 'fisica' / f'{archivo}.geojson').read_text(encoding='utf-8'))
+        datos = json.loads((RAIZ / 'base' / 'aguas' / f'{archivo}.geojson').read_text(encoding='utf-8'))
         for f in datos['features']:
             p = f['properties']
-            if not p.get('id') or p['id'] in filas:
-                continue  # sin id no se puede nombrar; un río en varios trozos: basta con el primero
+            if not p.get('id') or not p.get('nombre_en'):
+                continue  # sin id no se puede nombrar (los tramos de la prehistoria no la llevan)
+            if p['id'] in filas:
+                # Un río en varios trozos: basta con el primero; un lago en varios tramos de años: todos.
+                tramo = tramo_texto(p)
+                if tramo and tramo not in filas[p['id']]['existe'].split('; '):
+                    filas[p['id']]['existe'] += f'; {tramo}'
+                continue
             puntos = []
             pila = [f['geometry']['coordinates']]
             while pila:
@@ -72,9 +86,9 @@ def rios_lagos(destino):
             filas[p['id']] = {
                 'id': p['id'], 'clase': clase, 'nombre_es': p['nombre_es'], 'nombre_en': p['nombre_en'], 'nombre_de': p['nombre_de'],
                 'lon': round(sum(q[0] for q in puntos) / len(puntos), 2), 'lat': round(sum(q[1] for q in puntos) / len(puntos), 2),
-                'existe_desde': p.get('desde', '') or '',
+                'existe': tramo_texto(p),
             }
-    escribir(destino / 'rios_lagos.csv', ['id', 'clase', 'nombre_es', 'nombre_en', 'nombre_de', 'lon', 'lat', 'existe_desde'],
+    escribir(destino / 'rios_lagos.csv', ['id', 'clase', 'nombre_es', 'nombre_en', 'nombre_de', 'lon', 'lat', 'existe'],
              [filas[k] for k in sorted(filas)])
     return len(filas)
 
@@ -170,8 +184,10 @@ def main():
     destino = Path(sys.argv[1])
     destino.mkdir(parents=True, exist_ok=True)
     print(f'rios_lagos.csv: {rios_lagos(destino)} ríos y lagos')
-    shutil.copy(RAIZ / 'base' / 'fisica' / 'rios.geojson', destino / 'rios.geojson')
-    print('rios.geojson: copiado')
+    rios = json.loads((RAIZ / 'base' / 'aguas' / 'rios.geojson').read_text(encoding='utf-8'))
+    rios['features'] = [f for f in rios['features'] if not f['properties'].get('prehistoria')]
+    (destino / 'rios.geojson').write_text(json.dumps(rios, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    print(f"rios.geojson: {len(rios['features'])} ríos")
     print(f'fronteras.csv: {fronteras(destino)} formas con nombre')
 
 
