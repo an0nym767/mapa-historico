@@ -382,12 +382,16 @@ export class Mapa {
    * @param {(objetivo: object, opciones: object) => Node} eventos.contenidoAviso  contenido del aviso
    *   de un símbolo ({tipo: 'elemento', elemento}) o de una forma ({tipo: 'forma', elemento, forma});
    *   con opciones.abrir, el aviso lleva un botón que abre el panel
+   * @param {(lngLat) => Node|null} [eventos.menuEn]  lo que se ofrece al pulsar con el botón derecho (o
+   *   mantener pulsado, en el móvil) en un punto del mapa: «Añadir un elemento aquí»
    */
-  constructor(contenedor, cfg, { onSeleccion, contenidoAviso }) {
+  constructor(contenedor, cfg, { onSeleccion, contenidoAviso, menuEn }) {
     this.contenedor = contenedor;
     this.cfg = cfg;
     this.onSeleccion = onSeleccion;
     this.contenidoAviso = contenidoAviso;
+    this.menuEn = menuEn;
+    this.eligiendo = null; // mientras se elige un lugar en el mapa, la función que lo recibe
     this.modelo = null;
     this.anio = 0;
     this.margen = 0;
@@ -530,6 +534,7 @@ export class Mapa {
     this.avisoDe = ''; // qué muestra ahora el aviso, para no rehacerlo a cada movimiento del ratón
 
     this.map.on('click', evento => {
+      if (this.eligiendo) { this.eligiendo(evento.lngLat); return; }
       const objetivo = this.objetivoEn(evento.point, conRaton ? 6 : 14);
       if (!objetivo) { this.quitarAviso(); this.mostrarBioma(evento.lngLat); return; }
       if (objetivo.tipo === 'forma' && !conRaton) {
@@ -540,15 +545,27 @@ export class Mapa {
       this.onSeleccion(objetivo.elemento);
     });
 
+    // Botón derecho, o mantener pulsado en una pantalla táctil (el navegador lo convierte en el mismo evento).
+    this.map.on('contextmenu', evento => {
+      if (this.eligiendo || !this.menuEn) return;
+      const contenido = this.menuEn(evento.lngLat);
+      if (!contenido) return;
+      evento.originalEvent?.preventDefault();
+      this.quitarAviso();
+      this.aviso.setDOMContent(contenido).setOffset(6).setLngLat(evento.lngLat).addTo(this.map);
+      this.avisoDe = 'menu';
+    });
+
     if (!conRaton) return;
     this.map.on('mousemove', evento => {
+      if (this.eligiendo || this.avisoDe === 'menu') return;
       const objetivo = this.objetivoEn(evento.point, 4);
       this.map.getCanvas().style.cursor = objetivo ? 'pointer' : '';
       if (!objetivo) { this.quitarAviso(); return; }
       // Sobre un símbolo, el aviso se queda junto a él; sobre una forma, sigue al ratón.
       this.mostrarAviso(objetivo, objetivo.tipo === 'elemento' ? objetivo.coordenadas : evento.lngLat);
     });
-    this.map.on('mouseout', () => this.quitarAviso());
+    this.map.on('mouseout', () => { if (this.avisoDe !== 'menu') this.quitarAviso(); }); // el menú se queda para pulsarlo
   }
 
   /** Lo que hay bajo un punto de la pantalla, con un margen en píxeles: {tipo, elemento, forma?, coordenadas?} o null. */
@@ -577,6 +594,27 @@ export class Mapa {
   quitarAviso() {
     this.aviso?.remove();
     this.avisoDe = '';
+  }
+
+  /**
+   * Espera a que se toque el mapa y devuelve ese punto ({lng, lat}), o null
+   * si se cancela (cancelarElegir()). Mientras, tocar un elemento no lo abre.
+   */
+  elegirLugar() {
+    this.cancelarElegir();
+    this.quitarAviso();
+    this.map.getCanvas().style.cursor = 'crosshair';
+    return new Promise(resolver => {
+      this.eligiendo = lugar => {
+        this.eligiendo = null;
+        this.map.getCanvas().style.cursor = '';
+        resolver(lugar ? { lng: lugar.lng, lat: lugar.lat } : null);
+      };
+    });
+  }
+
+  cancelarElegir() {
+    this.eligiendo?.(null);
   }
 
   /** Con los biomas puestos, un clic en el mapa (fuera de los elementos) dice qué bioma hay ahí. */

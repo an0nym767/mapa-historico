@@ -1,5 +1,7 @@
 /**
- * El panel de un elemento: título, fechas, fases, texto, relaciones y fuentes.
+ * El panel de un elemento: título, fechas, fases, texto, relaciones y fuentes;
+ * al final, «Exportar para Claude» y, en los elementos hechos a mano,
+ * «Cambiar».
  *
  * Al abrirlo se muestra la fase que corresponde al año del deslizador. Si el
  * deslizador se mueve con el panel abierto, la fase cambia con él; y al pasar
@@ -23,14 +25,20 @@ export class Paneles {
    * @param {(id: string) => void} eventos.onResaltarForma al pasar por un enlace «forma:» ('' al salir)
    * @param {(id: string) => void} eventos.onIrAForma      al pulsar un enlace «forma:»
    * @param {() => void} eventos.onCerrar
+   * @param {(id: string) => void} [eventos.onExportar]   «Exportar para Claude»
+   * @param {(id: string) => void} [eventos.onEditar]     «Cambiar» (solo si `editable`)
+   * @param {(elemento) => boolean} [eventos.editable]   si un elemento se puede cambiar en la app
    */
-  constructor(contenedor, { onIrAElemento, onIrAAnio, onResaltarForma, onIrAForma, onCerrar }) {
+  constructor(contenedor, { onIrAElemento, onIrAAnio, onResaltarForma, onIrAForma, onCerrar, onExportar, onEditar, editable }) {
     this.contenedor = contenedor;
     this.onIrAElemento = onIrAElemento;
     this.onIrAAnio = onIrAAnio;
     this.onResaltarForma = onResaltarForma || (() => {});
     this.onIrAForma = onIrAForma || (() => {});
     this.onCerrar = onCerrar;
+    this.onExportar = onExportar;
+    this.onEditar = onEditar;
+    this.editable = editable || (() => false);
     this.elemento = null;
     this.panel = null;
     this.urls = [];
@@ -205,7 +213,11 @@ export class Paneles {
       <div class="panel-texto markdown"></div>
       <p class="panel-origen"></p>
       <section class="panel-relaciones"></section>
-      <section class="panel-fuentes"></section>`;
+      <section class="panel-fuentes"></section>
+      <footer class="panel-acciones">
+        ${this.onEditar && this.editable(el) ? `<button type="button" data-accion="editar">${escapar(cfg.t('panel.editar'))}</button>` : ''}
+        ${this.onExportar ? `<button type="button" data-accion="exportar" title="${escapar(cfg.t('panel.exportar_ayuda'))}">${escapar(cfg.t('panel.exportar'))}</button>` : ''}
+      </footer>`;
 
     const epoca = this.textoEpoca(el.fila, el.inicio, el.fin, el.calendario);
     const pEpoca = this.contenedor.querySelector('.panel-epoca');
@@ -216,6 +228,8 @@ export class Paneles {
     this.contenedor.querySelector('.panel-ampliar').addEventListener('click', () => this.setCompleto(!this.completo));
     this.ponerBotonCompleto();
     this.contenedor.querySelectorAll('.fase-boton').forEach(b => b.addEventListener('click', () => this.irAFase(Number(b.dataset.paso))));
+    this.contenedor.querySelector('[data-accion="editar"]')?.addEventListener('click', () => this.onEditar(el.id));
+    this.contenedor.querySelector('[data-accion="exportar"]')?.addEventListener('click', () => this.onExportar(el.id));
     this.dibujarRelaciones();
     this.dibujarFuentes();
     this.dibujarFase();
@@ -255,8 +269,7 @@ export class Paneles {
     } else {
       destino.innerHTML = markdownAHtml(texto, { propia: cfg.t('nota.propia'), traducida: cfg.t('nota.traducida'), verOriginal: cfg.t('nota.ver_original') });
       if (idiomaTexto !== cfg.idioma) {
-        const idioma = cfg.idiomas.find(i => i.codigo === idiomaTexto);
-        destino.insertAdjacentHTML('afterbegin', `<p class="otro-idioma">${escapar(cfg.t('panel.otro_idioma', { idioma: idioma?.nombre || idiomaTexto }))}</p>`);
+        destino.insertAdjacentHTML('afterbegin', `<p class="otro-idioma">${escapar(cfg.t('panel.otro_idioma', { idioma: cfg.nombreIdioma(idiomaTexto) }))}</p>`);
       }
       destino.querySelectorAll('.enlace-elemento').forEach(a => a.addEventListener('click', e => { e.preventDefault(); this.onIrAElemento(a.dataset.elemento); }));
       destino.querySelectorAll('.enlace-forma').forEach(a => this.prepararEnlaceForma(a));

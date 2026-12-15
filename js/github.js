@@ -1,6 +1,8 @@
 /**
  * Sincronización con el repositorio de datos privado a través de la API de
- * GitHub, con un token de solo lectura.
+ * GitHub, con un token de solo lectura; y, con un token que además puede
+ * escribir (en un solo dispositivo), la subida de los paquetes de los
+ * elementos hechos a mano a paquetes/entrada/.
  *
  * El algoritmo descarga lo mínimo:
  *   1. Pide el último commit de la rama. Si es el mismo que la última vez, no
@@ -23,7 +25,7 @@ const DESCARGAS_PARALELAS = 6;
 export class GitHubError extends Error {
   constructor(tipo, mensaje, status) {
     super(mensaje);
-    this.tipo = tipo; // 'token', 'repositorio', 'limite', 'red' u 'otro'
+    this.tipo = tipo; // 'token', 'repositorio', 'limite', 'red', 'escritura' u 'otro'
     this.status = status;
   }
 }
@@ -43,15 +45,18 @@ export class GitHubRepo {
     this.api = api.replace(/\/$/, '');
   }
 
-  async request(path, { raw = false } = {}) {
+  async request(path, { raw = false, method = 'GET', body = null } = {}) {
     let response;
     try {
       response = await fetch(`${this.api}/repos/${this.repo}${path}`, {
+        method,
         headers: {
           Authorization: `Bearer ${this.token}`,
           Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json',
           'X-GitHub-Api-Version': '2022-11-28',
+          ...(body ? { 'Content-Type': 'application/json' } : {}),
         },
+        body: body ? JSON.stringify(body) : undefined,
         cache: 'no-store',
       });
     } catch (error) {
@@ -59,10 +64,14 @@ export class GitHubRepo {
     }
     if (response.ok) return raw ? response.blob() : response.json();
     if (response.status === 401) throw new GitHubError('token', 'Token no válido o caducado', 401);
-    if (response.status === 404) throw new GitHubError('repositorio', 'Repositorio no encontrado o sin acceso', 404);
+    const escribiendo = method !== 'GET';
+    if (response.status === 404) {
+      // Al escribir, GitHub contesta 404 (y no 403) si el token no tiene ese permiso en un repositorio privado.
+      throw new GitHubError(escribiendo ? 'escritura' : 'repositorio', 'Repositorio no encontrado o sin acceso', 404);
+    }
     if (response.status === 403 || response.status === 429) {
       const sinCuota = response.headers.get('x-ratelimit-remaining') === '0';
-      throw new GitHubError(sinCuota ? 'limite' : 'token', 'Acceso denegado', response.status);
+      throw new GitHubError(sinCuota ? 'limite' : escribiendo ? 'escritura' : 'token', 'Acceso denegado', response.status);
     }
     throw new GitHubError('otro', `Error ${response.status}`, response.status);
   }
@@ -89,6 +98,46 @@ export class GitHubRepo {
   downloadBlob(sha) {
     return this.request(`/git/blobs/${sha}`, { raw: true });
   }
+
+  /**
+   * El texto de un archivo de la rama, o null si no existe (para saber si la
+   * GitHub Action ya dejó el informe de un paquete).
+   */
+  async leerArchivo(ruta) {
+    try {
+      const blob = await this.request(`/contents/${rutaUrl(ruta)}?ref=${encodeURIComponent(this.rama)}`, { raw: true });
+      return blob.text();
+    } catch (error) {
+      if (error.status === 404) return null;
+      throw error;
+    }
+  }
+
+  /**
+   * Sube un archivo nuevo a la rama, con un commit (lo mismo que «Add file» →
+   * «Upload files» en github.com). Hace falta un token que pueda escribir
+   * («Contents: Read and write»); si no, lanza un GitHubError de tipo «escritura».
+   * @param {string} ruta     dentro del repositorio
+   * @param {Blob} blob
+   * @param {string} mensaje  el mensaje del commit
+   */
+  async subirArchivo(ruta, blob, mensaje) {
+    return this.request(`/contents/${rutaUrl(ruta)}`, {
+      method: 'PUT',
+      body: { message: mensaje, content: await enBase64(blob), branch: this.rama },
+    });
+  }
+}
+
+/** Una ruta del repositorio para la URL de la API: cada parte codificada, con las barras. */
+const rutaUrl = ruta => ruta.split('/').map(encodeURIComponent).join('/');
+
+/** El contenido de un Blob en base64 (lo que pide la API de GitHub para subir un archivo). */
+async function enBase64(blob) {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binario = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) binario += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binario);
 }
 
 /** Ejecuta las tareas con un número limitado de ellas en marcha a la vez. */

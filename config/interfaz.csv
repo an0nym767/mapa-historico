@@ -152,3 +152,72 @@ aviso.recargar,Recargar,Reload,Neu laden
 carga.abriendo,Abriendo el mapa…,Opening the map…,Karte wird geöffnet…
 carga.comprobando,Comprobando los datos…,Checking the data…,Daten werden geprüft…
 carga.descargando,Descargando datos: {n} de {total},Downloading data: {n} of {total},Daten werden geladen: {n} von {total}
+mapa.anadir_aqui,Añadir un elemento aquí,Add an item here,Hier ein Element hinzufügen
+panel.editar,Cambiar,Edit,Bearbeiten
+panel.exportar,Exportar para Claude,Export for Claude,Für Claude exportieren
+panel.exportar_ayuda,"Descarga este elemento para dárselo a Claude, que puede cambiarlo, añadirle paneles o traducirlo.","Downloads this item to give to Claude, who can change it, add panels to it or translate it.","Lädt dieses Element herunter, damit Claude es ändern, um Seiten ergänzen oder übersetzen kann."
+exportar.hecho,Elemento exportado: dáselo a Claude junto con lo que quieras cambiar o añadir.,Item exported: give it to Claude together with what you want to change or add.,"Element exportiert: Gib es Claude zusammen mit dem, was du ändern oder ergänzen möchtest."
+exportar.error,No se ha podido exportar: {detalle},Could not export: {detalle},Export nicht möglich: {detalle}
+vista.volver_editor,Volver al editor,Back to the editor,Zurück zum Editor
+ajustes.a_mano,Tus elementos,Your items,Deine Elemente
+ajustes.a_mano_ayuda,"Puedes añadir tú elementos sencillos, en el idioma de la app: un punto en el mapa, fechas, un texto y fuentes (también con el botón derecho o manteniendo pulsado el mapa). Para subirlos desde aquí, el token de este dispositivo necesita el permiso Contents: Read and write (ponlo solo en un dispositivo); si no, se descargan como paquete.","You can add simple items yourself, in the app's language: a point on the map, dates, a text and sources (also with a right-click or a long press on the map). To upload them from here, the token on this device needs the Contents: Read and write permission (use it on one device only); otherwise they are downloaded as a package.","Du kannst selbst einfache Elemente hinzufügen, in der Sprache der App: einen Punkt auf der Karte, Daten, einen Text und Quellen (auch per Rechtsklick oder langem Drücken auf die Karte). Um sie von hier hochzuladen, braucht das Token auf diesem Gerät die Berechtigung Contents: Read and write (nur auf einem Gerät); sonst werden sie als Paket heruntergeladen."
+ajustes.a_mano_ayuda_sin_github,"Puedes añadir tú elementos sencillos, en el idioma de la app: un punto en el mapa, fechas, un texto y fuentes. Sin tu repositorio de datos conectado, se descargan como paquete para subirlo en github.com.","You can add simple items yourself, in the app's language: a point on the map, dates, a text and sources. Without your data repository connected, they are downloaded as a package to upload on github.com.","Du kannst selbst einfache Elemente hinzufügen, in der Sprache der App: einen Punkt auf der Karte, Daten, einen Text und Quellen. Ohne verbundenes Datenrepository werden sie als Paket heruntergeladen, das du auf github.com hochlädst."
+ajustes.a_mano_boton,Añadir un elemento,Add an item,Element hinzufügen
+ajustes.a_mano_borrador,Seguir con el elemento a medias,Continue the unfinished item,Angefangenes Element fortsetzen
+error.escritura,"El token de este dispositivo no puede escribir en el repositorio. Descarga el paquete y súbelo en github.com, o pon en este dispositivo un token con el permiso Contents: Read and write.","The token on this device cannot write to the repository. Download the package and upload it on github.com, or use a token with the Contents: Read and write permission on this device.","Das Token auf diesem Gerät darf nicht in das Repository schreiben. Lade das Paket herunter und lade es auf github.com hoch, oder verwende auf diesem Gerät ein Token mit der Berechtigung Contents: Read and write."
+editor.nuevo,Nuevo elemento,New item,Neues Element
+editor.cambiar,Cambiar «{titulo}»,Edit “{titulo}”,„{titulo}“ bearbeiten
+editor.idioma,"Se guarda en {idioma}. En los otros idiomas se verá en {idioma}, con un aviso; para traducirlo, «Exportar para Claude» en su panel.","It is saved in {idioma}. In the other languages it will be shown in {idioma}, with a note; to translate it, use “Export for Claude” in its panel.","Es wird auf {idioma} gespeichert. In den anderen Sprachen erscheint es auf {idioma}, mit einem Hinweis; zum Übersetzen „Für Claude exportieren“ in seinem Fenster."
+editor.tipo,Tipo,Type,Typ
+editor.categoria,Categoría,Category,Kategorie
+editor.titulo,Título,Title,Titel
+editor.resumen,"Resumen (una frase, para el aviso del mapa)","Summary (one sentence, for the map tooltip)","Kurzbeschreibung (ein Satz, für den Hinweis auf der Karte)"
+editor.inicio,"Inicio (en una persona, el nacimiento)","Start (for a person, birth)",Beginn (bei einer Person die Geburt)
+editor.fin,"Fin (vacío si es un solo momento; en una persona, la muerte)","End (empty for a single moment; for a person, death)",Ende (leer bei einem einzelnen Zeitpunkt; bei einer Person der Tod)
+editor.fecha_ejemplo,1618-05-23 · 23/5/1618 · 1618 · 44 a. C.,1618-05-23 · 23/5/1618 · 1618 · 44 BCE,1618-05-23 · 23.5.1618 · 1618 · 44 v. Chr.
+editor.precision,Precisión,Precision,Genauigkeit
+editor.precision_exacta,Tal cual,As written,Wie angegeben
+editor.precision_decada,Una década,A decade,Ein Jahrzehnt
+editor.precision_siglo,Un siglo,A century,Ein Jahrhundert
+editor.precision_milenio,Un milenio,A millennium,Ein Jahrtausend
+editor.aprox,Aproximada (≈),Approximate (≈),Ungefähr (≈)
+editor.fecha_mal,"No entiendo esta fecha (con precisión, escribe solo el año).","I cannot read this date (with a precision, write only the year).",Dieses Datum verstehe ich nicht (mit einer Genauigkeit nur das Jahr angeben).
+editor.fin_antes,El fin es anterior al inicio.,The end is before the start.,Das Ende liegt vor dem Beginn.
+editor.impacto,Importancia (el tamaño del icono),Importance (the size of the icon),Bedeutung (die Größe des Symbols)
+editor.impacto_1,Local,Local,Lokal
+editor.impacto_2,Regional,Regional,Regional
+editor.impacto_3,Nacional,National,National
+editor.impacto_4,Continental,Continental,Kontinental
+editor.impacto_5,Mundial,Global,Weltweit
+editor.lugar,Lugar:,Place:,Ort:
+editor.lugar_elegir,Elegir en el mapa,Choose on the map,Auf der Karte wählen
+editor.lugar_aviso,Toca el mapa donde va el elemento.,Tap the map where the item goes.,"Tippe auf die Karte, wo das Element hingehört."
+editor.cancelar,Cancelar,Cancel,Abbrechen
+editor.texto,Texto,Text,Text
+editor.texto_ayuda,"Markdown: **negrita**, *cursiva*, ## Apartado, [enlace](https://…). Sin texto, el panel muestra el resumen.","Markdown: **bold**, *italics*, ## Section, [link](https://…). Without a text, the panel shows the summary.","Markdown: **fett**, *kursiv*, ## Abschnitt, [Link](https://…). Ohne Text zeigt das Fenster die Kurzbeschreibung."
+editor.fuentes,"Fuentes (una por línea, con su dirección web si la tiene)","Sources (one per line, with its web address if it has one)","Quellen (eine pro Zeile, mit Webadresse, falls vorhanden)"
+editor.mas,Más opciones,More options,Weitere Optionen
+editor.gestacion,Años antes del inicio en que el icono va apareciendo,Years before the start during which the icon fades in,"Jahre vor dem Beginn, in denen das Symbol eingeblendet wird"
+editor.repercusion,Años después del fin en que se va desvaneciendo,Years after the end during which it fades out,"Jahre nach dem Ende, in denen es ausgeblendet wird"
+editor.etiquetas,Etiquetas (separadas por |),Tags (separated by |),Schlagwörter (mit | getrennt)
+editor.subir,Guardar y subir,Save and upload,Speichern und hochladen
+editor.descargar,Descargar el paquete,Download the package,Paket herunterladen
+editor.ver,Ver en el mapa,See it on the map,Auf der Karte ansehen
+editor.descartar,Descartar,Discard,Verwerfen
+editor.descartar_cambios,Descartar los cambios,Discard the changes,Änderungen verwerfen
+editor.borrar,Borrar el elemento,Delete the item,Element löschen
+editor.borrar_seguro,"¿Borrar «{titulo}» de tus datos, con todo lo suyo?","Delete “{titulo}” from your data, with everything that belongs to it?","„{titulo}“ mit allem, was dazugehört, aus deinen Daten löschen?"
+editor.falta,Falta: {campos}.,Missing: {campos}.,Es fehlt: {campos}.
+editor.sin_cambios,No has cambiado nada.,You have not changed anything.,Du hast nichts geändert.
+editor.subiendo,Subiendo…,Uploading…,Wird hochgeladen…
+editor.subido,Subido. La GitHub Action lo aplicará en uno o dos minutos y la app lo descargará entonces.,"Uploaded. The GitHub Action will apply it in a minute or two, and the app will then download it.","Hochgeladen. Die GitHub Action wendet es in ein bis zwei Minuten an, dann lädt die App es herunter."
+editor.descargado,Paquete descargado: súbelo a la carpeta paquetes/entrada/ de tu repositorio de datos en github.com.,Package downloaded: upload it to the paquetes/entrada/ folder of your data repository on github.com.,Paket heruntergeladen: Lade es auf github.com in den Ordner paquetes/entrada/ deines Datenrepositorys hoch.
+editor.aplicado,«{titulo}» ya está en tus datos.,“{titulo}” is now in your data.,„{titulo}“ ist jetzt in deinen Daten.
+editor.rechazado,La GitHub Action ha rechazado «{titulo}»: {motivo},The GitHub Action rejected “{titulo}”: {motivo},Die GitHub Action hat „{titulo}“ abgelehnt: {motivo}
+editor.reabrir,Abrir el editor,Open the editor,Editor öffnen
+editor.paquete_alta,Elemento a mano: {titulo},Hand-made item: {titulo},Selbst erstelltes Element: {titulo}
+editor.paquete_cambio,Cambio a mano: {titulo},Hand-made change: {titulo},Selbst vorgenommene Änderung: {titulo}
+editor.paquete_baja,Baja a mano: {titulo},Hand-made deletion: {titulo},Selbst vorgenommene Löschung: {titulo}
+idioma.es,español,Spanish,Spanisch
+idioma.en,inglés,English,Englisch
+idioma.de,alemán,German,Deutsch

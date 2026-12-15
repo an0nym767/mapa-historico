@@ -27,6 +27,8 @@ En este modo la app lee los archivos tal cual están en la carpeta, sin token ni
 
 Abre la app con `?api=http://localhost:8766` y conecta en los ajustes el repositorio `prueba/datos` con el token `prueba`. Cada commit en el repositorio local es una actualización.
 
+Para los elementos a mano, el servidor acepta también subidas (`PUT /contents/…`, cada una un commit) y lecturas de un archivo (`GET /contents/…`). Con `--aplicar ../mapa-historico-datos/herramientas/aplicar_paquete.py`, después de cada subida a `paquetes/entrada/` hace lo que haría la GitHub Action (aplicar los paquetes y hacer el commit), a los `--retraso` segundos (2 por defecto); con `--token-lectura OTRO`, ese token puede leer pero no escribir, como uno de solo lectura. El repositorio local tiene que estar en el esquema de la app (5 desde la 0.11).
+
 ### El service worker
 
 Los archivos de la lista `ESENCIALES` de `sw.js` se sirven desde la caché, así que un cambio en ellos no se ve al recargar. Mientras desarrollas, en las herramientas del navegador (F12 → Application → Service workers) marca *Update on reload*. Al publicar una versión, sube `VERSION` en `sw.js` y en `js/app.js`, y añade a `ESENCIALES` cualquier archivo nuevo que la app necesite para arrancar.
@@ -63,7 +65,7 @@ Los archivos de la lista `ESENCIALES` de `sw.js` se sirven desde la caché, así
 | `herramientas/vectorizar.py` | De celdas a polígonos con bordes suaves (difuminar, ampliar con interpolación lineal, cortar por la mitad) y superficie en km²; lo usan `importar_hielo.py` e `importar_costas.py` |
 | `herramientas/extraer_relieve.py` | Reduce ETOPO 2022 (60″, NetCDF o GeoTIFF) o GEBCO (el NetCDF mundial de 15″), en la versión «superficie del hielo», a `relieve-etopo2022.zip` o `relieve-gebco.zip`: la elevación en celdas de 2′ y la profundidad en celdas de 10′. Lee por franjas (1-2 GB de memoria) y comprueba que el archivo esté entero. Lo usan `importar_relieve.py` e `importar_costas.py` |
 | `herramientas/importar_relieve.py` | Con ese zip, genera `base/relieve/`: teselas de alturas (Mercator, 512 píxeles, zooms 0 a 4, «terrarium» en WebP sin pérdida) para el relieve sombreado, su índice y `FUENTES.md`. Necesita Pillow con WebP. Tarda un minuto |
-| `herramientas/importar_costas.py` | Con `hielo-ice6g.zip`, el zip del relieve y la curva del nivel del mar de Spratt y Lisiecki (`--nivel-mar`, el archivo de datos de NOAA tal cual), genera `base/costas/`: para cada época antes de hace unos 7000 años, el mar en piezas (tramos del mar de hoy y tramos nuevos), el índice y `FUENTES.md`. `--solo 21 10` hace solo esas edades (para probar). Tarda unos 20 minutos y usa ~3 GB de memoria |
+| `herramientas/importar_costas.py` | Con `hielo-ice6g.zip`, el zip del relieve y la curva del nivel del mar de Spratt y Lisiecki (`--nivel-mar`, el archivo de datos de NOAA tal cual), genera `base/costas/`: para cada época antes de hace unos 7000 años, el mar (con la costa en la curva de nivel del mar de entonces, interpolada entre las celdas, sin escalones) en piezas (tramos del mar de hoy y tramos nuevos), el índice y `FUENTES.md`. `--solo 21 10` hace solo esas edades (para probar). Tarda unos 20 minutos y usa ~3 GB de memoria |
 | `herramientas/importar_aguas.py` | Con el zip del relieve (GEBCO), y con `base/fisica/`, `base/hielo/` y `base/costas/` ya hechos, genera `base/aguas/`: los lagos con los años en que se ven (no bajo el hielo ni el mar de la época, ni antes de existir; los de `lagos_fechas.csv` y `lagos_historicos.csv`), los ríos con sus tramos de la prehistoria por las plataformas (`cauces.c`) y las costas locales (`costas_locales.geojson`). Descarga los lagos históricos de Natural Earth (o `--historicos`). Necesita gcc. Tarda menos de un minuto |
 | `herramientas/cauces.c` | Hacia dónde corre el agua en la rejilla de alturas («Priority-Flood + ε»); lo compila y lo usa `importar_aguas.py` para los ríos de la prehistoria |
 | `herramientas/lagos_fechas.csv` | Años en que se ve un lago de Natural Earth, a mano (`id`, `desde`, `hasta`, `motivo`; varias filas por lago si se ve en varios tramos) |
@@ -72,7 +74,7 @@ Los archivos de la lista `ESENCIALES` de `sw.js` se sirven desde la caché, así
 | `herramientas/referencias_skill.py` | Genera las listas de la capa base que usa el skill de Claude (`rios_lagos.csv`, `rios.geojson` y `fronteras.csv`): `python3 herramientas/referencias_skill.py ../mapa-historico-datos/skill/referencias`. Hay que repetirlo después de cada importación |
 | `herramientas/rios_nombres.csv` | Nombres de los ríos en los tres idiomas, por el nombre que les da Natural Earth |
 | `herramientas/lagos_nombres.csv` | Nombres completos de los lagos principales en los tres idiomas y, en los embalses y lagos modernos, desde cuándo existen |
-| `herramientas/servidor_prueba_github.py` | API de GitHub de mentira para probar la sincronización |
+| `herramientas/servidor_prueba_github.py` | API de GitHub de mentira para probar la sincronización y las subidas de los elementos a mano (con una GitHub Action de mentira) |
 
 El validador de datos y el script que aplica los paquetes no están aquí sino en el repositorio de datos (`herramientas/validar.py` y `herramientas/aplicar_paquete.py`), junto a los datos que comprueban. `js/paquete.js` sigue sus mismas reglas para la vista previa: si cambian allí, hay que cambiarlo aquí.
 

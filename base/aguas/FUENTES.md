@@ -1,6 +1,6 @@
 # Ríos y lagos de cada época
 
-Generado por `herramientas/importar_aguas.py` el 2026-12-13. No se edita a mano.
+Generado por `herramientas/importar_aguas.py` el 2026-12-15. No se edita a mano.
 
 - `lagos.geojson`: los lagos con los años en que se ven (`desde` y `hasta`, años astronómicos; sin ellos, siempre). Un lago que se ve en varios tramos de años sale una vez por tramo.
 - `rios.geojson`: los ríos de Natural Earth (`../fisica/rios.geojson`) y los tramos que seguían por la plataforma que estaba al aire en la prehistoria (con `prehistoria` = 1 y `hasta` = -5300, el año desde el que valen las costas de hoy).
@@ -84,4 +84,4 @@ Cuando el mar estaba más bajo (`../costas/`), los ríos seguían por la platafo
 3. Desde cada desembocadura de hoy (el extremo de un río de Natural Earth a menos de unos 8 km del mar, si el otro extremo no lo está), el camino del agua hasta la salida. Los ríos van de mayor a menor: uno que llega al cauce de otro se queda ahí, como su afluente. Los tramos de menos de 3 celdas de plataforma no se dibujan.
 4. El camino, de celda en celda, se suaviza (Chaikin) y se simplifica.
 
-De 179 desembocaduras salen 163 ríos de la prehistoria. Son aproximados: la topografía es la de hoy (el fondo del mar ha cambiado con los sedimentos), las celdas miden unos 3,7 km y los cauces de verdad serpenteaban.
+De 179 desembocaduras salen 165 ríos de la prehistoria. Son aproximados: la topografía es la de hoy (el fondo del mar ha cambiado con los sedimentos), las celdas miden unos 3,7 km y los cauces de verdad serpenteaban.

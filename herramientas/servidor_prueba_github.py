@@ -9,14 +9,26 @@ la app, el repositorio es «prueba/datos» (o el que se pase con --repo) y el
 token, el de --token. Cada commit nuevo en el repositorio local es una
 actualización que la app descarga en la siguiente sincronización.
 
+También acepta subidas de archivos (PUT /contents/…, como la API de GitHub):
+cada una es un commit. Con --aplicar RUTA/aplicar_paquete.py, después de
+subir algo a paquetes/entrada/ hace lo que haría la GitHub Action (aplicar
+los paquetes y hacer el commit), a los --retraso segundos. Con
+--token-lectura, ese otro token puede leer pero no escribir (como un token de
+solo lectura).
+
 Solo usa la biblioteca estándar de Python y el comando git.
 """
 
 import argparse
+import base64
 import json
 import subprocess
+import sys
+import tempfile
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse
+from pathlib import Path
+from urllib.parse import unquote, urlparse
 
 
 def git(repo, *args):
@@ -27,12 +39,16 @@ class Manejador(BaseHTTPRequestHandler):
     repo_local = ''
     nombre_repo = ''
     token = ''
+    token_lectura = None
+    aplicar = None  # ruta de aplicar_paquete.py, para imitar la GitHub Action
+    retraso = 2.0
+    cerrojo = threading.Lock()  # un commit (o una «Action») a la vez
     peticiones = []  # registro de rutas pedidas, para las pruebas
 
     def cabeceras_cors(self):
         self.send_header('Access-Control-Allow-Origin', '*')
-        self.send_header('Access-Control-Allow-Headers', 'Authorization, Accept, X-GitHub-Api-Version')
-        self.send_header('Access-Control-Allow-Methods', 'GET')
+        self.send_header('Access-Control-Allow-Headers', 'Authorization, Accept, X-GitHub-Api-Version, Content-Type')
+        self.send_header('Access-Control-Allow-Methods', 'GET, PUT')
         self.send_header('Access-Control-Expose-Headers', 'x-ratelimit-remaining')
 
     def responder(self, estado, cuerpo, tipo='application/json'):
@@ -53,7 +69,7 @@ class Manejador(BaseHTTPRequestHandler):
     def do_GET(self):
         ruta = urlparse(self.path).path
         Manejador.peticiones.append(ruta)
-        if self.headers.get('Authorization') != f'Bearer {self.token}':
+        if self.headers.get('Authorization') not in (f'Bearer {self.token}', f'Bearer {self.token_lectura}'):
             return self.responder(401, {'message': 'Bad credentials'})
         prefijo = f'/repos/{self.nombre_repo}'
         if not ruta.startswith(prefijo):
@@ -82,12 +98,55 @@ class Manejador(BaseHTTPRequestHandler):
             if resto.startswith('/git/blobs/'):
                 sha = resto[len('/git/blobs/'):]
                 return self.responder(200, git(self.repo_local, 'cat-file', 'blob', sha), 'application/octet-stream')
+            if resto.startswith('/contents/'):
+                # El archivo tal cual (como con «Accept: application/vnd.github.raw+json»), del último commit.
+                camino = unquote(resto[len('/contents/'):])
+                return self.responder(200, git(self.repo_local, 'show', f'HEAD:{camino}'), 'application/octet-stream')
         except subprocess.CalledProcessError:
             return self.responder(404, {'message': 'Not Found'})
         return self.responder(404, {'message': 'Not Found'})
 
+    def do_PUT(self):
+        ruta = urlparse(self.path).path
+        Manejador.peticiones.append(f'PUT {ruta}')
+        autorizacion = self.headers.get('Authorization')
+        if self.token_lectura and autorizacion == f'Bearer {self.token_lectura}':
+            return self.responder(403, {'message': 'Resource not accessible by personal access token'})
+        if autorizacion != f'Bearer {self.token}':
+            return self.responder(401, {'message': 'Bad credentials'})
+        prefijo = f'/repos/{self.nombre_repo}/contents/'
+        if not ruta.startswith(prefijo):
+            return self.responder(404, {'message': 'Not Found'})
+        camino = unquote(ruta[len(prefijo):])
+        cuerpo = json.loads(self.rfile.read(int(self.headers.get('Content-Length', 0))) or b'{}')
+        destino = Path(self.repo_local) / camino
+        if '..' in Path(camino).parts or not cuerpo.get('content') or not cuerpo.get('message'):
+            return self.responder(422, {'message': 'Invalid request.'})
+        with self.cerrojo:
+            if destino.exists() and not cuerpo.get('sha'):
+                return self.responder(422, {'message': '"sha" was not supplied.'})
+            destino.parent.mkdir(parents=True, exist_ok=True)
+            destino.write_bytes(base64.b64decode(cuerpo['content']))
+            git(self.repo_local, 'add', camino)
+            git(self.repo_local, '-c', 'user.name=Prueba', '-c', 'user.email=prueba@example.com', 'commit', '-q', '-m', cuerpo['message'])
+            sha = git(self.repo_local, 'rev-parse', 'HEAD').decode().strip()
+        if self.aplicar and camino.startswith('paquetes/entrada/'):
+            threading.Timer(self.retraso, imitar_action).start()
+        return self.responder(201, {'content': {'path': camino}, 'commit': {'sha': sha}})
+
     def log_message(self, formato, *args):
         pass  # sin ruido en la consola
+
+
+def imitar_action():
+    """Lo que hace la GitHub Action «Aplicar paquetes»: aplica paquetes/entrada/ y guarda el resultado con un commit."""
+    repo = Manejador.repo_local
+    with Manejador.cerrojo, tempfile.TemporaryDirectory() as tmp:
+        mensaje = Path(tmp) / 'mensaje.txt'
+        subprocess.run([sys.executable, Manejador.aplicar, '--entrada', '--repo', repo, '--mensaje', str(mensaje)], capture_output=True)
+        git(repo, 'add', '-A')
+        if subprocess.run(['git', '-C', repo, 'diff', '--cached', '--quiet']).returncode:
+            git(repo, '-c', 'user.name=Action', '-c', 'user.email=action@example.com', 'commit', '-q', '-F', str(mensaje))
 
 
 def main():
@@ -96,8 +155,12 @@ def main():
     parser.add_argument('--puerto', type=int, default=8766)
     parser.add_argument('--token', default='prueba')
     parser.add_argument('--repo', default='prueba/datos', help='nombre usuario/repositorio que se escribe en la app')
+    parser.add_argument('--token-lectura', help='otro token, que puede leer pero no escribir')
+    parser.add_argument('--aplicar', help='ruta de aplicar_paquete.py: tras subir un paquete, imita la GitHub Action')
+    parser.add_argument('--retraso', type=float, default=2.0, help='segundos que tarda la «Action» en empezar')
     args = parser.parse_args()
     Manejador.repo_local, Manejador.token, Manejador.nombre_repo = args.repo_local, args.token, args.repo
+    Manejador.token_lectura, Manejador.aplicar, Manejador.retraso = args.token_lectura, args.aplicar, args.retraso
     print(f'API de prueba en http://localhost:{args.puerto} · repositorio {args.repo} · token {args.token}')
     ThreadingHTTPServer(('127.0.0.1', args.puerto), Manejador).serve_forever()
 

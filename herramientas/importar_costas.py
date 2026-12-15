@@ -55,6 +55,7 @@ import shapely
 import shapely.validation
 from shapely.geometry import MultiPolygon, Polygon
 from shapely.geometry.polygon import orient
+from skimage import measure
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fronteras_comun import arcos_topojson, fisica  # noqa: E402
@@ -72,8 +73,11 @@ POZA_KM2 = 1000            # un mar de entonces más pequeño, rodeado de tierra
 ABERTURA_KM = 3            # las tiras más estrechas que el doble (diferencias de detalle con la costa de hoy) se quitan
 FONDO_OCEANO = -3000       # una celda más honda es océano abierto: el mar conectado con ella es el océano
 MISMO_NIVEL_M = 5          # dos épocas de la curva con el nivel del mar a menos de esto comparten costa
-SUAVIZADO = 1              # vueltas de Chaikin a los contornos (quitan los escalones de las celdas)
+SIGMA_CAMPO = 0.8          # difuminado de la altura antes de cortarla por el nivel del mar, en celdas (los fondos casi planos tienen ruido)
+TOLERANCIA = 0.25          # simplificación de las costas, en celdas (después del suavizado, la mitad)
+VUELTA = 4                 # columnas del otro lado del mundo que se añaden a cada lado (las costas que cruzan el antimeridiano)
 ESCALA = 1000              # coordenadas nuevas en milésimas de grado (como las de Natural Earth)
+MUNDO = shapely.box(-180, -90, 180, 90)
 
 
 def anio_de(edad_ka):
@@ -209,52 +213,46 @@ def chaikin(xy, vueltas):
     return xy
 
 
-def poligonos(mascara, paso):
+def poligonos(campo, paso):
     """
-    Polígonos (en grados) de una máscara mundial de celdas de `paso` grados
-    (filas desde 90° N, columnas desde 180° O): el contorno de las celdas,
-    simplificado y suavizado para que no salga en escalones.
+    La tierra (donde `campo`, la altura sobre el mar de entonces, es >= 0) como
+    polígonos en grados, de una rejilla mundial de celdas de `paso` grados
+    (filas desde 90° N, columnas desde 180° O). La costa es la curva de nivel 0
+    interpolada entre los centros de las celdas, así que sale suave: el
+    contorno de las celdas hacía escalones, y en los fondos casi planos (el
+    canal de la Mancha) largas rectas con dientes. El mundo da la vuelta: se
+    corta con unas columnas del otro lado a cada lado y se recorta justo en el
+    antimeridiano.
     """
-    alto, ancho = mascara.shape
-    binaria = np.pad(mascara.astype(np.uint8), 1)
-    cont, jerarquia = cv2.findContours(binaria, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
-    if jerarquia is None:
-        return MultiPolygon()
-    jerarquia = jerarquia[0]
-
-    def a_grados(c):
-        xy = c.reshape(-1, 2).astype(np.float64) - 1
-        # El contorno pasa por los centros de las celdas del borde: medio paso hacia fuera no hace falta, porque
-        # el suavizado lo redondea; los del borde de la imagen llegan justo al borde del mundo.
-        lon = -180 + (xy[:, 0] + 0.5) * paso
-        lat = 90 - (xy[:, 1] + 0.5) * paso
-        lon = np.where(xy[:, 0] <= 0, -180.0, np.where(xy[:, 0] >= ancho - 1, 180.0, lon))
-        lat = np.where(xy[:, 1] <= 0, 90.0, np.where(xy[:, 1] >= alto - 1, -90.0, lat))
-        anillo = np.column_stack([lon, lat])
-        if len(anillo) >= 4 and SUAVIZADO:
-            # Simplificado (algo más de medio paso), suavizado y simplificado otra vez (Chaikin dobla los puntos); los
-            # anillos que tocan el borde del mundo se quedan como están, para que sigan llegando justo a él.
-            puntos = np.asarray(shapely.LinearRing(anillo).simplify(paso * 0.6).coords)[:-1]
-            if len(puntos) >= 3:
-                suave = chaikin(puntos, SUAVIZADO)
-                borde = (np.abs(suave[:, 0]) > 180 - paso) | (np.abs(suave[:, 1]) > 90 - paso)
-                if not borde.any():
-                    return np.asarray(shapely.LinearRing(suave).simplify(paso * 0.3).coords)
-        return anillo
-
-    piezas = []
-    for i, c in enumerate(cont):
-        if jerarquia[i][3] != -1 or len(c) < 3:
+    f = np.concatenate([campo[:, -VUELTA:], campo, campo[:, :VUELTA]], axis=1).astype(np.float32)
+    if SIGMA_CAMPO:
+        f = cv2.GaussianBlur(f, (0, 0), SIGMA_CAMPO, borderType=cv2.BORDER_REPLICATE)
+    f = np.pad(f, 1, constant_values=-1e4)  # un marco de mar, para que todas las curvas se cierren
+    exteriores, huecos = [], []
+    # Con «high», cada curva rodea la tierra en el sentido contrario a las agujas del reloj (en lon/lat), y un
+    # hueco (un mar o un lago dentro de la tierra), en el de las agujas.
+    for c in measure.find_contours(f, 0.0, positive_orientation='high'):
+        if len(c) < 4:
             continue
-        huecos, hijo = [], jerarquia[i][2]
-        while hijo != -1:
-            if len(cont[hijo]) >= 3:
-                huecos.append(a_grados(cont[hijo]))
-            hijo = jerarquia[hijo][0]
-        p = shapely.make_valid(Polygon(a_grados(c), huecos))
-        if not p.is_empty:
-            piezas.append(p)
-    return solo_poligonos(shapely.union_all(piezas)) if piezas else MultiPolygon()
+        lon = -180 + (c[:, 1] - 1 - VUELTA + 0.5) * paso
+        lat = 90 - (c[:, 0] - 1 + 0.5) * paso
+        anillo = shapely.LinearRing(np.column_stack([lon, lat]))
+        simple = np.asarray(anillo.simplify(paso * TOLERANCIA).coords)[:-1]
+        if len(simple) < 3:
+            continue
+        # Una vuelta de Chaikin redondea las esquinas que deja la simplificación (de cerca se veían).
+        suave = shapely.LinearRing(chaikin(simple, 1)).simplify(paso * TOLERANCIA / 2)
+        (exteriores if anillo.is_ccw else huecos).append(Polygon(suave))
+    # Cada hueco, a la tierra más pequeña que lo contiene (una isla dentro de un lago es otra tierra).
+    arbol = shapely.STRtree(exteriores)
+    suyos = [[] for _ in exteriores]
+    for h in huecos:
+        dentro = arbol.query(h.representative_point(), predicate='within')
+        if len(dentro):
+            suyos[min(dentro, key=lambda k: exteriores[k].area)].append(h.exterior)
+    piezas = [shapely.make_valid(Polygon(e.exterior, hs)) for e, hs in zip(exteriores, suyos)]
+    forma = solo_poligonos(shapely.union_all([q for q in piezas if not q.is_empty])) if piezas else MultiPolygon()
+    return solo_poligonos(forma.intersection(MUNDO))
 
 
 def solo_poligonos(forma):
@@ -470,8 +468,8 @@ def main():
         # (la conexión, en celdas del doble de lado: basta un paso estrecho para que dos mares se unan).
         mar2 = ~al_aire[:filas // 2 * 2, :columnas // 2 * 2].reshape(filas // 2, 2, columnas // 2, 2).all(axis=(1, 3))
         conectado = np.repeat(np.repeat(conectado_al_oceano(mar2, semillas[::2, ::2]), 2, axis=0), 2, axis=1)
-        tierra = poligonos(al_aire, paso)
-        tierra_o_aislado = poligonos(al_aire | ~conectado, paso)
+        tierra = poligonos(campo, paso)
+        tierra_o_aislado = poligonos(np.where(conectado, campo, np.maximum(campo, 1)), paso)
         hielo_aqui = hielo.get(x['anio'], MultiPolygon())
         emergida = limpiar(abrir(tierra.intersection(oceano_mundial), ABERTURA_KM), MINIMO_KM2)
         inundada = limpiar(abrir(tierra_hoy.difference(tierra_o_aislado).difference(hielo_aqui), ABERTURA_KM), MINIMO_KM2)
@@ -544,7 +542,7 @@ Generado por `herramientas/importar_costas.py` el {hoy}. No se edita a mano.
   - **De hace {DESDE_KA:g} mil a hace 26 mil años: ICE-6G_C (VM5a)** (Peltier, Argus y Drummond, 2015; Argus y otros, 2014; ver `../hielo/FUENTES.md`), versión de 10′ de PMIP4 (`{original6.get('archivo')}`, SHA-256 `{original6.get('sha256')}`): cuánto más alto o más bajo estaba cada lugar respecto al mar de su época (la bajada del mar y lo que se hundió o se levantó la corteza por el peso del hielo), en celdas de 30′, interpolado. {n6} épocas: cada 500 años hasta hace 21 000 y cada 1000 hasta hace 26 000.
 {antes}
 - Proceso, para cada época:
-  - Los lugares que estaban por encima del mar de entonces forman la tierra de esa época: su contorno, en celdas de {meta_r['elevacion']['paso_grados'] * 60:g}′ (unos 3,7 km), se simplifica y se suaviza para que no salga en escalones.
+  - Los lugares que estaban por encima del mar de entonces forman la tierra de esa época: la costa es la curva de nivel del mar de entonces, interpolada entre los centros de las celdas de {meta_r['elevacion']['paso_grados'] * 60:g}′ (unos 3,7 km) de la altura (difuminada {f'{SIGMA_CAMPO:g}'.replace('.', ',')} celdas antes, por el ruido de los fondos casi planos), simplificada ({f'{TOLERANCIA:g}'.replace('.', ',')} celdas) y con las esquinas redondeadas (Chaikin).
   - **Tierra que estaba al aire**: la de esa época que en el mapa de hoy es mar (sin el Caspio, cuyo nivel no sigue al del mar). **Mar de entonces**: el de hoy, menos esa tierra, más la tierra de hoy que entonces estaba por debajo del mar y conectada con el océano (no la que ocupaba el hielo). Los mares que quedaban aislados y los lagos conservan su forma de hoy. Se quitan las tiras de menos de {2 * ABERTURA_KM} km de ancho (diferencias de detalle entre la costa de hoy y la rejilla) y las piezas de menos de {MINIMO_KM2} km².
   - La costa es el borde del mar de entonces; bajo el hielo también se dibuja, debajo de él.
   - Cada mar se guarda como tramos del mar de hoy y tramos nuevos: {len(tamanos)} archivos (`costa-<n>.json`, {sum(a for a, _ in tamanos) / 1e6:.1f} MB en total, {sum(b for _, b in tamanos) / 1e6:.1f} MB comprimidos), que la app descarga cuando hacen falta. Pasa de una época a otra a medio camino entre las dos.

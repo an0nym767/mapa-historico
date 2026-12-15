@@ -1,5 +1,16 @@
 # Cambios
 
+## 0.11.0 · 15 de diciembre de 2026
+
+- **Tus elementos, hechos a mano en la app** (sin Claude): ⚙ → *Tus elementos* → *Añadir un elemento*, o botón derecho (en el móvil, mantener pulsado) en el mapa → *Añadir un elemento aquí*. Un editor con el tipo, la categoría, el título, el resumen, las fechas (que se pueden escribir como `23/5/1618` o `44 a. C.`, y dice cómo las entiende), la importancia, el lugar (*Elegir en el mapa*), un texto y las fuentes. Se escribe en el idioma de la app; en los otros, el elemento se ve en ese idioma con un aviso.
+  - *Ver en el mapa* lo enseña en la vista previa de los paquetes, con *Volver al editor*.
+  - *Guardar y subir* arma un paquete como los de Claude y lo sube a `paquetes/entrada/` con la API de GitHub; la app mira el informe de la GitHub Action y, en cuanto se aplica, sincroniza y avisa (si se rechaza, dice el motivo y ofrece volver al editor). Hace falta, en ese dispositivo, un token con *Contents: Read and write*; sin él, o sin tus datos conectados, el paquete se descarga para subirlo a mano.
+  - Desde su panel, *Cambiar* abre el editor con lo que tiene (también *Borrar el elemento*). Lo escrito se guarda mientras se escribe.
+- **Exportar para Claude**, al final del panel de cada elemento: un `exportado_<id>.zip` con el elemento tal como está (filas, textos en cada idioma, líneas y áreas, relaciones y fuentes) para dárselo a Claude, que prepara el paquete que lo cambia, le añade paneles o lo traduce. En el móvil se abre la hoja de compartir.
+- **Esquema 5 de los datos:** admite elementos en un solo idioma (los hechos a mano). El repositorio de datos trae su validador al día, y el skill sabe usar los elementos exportados (y comprobar un paquete contra ellos) y cambiar o traducir los de un solo idioma.
+- **Costas de la prehistoria sin escalones:** la costa de cada época es ahora la curva de nivel del mar de entonces, interpolada entre las celdas de 2′ de la topografía, con las esquinas redondeadas; antes era el contorno de las celdas, que en los fondos casi planos (el canal de la Mancha) hacía largas rectas con dientes. Los archivos pesan algo menos. Con las costas nuevas se han rehecho los biomas, los ríos y lagos de cada época y las fronteras de la prehistoria.
+- Los avisos de otro idioma nombran el idioma en el de la app («Dieser Text liegt nur auf Spanisch vor», no «auf Español»).
+
 ## 0.10.0 · 13 de diciembre de 2026
 
 - **Ríos y lagos de cada época** (`base/aguas/`, de `herramientas/importar_aguas.py`; las fuentes, en `base/aguas/FUENTES.md`):

@@ -24,7 +24,7 @@ La app es una web estática sin servidor propio: todo el trabajo lo hace el nave
 | --- | --- |
 | `app.js` | Arranque y coordinación: elige la fuente de datos, carga todo, crea las piezas y las conecta; conexión con GitHub, sincronización y avisos |
 | `datos.js` | Fuentes de datos (ejemplos por HTTP, carpeta local o copia de GitHub en el dispositivo); todas leen igual: `text(ruta)` y `blob(ruta)` |
-| `github.js` | Cliente mínimo de la API de GitHub y sincronización incremental |
+| `github.js` | Cliente mínimo de la API de GitHub: sincronización incremental, y subir un archivo o leer uno (para los paquetes de los elementos a mano y sus informes) |
 | `almacen.js` | Copia local en IndexedDB: archivos (ruta, huella, contenido) y metadatos (repositorio, último commit) |
 | `csv.js` | Lector de CSV (RFC 4180) |
 | `config.js` | Combina la configuración de la app y la de los datos; textos en el idioma elegido con sus respaldos |
@@ -40,12 +40,14 @@ La app es una web estática sin servidor propio: todo el trabajo lo hace el nave
 | `hielo.js` | El hielo de cada época: lee `base/hielo/` y pone en el mapa el del año, fundiendo un mapa con el siguiente |
 | `costas.js` | El mar y la costa de cada época antes de hace unos 7000 años: arma cada costa de `base/costas/` con el mar de hoy y la pone en el mapa |
 | `iconos.js` | Dibuja los símbolos (forma según el tipo, color e icono según la categoría) |
-| `mapa.js` | MapLibre GL JS: estilo construido en el código, capas, clics y avisos al pasar el ratón |
+| `mapa.js` | MapLibre GL JS: estilo construido en el código, capas, clics y avisos al pasar el ratón, el menú del botón derecho («Añadir un elemento aquí») y elegir un lugar para el editor |
 | `deslizador.js` | La regla de tiempo: zoom, modo fino, modo directo, marcas y barras de contenido |
-| `paneles.js` | El panel de un elemento: fases y páginas, texto, notas, enlaces a formas, relaciones y fuentes |
+| `paneles.js` | El panel de un elemento: fases y páginas, texto (con el aviso si está en otro idioma), notas, enlaces a formas, relaciones y fuentes, y al final «Exportar para Claude» y, en los elementos hechos a mano, «Cambiar» |
 | `markdown.js` | Markdown a HTML seguro, con notas, esquemas Mermaid, enlaces a elementos y a formas, e imágenes |
-| `ajustes.js` | Diálogo de ajustes: idioma, estilo de las fronteras, paisaje de fondo, relieve, resolución, conexión con el repositorio de datos y vista previa de paquetes |
-| `zip.js` | Lector mínimo de .zip (sin bibliotecas: usa `DecompressionStream` del navegador) |
+| `ajustes.js` | Diálogo de ajustes: idioma, estilo de las fronteras, paisaje de fondo, relieve, resolución, conexión con el repositorio de datos, elementos a mano y vista previa de paquetes |
+| `a-mano.js` | Los elementos hechos a mano: el editor (un diálogo), las fechas como las escribe la gente, y los paquetes de alta, cambio y baja de un elemento de un solo idioma; el borrador, en `localStorage` |
+| `exportar.js` | «Exportar para Claude»: un elemento con sus filas, textos, geometrías y relaciones en un .zip con un LEEME para Claude; compartir (en el móvil) o descargar |
+| `zip.js` | Lector y escritor mínimos de .zip (sin bibliotecas: usa `DecompressionStream` y `CompressionStream` del navegador) |
 | `paquete.js` | Vista previa de un paquete: lo aplica en memoria con las mismas reglas que `aplicar_paquete.py` del repositorio de datos y lo pone delante de la fuente de datos (`FuenteSuperpuesta`) |
 
 ## Arranque
@@ -57,6 +59,8 @@ La app es una web estática sin servidor propio: todo el trabajo lo hace el nave
 
 **Vista previa de un paquete.** `abrirPaquete()` lee el .zip, aplica sus filas (alta, cambio, baja, con las bajas en cascada) sobre las tablas de la fuente actual y devuelve una `FuenteSuperpuesta`: para cada ruta, el archivo del paquete si lo trae, nada si el paquete lo borra, y si no, el de la fuente de siempre. La app la usa como fuente de datos y recarga; al salir, vuelve a la fuente real. Durante la vista previa, una sincronización actualiza la fuente real pero no recarga.
 
+**Elementos a mano.** El editor (`a-mano.js`) escribe el elemento en el idioma de la app y arma un paquete de alta, cambio o baja con las mismas tablas que los de Claude (el esquema 5 admite elementos de un solo idioma). Ver en el mapa usa la vista previa de siempre, recordando el borrador para volver al editor (antes de volver, se sale de la vista previa: si no, el elemento ya «existiría»). Al guardar, `zip.js` hace el .zip y `github.js` lo sube a `paquetes/entrada/AAAA-MM-DD_<id>_<hora>.zip` con la API de contenidos (`PUT /contents/…`, un commit, como «Upload files» en github.com). La lista de subidos se guarda en `localStorage`; cada 20 segundos, mientras haya alguno (y como mucho 20 minutos), la app pide su informe en `paquetes/aplicados/` o `paquetes/rechazados/` (`GET /contents/…`): si se aplicó, sincroniza; si se rechazó, avisa con el motivo y el borrador. Con un token que no puede escribir, GitHub contesta 403 (o 404) y el editor ofrece descargar el paquete.
+
 ## Sincronización
 
 1. La app pide a la API de GitHub el último commit de la rama `main` del repositorio de datos. Si es el mismo que la última vez, termina: una sola petición.
@@ -64,7 +68,7 @@ La app es una web estática sin servidor propio: todo el trabajo lo hace el nave
 3. Descarga solo los archivos de `config/`, `contenido/` y `base/` con una huella nueva (seis a la vez) y borra de la copia los que ya no están.
 4. Anota el commit al final: si la descarga se corta, la próxima vez se retoma.
 
-El token (de grano fino, solo lectura, solo el repositorio de datos) se guarda en el `localStorage` de cada navegador y solo se envía a `api.github.com`. Una petición sin cambios cuesta una consulta de las 5000 por hora que da GitHub.
+El token (de grano fino, solo lectura, solo el repositorio de datos; en un dispositivo, si se quiere subir desde él, de lectura y escritura) se guarda en el `localStorage` de cada navegador y solo se envía a `api.github.com`. Una petición sin cambios cuesta una consulta de las 5000 por hora que da GitHub.
 
 ## Tiempo
 
@@ -158,6 +162,7 @@ Los clics, los toques y los avisos al pasar el ratón no van por capas sueltas: 
 - Todo el Markdown pasa por DOMPurify antes de mostrarse; Mermaid se usa con `securityLevel: 'strict'`.
 - Las fuentes solo se enlazan si son direcciones `http(s)`.
 - El token nunca se muestra después de guardarlo ni se manda a otro sitio que la API de GitHub.
+- La app solo escribe archivos nuevos en `paquetes/entrada/`, y solo si el token puede: lo que suba pasa por la misma GitHub Action que valida y aplica cualquier paquete.
 
 ## Decisiones
 

@@ -72,6 +72,16 @@ export class Configuracion {
     return [this.idioma, ...this.idiomas.map(i => i.codigo).filter(c => c !== this.idioma)];
   }
 
+  /**
+   * El nombre de un idioma en el idioma de la app («español», «Spanish»,
+   * «Spanisch»): el de interfaz.csv (idioma.<código>) o, si no está, el de
+   * idiomas.csv, que es el nombre en el propio idioma.
+   */
+  nombreIdioma(codigo) {
+    if (this.textos.has(`idioma.${codigo}`)) return this.t(`idioma.${codigo}`);
+    return this.idiomas.find(i => i.codigo === codigo)?.nombre || codigo;
+  }
+
   /** Elige de un objeto {es, en, de} el valor del idioma actual o del primer respaldo que exista. */
   elegir(porIdioma) {
     if (!porIdioma) return '';

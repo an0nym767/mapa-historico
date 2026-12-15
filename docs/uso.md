@@ -93,8 +93,24 @@ Al arrastrar, el mapa se pone al día tan deprisa como puede el equipo: las fron
 - Los enlaces subrayados normales llevan a otros elementos del mapa.
 - Los enlaces de color con subrayado discontinuo son una ruta, una línea o un área del mapa: al pasar por encima se resalta en el mapa, y al pulsarlo el mapa la enseña (si no se ve en el año del deslizador, el deslizador va a un año en que se ve; en una ruta, al final del recorrido).
 - Las notas con fondo amarillo son tuyas, copiadas tal cual. En otro idioma aparecen traducidas, con un botón para ver tu original.
-- Al final: relaciones con otros elementos, fuentes y quién redactó el texto.
+- Al final: relaciones con otros elementos, fuentes y quién redactó el texto; y dos botones: **Exportar para Claude** (ver más abajo) y, en los elementos que has hecho tú en la app, **Cambiar**.
+- Un elemento (o un texto) que no está en el idioma de la app se ve en el suyo, con un aviso encima del texto: «Este texto solo está en alemán».
 - El botón de las cuatro esquinas, junto a la ✕, pone el panel en **pantalla completa**, para leer con calma (con el texto en una columna y algo más grande). Se sale con el mismo botón, con Esc o con el botón «atrás» del móvil.
+
+## Tus elementos (hechos a mano en la app)
+
+Para cosas sencillas no hace falta Claude: ⚙ → *Tus elementos* → *Añadir un elemento*, o pulsa con el botón derecho (en el móvil, mantén pulsado) en el mapa → *Añadir un elemento aquí*. El editor pide el tipo (evento, desarrollo, persona o época), la categoría, un título, una frase de resumen (la del aviso del mapa), las fechas, la importancia (el tamaño del icono), el lugar (*Elegir en el mapa*), un texto (en Markdown) y las fuentes (una por línea, con su dirección web si la tiene). Las fechas se pueden escribir como `1618-05-23`, `23/5/1618`, `1618` o `44 a. C.`: debajo pone cómo las ha entendido. En *Más opciones*, cuánto tarda el icono en aparecer y en irse, y las etiquetas.
+
+- **Un solo idioma:** el elemento se guarda en el idioma de la app. En los otros idiomas se ve en ese, con el aviso de arriba. Para traducirlo, *Exportar para Claude*.
+- **Ver en el mapa** lo enseña como una vista previa, sin guardar nada; *Volver al editor* sigue con él.
+- **Guardar y subir:** la app arma un paquete como los de Claude y lo sube ella misma a `paquetes/entrada/` de tu repositorio de datos; la GitHub Action lo aplica en uno o dos minutos y la app, que va mirando, lo descarga sola y avisa. Si la Action lo rechaza, la app lo dice (con el motivo) y ofrece volver al editor.
+- **Para subir hace falta un token que pueda escribir,** y conviene tenerlo en **un solo dispositivo**: un token *fine-grained* como el de solo lectura, pero con *Contents* → *Read and write*; pégalo en ⚙ en lugar del otro y pulsa *Conectar*. En los demás dispositivos (o sin conectar tus datos), *Guardar* descarga el paquete, para subirlo en github.com como los de Claude.
+- **Cambiar o borrar:** en el panel de un elemento hecho así, *Cambiar* abre el editor con lo que tiene (en su idioma, aunque la app esté en otro); ahí también está *Borrar el elemento*. Los demás elementos se cambian con Claude.
+- Lo que escribes se guarda mientras escribes: si cierras el editor, *Seguir con el elemento a medias* lo retoma; *Descartar* lo olvida.
+
+## Exportar para Claude
+
+En el panel de cualquier elemento, *Exportar para Claude* descarga (en el móvil, abre la hoja de compartir, desde la que se puede mandar a la app de Claude) un archivo `exportado_<id>.zip` con el elemento tal como está: sus filas, sus textos en cada idioma, sus líneas y áreas, sus relaciones y sus fuentes (las imágenes no, solo de qué son). Dáselo a Claude con el skill del mapa histórico y dile qué quieres: cambiar algo, añadir paneles o traducir un elemento que hiciste a mano. Claude te devuelve un paquete normal. El archivo exportado no es un paquete: no lo subas a `paquetes/entrada/` (se rechazaría sin tocar nada).
 
 ## Ver un paquete antes de aplicarlo
 
@@ -104,7 +120,7 @@ Los paquetes que prepara Claude (archivos .zip) se pueden mirar en el mapa antes
 
 Cada dispositivo, y cada navegador, guarda su propia copia: la app (unos 48 MB, con el mapa, las fronteras, los ríos y lagos de cada época y las letras; unos 13 MB de descarga, porque viajan comprimidos; los biomas, algo más de 1 MB, solo si se encienden) en cuanto se abre con internet, y tus datos al conectarlos. Sin internet, la app abre con la última copia y lo avisa arriba. Con internet, cada vez que se abre pregunta a GitHub y descarga solo lo que cambió.
 
-Los dispositivos no hablan entre sí: todos leen el mismo repositorio de datos, así que lo que añadas allí llega a cada uno la próxima vez que se abra con internet. Solo leen, nunca escriben, de modo que no puede haber conflictos.
+Los dispositivos no hablan entre sí: todos leen el mismo repositorio de datos, así que lo que añadas allí llega a cada uno la próxima vez que se abra con internet. Solo leen; el único que escribe, si le das un token que puede, es el dispositivo desde el que subes tus elementos, y lo hace como cualquier paquete (un archivo nuevo en `paquetes/entrada/`, que aplica la Action), así que tampoco ahí puede haber conflictos.
 
 La copia vive dentro del navegador (IndexedDB), no en una carpeta que se pueda abrir. Para verla en el ordenador: F12 → *Application* (en Firefox, *Almacenamiento*) → *IndexedDB* → `mapa-historico`. Si borras los datos del sitio, o desinstalas la app en Android, se borran la copia y el token; con internet se vuelve a conectar y se descarga todo de nuevo. Nada de esto se pierde de verdad: la copia es un espejo del repositorio de datos.
 

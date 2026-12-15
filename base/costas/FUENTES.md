@@ -1,6 +1,6 @@
 # Costas de la prehistoria
 
-Generado por `herramientas/importar_costas.py` el 2026-12-12. No se edita a mano.
+Generado por `herramientas/importar_costas.py` el 2026-12-15. No se edita a mano.
 
 - **Las costas de hoy** (Natural Earth, ver `../fisica/FUENTES.md`) valen para los últimos 7000 años: la app las usa desde el año -5300.
 - **Antes**, el mar estaba más bajo. La costa de cada época sale de dónde estaba cada lugar por encima o por debajo del mar de entonces: la topografía de hoy con el fondo del mar, más lo que ha cambiado desde entonces.
@@ -20,8 +20,8 @@ Generado por `herramientas/importar_costas.py` el 2026-12-12. No se edita a mano
   | 26 | -135 | -122 |
 
 - Proceso, para cada época:
-  - Los lugares que estaban por encima del mar de entonces forman la tierra de esa época: su contorno, en celdas de 2′ (unos 3,7 km), se simplifica y se suaviza para que no salga en escalones.
+  - Los lugares que estaban por encima del mar de entonces forman la tierra de esa época: la costa es la curva de nivel del mar de entonces, interpolada entre los centros de las celdas de 2′ (unos 3,7 km) de la altura (difuminada 0,8 celdas antes, por el ruido de los fondos casi planos), simplificada (0,25 celdas) y con las esquinas redondeadas (Chaikin).
   - **Tierra que estaba al aire**: la de esa época que en el mapa de hoy es mar (sin el Caspio, cuyo nivel no sigue al del mar). **Mar de entonces**: el de hoy, menos esa tierra, más la tierra de hoy que entonces estaba por debajo del mar y conectada con el océano (no la que ocupaba el hielo). Los mares que quedaban aislados y los lagos conservan su forma de hoy. Se quitan las tiras de menos de 6 km de ancho (diferencias de detalle entre la costa de hoy y la rejilla) y las piezas de menos de 150 km².
   - La costa es el borde del mar de entonces; bajo el hielo también se dibuja, debajo de él.
-  - Cada mar se guarda como tramos del mar de hoy y tramos nuevos: 50 archivos (`costa-<n>.json`, 22.6 MB en total, 6.4 MB comprimidos), que la app descarga cuando hacen falta. Pasa de una época a otra a medio camino entre las dos.
+  - Cada mar se guarda como tramos del mar de hoy y tramos nuevos: 50 archivos (`costa-<n>.json`, 21.1 MB en total, 7.7 MB comprimidos), que la app descarga cuando hacen falta. Pasa de una época a otra a medio camino entre las dos.
 - Límites: ICE-6G_C es un modelo ajustado a dataciones de costas antiguas, y sus celdas son de 10′ a 30′; antes de hace 26 000 años no se tiene en cuenta el hundimiento de la corteza junto a los casquetes, y la curva del nivel del mar tiene un margen de unos 10 m. Las costas antiguas son aproximadas: sirven para ver qué estaba al aire, no para trazar una línea de costa exacta.

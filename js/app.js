@@ -8,6 +8,10 @@
  *   3. Crea el mapa, el deslizador, el panel y los ajustes, y los conecta.
  *   4. Con GitHub y copia local ya existente, sincroniza en segundo plano y,
  *      si hay cambios, recarga los datos sin reiniciar la app.
+ *
+ * Los elementos hechos a mano (js/a-mano.js) se guardan como paquetes: con un
+ * token que puede escribir, se suben a paquetes/entrada/ y la app vigila el
+ * informe de la GitHub Action para sincronizar en cuanto se aplican.
  */
 
 import { HttpSource, CacheSource, abrirFuenteDatos, leerConexion, guardarConexion, repoDesdeConexion } from './datos.js';
@@ -23,8 +27,11 @@ import { Ajustes } from './ajustes.js';
 import { formatearRango, leerFecha, astro } from './fechas.js';
 import { opacidadEn } from './tiempo.js';
 import { abrirPaquete } from './paquete.js';
+import { Editor, esAMano, leerBorrador } from './a-mano.js';
+import { exportarElemento, compartirODescargar, descargar } from './exportar.js';
+import { escribirZip } from './zip.js';
 
-export const VERSION = '0.10.0';
+export const VERSION = '0.11.0';
 
 const CLAVE_VISTA = 'mapa-historico.vista';
 const CLAVE_IDIOMA = 'mapa-historico.idioma';
@@ -32,12 +39,13 @@ const CLAVE_FRONTERAS = 'mapa-historico.fronteras'; // estilo de las fronteras e
 const CLAVE_PAISAJE = 'mapa-historico.paisaje'; // paisaje de fondo elegido en este dispositivo
 const CLAVE_RELIEVE = 'mapa-historico.relieve'; // relieve sombreado en este dispositivo ('si' o 'no')
 const CLAVE_AHORRO = 'mapa-historico.ahorro'; // dibujar con menos resolución en este dispositivo ('si' o 'no')
+const CLAVE_PENDIENTES = 'mapa-historico.pendientes'; // paquetes subidos cuyo informe aún no se ha visto
 const $ = selector => document.querySelector(selector);
 
 const fuenteApp = new HttpSource('./');
 
 /** Estado compartido de la app. */
-const app = { fuente: null, modo: 'ejemplo', cfg: null, modelo: null, mapa: null, deslizador: null, paneles: null, ajustes: null, vistaPrevia: null, ultimaComprobacion: null };
+const app = { fuente: null, modo: 'ejemplo', cfg: null, modelo: null, mapa: null, deslizador: null, paneles: null, ajustes: null, editor: null, vistaPrevia: null, ultimaComprobacion: null };
 
 // ── Pantalla de carga y avisos ────────────────────────────────────────────
 
@@ -126,12 +134,13 @@ function aplicarIdiomaDocumento() {
  * Muestra en el mapa un paquete (.zip) como si estuviera aplicado, sin
  * guardar nada. Se abre desde los ajustes o arrastrando el .zip sobre el mapa.
  */
-async function verPaquete(archivo) {
+async function verPaquete(archivo, { borrador = null } = {}) {
   const { cfg } = app;
   try {
     const base = app.vistaPrevia ? app.vistaPrevia.fuenteReal : app.fuente; // un paquete nuevo sustituye al anterior
     const paquete = await abrirPaquete(archivo, base);
-    app.vistaPrevia = { ...paquete, fuenteReal: base };
+    // `borrador`: el paquete sale del editor, y la barra ofrece volver a él.
+    app.vistaPrevia = { ...paquete, fuenteReal: base, borrador };
     app.fuente = paquete.fuente;
     await recargarDatos();
     mostrarBarraVistaPrevia();
@@ -160,6 +169,12 @@ function mostrarBarraVistaPrevia() {
   const salir = Object.assign(document.createElement('button'), { type: 'button', textContent: cfg.t('vista.salir') });
   salir.addEventListener('click', salirDeVistaPrevia);
   barra.append(titulo, resumen, salir);
+  if (v.borrador) {
+    // Se vuelve al editor con los datos de siempre: si no, el elemento que se ve en la vista previa ya «existiría».
+    const volver = Object.assign(document.createElement('button'), { type: 'button', textContent: cfg.t('vista.volver_editor') });
+    volver.addEventListener('click', async () => { const { borrador } = v; await salirDeVistaPrevia(); app.editor.abrir({ borrador }); });
+    barra.append(volver);
+  }
   if (v.problemas.length) {
     const detalles = document.createElement('details');
     detalles.append(Object.assign(document.createElement('summary'), { textContent: cfg.t('vista.problemas', { n: v.problemas.length }) }));
@@ -307,6 +322,142 @@ function cambiarIdioma(codigo) {
   abrirAjustes(true);
 }
 
+// ── Elementos a mano y «Exportar para Claude» ─────────────────────────────
+
+/**
+ * Abre el editor de elementos: uno nuevo (en `lugar`, si se da), un borrador
+ * que se había dejado a medias, o el elemento `id` para cambiarlo.
+ */
+async function abrirEditor({ lugar = null, id = null } = {}) {
+  if (app.vistaPrevia) await salirDeVistaPrevia(); // se edita sobre los datos de verdad
+  app.mapa.quitarAviso();
+  const elemento = id ? app.modelo.elementos.get(id) : null;
+  const borrador = leerBorrador();
+  // Un borrador del mismo elemento (o de uno nuevo, si se pide uno nuevo) se retoma.
+  if (borrador && (elemento ? borrador.id === elemento.id : !borrador.id)) {
+    if (lugar) Object.assign(borrador.datos, { lat: lugar.lat, lon: lugar.lng });
+    return app.editor.abrir({ borrador });
+  }
+  const centro = app.mapa.map.getCenter();
+  return app.editor.abrir({ elemento, lugar: lugar || { lng: centro.lng, lat: centro.lat } });
+}
+
+/** Lo que sale al pulsar con el botón derecho (o mantener pulsado) en el mapa. */
+function menuDelMapa(lngLat) {
+  if (!app.cfg) return null;
+  const boton = Object.assign(document.createElement('button'), { type: 'button', textContent: app.cfg.t('mapa.anadir_aqui') });
+  boton.addEventListener('click', () => abrirEditor({ lugar: { lng: ((lngLat.lng + 540) % 360) - 180, lat: lngLat.lat } }));
+  const caja = document.createElement('div');
+  caja.className = 'menu-mapa';
+  caja.append(boton);
+  return caja;
+}
+
+/** Mientras el editor espera un lugar: un aviso arriba, con un botón para cancelar. */
+function elegirLugar() {
+  const promesa = app.mapa.elegirLugar();
+  avisar(app.cfg.t('editor.lugar_aviso'), { duracion: 0, accion: { texto: app.cfg.t('editor.cancelar'), alPulsar: () => app.mapa.cancelarElegir() } });
+  return promesa.finally(() => { $('#aviso').hidden = true; });
+}
+
+async function verPaqueteDelEditor(paquete, borrador) {
+  const blob = await escribirZip(paquete.archivos);
+  await verPaquete(new File([blob], paquete.nombre, { type: 'application/zip' }), { borrador });
+}
+
+/**
+ * Sube el paquete a paquetes/entrada/ (o lo descarga, con `descargar` o sin
+ * conexión con GitHub). Lanza un Error con un mensaje para el editor si falla.
+ */
+async function guardarPaquete(paquete, borrador, { descargar: soloDescargar = false } = {}) {
+  const { cfg } = app;
+  const blob = await escribirZip(paquete.archivos);
+  if (soloDescargar || app.modo !== 'github') {
+    descargar(paquete.nombre, blob);
+    avisar(cfg.t('editor.descargado'), { duracion: 12000 });
+    return;
+  }
+  try {
+    await repoDesdeConexion(leerConexion()).subirArchivo(`paquetes/entrada/${paquete.nombre}`, blob, paquete.descripcion);
+  } catch (error) {
+    if (error instanceof GitHubError && error.tipo === 'escritura') throw new Error(cfg.t('error.escritura'));
+    throw new Error(mensajeError(error, cfg));
+  }
+  const pendientes = leerPendientes();
+  pendientes.push({ nombre: paquete.nombre, titulo: borrador?.datos?.titulo || paquete.descripcion, borrador, subido: Date.now() });
+  guardarPendientes(pendientes);
+  avisar(cfg.t('editor.subido'), { duracion: 10000 });
+  vigilarPendientes();
+}
+
+function leerPendientes() {
+  try { return JSON.parse(localStorage.getItem(CLAVE_PENDIENTES)) || []; } catch { return []; }
+}
+
+function guardarPendientes(lista) {
+  if (lista.length) localStorage.setItem(CLAVE_PENDIENTES, JSON.stringify(lista));
+  else localStorage.removeItem(CLAVE_PENDIENTES);
+}
+
+const VIGILAR_CADA_MS = 20000; // cada cuánto se mira si la Action ha dejado el informe
+const VIGILAR_HASTA_MS = 20 * 60000; // después, se deja de mirar (el informe estará en paquetes/ igualmente)
+
+/**
+ * Mira si la GitHub Action ya aplicó (o rechazó) los paquetes subidos: su
+ * informe aparece en paquetes/aplicados/ o paquetes/rechazados/. Si alguno se
+ * aplicó, sincroniza; si se rechazó, lo dice y ofrece volver al editor.
+ */
+function vigilarPendientes() {
+  if (app.vigilando || app.modo !== 'github' || !leerPendientes().length) return;
+  app.vigilando = setTimeout(async () => {
+    app.vigilando = null;
+    const { cfg } = app;
+    const repo = repoDesdeConexion(leerConexion());
+    let aplicados = 0;
+    const quedan = [];
+    for (const p of leerPendientes()) {
+      const base = p.nombre.replace(/\.zip$/, '');
+      try {
+        if (await repo.leerArchivo(`paquetes/aplicados/${base}.informe.md`) !== null) {
+          aplicados++;
+          avisar(cfg.t('editor.aplicado', { titulo: p.titulo }), { duracion: 8000 });
+          continue;
+        }
+        const informe = await repo.leerArchivo(`paquetes/rechazados/${base}.informe.md`);
+        if (informe !== null) {
+          const motivo = (informe.split('\n').find(l => l.startsWith('- ')) || '').slice(2);
+          avisar(cfg.t('editor.rechazado', { titulo: p.titulo, motivo }), {
+            error: true, duracion: 0,
+            accion: p.borrador ? { texto: cfg.t('editor.reabrir'), alPulsar: () => { $('#aviso').hidden = true; app.editor.abrir({ borrador: p.borrador }); } } : null,
+          });
+          continue;
+        }
+      } catch (error) {
+        console.warn('No se pudo mirar el informe de', p.nombre, error);
+      }
+      if (Date.now() - p.subido < VIGILAR_HASTA_MS) quedan.push(p);
+    }
+    guardarPendientes(quedan);
+    if (aplicados) await sincronizar(false);
+    vigilarPendientes();
+  }, VIGILAR_CADA_MS);
+}
+
+/** «Exportar para Claude»: el elemento en un .zip, compartido (en el móvil) o descargado. */
+async function exportar(id) {
+  const elemento = app.modelo.elementos.get(id);
+  if (!elemento) return;
+  const { cfg } = app;
+  try {
+    const { nombre, blob } = await exportarElemento(elemento, { modelo: app.modelo, fuente: app.fuente, cfg, version: VERSION });
+    const resultado = await compartirODescargar(nombre, blob, cfg.campo(elemento.fila, 'titulo'));
+    if (resultado !== 'cancelado') avisar(cfg.t('exportar.hecho'), { duracion: 10000 });
+  } catch (error) {
+    console.error(error);
+    avisar(cfg.t('exportar.error', { detalle: error.message }), { error: true, duracion: 10000 });
+  }
+}
+
 // ── Conexión con GitHub ───────────────────────────────────────────────────
 
 /**
@@ -330,6 +481,7 @@ async function abrirAjustes(soloRefrescar = false) {
     relieve: app.mapa.relieve,
     ahorro: app.mapa.ahorro,
     densidad: window.devicePixelRatio || 1,
+    borrador: Boolean(leerBorrador() && !leerBorrador().id), // un elemento nuevo a medias (los cambios a medias se retoman desde su panel)
   });
   const fecha = await store.getMeta('ultimaComprobacion');
   if (fecha !== app.ultimaComprobacion) {
@@ -464,7 +616,7 @@ async function iniciar() {
   if (apertura.error) avisar(mensajeError(apertura.error, cfg), { error: true, duracion: 10000 });
 
   const vista = leerVista();
-  app.mapa = new Mapa($('#mapa'), cfg, { onSeleccion: id => abrirElemento(id), contenidoAviso });
+  app.mapa = new Mapa($('#mapa'), cfg, { onSeleccion: id => abrirElemento(id), contenidoAviso, menuEn: menuDelMapa });
   await app.mapa.iniciar({ anio: vista.anio, centro: vista.centro, zoom: vista.zoom });
   app.mapa.setEstiloFronteras(localStorage.getItem(CLAVE_FRONTERAS) || cfg.ajuste('mapa.fronteras', 'auto'));
   const paisaje = localStorage.getItem(CLAVE_PAISAJE) || cfg.ajuste('mapa.paisaje', 'ninguno');
@@ -479,13 +631,22 @@ async function iniciar() {
     onResaltarForma: id => app.mapa.resaltarForma(id),
     onIrAForma: irAForma,
     onCerrar: () => app.mapa.seleccionar(''),
+    onExportar: exportar,
+    onEditar: id => abrirEditor({ id }),
+    editable: elemento => esAMano(elemento, app.cfg),
   });
   app.paneles.setContexto(cfg, modelo, app.fuente);
 
   app.deslizador = new Deslizador($('#deslizador'), cfg, { anio: vista.anio, ventana: vista.ventana, onCambio: alCambiarAnio });
   app.deslizador.setMarcas(marcasDeslizador());
 
-  app.ajustes = new Ajustes($('#ajustes'), { onIdioma: cambiarIdioma, onFronteras: cambiarFronteras, onPaisaje: cambiarPaisaje, onRelieve: cambiarRelieve, onAhorro: cambiarAhorro, onConectar: conectar, onSincronizar: () => sincronizar(true), onDesconectar: desconectar, onPaquete: verPaquete });
+  app.ajustes = new Ajustes($('#ajustes'), { onIdioma: cambiarIdioma, onFronteras: cambiarFronteras, onPaisaje: cambiarPaisaje, onRelieve: cambiarRelieve, onAhorro: cambiarAhorro, onConectar: conectar, onSincronizar: () => sincronizar(true), onDesconectar: desconectar, onPaquete: archivo => verPaquete(archivo), onAnadir: () => abrirEditor() });
+  app.editor = new Editor($('#editor'), {
+    onGuardar: guardarPaquete,
+    onVer: verPaqueteDelEditor,
+    onElegirLugar: elegirLugar,
+    contexto: () => ({ cfg: app.cfg, modelo: app.modelo, fuente: app.fuente, puedeSubir: app.modo === 'github' }),
+  });
   // Un paquete .zip arrastrado sobre la app se abre en vista previa.
   window.addEventListener('dragover', e => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); });
   window.addEventListener('drop', e => {
@@ -496,7 +657,8 @@ async function iniciar() {
   });
   $('#boton-ajustes').addEventListener('click', () => abrirAjustes());
   document.addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || !app.paneles.abierto || $('#ajustes').open) return;
+    if (e.key === 'Escape' && app.mapa.eligiendo) { app.mapa.cancelarElegir(); return; }
+    if (e.key !== 'Escape' || !app.paneles.abierto || $('#ajustes').open || $('#editor').open) return;
     // Esc sale primero de la pantalla completa; otra vez, cierra el panel.
     if (app.paneles.completo) app.paneles.setCompleto(false);
     else app.paneles.cerrar();
@@ -506,6 +668,7 @@ async function iniciar() {
 
   ocultarCarga();
   if (apertura.pendienteSincronizar) sincronizar(false);
+  vigilarPendientes(); // paquetes subidos antes de cerrar la app, cuyo informe aún no se había visto
   if (modelo.avisos.length) console.info('Avisos de datos:', modelo.avisos);
   window.mapaHistorico = app; // para depurar desde la consola del navegador
 }

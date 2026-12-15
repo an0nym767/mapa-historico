@@ -1,6 +1,7 @@
 /**
  * Diálogo de ajustes: idioma, estilo de las fronteras, paisaje de fondo,
- * conexión con el repositorio de datos, vista previa de paquetes y avisos.
+ * conexión con el repositorio de datos, elementos a mano, vista previa de
+ * paquetes y avisos.
  *
  * La conexión (repositorio y token) se guarda solo en este dispositivo. El
  * token nunca se muestra después de guardarlo.
@@ -19,6 +20,7 @@ export class Ajustes {
    * @param {(repo: string, token: string) => Promise<void>} acciones.onConectar  lanza un Error con mensaje si falla
    * @param {() => Promise<void>} acciones.onSincronizar
    * @param {() => Promise<void>} acciones.onDesconectar
+   * @param {() => void} acciones.onAnadir  abre el editor de un elemento nuevo
    */
   constructor(dialogo, acciones) {
     this.dialogo = dialogo;
@@ -109,6 +111,14 @@ export class Ajustes {
         </fieldset>
 
         <fieldset class="ajustes-datos">
+          <legend>${escapar(cfg.t('ajustes.a_mano'))}</legend>
+          <p class="ajustes-ayuda">${escapar(cfg.t(conectado ? 'ajustes.a_mano_ayuda' : 'ajustes.a_mano_ayuda_sin_github'))}</p>
+          <div class="ajustes-botones">
+            <button type="button" data-accion="anadir">${escapar(cfg.t(estado.borrador ? 'ajustes.a_mano_borrador' : 'ajustes.a_mano_boton'))}</button>
+          </div>
+        </fieldset>
+
+        <fieldset class="ajustes-datos">
           <legend>${escapar(cfg.t('ajustes.paquete'))}</legend>
           <p class="ajustes-ayuda">${escapar(cfg.t('ajustes.paquete_ayuda'))}</p>
           <div class="ajustes-botones">
@@ -165,6 +175,9 @@ export class Ajustes {
         await this.acciones.onDesconectar();
       } else if (accion === 'paquete') {
         form.paquete.click();
+      } else if (accion === 'anadir') {
+        this.dialogo.close();
+        this.acciones.onAnadir?.();
       }
     } catch (error) {
       this.mensaje(error.message, true);

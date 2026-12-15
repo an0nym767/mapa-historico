@@ -154,8 +154,9 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .aviso-mapa button { display: block; margin-top: 8px; padding: 5px 12px; border: 1px solid var(--borde); border-radius: 8px; background: var(--papel-oscuro); color: var(--tinta); font-size: 13px; cursor: pointer; }
 
 /* ── Ajustes ── */
-#ajustes { width: min(520px, 94vw); max-height: 90vh; padding: 0; border: 0; border-radius: 14px; background: var(--papel); color: var(--tinta); box-shadow: var(--sombra); }
-#ajustes::backdrop { background: rgba(40, 30, 20, 0.35); }
+#ajustes, #editor { width: min(520px, 94vw); max-height: 90vh; padding: 0; border: 0; border-radius: 14px; background: var(--papel); color: var(--tinta); box-shadow: var(--sombra); }
+#editor { width: min(600px, 96vw); }
+#ajustes::backdrop, #editor::backdrop { background: rgba(40, 30, 20, 0.35); }
 .ajustes { padding: 14px 20px 18px; }
 .ajustes-cabecera { display: flex; justify-content: space-between; align-items: center; }
 .ajustes-cabecera h2 { margin: 0; font: 600 20px var(--letra-texto); }
@@ -178,6 +179,31 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .ajustes-avisos { font-size: 13px; }
 .ajustes-avisos ul { padding-left: 18px; }
 .ajustes-version { font-size: 12px; color: var(--tinta-suave); margin-bottom: 0; }
+
+/* Editor de elementos a mano */
+.editor .ajustes-campo textarea { font: 15px var(--letra-ui); font-weight: 400; padding: 8px 10px; border: 1px solid var(--borde); border-radius: 8px; background: #fffdf7; color: var(--tinta); resize: vertical; }
+.editor-fila { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.editor-fecha { display: grid; grid-template-columns: 1fr auto auto; gap: 0 12px; align-items: end; }
+.editor-fecha .ajustes-casilla { margin-bottom: 20px; }
+.editor-vista { grid-column: 1 / -1; margin: -6px 0 4px; font-size: 13px; color: var(--tinta-suave); min-height: 1em; }
+.editor-vista.error { color: #9a2f1c; }
+.editor-lugar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.editor-lugar .ajustes-campo { flex-direction: row; gap: 8px; }
+.editor-coordenadas { font-weight: 400; font-variant-numeric: tabular-nums; }
+.editor-lugar button { padding: 6px 12px; border: 1px solid var(--borde); border-radius: 8px; background: var(--papel-oscuro); cursor: pointer; }
+.editor-mas summary { cursor: pointer; font-size: 14px; font-weight: 600; margin: 8px 0; }
+.ajustes-botones button.peligro { color: #9a2f1c; }
+@media (max-width: 480px) {
+  .editor-fila { grid-template-columns: 1fr; gap: 0; }
+  .editor-fecha { grid-template-columns: 1fr 1fr; }
+  .editor-fecha .ajustes-campo:first-child { grid-column: 1 / -1; }
+}
+
+/* El menú del botón derecho en el mapa y las acciones al final de un panel */
+.menu-mapa button { padding: 6px 10px; border: 1px solid var(--borde); border-radius: 8px; background: var(--papel-oscuro); cursor: pointer; font: inherit; }
+.panel-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; padding-top: 10px; border-top: 1px solid var(--borde); }
+.panel-acciones:empty { display: none; }
+.panel-acciones button { padding: 6px 12px; border: 1px solid var(--borde); border-radius: 8px; background: var(--papel-oscuro); color: var(--tinta); cursor: pointer; font-size: 13px; }
 
 /* ── Pantalla de carga ── */
 .carga { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: var(--papel); }
