@@ -27,11 +27,12 @@ import { Ajustes } from './ajustes.js';
 import { formatearRango, leerFecha, astro } from './fechas.js';
 import { opacidadEn } from './tiempo.js';
 import { abrirPaquete } from './paquete.js';
-import { Editor, esAMano, leerBorrador } from './a-mano.js';
-import { exportarElemento, compartirODescargar, descargar } from './exportar.js';
+import { Editor, esAMano, leerBorrador, paqueteBaja } from './a-mano.js';
+import { exportarElemento, exportarIndice, compartirODescargar, descargar } from './exportar.js';
 import { escribirZip } from './zip.js';
+import { Visor } from './visor.js';
 
-export const VERSION = '0.11.0';
+export const VERSION = '0.12.0';
 
 const CLAVE_VISTA = 'mapa-historico.vista';
 const CLAVE_IDIOMA = 'mapa-historico.idioma';
@@ -368,8 +369,10 @@ async function verPaqueteDelEditor(paquete, borrador) {
 /**
  * Sube el paquete a paquetes/entrada/ (o lo descarga, con `descargar` o sin
  * conexión con GitHub). Lanza un Error con un mensaje para el editor si falla.
+ * `baja`: el paquete borra un elemento (`titulo`), y el aviso de cuando se
+ * aplica lo dice.
  */
-async function guardarPaquete(paquete, borrador, { descargar: soloDescargar = false } = {}) {
+async function guardarPaquete(paquete, borrador, { descargar: soloDescargar = false, baja = false, titulo = '', id = '' } = {}) {
   const { cfg } = app;
   const blob = await escribirZip(paquete.archivos);
   if (soloDescargar || app.modo !== 'github') {
@@ -384,10 +387,53 @@ async function guardarPaquete(paquete, borrador, { descargar: soloDescargar = fa
     throw new Error(mensajeError(error, cfg));
   }
   const pendientes = leerPendientes();
-  pendientes.push({ nombre: paquete.nombre, titulo: borrador?.datos?.titulo || paquete.descripcion, borrador, subido: Date.now() });
+  pendientes.push({ nombre: paquete.nombre, titulo: titulo || borrador?.datos?.titulo || paquete.descripcion, borrador, baja, id, subido: Date.now() });
   guardarPendientes(pendientes);
-  avisar(cfg.t('editor.subido'), { duracion: 10000 });
+  avisar(cfg.t(baja ? 'borrar.subido' : 'editor.subido'), { duracion: 10000 });
   vigilarPendientes();
+}
+
+/**
+ * «Borrar» en el panel de un elemento de tus datos: tras un aviso, sube a tu
+ * repositorio el paquete que lo borra con todo lo suyo (como el editor con los
+ * hechos a mano). Si el token de este dispositivo solo puede leer, lo dice y
+ * ofrece descargar el paquete para subirlo en github.com.
+ */
+async function borrarElemento(id) {
+  const elemento = app.modelo.elementos.get(id);
+  if (!elemento) return;
+  const { cfg } = app;
+  const titulo = cfg.campo(elemento.fila, 'titulo') || id;
+  // Ya se pidió (y la Action aún no lo ha aplicado): un segundo paquete se rechazaría porque el elemento ya no existiría.
+  if (leerPendientes().some(p => p.baja && p.id === id)) {
+    avisar(cfg.t('borrar.ya_pedido', { titulo }), { duracion: 8000 });
+    return;
+  }
+  const otros = new Set(elemento.relaciones.map(r => r.otro)).size;
+  const pregunta = cfg.t('borrar.seguro', { titulo, paneles: elemento.paneles.length, formas: elemento.geometrias.length, relaciones: otros });
+  if (!window.confirm(pregunta)) return;
+  const paquete = paqueteBaja(elemento, { idioma: cfg.idioma, descripcion: t => cfg.t('borrar.paquete', { titulo: t }) });
+  try {
+    await guardarPaquete(paquete, null, { baja: true, titulo, id });
+  } catch (error) {
+    avisar(error.message, {
+      error: true, duracion: 0,
+      accion: { texto: cfg.t('borrar.descargar'), alPulsar: () => { $('#aviso').hidden = true; guardarPaquete(paquete, null, { descargar: true }); } },
+    });
+  }
+}
+
+/** «Exportar el índice para Claude» (en los ajustes): la lista de todo lo tuyo, para enlazarlo, cambiarlo o borrarlo. */
+async function exportarIndiceDeDatos() {
+  const { cfg } = app;
+  try {
+    const { nombre, blob } = await exportarIndice({ modelo: app.modelo, fuente: app.fuente, cfg, version: VERSION });
+    const resultado = await compartirODescargar(nombre, blob, cfg.t('indice.titulo'));
+    if (resultado !== 'cancelado') avisar(cfg.t('indice.hecho'), { duracion: 10000 });
+  } catch (error) {
+    console.error(error);
+    avisar(cfg.t('exportar.error', { detalle: error.message }), { error: true, duracion: 10000 });
+  }
 }
 
 function leerPendientes() {
@@ -420,7 +466,7 @@ function vigilarPendientes() {
       try {
         if (await repo.leerArchivo(`paquetes/aplicados/${base}.informe.md`) !== null) {
           aplicados++;
-          avisar(cfg.t('editor.aplicado', { titulo: p.titulo }), { duracion: 8000 });
+          avisar(cfg.t(p.baja ? 'borrar.aplicado' : 'editor.aplicado', { titulo: p.titulo }), { duracion: 8000 });
           continue;
         }
         const informe = await repo.leerArchivo(`paquetes/rechazados/${base}.informe.md`);
@@ -625,6 +671,7 @@ async function iniciar() {
   app.mapa.setAhorro((localStorage.getItem(CLAVE_AHORRO) || cfg.ajuste('mapa.ahorro', 'no')) === 'si');
   app.mapa.cargarDatos(modelo, simbolos);
 
+  app.visor = new Visor($('#visor'), () => app.cfg);
   app.paneles = new Paneles($('#panel'), {
     onIrAElemento: id => abrirElemento(id, { saltar: true }),
     onIrAAnio: anio => app.deslizador.irA(anio),
@@ -634,13 +681,20 @@ async function iniciar() {
     onExportar: exportar,
     onEditar: id => abrirEditor({ id }),
     editable: elemento => esAMano(elemento, app.cfg),
+    // Borrar solo los elementos de tus datos (no los de ejemplo), y no en la vista previa de un paquete.
+    onBorrar: borrarElemento,
+    borrable: () => app.modo === 'github' && !app.vistaPrevia,
+    onVerImagen: (contenedor, nodo) => app.visor.abrirDesde(contenedor, nodo),
+    sustituidas: elemento => app.mapa.sustituidasPor(elemento),
   });
   app.paneles.setContexto(cfg, modelo, app.fuente);
+  // Las formas que sustituyen las manchas se saben cuando están las fronteras: entonces el panel abierto lo dice.
+  app.mapa.onFronteras = () => app.paneles.dibujarSustituidas();
 
   app.deslizador = new Deslizador($('#deslizador'), cfg, { anio: vista.anio, ventana: vista.ventana, onCambio: alCambiarAnio });
   app.deslizador.setMarcas(marcasDeslizador());
 
-  app.ajustes = new Ajustes($('#ajustes'), { onIdioma: cambiarIdioma, onFronteras: cambiarFronteras, onPaisaje: cambiarPaisaje, onRelieve: cambiarRelieve, onAhorro: cambiarAhorro, onConectar: conectar, onSincronizar: () => sincronizar(true), onDesconectar: desconectar, onPaquete: archivo => verPaquete(archivo), onAnadir: () => abrirEditor() });
+  app.ajustes = new Ajustes($('#ajustes'), { onIdioma: cambiarIdioma, onFronteras: cambiarFronteras, onPaisaje: cambiarPaisaje, onRelieve: cambiarRelieve, onAhorro: cambiarAhorro, onConectar: conectar, onSincronizar: () => sincronizar(true), onDesconectar: desconectar, onPaquete: archivo => verPaquete(archivo), onAnadir: () => abrirEditor(), onIndice: exportarIndiceDeDatos });
   app.editor = new Editor($('#editor'), {
     onGuardar: guardarPaquete,
     onVer: verPaqueteDelEditor,
@@ -658,7 +712,7 @@ async function iniciar() {
   $('#boton-ajustes').addEventListener('click', () => abrirAjustes());
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && app.mapa.eligiendo) { app.mapa.cancelarElegir(); return; }
-    if (e.key !== 'Escape' || !app.paneles.abierto || $('#ajustes').open || $('#editor').open) return;
+    if (e.key !== 'Escape' || !app.paneles.abierto || $('#ajustes').open || $('#editor').open || $('#visor').open) return;
     // Esc sale primero de la pantalla completa; otra vez, cierra el panel.
     if (app.paneles.completo) app.paneles.setCompleto(false);
     else app.paneles.cerrar();

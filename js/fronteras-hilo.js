@@ -4,7 +4,8 @@
  *
  * Mensajes (cada uno con un número `id`, que vuelve en la respuesta):
  * - {tipo: 'cargar', base} → {tipo: 'listo', cortes}: los años en que cambia algo.
- * - {tipo: 'propias', features} → {propias, nombresPropios, avisos}: las correcciones del repositorio de datos.
+ * - {tipo: 'propias', features, sustituciones} → {propias, nombresPropios, avisos, cortes, nombresSustituidas}: las
+ *   correcciones del repositorio de datos y las manchas que sustituyen formas (que añaden cortes).
  * - {tipo: 'mapa', t, idiomas, urls} → {formas, lineas, nombres}: el GeoJSON del año t; con `urls`, como
  *   direcciones de blobs que MapLibre lee en su propio hilo (así no pasan por el principal).
  * Si algo falla: {tipo: 'error', id, mensaje}.
@@ -35,8 +36,11 @@ self.onmessage = async ({ data }) => {
       await fronteras.cargar();
       self.postMessage({ id, tipo: 'listo', cortes: fronteras.cortes, avisos: fronteras.avisos });
     } else if (tipo === 'propias') {
-      fronteras.ponerPropias(data.features);
-      self.postMessage({ id, tipo, propias: fronteras.geojsonPropias(), nombresPropios: fronteras.geojsonNombresPropios(), avisos: fronteras.avisos });
+      fronteras.ponerPropias(data.features, data.sustituciones);
+      self.postMessage({
+        id, tipo, propias: fronteras.geojsonPropias(), nombresPropios: fronteras.geojsonNombresPropios(), avisos: fronteras.avisos,
+        cortes: fronteras.cortes, nombresSustituidas: fronteras.nombresSustituidas,
+      });
     } else if (tipo === 'mapa') {
       const { formas, lineas, nombres } = fronteras.mapa(data.t, data.idiomas);
       const datos = { formas, lineas, nombres };

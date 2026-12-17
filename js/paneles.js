@@ -28,8 +28,13 @@ export class Paneles {
    * @param {(id: string) => void} [eventos.onExportar]   «Exportar para Claude»
    * @param {(id: string) => void} [eventos.onEditar]     «Cambiar» (solo si `editable`)
    * @param {(elemento) => boolean} [eventos.editable]   si un elemento se puede cambiar en la app
+   * @param {(id: string) => void} [eventos.onBorrar]     «Borrar» (solo si `borrable`)
+   * @param {(elemento) => boolean} [eventos.borrable]   si un elemento se puede borrar desde la app
+   * @param {(contenedor, nodo) => void} [eventos.onVerImagen] al tocar una imagen o un esquema del texto
+   * @param {(elemento) => object[]} [eventos.sustituidas] los nombres de las formas del mapa político que
+   *   sustituyen sus manchas
    */
-  constructor(contenedor, { onIrAElemento, onIrAAnio, onResaltarForma, onIrAForma, onCerrar, onExportar, onEditar, editable }) {
+  constructor(contenedor, { onIrAElemento, onIrAAnio, onResaltarForma, onIrAForma, onCerrar, onExportar, onEditar, editable, onBorrar, borrable, onVerImagen, sustituidas }) {
     this.contenedor = contenedor;
     this.onIrAElemento = onIrAElemento;
     this.onIrAAnio = onIrAAnio;
@@ -39,14 +44,19 @@ export class Paneles {
     this.onExportar = onExportar;
     this.onEditar = onEditar;
     this.editable = editable || (() => false);
+    this.onBorrar = onBorrar;
+    this.borrable = borrable || (() => false);
+    this.onVerImagen = onVerImagen;
+    this.sustituidas = sustituidas || (() => []);
     this.elemento = null;
     this.panel = null;
     this.urls = [];
     this.turno = 0; // para descartar cargas de texto que llegan tarde
     this.simbolos = new Map();
     this.completo = false; // el panel ocupa toda la pantalla (para leer)
-    // El botón «atrás» (el del navegador o el del móvil) sale de la pantalla completa en vez de salir de la app.
-    window.addEventListener('popstate', () => { if (this.completo) this.setCompleto(false, false); });
+    // El botón «atrás» (el del navegador o el del móvil) sale de la pantalla completa en vez de salir de la app
+    // (pero no si solo cierra el visor de imágenes abierto encima: entonces el paso del panel sigue ahí).
+    window.addEventListener('popstate', () => { if (this.completo && !history.state?.panelCompleto) this.setCompleto(false, false); });
   }
 
   /** Datos con los que trabaja (se vuelve a llamar al recargar los datos o cambiar de idioma). */
@@ -83,6 +93,22 @@ export class Paneles {
       enlace.addEventListener(evento, () => this.onResaltarForma(valor));
     }
     enlace.addEventListener('click', e => { e.preventDefault(); this.onIrAForma(id); });
+  }
+
+  /**
+   * Un enlace a otro elemento lleva a él. Si ese elemento no existe (se
+   * borró, o el texto lo enlaza antes de que se añada), se queda en texto
+   * normal: en cuanto exista, el enlace funcionará solo.
+   */
+  prepararEnlaceElemento(enlace) {
+    const id = enlace.dataset.elemento;
+    if (!this.modelo.elementos.has(id)) {
+      enlace.classList.add('enlace-roto');
+      enlace.removeAttribute('href');
+      enlace.title = this.cfg.t('panel.enlace_sin_elemento');
+      return;
+    }
+    enlace.addEventListener('click', e => { e.preventDefault(); this.onIrAElemento(id); });
   }
 
   /**
@@ -212,11 +238,13 @@ export class Paneles {
       </nav>
       <div class="panel-texto markdown"></div>
       <p class="panel-origen"></p>
+      <p class="panel-sustituye" hidden></p>
       <section class="panel-relaciones"></section>
       <section class="panel-fuentes"></section>
       <footer class="panel-acciones">
         ${this.onEditar && this.editable(el) ? `<button type="button" data-accion="editar">${escapar(cfg.t('panel.editar'))}</button>` : ''}
         ${this.onExportar ? `<button type="button" data-accion="exportar" title="${escapar(cfg.t('panel.exportar_ayuda'))}">${escapar(cfg.t('panel.exportar'))}</button>` : ''}
+        ${this.onBorrar && this.borrable(el) ? `<button type="button" data-accion="borrar" class="peligro" title="${escapar(cfg.t('panel.borrar_ayuda'))}">${escapar(cfg.t('panel.borrar'))}</button>` : ''}
       </footer>`;
 
     const epoca = this.textoEpoca(el.fila, el.inicio, el.fin, el.calendario);
@@ -230,6 +258,8 @@ export class Paneles {
     this.contenedor.querySelectorAll('.fase-boton').forEach(b => b.addEventListener('click', () => this.irAFase(Number(b.dataset.paso))));
     this.contenedor.querySelector('[data-accion="editar"]')?.addEventListener('click', () => this.onEditar(el.id));
     this.contenedor.querySelector('[data-accion="exportar"]')?.addEventListener('click', () => this.onExportar(el.id));
+    this.contenedor.querySelector('[data-accion="borrar"]')?.addEventListener('click', () => this.onBorrar(el.id));
+    this.dibujarSustituidas();
     this.dibujarRelaciones();
     this.dibujarFuentes();
     this.dibujarFase();
@@ -271,11 +301,16 @@ export class Paneles {
       if (idiomaTexto !== cfg.idioma) {
         destino.insertAdjacentHTML('afterbegin', `<p class="otro-idioma">${escapar(cfg.t('panel.otro_idioma', { idioma: cfg.nombreIdioma(idiomaTexto) }))}</p>`);
       }
-      destino.querySelectorAll('.enlace-elemento').forEach(a => a.addEventListener('click', e => { e.preventDefault(); this.onIrAElemento(a.dataset.elemento); }));
+      destino.querySelectorAll('.enlace-elemento').forEach(a => this.prepararEnlaceElemento(a));
       destino.querySelectorAll('.enlace-forma').forEach(a => this.prepararEnlaceForma(a));
       await this.prepararNotasTraducidas(destino, idiomaTexto);
       this.urls = await cargarImagenes(destino, this.fuente, this.modelo.imagenes);
       dibujarEsquemas(destino);
+      // Una imagen o un esquema (que se dibuja después) se abre a pantalla completa al tocarlo.
+      destino.onclick = e => {
+        const nodo = e.target.closest('.figura img[src], pre.mermaid svg');
+        if (nodo && this.onVerImagen) { e.preventDefault(); this.onVerImagen(destino, nodo); }
+      };
     }
     const partesOrigen = [cfg.t(`origen.${panel.origen || 'claude'}`)];
     if (el.fila.revisado !== 'si') partesOrigen.push(cfg.t('panel.sin_revisar'));
@@ -305,6 +340,18 @@ export class Paneles {
         boton.textContent = cfg.t(mostrandoOriginal ? 'nota.ver_traduccion' : 'nota.ver_original');
       });
     });
+  }
+
+  /**
+   * Si sus manchas sustituyen formas del mapa político (las del estado que el
+   * elemento ya dibuja), lo dice: así se entiende por qué no se ven.
+   */
+  dibujarSustituidas() {
+    const p = this.contenedor.querySelector('.panel-sustituye');
+    if (!p || !this.elemento) return;
+    const nombres = this.sustituidas(this.elemento).map(n => this.cfg.campo(n, 'nombre')).filter(Boolean);
+    p.hidden = !nombres.length;
+    p.textContent = nombres.length ? this.cfg.t('panel.sustituye', { formas: nombres.join(', ') }) : '';
   }
 
   dibujarRelaciones() {

@@ -1,7 +1,7 @@
 /**
  * Diálogo de ajustes: idioma, estilo de las fronteras, paisaje de fondo,
- * conexión con el repositorio de datos, elementos a mano, vista previa de
- * paquetes y avisos.
+ * conexión con el repositorio de datos, elementos a mano, el índice de tus
+ * datos para Claude, vista previa de paquetes y avisos.
  *
  * La conexión (repositorio y token) se guarda solo en este dispositivo. El
  * token nunca se muestra después de guardarlo.
@@ -21,6 +21,7 @@ export class Ajustes {
    * @param {() => Promise<void>} acciones.onSincronizar
    * @param {() => Promise<void>} acciones.onDesconectar
    * @param {() => void} acciones.onAnadir  abre el editor de un elemento nuevo
+   * @param {() => void} acciones.onIndice  exporta el índice de tus datos para Claude
    */
   constructor(dialogo, acciones) {
     this.dialogo = dialogo;
@@ -119,6 +120,14 @@ export class Ajustes {
         </fieldset>
 
         <fieldset class="ajustes-datos">
+          <legend>${escapar(cfg.t('ajustes.claude'))}</legend>
+          <p class="ajustes-ayuda">${escapar(cfg.t('ajustes.indice_ayuda'))}</p>
+          <div class="ajustes-botones">
+            <button type="button" data-accion="indice">${escapar(cfg.t('ajustes.indice_boton'))}</button>
+          </div>
+        </fieldset>
+
+        <fieldset class="ajustes-datos">
           <legend>${escapar(cfg.t('ajustes.paquete'))}</legend>
           <p class="ajustes-ayuda">${escapar(cfg.t('ajustes.paquete_ayuda'))}</p>
           <div class="ajustes-botones">
@@ -178,6 +187,9 @@ export class Ajustes {
       } else if (accion === 'anadir') {
         this.dialogo.close();
         this.acciones.onAnadir?.();
+      } else if (accion === 'indice') {
+        this.dialogo.close();
+        this.acciones.onIndice?.();
       }
     } catch (error) {
       this.mensaje(error.message, true);

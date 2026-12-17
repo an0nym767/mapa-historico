@@ -1,3 +1,7 @@
 objeto_id,desde,desde_precision,desde_aprox,hasta,hasta_precision,hasta_aprox,nombre_es,nombre_en,nombre_de,nombre_original
 lago-ijsselmeer,,,,1932-05-28,,,Zuiderzee,Zuiderzee,Zuiderzee,Zuiderzee
 lago-ijsselmeer,1932-05-28,,,,,,IJsselmeer,IJsselmeer,IJsselmeer,IJsselmeer
+rio-brazo-de-rosetta,,,,900,,,Brazo bolbitino,Bolbitine branch,Bolbitinischer Nilarm,
+rio-brazo-de-rosetta,900,,,,,,Brazo de Rosetta,Rosetta Branch,Rosette-Arm,
+rio-brazo-de-damieta,,,,900,,,Brazo fatnítico,Phatnitic branch,Phatnitischer Nilarm,
+rio-brazo-de-damieta,900,,,,,,Brazo de Damieta,Damietta Branch,Damiette-Arm,

@@ -221,3 +221,39 @@ editor.paquete_baja,Baja a mano: {titulo},Hand-made deletion: {titulo},Selbst vo
 idioma.es,español,Spanish,Spanisch
 idioma.en,inglés,English,Englisch
 idioma.de,alemán,German,Deutsch
+panel.borrar,Borrar,Delete,Löschen
+panel.borrar_ayuda,"Borra este elemento de tus datos, en tu repositorio, con todo lo suyo.","Deletes this item from your data, in your repository, with everything that belongs to it.","Löscht dieses Element mit allem, was dazugehört, aus deinen Daten in deinem Repository."
+panel.enlace_sin_elemento,Este elemento no está (todavía) en tus datos.,This item is not (yet) in your data.,Dieses Element ist (noch) nicht in deinen Daten.
+panel.sustituye,"Mientras se ve su mancha, el mapa político no dibuja: {formas}.","While its area is shown, the political map leaves out: {formas}.","Solange seine Fläche zu sehen ist, lässt die politische Karte weg: {formas}."
+borrar.seguro,"¿Borrar «{titulo}» de tus datos? Se borra en tu repositorio con todo lo suyo: {paneles} paneles con sus textos, {formas} formas del mapa, sus imágenes y sus relaciones con {relaciones} elementos. Los textos de otros elementos que lo enlazan se quedan como texto normal. Desde la app no se puede deshacer (con git, sí).","Delete “{titulo}” from your data? It is deleted in your repository with everything that belongs to it: {paneles} panels with their texts, {formas} map shapes, its images and its connections with {relaciones} items. Texts of other items that link to it keep the words as plain text. This cannot be undone in the app (it can with git).","„{titulo}“ aus deinen Daten löschen? Es wird in deinem Repository mit allem gelöscht, was dazugehört: {paneles} Seiten mit ihren Texten, {formas} Kartenformen, seine Bilder und seine Verbindungen zu {relaciones} Elementen. Texte anderer Elemente, die darauf verlinken, behalten die Wörter als normalen Text. In der App lässt sich das nicht rückgängig machen (mit git schon)."
+borrar.paquete,Baja desde la app: {titulo},Deleted in the app: {titulo},In der App gelöscht: {titulo}
+borrar.subido,Borrado pedido. La GitHub Action lo aplicará en uno o dos minutos y la app se pondrá al día entonces.,"Deletion requested. The GitHub Action will apply it in a minute or two, and the app will then update.","Löschen beantragt. Die GitHub Action wendet es in ein bis zwei Minuten an, dann aktualisiert sich die App."
+borrar.aplicado,«{titulo}» se ha borrado de tus datos.,“{titulo}” has been deleted from your data.,„{titulo}“ wurde aus deinen Daten gelöscht.
+borrar.ya_pedido,Ya pediste borrar «{titulo}»: desaparecerá cuando la GitHub Action aplique el paquete.,"You already asked to delete “{titulo}”: it will disappear once the GitHub Action applies the package.","Du hast „{titulo}“ schon zum Löschen angemeldet: Es verschwindet, sobald die GitHub Action das Paket anwendet."
+borrar.descargar,Descargar el paquete,Download the package,Paket herunterladen
+visor.cerrar,Cerrar,Close,Schließen
+visor.anterior,Imagen anterior,Previous image,Vorheriges Bild
+visor.siguiente,Imagen siguiente,Next image,Nächstes Bild
+deslizador.recoger,Esconder la línea del tiempo (T),Hide the timeline (T),Zeitleiste ausblenden (T)
+deslizador.sacar,Mostrar la línea del tiempo (T),Show the timeline (T),Zeitleiste einblenden (T)
+ajustes.claude,Para Claude,For Claude,Für Claude
+ajustes.indice_ayuda,"El índice es la lista de todo lo que hay en tus datos (elementos, formas, fronteras, lugares y geografía), sin los textos. Dáselo a Claude cuando le pidas enlazar con lo que ya tienes, cambiar algo o borrar elementos.","The index is the list of everything in your data (items, shapes, borders, places and geography), without the texts. Give it to Claude when you ask it to link to what you already have, change something or delete items.","Der Index ist die Liste von allem in deinen Daten (Elemente, Formen, Grenzen, Orte und Geografie), ohne die Texte. Gib ihn Claude, wenn du etwas mit Vorhandenem verknüpfen, etwas ändern oder Elemente löschen lassen willst."
+ajustes.indice_boton,Exportar el índice,Export the index,Index exportieren
+indice.titulo,Índice del mapa histórico,Historical map index,Index der historischen Karte
+indice.hecho,Índice exportado: dáselo a Claude junto con lo que quieras hacer.,Index exported: give it to Claude together with what you want to do.,"Index exportiert: Gib ihn Claude zusammen mit dem, was du tun willst."
+geografia.lago,Lago,Lake,See
+geografia.pantano,Pantano,Marsh,Sumpf
+geografia.oasis,Oasis,Oasis,Oase
+geografia.depresion,Depresión,Depression,Senke
+geografia.mar,Mar,Sea,Meer
+geografia.tierra,Tierra,Land,Land
+geografia.rio,Río,River,Fluss
+geografia.canal,Canal,Canal,Kanal
+geografia.uadi,Uadi,Wadi,Wadi
+geografia.catarata,Catarata,Cataract,Katarakt
+geografia.pozo,Pozo o manantial,Well or spring,Brunnen oder Quelle
+geografia.monte,Monte,Mountain,Berg
+geografia.desde,desde {fecha},from {fecha},ab {fecha}
+geografia.hasta,hasta {fecha},until {fecha},bis {fecha}
+geografia.fuente,Forma: {fuente},Shape: {fuente},Form: {fuente}
+geografia.abrir,Abrir «{titulo}»,Open “{titulo}”,„{titulo}“ öffnen

@@ -87,15 +87,21 @@ export class ClienteFronteras {
     return a;
   }
 
-  /** Las correcciones propias; devuelve el GeoJSON de sus formas y de sus nombres. */
-  async ponerPropias(features) {
+  /**
+   * Las correcciones propias y las manchas que sustituyen formas (ver
+   * Fronteras.ponerPropias); devuelve el GeoJSON de sus formas y de sus
+   * nombres, y los nombres de lo que sustituye cada mancha.
+   */
+  async ponerPropias(features, sustituciones = []) {
     if (this.local) {
-      this.local.ponerPropias(features);
+      this.local.ponerPropias(features, sustituciones);
       this.avisos = this.local.avisos;
-      return { propias: this.local.geojsonPropias(), nombresPropios: this.local.geojsonNombresPropios() };
+      this.cortes = this.local.cortes;
+      return { propias: this.local.geojsonPropias(), nombresPropios: this.local.geojsonNombresPropios(), nombresSustituidas: this.local.nombresSustituidas };
     }
-    const r = await this.pedir({ tipo: 'propias', features });
+    const r = await this.pedir({ tipo: 'propias', features, sustituciones });
     this.avisos = r.avisos;
+    this.cortes = r.cortes; // las sustituciones añaden años en que cambia el mapa
     return r;
   }
 

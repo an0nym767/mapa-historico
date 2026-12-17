@@ -81,6 +81,20 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .desl-boton { width: 30px; height: 20px; border: 1px solid var(--borde); border-radius: 6px; background: var(--papel); cursor: pointer; display: grid; place-items: center; padding: 0; }
 .desl-boton:hover { background: var(--papel-oscuro); }
 .desl-boton svg { width: 14px; height: 14px; }
+/* La rayita de arriba (recoge el deslizador al tocarla o al deslizar hacia abajo) y la pastilla que queda al recogerlo */
+.contenedor-deslizador { padding-top: 12px; }
+.desl-cabecera, .desl-asa, .desl-pastilla { touch-action: none; }
+.desl-asa { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 64px; height: 16px; padding: 0; border: 0; background: transparent; cursor: pointer; display: grid; place-items: center; }
+.desl-asa span { width: 34px; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--tinta-suave) 45%, transparent); }
+.desl-asa:hover span, .desl-asa:focus-visible span { background: var(--tinta-suave); }
+.contenedor-deslizador.recogido { left: 50%; right: auto; max-width: none; transform: translateX(-50%); padding: 0; background: transparent; box-shadow: none; }
+.contenedor-deslizador.recogido .desl, .contenedor-deslizador.recogido .desl-asa { display: none; }
+.desl-pastilla {
+  display: inline-flex; align-items: center; gap: 6px; padding: 7px 16px 7px 10px; border: 0; border-radius: 999px; cursor: pointer;
+  background: color-mix(in srgb, var(--papel) 95%, transparent); box-shadow: var(--sombra); font: 600 15px var(--letra-texto); font-variant-numeric: tabular-nums;
+}
+.desl-pastilla svg { width: 16px; height: 16px; color: var(--tinta-suave); }
+body.deslizador-recogido { --alto-deslizador: 36px; }
 
 /* ── Panel de un elemento ── */
 .panel {
@@ -204,6 +218,29 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .panel-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; padding-top: 10px; border-top: 1px solid var(--borde); }
 .panel-acciones:empty { display: none; }
 .panel-acciones button { padding: 6px 12px; border: 1px solid var(--borde); border-radius: 8px; background: var(--papel-oscuro); color: var(--tinta); cursor: pointer; font-size: 13px; }
+.panel-acciones button.peligro { color: #9a2f1c; margin-left: auto; }
+.panel-sustituye { font-size: 12px; color: var(--tinta-suave); margin: 4px 0 0; font-style: italic; }
+
+/* Las imágenes y los esquemas de un panel se abren en el visor */
+.panel .markdown .figura img, .panel .markdown pre.mermaid svg { cursor: zoom-in; }
+
+/* ── Visor de imágenes a pantalla completa (js/visor.js) ── */
+#visor { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: rgba(28, 22, 16, 0.96); color: var(--papel); overflow: hidden; }
+#visor::backdrop { background: rgba(28, 22, 16, 0.6); }
+.visor-lienzo { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; outline: none; }
+#visor.con-zoom .visor-lienzo { cursor: grab; }
+.visor-imagen { max-width: 94vw; max-height: 84vh; max-height: 84dvh; transform-origin: center; -webkit-user-drag: none; will-change: transform; cursor: zoom-in; }
+#visor.con-zoom .visor-imagen { cursor: grab; }
+svg.visor-imagen { width: 94vw; height: 84vh; height: 84dvh; padding: 12px; border-radius: 8px; background: var(--papel); box-sizing: border-box; }
+.visor-boton { position: absolute; z-index: 1; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgba(247, 241, 227, 0.16); color: var(--papel); cursor: pointer; display: grid; place-items: center; }
+.visor-boton:hover { background: rgba(247, 241, 227, 0.3); }
+.visor-boton svg { width: 22px; height: 22px; }
+.visor-cerrar { top: max(12px, env(safe-area-inset-top)); right: 12px; }
+.visor-anterior { left: 12px; top: 50%; transform: translateY(-50%); }
+.visor-siguiente { right: 12px; top: 50%; transform: translateY(-50%); }
+.visor-pie { position: absolute; z-index: 1; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); margin: 0; max-width: min(720px, 90vw); padding: 6px 12px; border-radius: 8px; background: rgba(28, 22, 16, 0.72); font: 14px/1.4 var(--letra-texto); text-align: center; }
+/* En una pantalla táctil se pasa de imagen deslizando: sin flechas encima de la foto */
+@media (pointer: coarse) { .visor-anterior, .visor-siguiente { display: none; } }
 
 /* ── Pantalla de carga ── */
 .carga { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: var(--papel); }
@@ -232,18 +269,26 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 
 /* Controles del mapa por debajo de la barra superior en pantallas estrechas */
 .maplibregl-ctrl-top-right { top: 4px; }
-/* La escala: abajo a la izquierda, sobre el deslizador (como la leyenda de los biomas a la derecha) */
+/* La escala (js/escala.js): abajo a la izquierda, sobre el deslizador (como la leyenda de los biomas a la derecha).
+   Cuatro tramos alternos, oscuros y claros, con el 0, la mitad y el final encima. */
 .maplibregl-ctrl-bottom-left { bottom: calc(var(--alto-deslizador) + 18px); }
-.maplibregl-ctrl-bottom-left .maplibregl-ctrl-scale {
-  margin: 0 0 0 12px; padding: 0 5px; border: 1.5px solid var(--tinta-suave); border-top: 0;
-  background: color-mix(in srgb, var(--papel) 85%, transparent); color: var(--tinta); font: 11.5px/1.5 var(--letra-ui);
+.maplibregl-ctrl-bottom-left .escala {
+  margin: 0 0 0 12px; padding: 3px 18px 5px 10px; border-radius: 8px; pointer-events: none;
+  background: color-mix(in srgb, var(--papel) 88%, transparent); box-shadow: 0 1px 5px rgba(40, 30, 20, 0.16);
+  color: var(--tinta); font: 11px/1 var(--letra-ui); font-variant-numeric: tabular-nums;
 }
+.escala-textos { position: relative; height: 14px; }
+.escala-textos span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.escala-textos span:first-child { transform: translateX(-35%); }
+.escala-barra { display: flex; height: 6px; border: 1px solid var(--tinta-suave); border-radius: 1px; box-sizing: content-box; }
+.escala-barra span { flex: 1; background: var(--papel); }
+.escala-barra span:nth-child(odd) { background: var(--tinta-suave); }
 
 /* ── Pantallas estrechas (móvil): el panel sube desde abajo, sobre el deslizador ── */
 @media (max-width: 700px) {
   :root { --alto-deslizador: 124px; }
   .barra h1 { font-size: 15px; }
-  .contenedor-deslizador { left: 6px; right: 6px; bottom: 6px; padding: 6px 8px 8px; }
+  .contenedor-deslizador { left: 6px; right: 6px; bottom: 6px; padding: 11px 8px 8px; }
   .desl-fecha { font-size: 17px; }
   .panel { top: auto; left: 6px; right: 6px; width: auto; bottom: calc(var(--alto-deslizador) + 12px); max-height: 56vh; }
   .maplibregl-ctrl-top-right { display: none; } /* en el móvil se hace zoom con los dedos */
@@ -267,3 +312,6 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .vista-previa details { flex-basis: 100%; font-size: 13px; color: #7d2a1a; }
 .vista-previa ul { margin: 4px 0 0; padding-left: 18px; max-height: 30vh; overflow: auto; }
 @media (max-width: 700px) { .vista-previa { top: 60px; left: 6px; right: 6px; max-width: none; } }
+
+/* Aviso de la geografía de detalle (al pulsar un lago, un oasis, una catarata…) */
+.aviso-geografia small { display: block; margin-top: 4px; color: var(--tinta-suave); font-size: 11.5px; }

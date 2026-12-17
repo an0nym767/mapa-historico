@@ -9,6 +9,10 @@
  *   desde cien mil años hasta unos pocos días, y las marcas y la fecha se
  *   adaptan (milenios, siglos, años, meses o días).
  * - Bajo las marcas, una barra por elemento indica dónde hay contenido.
+ * - Deslizar hacia abajo por la parte de arriba (la de la fecha) o tocar la
+ *   rayita de arriba lo recoge en una pastilla con la fecha, para dejar más
+ *   mapa; tocarla o deslizarla hacia arriba lo devuelve. En el ordenador,
+ *   también la tecla T. Se recuerda en este dispositivo.
  *
  * Trabaja con años decimales astronómicos (ver fechas.js).
  */
@@ -18,6 +22,8 @@ import { astro, partesDeDecimal, formatearFecha, formatearDecimal, textoAnio, hi
 const ALTO = 64;              // alto de la regla en píxeles
 const SEPARACION_ANIOS = 90;  // píxeles mínimos entre dos marcas de año con texto
 const MOVIMIENTO_MINIMO = 6;  // píxeles antes de decidir que se está arrastrando
+const DESLIZAR_RECOGER = 36;  // píxeles hacia abajo (o hacia arriba) para recoger (o sacar) el deslizador
+const CLAVE_RECOGIDO = 'mapa-historico.deslizador'; // 'recogido' si se dejó recogido en este dispositivo
 const PASOS_ANIOS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000];
 const DIAS_ANIO = 365.2425;
 const DIAS_MES = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
@@ -32,6 +38,7 @@ const ICONOS = {
   alejar: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>',
   acercar: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
   todo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg>',
+  arriba: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>',
 };
 
 export class Deslizador {
@@ -70,7 +77,10 @@ export class Deslizador {
   get ventana() { return this.k; }
 
   construir(contenedor) {
+    this.contenedor = contenedor;
     contenedor.innerHTML = `
+      <button type="button" class="desl-asa"><span></span></button>
+      <button type="button" class="desl-pastilla" hidden>${ICONOS.arriba}<span class="desl-pastilla-fecha"></span></button>
       <div class="desl">
         <div class="desl-cabecera">
           <div class="desl-fecha" aria-live="polite"></div>
@@ -90,11 +100,75 @@ export class Deslizador {
         </div>
       </div>`;
     const $ = selector => contenedor.querySelector(selector);
-    this.el = { fecha: $('.desl-fecha'), modo: $('.desl-modo'), ventana: $('.desl-ventana'), progreso: $('.desl-progreso'), regla: $('.desl-regla'), svg: $('.desl-svg'), centro: $('.desl-centro') };
+    this.el = {
+      fecha: $('.desl-fecha'), modo: $('.desl-modo'), ventana: $('.desl-ventana'), progreso: $('.desl-progreso'), regla: $('.desl-regla'), svg: $('.desl-svg'), centro: $('.desl-centro'),
+      asa: $('.desl-asa'), pastilla: $('.desl-pastilla'), fechaPastilla: $('.desl-pastilla-fecha'), cabecera: $('.desl-cabecera'),
+    };
     contenedor.querySelectorAll('.desl-boton').forEach(boton => boton.addEventListener('click', () => this.accion(boton.dataset.accion)));
     this.conectarPunteros();
+    this.conectarRecoger();
     new ResizeObserver(() => this.pedirDibujo()).observe(this.el.regla);
     this.refrescarTextos();
+    let recogido = false;
+    try { recogido = localStorage.getItem(CLAVE_RECOGIDO) === 'recogido'; } catch { /* sin almacenamiento */ }
+    if (recogido) this.setRecogido(true, false);
+  }
+
+  get recogido() { return this.contenedor.classList.contains('recogido'); }
+
+  /**
+   * Recoge el deslizador en la pastilla con la fecha (o lo vuelve a sacar).
+   * La variable CSS --alto-deslizador baja con él, y lo que se coloca encima
+   * (el panel, la escala, la leyenda) baja también.
+   */
+  setRecogido(recogido, guardar = true) {
+    this.contenedor.classList.toggle('recogido', recogido);
+    document.body.classList.toggle('deslizador-recogido', recogido);
+    this.el.pastilla.hidden = !recogido;
+    if (!recogido) this.pedirDibujo();
+    if (!guardar) return; // al arrancar: ni se guarda ni se mueve el foco
+    try { localStorage.setItem(CLAVE_RECOGIDO, recogido ? 'recogido' : 'visible'); } catch { /* sin almacenamiento */ }
+    // El foco pasa a lo que queda a la vista (si lo tenía lo que se esconde), para seguir con el teclado.
+    if (this.contenedor.contains(document.activeElement)) (recogido ? this.el.pastilla : this.el.asa).focus({ preventScroll: true });
+  }
+
+  /** Deslizar hacia abajo (por la cabecera o la rayita) recoge; en la pastilla, tocar o deslizar hacia arriba saca. */
+  conectarRecoger() {
+    const vigilar = (zona, alDeslizar) => {
+      let inicio = null;
+      zona.addEventListener('pointerdown', e => {
+        inicio = { x: e.clientX, y: e.clientY, hecho: false };
+        try { zona.setPointerCapture(e.pointerId); } catch { /* sin captura: el dedo puede salirse de la zona */ }
+      });
+      zona.addEventListener('pointermove', e => {
+        if (!inicio || inicio.hecho) return;
+        const dx = e.clientX - inicio.x, dy = e.clientY - inicio.y;
+        if (Math.abs(dy) > DESLIZAR_RECOGER && Math.abs(dy) > Math.abs(dx) * 1.5 && alDeslizar(dy)) inicio.hecho = true;
+      });
+      // El clic que sigue a un deslizamiento llega a la misma zona: ese se ignora (no a otra zona tocada justo después).
+      const soltar = () => { if (inicio?.hecho) this.ignorarClic = { zona, cuando: performance.now() }; inicio = null; };
+      zona.addEventListener('pointerup', soltar);
+      zona.addEventListener('pointercancel', soltar);
+    };
+    const recoger = dy => (dy > 0 && !this.recogido ? (this.setRecogido(true), true) : false);
+    vigilar(this.el.cabecera, recoger);
+    vigilar(this.el.asa, recoger);
+    vigilar(this.el.pastilla, dy => (dy < 0 && this.recogido ? (this.setRecogido(false), true) : false));
+    // Un toque (sin deslizar) en la rayita recoge; en la pastilla, saca. Tras un deslizamiento, el clic se ignora.
+    const tocar = recogido => e => {
+      const ignorar = this.ignorarClic;
+      if (ignorar?.zona === e.currentTarget && performance.now() - ignorar.cuando < 400) return;
+      this.setRecogido(recogido);
+    };
+    this.el.asa.addEventListener('click', tocar(true));
+    this.el.pastilla.addEventListener('click', tocar(false));
+    // En el ordenador, la tecla T (sin otras teclas, y no mientras se escribe o hay un diálogo abierto).
+    document.addEventListener('keydown', e => {
+      if (e.key.toLowerCase() !== 't' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      if (e.target.closest?.('input, textarea, select, [contenteditable]') || document.querySelector('dialog[open]')) return;
+      e.preventDefault();
+      this.setRecogido(!this.recogido);
+    });
   }
 
   /** Textos de botones y estados en el idioma actual. */
@@ -106,6 +180,10 @@ export class Deslizador {
       boton.setAttribute('aria-label', cfg.t(clave));
     }
     this.el.regla.setAttribute('aria-label', cfg.t('deslizador.etiqueta'));
+    this.el.asa.title = cfg.t('deslizador.recoger');
+    this.el.asa.setAttribute('aria-label', cfg.t('deslizador.recoger'));
+    this.el.pastilla.title = cfg.t('deslizador.sacar');
+    this.el.pastilla.setAttribute('aria-label', cfg.t('deslizador.sacar'));
     this.setModo(this.modo);
     this.pedirDibujo();
   }
@@ -303,7 +381,9 @@ export class Deslizador {
 
   dibujar() {
     this.dibujoPendiente = 0;
-    const ancho = this.el.regla.clientWidth || 600;
+    // Recogido, la regla no se ve (ancho 0): se sigue con el ancho que tenía, para que el margen de tiempo no cambie.
+    if (this.el.regla.clientWidth) this.anchoRegla = this.el.regla.clientWidth;
+    const ancho = this.anchoRegla || 600;
     this.aniosPorPixel = (2 * this.k) / ancho;
     const t0 = this.t - this.k, t1 = this.t + this.k;
     const U = this.unidad();
@@ -352,6 +432,7 @@ export class Deslizador {
     this.el.svg.innerHTML = partes.join('');
     const fecha = this.textoFecha(U);
     this.el.fecha.textContent = fecha;
+    this.el.fechaPastilla.textContent = fecha;
     this.el.regla.setAttribute('aria-valuetext', fecha);
     this.el.ventana.textContent = this.cfg.t('deslizador.ventana', { v: this.textoVentana() });
     this.onCambio?.(this.t, this.aniosPorPixel);

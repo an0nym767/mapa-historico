@@ -29,6 +29,15 @@
  * datos): una forma con la id de una de aquí la sustituye; con ocultar = si,
  * la quita; sin geometría, solo le cambia el nombre o el color; con una id
  * nueva, se añade en sus fechas.
+ *
+ * Sustituciones: la mancha de un elemento puede decir que representa a unas
+ * formas de aquí (propiedad «sustituye» de sus geometrías). Mientras la mancha
+ * se ve entera, esas formas no se dibujan: ni su color ni su nombre, y sus
+ * vecinos se desvanecen hacia ellas como hacia tierra sin estado.
+ *
+ * Los bordes contra tierra sin estado van además como puntos, cada
+ * PASO_FRENTE_KM: el mapa político los dibuja como un mapa de calor del color
+ * de la tierra, que desvanece el color del estado hacia el borde (js/mapa.js).
  */
 
 import { leerFecha, periodo } from './fechas.js';
@@ -106,6 +115,9 @@ export class Fronteras {
     this.ocultas = new Set();
     this.renombradas = new Map();
     this.recoloreadas = new Map();
+    this.sustitucionesCrudas = [];
+    this.sustituciones = []; // [{ids: Set, desde, hasta}]
+    this.nombresSustituidas = {}; // forma del elemento → nombres de lo que sustituye (para su panel)
     this.avisos = [];
   }
 
@@ -185,9 +197,10 @@ export class Fronteras {
       pieza.arcos = arcosDe(pieza.g);
       pieza.tam = pieza.etiqueta?.[3] ?? 0;
     }
-    // Las épocas: entre dos de estos años no cambia nada.
-    this.cortes = Float64Array.from(new Set([...this.piezas, ...this.agrupaciones].flatMap(p => [p.desde, p.hasta])
+    // Las épocas: entre dos de estos años no cambia nada (las sustituciones añaden los suyos: prepararPropias).
+    this.cortesBase = Float64Array.from(new Set([...this.piezas, ...this.agrupaciones].flatMap(p => [p.desde, p.hasta])
       .filter(t => t > SIEMPRE_ANTES && t < SIEMPRE_DESPUES))).sort();
+    this.cortes = this.cortesBase;
     // Dónde está cada id (una forma de OHM o un relleno pueden ser varias piezas, en distintos años).
     this.piezasDeId = new Map();
     this.piezas.forEach((pieza, k) => {
@@ -249,10 +262,14 @@ export class Fronteras {
     if (this.cache.has(clave)) return this.cache.get(clave);
     const visibles = [];
     const tapadas = [new Set(), new Set(), new Set(), new Set()]; // arcos de las formas ocultas o sustituidas por las propias
+    // Las que sustituye la mancha de un elemento en este año: no se dibujan, y sus arcos no se tapan (sus vecinos se
+    // desvanecen hacia ellas, como hacia tierra sin estado).
+    const sustituidas = new Set();
+    for (const s of this.sustituciones) if (s.desde <= t && t < s.hasta) s.ids.forEach(id => sustituidas.add(id));
     this.piezas.forEach((pieza, k) => {
       if (!(pieza.desde <= t && t < pieza.hasta)) return;
-      if (!this.ocultas.has(pieza.id)) visibles.push(k);
-      else for (const a of pieza.arcos) tapadas[pieza.fuente].add(a);
+      if (this.ocultas.has(pieza.id)) for (const a of pieza.arcos) tapadas[pieza.fuente].add(a);
+      else if (!sustituidas.has(pieza.id)) visibles.push(k);
     });
     const esVisible = new Uint8Array(this.piezas.length);
     for (const k of visibles) esVisible[k] = 1;
@@ -363,10 +380,12 @@ export class Fronteras {
       const otros = lineas.flatMap(([f, b]) => lados[f].get(b) || []);
       emitir(RELLENO, a, ks, [...new Set([...ks, ...otros])]);
     }
+    const lineasFrente = unirLineas(frentes);
     const lineas = { type: 'FeatureCollection', features: [
       { type: 'Feature', properties: { tipo: 'nitida' }, geometry: { type: 'MultiLineString', coordinates: unirLineas(nitidas) } },
       { type: 'Feature', properties: { tipo: 'difusa' }, geometry: { type: 'MultiLineString', coordinates: unirLineas(difusas) } },
-      { type: 'Feature', properties: { tipo: 'frente' }, geometry: { type: 'MultiLineString', coordinates: unirLineas(frentes) } },
+      { type: 'Feature', properties: { tipo: 'frente' }, geometry: { type: 'MultiLineString', coordinates: lineasFrente } },
+      { type: 'Feature', properties: { tipo: 'frente-puntos' }, geometry: { type: 'MultiPoint', coordinates: puntosDeFrente(lineasFrente) } },
       ...[...costas].map(([c, tramos]) => ({ type: 'Feature', properties: { tipo: 'costa', c }, geometry: { type: 'MultiLineString', coordinates: unirLineas(tramos) } })),
     ] };
 
@@ -387,7 +406,7 @@ export class Fronteras {
     for (const grupo of this.agrupaciones) {
       if (grupo.desde <= t && t < grupo.hasta) {
         enPrincipal.add(this.nombres[grupo.n][1]);
-        if (!this.ocultas.has(grupo.id)) puntos.push({ ...grupo, renombre: this.renombradas.get(grupo.id) });
+        if (!this.ocultas.has(grupo.id) && !sustituidas.has(grupo.id)) puntos.push({ ...grupo, renombre: this.renombradas.get(grupo.id) });
       }
     }
     for (const k of visibles) {
@@ -419,10 +438,14 @@ export class Fronteras {
 
   /**
    * Correcciones propias. `features`: las de base/propio/fronteras.geojson.
-   * Se pueden poner antes o después de cargar las fronteras.
+   * `sustituciones`: las manchas de los elementos que sustituyen formas de
+   * aquí mientras se ven: [{patrones, desde, hasta, forma}] (ver
+   * sustitucionesDe() en js/modelo.js). Se pueden poner antes o después de
+   * cargar las fronteras.
    */
-  ponerPropias(features) {
+  ponerPropias(features, sustituciones = []) {
     this.propiasCrudas = features || [];
+    this.sustitucionesCrudas = sustituciones || [];
     if (this.piezas) this.prepararPropias();
   }
 
@@ -482,11 +505,73 @@ export class Fronteras {
         this.nombresPropios.push({
           type: 'Feature',
           // Todos los idiomas presentes (vacíos si faltan), para que el mapa elija el nombre como en las demás capas.
-          properties: { desde, hasta, z: punto.z, tam: punto.tam, nombre_es: '', nombre_en: '', nombre_de: '', ...nombres },
+          properties: { id: p.id, desde, hasta, z: punto.z, tam: punto.tam, nombre_es: '', nombre_en: '', nombre_de: '', ...nombres },
           geometry: { type: 'Point', coordinates: punto.coordenadas },
         });
       }
     }
+    this.prepararSustituciones();
+  }
+
+  /**
+   * Las manchas que sustituyen formas del mapa político. Cada patrón es una id
+   * o el principio de varias acabado en «*» («clio-old-kingdom-of-egypt-*»:
+   * todas las filas de ese estado en Cliopatria). Las formas de la capa base
+   * se quitan en mapa(); las propias se parten aquí en los años en que no
+   * están sustituidas. Cada sustitución añade sus dos años a los cortes de las
+   * épocas, porque el mapa cambia en ellos.
+   */
+  prepararSustituciones() {
+    this.sustituciones = [];
+    this.nombresSustituidas = {};
+    const propias = new Map();
+    for (const f of [...this.propias, ...this.nombresPropios]) {
+      const nombres = Object.fromEntries(Object.entries(f.properties).filter(([c, v]) => c.startsWith('nombre_') && v));
+      if (!propias.has(f.properties.id) || Object.keys(nombres).length) propias.set(f.properties.id, { ...f.properties, nombres });
+    }
+    const todas = [...new Set([...this.piezasDeId.keys(), ...this.agrupacionDeId.keys(), ...propias.keys()])];
+    for (const s of this.sustitucionesCrudas || []) {
+      const ids = new Set();
+      for (const patron of s.patrones) {
+        const encontradas = patron.endsWith('*') ? todas.filter(id => id.startsWith(patron.slice(0, -1))) : todas.filter(id => id === patron);
+        if (!encontradas.length) this.avisos.push(`geometrias.geojson: «${s.forma}» sustituye a «${patron}», que no es ninguna forma del mapa político`);
+        encontradas.forEach(id => ids.add(id));
+      }
+      if (!ids.size || !(s.desde < s.hasta)) continue;
+      this.sustituciones.push({ ids, desde: s.desde, hasta: s.hasta });
+      // Los nombres de lo que sustituye en sus años, sin repetir: los dice el panel del elemento.
+      const vistos = new Map();
+      for (const id of ids) {
+        const solapa = (desde, hasta) => desde < s.hasta && s.desde < hasta;
+        if (propias.has(id)) {
+          const p = propias.get(id);
+          if (solapa(p.desde, p.hasta) && Object.keys(p.nombres).length) vistos.set(p.nombres.nombre_es || Object.values(p.nombres)[0], p.nombres);
+          continue;
+        }
+        const grupo = this.agrupacionDeId.get(id);
+        const ns = grupo ? (solapa(grupo.desde, grupo.hasta) ? [grupo.n] : [])
+          : this.piezasDeId.get(id).map(k => this.piezas[k]).filter(pieza => solapa(pieza.desde, pieza.hasta) && pieza.n !== undefined).map(pieza => pieza.n);
+        for (const n of ns) {
+          const nombres = { ...this.nombresDe(n), ...(this.renombradas.get(id) || {}) };
+          vistos.set(nombres.nombre_es, nombres);
+        }
+      }
+      this.nombresSustituidas[s.forma] = [...(this.nombresSustituidas[s.forma] || []), ...vistos.values()];
+    }
+    if (!this.sustituciones.length) {
+      this.cortes = this.cortesBase || this.cortes;
+      return;
+    }
+    // Las formas propias sustituidas (y sus nombres), partidas en los años en que se ven.
+    const partir = lista => lista.flatMap(f => {
+      const quitar = this.sustituciones.filter(s => s.ids.has(f.properties.id)).map(s => [s.desde, s.hasta]);
+      if (!quitar.length) return [f];
+      return restarIntervalos(f.properties.desde, f.properties.hasta, quitar).map(([desde, hasta]) => ({ ...f, properties: { ...f.properties, desde, hasta } }));
+    });
+    this.propias = partir(this.propias);
+    this.nombresPropios = partir(this.nombresPropios);
+    const extra = this.sustituciones.flatMap(s => [s.desde, s.hasta]).filter(t => t > SIEMPRE_ANTES && t < SIEMPRE_DESPUES);
+    this.cortes = Float64Array.from(new Set([...this.cortesBase, ...extra])).sort();
   }
 
   /** Los nombres de la capa base con el número n, como propiedades nombre_<idioma>. */
@@ -503,6 +588,67 @@ export class Fronteras {
   geojsonNombresPropios() {
     return { type: 'FeatureCollection', features: this.nombresPropios };
   }
+}
+
+/** [desde, hasta) sin los intervalos de `quitar` ([[a, b), …]): los trozos que quedan, en orden. */
+export function restarIntervalos(desde, hasta, quitar) {
+  let trozos = [[desde, hasta]];
+  for (const [a, b] of quitar) {
+    trozos = trozos.flatMap(([x, y]) => (b <= x || a >= y ? [[x, y]] : [[x, Math.min(y, a)], [Math.max(x, b), y]].filter(([p, q]) => p < q)));
+  }
+  return trozos;
+}
+
+/** Cada cuántos km va un punto del desvanecido de los bordes contra tierra sin estado (ver puntosDeFrente). */
+export const PASO_FRENTE_KM = 5;
+/** Cuánto siguen los puntos más allá de los extremos de un borde, para que el desvanecido no se adelgace en ellos. */
+const PROLONGAR_FRENTE_KM = 20;
+
+/**
+ * Puntos cada PASO_FRENTE_KM a lo largo de los bordes contra tierra sin
+ * estado. El mapa político los dibuja como un mapa de calor del color de la
+ * tierra (js/mapa.js): cada punto es una campana de Gauss, y juntas forman una
+ * franja que desvanece el color del estado hacia el borde. Antes era una línea
+ * muy ancha y desenfocada; con mucho zoom medía cientos de píxeles, más que sus
+ * propios tramos, y se plegaba en cada esquina: cuñas claras. Un mapa de calor
+ * no tiene esquinas. Donde un borde acaba (en la costa o en la frontera con
+ * otro estado), los puntos siguen un poco en su dirección.
+ */
+export function puntosDeFrente(lineas) {
+  const puntos = [];
+  const km = (a, b) => Math.hypot((b[0] - a[0]) * Math.cos(((a[1] + b[1]) / 2) * Math.PI / 180), b[1] - a[1]) * 111.2;
+  const redondear = p => [Math.round(p[0] * 1e4) / 1e4, Math.round(p[1] * 1e4) / 1e4];
+  for (const linea of lineas) {
+    if (linea.length < 2) continue;
+    let resto = 0;
+    for (let i = 0; i < linea.length - 1; i++) {
+      const a = linea[i], b = linea[i + 1];
+      if (Math.abs(b[0] - a[0]) > 180) { resto = 0; continue; } // cruza el antimeridiano: no se rellena
+      const d = km(a, b);
+      let s = resto;
+      for (; s < d; s += PASO_FRENTE_KM) puntos.push(redondear([a[0] + (b[0] - a[0]) * s / d, a[1] + (b[1] - a[1]) * s / d]));
+      resto = s - d;
+    }
+    const [primero, ultimo] = [linea[0], linea[linea.length - 1]];
+    if (primero[0] === ultimo[0] && primero[1] === ultimo[1]) continue; // cerrada: no tiene extremos
+    puntos.push(redondear(ultimo));
+    // La dirección de cada extremo: desde el punto de la línea que está a unos PASO_FRENTE_KM de él.
+    for (const sentido of [1, -1]) {
+      const extremo = sentido === 1 ? ultimo : primero;
+      let atras = extremo, recorrido = 0;
+      for (let i = sentido === 1 ? linea.length - 2 : 1; i >= 0 && i < linea.length && recorrido < PASO_FRENTE_KM; i -= sentido) {
+        if (Math.abs(linea[i][0] - atras[0]) > 180) break;
+        recorrido += km(linea[i], atras);
+        atras = linea[i];
+      }
+      if (!recorrido) continue;
+      for (let s = PASO_FRENTE_KM; s <= PROLONGAR_FRENTE_KM; s += PASO_FRENTE_KM) {
+        const u = s / recorrido;
+        puntos.push(redondear([extremo[0] + (extremo[0] - atras[0]) * u, extremo[1] + (extremo[1] - atras[1]) * u]));
+      }
+    }
+  }
+  return puntos;
 }
 
 /**

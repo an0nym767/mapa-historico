@@ -25,6 +25,10 @@ otras épocas:
   con su costa. Algunas son la curva de nivel de GEBCO de un nivel del agua
   (el Caspio jvalínico, a +48 m) o la parte baja de una llanura (la de
   Mesopotamia, hasta 7 m) dentro del alcance de cada época; las demás, a mano.
+- Ríos de otras épocas (herramientas/rios_a_mano.geojson): brazos que ya no
+  existen, dibujados a mano con sus años (el pelusíaco y el canópico del
+  Nilo). Los que pasan por una costa local de tierra llevan
+  sobre_costa_local = true: la app los dibuja también encima de ella.
 - Ríos: los de hoy que llegan al mar siguen, en la prehistoria, por la
   plataforma que estaba al aire hasta la costa más baja de entonces (los del
   canal de la Mancha, de la Sonda, del golfo Pérsico…). El cauce sale de la
@@ -323,6 +327,30 @@ def campo_por_altura(altura, paso, region, umbral, por_debajo=True):
     return ic.solo_poligonos(forma.intersection(region))
 
 
+def rios_a_mano(rasgos_costas):
+    """
+    Los ríos de herramientas/rios_a_mano.geojson, listos para la app: con su
+    id, nombres, rango y años (astronómicos), y sobre_costa_local si cruzan una
+    costa local de tierra en sus años (la app los dibuja también encima de ella,
+    porque la tierra local tapa los ríos de debajo). Devuelve (features, lista
+    para FUENTES.md).
+    """
+    datos = json.loads((HERRAMIENTAS / 'rios_a_mano.geojson').read_text(encoding='utf-8'))
+    tierras = [(shape(r['geometry']), r['properties']['desde'], r['properties']['hasta']) for r in rasgos_costas
+               if r['properties']['tipo'] == 'tierra']
+    salida, lista = [], []
+    for f in datos['features']:
+        p = f['properties']
+        linea = shape(f['geometry'])
+        props = {'id': p['id'], 'rango': p['rango'], 'nombre_es': p['nombre_es'], 'nombre_en': p['nombre_en'], 'nombre_de': p['nombre_de'],
+                 'desde': p['desde'], 'hasta': p['hasta'], 'a_mano': 1}
+        if any(linea.intersects(g) and d < p['hasta'] and p['desde'] < h for g, d, h in tierras):
+            props['sobre_costa_local'] = True
+        salida.append({'type': 'Feature', 'properties': props, 'geometry': mapping(redondear(linea))})
+        lista.append({'id': p['id'], 'nombre': p['nombre_es'], 'desde': p['desde'], 'hasta': p['hasta'], 'motivo': p['motivo']})
+    return salida, lista
+
+
 def costas_locales(altura, paso, lagos_ne):
     """
     Los rasgos de herramientas/costas_locales.geojson, listos para la app: un
@@ -564,9 +592,10 @@ def main():
     escribir = lambda nombre, features: (SALIDA / nombre).write_text(
         json.dumps({'type': 'FeatureCollection', 'features': features}, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     escribir('lagos.geojson', lagos)
-    escribir('rios.geojson', rios_ne + tramos_rios)
+    rios_hechos_a_mano, lista_rios = rios_a_mano(rasgos_costas)
+    escribir('rios.geojson', rios_ne + tramos_rios + rios_hechos_a_mano)
     escribir('costas.geojson', rasgos_costas)
-    escribir_fuentes(meta, origen_historicos, sha_historicos, extra, fechas, motivos_fechas, ocultados, cuenta_rios, costas, lista_costas)
+    escribir_fuentes(meta, origen_historicos, sha_historicos, extra, fechas, motivos_fechas, ocultados, cuenta_rios, costas, lista_costas, lista_rios)
     con_fechas = sum(1 for t in tramos_ne if t != [[-math.inf, math.inf]])
     print(f'{len(lagos_ne)} lagos de Natural Earth ({con_fechas} con años: {dict(ocultados)}), {len(extra)} formas de otras épocas; '
           f'{len(rios_ne)} ríos y {len(tramos_rios)} tramos de la prehistoria ({dict(cuenta_rios)}); {len(lista_costas)} costas locales')
@@ -580,7 +609,7 @@ def fecha(a):
     return f'{round(1 - a)} a. C.' if a <= 0 else str(math.floor(a))  # 1932,41 (el 28 de mayo de 1932) → 1932
 
 
-def escribir_fuentes(meta, origen_historicos, sha_historicos, extra, fechas, motivos_fechas, ocultados, cuenta_rios, costas, lista_costas):
+def escribir_fuentes(meta, origen_historicos, sha_historicos, extra, fechas, motivos_fechas, ocultados, cuenta_rios, costas, lista_costas, lista_rios):
     def tramo(d, h):
         if d == -math.inf and h == math.inf:
             return 'siempre'
@@ -595,6 +624,10 @@ def escribir_fuentes(meta, origen_historicos, sha_historicos, extra, fechas, mot
     lineas_fechas = '\n'.join(
         f'  - `{id_}`: se ve {", y ".join(tramo(d, h) for d, h in tramos)}. {" ".join(m[0].upper() + m[1:].rstrip(".") + "." for m in motivos_fechas[id_])}'
         for id_, tramos in fechas.items())
+    lineas_rios = '\n'.join(
+        f'- `{r["id"]}` ({r["nombre"]}), {tramo(r["desde"], r["hasta"])}: {r["motivo"][0].upper() + r["motivo"][1:].rstrip(".")}.'
+        for r in lista_rios)
+
     def linea_costa(c):
         km2 = f'{c["km2"]:,}'.replace(',', ' ')
         clase = 'mar' if c['tipo'] == 'mar' else 'tierra'
@@ -627,7 +660,14 @@ Generado por `herramientas/importar_aguas.py` el {datetime.date.today().isoforma
 `costas.geojson`: lo que el mar cubría o dejaba al aire en algunos sitios, con sus años (`desde`, `hasta`), además de la subida general del mar de la prehistoria (`../costas/`). Por cada cambio, un polígono (`tipo` = `mar` o `tierra`: solo lo que cambia, más {MARGEN_COSTA * 111:.0f} km de lo de hoy del otro lado, para tapar la costa de hoy que queda debajo) y la costa de entonces que no va por la de hoy (`tipo` = `costa`). La app los dibuja encima del mar de cada época, así que tapan también los colores, los ríos y los lagos de debajo. Son aproximados: donde la topografía de 2′ no basta (los golfos pequeños de Turquía, las Termópilas, el Po, el Zuiderzee) están dibujados a mano a partir de las reconstrucciones citadas, con un error de varios km, y una costa que avanzó poco a poco va a saltos, de época en época:
 {lineas_costas}
 
-No están (todavía) otras costas que cambiaron en tiempos históricos, como el delta del Nilo, las Marismas de Inglaterra o la costa de Frisia.
+No están (todavía) otras costas que cambiaron en tiempos históricos, como las Marismas de Inglaterra o la costa de Frisia.
+
+## Ríos de otras épocas
+
+Brazos de ríos que ya no existen, dibujados a mano en `herramientas/rios_a_mano.geojson` a partir de los yacimientos que estaban en su orilla, con un error de varios km; cada uno se ve en sus años (`desde`, `hasta`, años astronómicos) y lleva `a_mano` = 1. Los que cruzan una costa local de tierra en sus años llevan `sobre_costa_local`, y la app los dibuja también encima de ella:
+{lineas_rios}
+
+Del delta del Nilo están los dos brazos de los extremos, los mejor conocidos; los de en medio (sebenítico, mendesio, tanítico) no, porque su curso es mucho más incierto. Los brazos de Rosetta y Damieta de Natural Earth se ven siempre: en la Antigüedad eran el bolbitino y el fatnítico, menores, y la app les da esos nombres hasta el año 900 (`../nombres.csv`).
 
 ## Ríos de la prehistoria
 

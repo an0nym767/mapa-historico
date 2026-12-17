@@ -25,7 +25,7 @@ const TABLAS = {
   lugares: { ruta: 'base/propio/lugares.csv', clave: ['id'] },
   nombres: { ruta: 'base/propio/nombres.csv', clave: ['objeto_id', 'desde'] },
 };
-const GEOJSON = { geometrias: 'contenido/geometrias.geojson', fronteras: 'base/propio/fronteras.geojson', agua: 'base/propio/agua.geojson' };
+const GEOJSON = { geometrias: 'contenido/geometrias.geojson', fronteras: 'base/propio/fronteras.geojson', geografia: 'base/propio/geografia.geojson' };
 const ACCIONES = ['alta', 'cambio', 'baja'];
 const VACIAR = '-';
 
@@ -78,6 +78,8 @@ export async function abrirPaquete(archivo, fuenteBase) {
     const t = texto(`${nombre}.geojson`);
     if (t !== null) await aplicacion.geojson(nombre, t);
   }
+  // agua.geojson (paquetes de antes del esquema 6): es la geografía de detalle.
+  if (texto('agua.geojson') !== null) await aplicacion.geojson('geografia', texto('agua.geojson'));
   for (const [ruta, contenido] of archivos) {
     if (ruta.startsWith('textos/') || ruta.startsWith('imagenes/')) {
       aplicacion.archivos.set(`contenido/${ruta}`, contenido);

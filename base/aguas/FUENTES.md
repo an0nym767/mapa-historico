@@ -1,6 +1,6 @@
 # Ríos y lagos de cada época
 
-Generado por `herramientas/importar_aguas.py` el 2026-12-15. No se edita a mano.
+Generado por `herramientas/importar_aguas.py` el 2026-12-18. No se edita a mano.
 
 - `lagos.geojson`: los lagos con los años en que se ven (`desde` y `hasta`, años astronómicos; sin ellos, siempre). Un lago que se ve en varios tramos de años sale una vez por tramo.
 - `rios.geojson`: los ríos de Natural Earth (`../fisica/rios.geojson`) y los tramos que seguían por la plataforma que estaba al aire en la prehistoria (con `prehistoria` = 1 y `hasta` = -5300, el año desde el que valen las costas de hoy).
@@ -41,6 +41,7 @@ Generado por `herramientas/importar_aguas.py` el 2026-12-15. No se edita a mano.
   - `lago-almere` (Lago Flevo), de 501 a. C. a 800: dibujado a mano (`herramientas/lagos_a_mano.geojson`). El lago Flevo de los romanos (Pomponio Mela), en el centro de los Países Bajos; forma aproximada.
   - `lago-almere` (Lago Almere), de 800 a 1170: dibujado a mano (`herramientas/lagos_a_mano.geojson`). En la Alta Edad Media, el Almere, ya unido al mar del Norte por el Vlie; las riadas de los siglos XII y XIII lo convierten en el Zuiderzee.
   - `lago-bafa` (Lago Bafa), desde 500: dibujado a mano (`herramientas/lagos_a_mano.geojson`). El fondo del antiguo golfo de Latmos, que el delta del Meandro separa del mar (ver las costas locales); forma aproximada.
+  - `lago-mareotis` (Lago Mareotis), de 5301 a. C. a 1000: dibujado a mano (`herramientas/lagos_a_mano.geojson`). El lago al sur de Alejandría, con su puerto y sus viñedos; con el brazo canópico seco, a finales del I milenio, se reduce mucho (de él queda el lago Mariut).
 
 ## Costas locales
 
@@ -72,8 +73,17 @@ Generado por `herramientas/importar_aguas.py` el 2026-12-15. No se edita a mano.
   - Delta del Po: Baja Edad Media (mar, de 1000 a 1600; cambian unos 732 km²): dibujado a mano. La costa del norte del Adriático avanza con el delta del Po: Adria y Spina eran puertos etruscos, Rávena tenía el puerto romano de Classe junto al mar, y desde el corte de Porto Viro (1604) el delta crece deprisa (aproximado, a partir de los cordones litorales: Ciabatti, 1967; Stefani y Vincenzi, 2005).
   - Delta del Po: tras el corte de Porto Viro (mar, de 1600 a 1850; cambian unos 318 km²): dibujado a mano. La costa del norte del Adriático avanza con el delta del Po: Adria y Spina eran puertos etruscos, Rávena tenía el puerto romano de Classe junto al mar, y desde el corte de Porto Viro (1604) el delta crece deprisa (aproximado, a partir de los cordones litorales: Ciabatti, 1967; Stefani y Vincenzi, 2005).
   - Zuiderzee (mar, de 1170 a 1932; cambian unos 3 712 km²): dibujado a mano, con el lago de Natural Earth `lago-ijsselmeer`. Las riadas de los siglos XII y XIII (la de Todos los Santos de 1170, la de Santa Lucía de 1287) unen el lago Almere al mar: el Zuiderzee, hasta que el Afsluitdijk lo cierra en 1932 y se convierte en el IJsselmeer; los pólderes de Wieringermeer, el Noordoostpolder y Flevoland eran mar (contorno aproximado por los puertos de la costa antigua).
+  - Delta del Nilo: promontorio canópico (tierra, de 5301 a. C. a 800; cambian unos 168 km²): dibujado a mano. El promontorio por el que desembocaba el brazo canópico, con Heracleón (Thonis) y Canopo junto a la costa, se hundió bajo la bahía de Abukir después del siglo VIII (Stanley, Warne y Schnepp, 2004; Stanley y otros, 2004, GSA Today 14). Aproximado.
 
-No están (todavía) otras costas que cambiaron en tiempos históricos, como el delta del Nilo, las Marismas de Inglaterra o la costa de Frisia.
+No están (todavía) otras costas que cambiaron en tiempos históricos, como las Marismas de Inglaterra o la costa de Frisia.
+
+## Ríos de otras épocas
+
+Brazos de ríos que ya no existen, dibujados a mano en `herramientas/rios_a_mano.geojson` a partir de los yacimientos que estaban en su orilla, con un error de varios km; cada uno se ve en sus años (`desde`, `hasta`, años astronómicos) y lleva `a_mano` = 1. Los que cruzan una costa local de tierra en sus años llevan `sobre_costa_local`, y la app los dibuja también encima de ella:
+- `rio-brazo-pelusiaco` (Brazo pelusíaco), de 5301 a. C. a 25: El brazo más oriental del delta, de la punta del delta a Pelusio por Bubastis, Avaris (Pi-Ramsés) y Dafne; su tramo bajo se colmata hacia el 25 d. C. (Sneh y Weissbrod, 1973, Science). Curso aproximado, por esos yacimientos (Bietak, 1975).
+- `rio-brazo-canopico` (Brazo canópico), de 5301 a. C. a 900: El brazo más occidental, por Náucratis y Hermópolis Parva (Damanhur) hasta Canopo y Heracleón, en el promontorio que hoy está bajo la bahía de Abukir; a finales del I milenio d. C. el agua ya va por los brazos de Rosetta y Damieta (Stanley, Warne y Schnepp, 2004, Journal of Coastal Research 20). Curso aproximado, por esos yacimientos.
+
+Del delta del Nilo están los dos brazos de los extremos, los mejor conocidos; los de en medio (sebenítico, mendesio, tanítico) no, porque su curso es mucho más incierto. Los brazos de Rosetta y Damieta de Natural Earth se ven siempre: en la Antigüedad eran el bolbitino y el fatnítico, menores, y la app les da esos nombres hasta el año 900 (`../nombres.csv`).
 
 ## Ríos de la prehistoria
 

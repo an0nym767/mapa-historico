@@ -10,6 +10,9 @@
  * paquetes/entrada/ se rechaza sin tocar nada. Las imágenes no van (solo sus
  * filas), para que pese poco. El formato está en docs/esquema.md del
  * repositorio de datos («Elementos a mano y elementos exportados»).
+ *
+ * Aquí está también el índice de todos los datos (exportarIndice), para que
+ * Claude sepa qué existe sin tener el repositorio.
  */
 
 import { filasACsv, parseCsv } from './csv.js';
@@ -85,6 +88,104 @@ Con el skill \`mapa-historico\`, úsalo como punto de partida del paquete que pi
 - Idiomas del elemento: ${idiomas.map(i => nombres[i] || i).join(', ')}.${unIdioma ? ` Lo escribió el usuario a mano en la app, solo en ${nombres[idiomas[0]] || idiomas[0]} (\`idioma_origen\`). Si lo traduces, rellena cada idioma nuevo entero: el título y el resumen del elemento, el título de cada panel y el texto de cada panel (un idioma está entero o no está); su texto es suyo, así que tradúcelo con cuidado y sin cambiar lo que dice. Si no, lo que añadas va solo en ${nombres[idiomas[0]] || idiomas[0]} (\`Paquete(..., idiomas=['${idiomas[0]}'])\`).` : ''}
 - Las imágenes no van, solo sus filas en \`imagenes.csv\`: si hace falta una, pídesela al usuario.
 - Para comprobar el paquete contra este elemento: \`python3 scripts/paquete.py comprobar PAQUETE.zip --datos ${`exportado_${elemento.id}.zip`}\` (lo que el paquete enlace de otros elementos sale como aviso, porque no están aquí).
+`;
+}
+
+/**
+ * «Exportar el índice para Claude» (en los ajustes): la lista de todo lo que
+ * hay en los datos, sin textos ni formas, para que el skill sepa qué existe:
+ * enlazar con «(véase …)» elementos que ya están, añadirles relaciones,
+ * cambiarlos o borrarlos (paquetes de baja). Pesa poco aunque haya muchos
+ * elementos. Tampoco es un paquete (no tiene paquete.csv).
+ *
+ * @param {object} contexto {modelo, fuente, cfg, version}
+ * @returns {Promise<{nombre: string, blob: Blob}>}
+ */
+export async function exportarIndice({ modelo, fuente, cfg, version }) {
+  const archivos = new Map();
+  const idiomas = cfg.idiomas.map(i => i.codigo);
+  const deIdiomas = prefijo => idiomas.map(i => `${prefijo}_${i}`);
+  const elementos = [...modelo.elementos.values()];
+
+  const cabElementos = ['id', 'tipo', 'categoria', ...deIdiomas('titulo'), 'inicio', 'fin', 'lat', 'lon', 'impacto', 'idioma_origen', 'paneles', 'formas'];
+  archivos.set('elementos.csv', filasACsv(cabElementos, elementos.map(el => ({
+    ...Object.fromEntries(cabElementos.map(c => [c, el.fila[c] || ''])),
+    paneles: el.paneles.map(p => p.id).join('|'),
+    formas: el.geometrias.map(g => g.id).join('|'),
+  }))));
+
+  const cabFormas = ['id', 'elemento_id', 'forma', ...deIdiomas('etiqueta'), 'desde', 'hasta', 'sustituye'];
+  archivos.set('geometrias.csv', filasACsv(cabFormas, elementos.flatMap(el => el.geometrias.map(g => {
+    const p = g.feature.properties || {};
+    return {
+      ...Object.fromEntries(cabFormas.map(c => [c, typeof p[c] === 'string' ? p[c] : ''])),
+      elemento_id: el.id, forma: g.forma, sustituye: (g.sustituye || []).join('|'),
+    };
+  }))));
+
+  // Las relaciones, tal cual (cada una está en los dos elementos: aquí, una vez).
+  const relaciones = [...new Set(elementos.flatMap(el => el.relaciones.map(r => r.fila)))].map(sinFila);
+  if (relaciones.length) archivos.set('relaciones.csv', filasACsv(Object.keys(relaciones[0]), relaciones));
+
+  // La capa base propia: las correcciones de fronteras (sin su forma), los lugares, los nombres y la geografía.
+  const cabFronteras = ['id', 'ocultar', 'desde', 'hasta', 'precision', 'color', ...deIdiomas('nombre'), 'con_forma'];
+  if (modelo.fronteras.length) {
+    archivos.set('fronteras.csv', filasACsv(cabFronteras, modelo.fronteras.map(f => ({
+      ...Object.fromEntries(cabFronteras.map(c => [c, String(f.properties?.[c] ?? '')])), con_forma: f.geometry ? 'si' : 'no',
+    }))));
+  }
+  for (const [nombre, ruta] of [['lugares', 'base/propio/lugares.csv'], ['nombres', 'base/propio/nombres.csv']]) {
+    const texto = await fuente.text(ruta).catch(() => null);
+    if (texto && texto.trim().split('\n').length > 1) archivos.set(`${nombre}.csv`, texto);
+  }
+  const cabGeografia = ['id', 'tipo', ...deIdiomas('nombre'), 'desde', 'hasta', 'zoom_min', 'lon', 'lat', 'caja', 'elemento'];
+  if (modelo.geografia?.length) {
+    archivos.set('geografia.csv', filasACsv(cabGeografia, modelo.geografia.map(g => {
+      const p = g.feature.properties || {};
+      const [oeste, sur, este, norte] = caja(g.feature.geometry);
+      return {
+        ...Object.fromEntries(cabGeografia.map(c => [c, String(p[c] ?? '')])),
+        tipo: g.tipo, lon: ((oeste + este) / 2).toFixed(3), lat: ((sur + norte) / 2).toFixed(3),
+        caja: [oeste, sur, este, norte].map(v => v.toFixed(3)).join(' '),
+      };
+    })));
+  }
+  const categorias = [...cfg.categorias.values()].map(sinFila);
+  if (categorias.length) archivos.set('config/categorias.csv', filasACsv(Object.keys(categorias[0]), categorias));
+
+  const fecha = new Date().toISOString().slice(0, 10);
+  archivos.set('indice.csv', filasACsv(['clave', 'valor'], [
+    { clave: 'indice', valor: 'si' }, { clave: 'fecha', valor: fecha }, { clave: 'version_app', valor: version },
+    { clave: 'esquema', valor: cfg.ajuste('esquema.version', '') }, { clave: 'idiomas', valor: idiomas.join('|') },
+    { clave: 'elementos', valor: String(elementos.length) }, { clave: 'geografia', valor: String(modelo.geografia?.length || 0) },
+  ]));
+  archivos.set('LEEME.md', leemeIndice(fecha, elementos.length));
+  return { nombre: `indice_${fecha}.zip`, blob: await escribirZip(archivos) };
+}
+
+/** [oeste, sur, este, norte] de una geometría. */
+function caja(geometria) {
+  let oeste = 180, sur = 90, este = -180, norte = -90;
+  const recorrer = c => {
+    if (typeof c[0] === 'number') { oeste = Math.min(oeste, c[0]); este = Math.max(este, c[0]); sur = Math.min(sur, c[1]); norte = Math.max(norte, c[1]); } else c.forEach(recorrer);
+  };
+  recorrer(geometria?.coordinates || [0, 0]);
+  return [oeste, sur, este, norte];
+}
+
+function leemeIndice(fecha, n) {
+  return `# Índice de los datos del mapa histórico
+
+La app lo ha exportado («Exportar el índice para Claude», en los ajustes) el ${fecha}: es la lista de lo que hay en el repositorio de datos del usuario (${n} elementos), **sin textos ni formas**. **No es un paquete**: no se sube a \`paquetes/entrada/\`.
+
+Con el skill \`mapa-historico\`, sirve para:
+
+- **Enlazar lo que ya existe**: en los textos nuevos, \`[título](elemento:id)\` con las ids de \`elementos.csv\` (y \`[texto](forma:id)\` con las de \`geometrias.csv\`); y relaciones nuevas en \`relaciones.csv\` con elementos de aquí.
+- **No duplicar**: antes de añadir un elemento, mira si ya está (por título, fechas y lugar).
+- **Cambiar o borrar**: un paquete con \`cambio\` o \`baja\` y las ids de aquí (elementos, geometrías, \`fronteras.csv\` = base/propio/fronteras.geojson, \`lugares.csv\`, \`nombres.csv\`, \`geografia.csv\` = base/propio/geografia.geojson). La baja de un elemento se lleva todo lo suyo. Para cambiar un texto o una forma hace falta el elemento entero: pídele al usuario que lo exporte («Exportar para Claude», en su panel).
+- **Comprobar el paquete contra el índice**: \`python3 scripts/paquete.py comprobar PAQUETE.zip --datos indice_${fecha}.zip\`.
+
+Columnas que no están en los datos: \`paneles\` y \`formas\` en \`elementos.csv\` (las ids de sus paneles y de sus geometrías, separadas por \`|\`), \`forma\` en \`geometrias.csv\` (linea, area, difusa o ruta), \`con_forma\` en \`fronteras.csv\` (si la corrección trae un polígono) y \`lon\`, \`lat\` y \`caja\` (oeste sur este norte) en \`geografia.csv\`.
 `;
 }
 

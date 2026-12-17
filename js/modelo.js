@@ -17,8 +17,23 @@ import { kmDifusa } from './manchas.js';
 const TIPOS = ['evento', 'desarrollo', 'persona', 'periodo'];
 const TIPOS_RELACION = ['parte_de', 'causa_de', 'influye_en', 'participa_en', 'relacionado_con'];
 
+/**
+ * Geografía de detalle (base/propio/geografia.geojson): cada tipo, con la
+ * geometría que lleva y el zoom desde el que se ve si no dice otro. Las mismas
+ * listas están en herramientas/validar.py del repositorio de datos.
+ */
+export const TIPOS_GEOGRAFIA = {
+  lago: { geometria: 'area', zoom: 4 }, pantano: { geometria: 'area', zoom: 5 }, oasis: { geometria: 'area', zoom: 5 },
+  depresion: { geometria: 'area', zoom: 5 }, mar: { geometria: 'area', zoom: 0 }, tierra: { geometria: 'area', zoom: 0 },
+  rio: { geometria: 'linea', zoom: 4 }, canal: { geometria: 'linea', zoom: 5 }, uadi: { geometria: 'linea', zoom: 5 },
+  catarata: { geometria: 'linea', zoom: 5 }, pozo: { geometria: 'punto', zoom: 6 }, monte: { geometria: 'punto', zoom: 6 },
+};
+const GEOMETRIAS_GEOGRAFIA = { area: ['Polygon', 'MultiPolygon'], linea: ['LineString', 'MultiLineString'], punto: ['Point', 'MultiPoint'] };
+
 const numero = (texto, porDefecto = 0) => (texto === '' || texto == null ? porDefecto : Number(texto));
 const lista = texto => (texto ? texto.split('|').map(s => s.trim()).filter(Boolean) : []);
+/** Una lista de un GeoJSON: un array de textos o un texto separado por «|». */
+const listaDe = valor => (Array.isArray(valor) ? valor.map(v => String(v).trim()).filter(Boolean) : lista(String(valor ?? '')));
 
 /** Lee una fecha opcional de una fila: columna, columna_precision y columna_aprox. */
 function fechaDeFila(fila, columna) {
@@ -61,7 +76,7 @@ async function leerGeoJson(fuente, ruta, avisos) {
 export async function cargarModelo(fuente, fuenteApp, cfg) {
   const avisos = [];
   const [filasElementos, filasPaneles, filasRelaciones, filasFuentes, filasImagenes, geometrias, lugaresImportados,
-    nombresImportados, lugaresPropios, nombresPropios, fronteras] = await Promise.all([
+    nombresImportados, lugaresPropios, nombresPropios, fronteras, geografiaPropia] = await Promise.all([
     leerTabla(fuente, 'contenido/elementos.csv', avisos),
     leerTabla(fuente, 'contenido/paneles.csv', avisos),
     leerTabla(fuente, 'contenido/relaciones.csv', avisos),
@@ -73,6 +88,7 @@ export async function cargarModelo(fuente, fuenteApp, cfg) {
     leerTabla(fuente, 'base/propio/lugares.csv', avisos),
     leerTabla(fuente, 'base/propio/nombres.csv', avisos),
     leerGeoJson(fuente, 'base/propio/fronteras.geojson', avisos),
+    leerGeoJson(fuente, 'base/propio/geografia.geojson', avisos),
   ]);
 
   // ── Elementos ──
@@ -155,8 +171,12 @@ export async function cargarModelo(fuente, fuenteApp, cfg) {
       }
       const difusa = esLinea ? 0 : kmDifusa(props.difusa); // km de difuminado («si»: el medio)
       const forma = tiempos ? 'ruta' : esLinea ? 'linea' : difusa ? 'difusa' : 'area';
+      // Formas del mapa político que esta área representa (y que no se dibujan mientras se ve): ids o principios de
+      // ids acabados en «*», en una lista o separados por «|».
+      const sustituye = esLinea ? [] : listaDe(props.sustituye);
+      if (esLinea && props.sustituye) avisos.push(`geometrias.geojson, «${props.id}»: «sustituye» solo vale en un área`);
       // Las áreas se recortan por la costa, salvo las que son también de mar (una zona naval, un mar interior).
-      elemento.geometrias.push({ id: props.id, forma, desde, hasta, tiempos, feature, mar: props.mar === 'si', difusa });
+      elemento.geometrias.push({ id: props.id, forma, desde, hasta, tiempos, feature, mar: props.mar === 'si', difusa, sustituye });
     } catch (error) {
       avisos.push(`geometrias.geojson, «${props.id}»: ${error.message}`);
     }
@@ -196,7 +216,66 @@ export async function cargarModelo(fuente, fuenteApp, cfg) {
   const formas = new Map();
   for (const elemento of elementos.values()) for (const g of elemento.geometrias) formas.set(g.id, { elemento, forma: g });
 
-  return { elementos, imagenes, lugares, nombres, formas, fronteras, avisos };
+  const geografia = leerGeografia(geografiaPropia, avisos);
+
+  return { elementos, imagenes, lugares, nombres, formas, fronteras, geografia, avisos };
+}
+
+/**
+ * La geografía de detalle: lagos, pantanos, oasis, depresiones, mar o tierra
+ * de otra época, ríos, canales, uadis, cataratas, pozos y montes, cada uno en
+ * sus años y desde su zoom. Lo que no cuadra se anota y se deja fuera.
+ */
+function leerGeografia(features, avisos) {
+  const salida = [];
+  const vistas = new Set();
+  for (const feature of features) {
+    const props = feature.properties || {};
+    const donde = `geografia.geojson, «${props.id || '?'}»`;
+    try {
+      const tipoGeo = feature.geometry?.type || '';
+      // Sin tipo (las formas del antiguo agua.geojson): un polígono es un lago y una línea, un río.
+      let tipo = props.tipo;
+      if (!tipo) {
+        tipo = tipoGeo.endsWith('Polygon') ? 'lago' : 'rio';
+        avisos.push(`${donde}: sin «tipo»; se dibuja como ${tipo}`);
+      }
+      const definicion = TIPOS_GEOGRAFIA[tipo];
+      if (!props.id) throw new Error('falta la id');
+      if (vistas.has(props.id)) throw new Error('id repetida');
+      if (!definicion) throw new Error(`tipo «${tipo}» no válido (${Object.keys(TIPOS_GEOGRAFIA).join(', ')})`);
+      if (!GEOMETRIAS_GEOGRAFIA[definicion.geometria].includes(tipoGeo)) throw new Error(`un «${tipo}» no puede ser un ${tipoGeo || 'objeto sin geometría'}`);
+      const desde = props.desde ? periodo(leerFecha(String(props.desde)))[0] : SIEMPRE_ANTES;
+      const hasta = props.hasta ? periodo(leerFecha(String(props.hasta)))[1] : SIEMPRE_DESPUES;
+      if (hasta <= desde) throw new Error('«hasta» es anterior a «desde»');
+      const zoom = props.zoom_min === undefined || props.zoom_min === '' ? definicion.zoom : Number(props.zoom_min);
+      if (!(zoom >= 0 && zoom <= 22)) throw new Error(`zoom_min «${props.zoom_min}» no válido (de 0 a 22)`);
+      vistas.add(props.id);
+      salida.push({ id: props.id, tipo, desde, hasta, zoom: Math.floor(zoom), feature });
+    } catch (error) {
+      avisos.push(`${donde}: ${error.message}`);
+    }
+  }
+  return salida;
+}
+
+/**
+ * Las áreas que sustituyen formas del mapa político, con los años en que lo
+ * hacen: los de su elemento en plena opacidad (de nInicio a nFin, sin la
+ * gestación ni la repercusión) y los suyos propios. Mientras la mancha aparece
+ * o se desvanece, la forma del mapa político sigue: no hay un momento en que no
+ * se vea ninguna de las dos.
+ */
+export function sustitucionesDe(modelo) {
+  const salida = [];
+  for (const el of modelo.elementos.values()) {
+    for (const g of el.geometrias) {
+      if (!g.sustituye?.length) continue;
+      const desde = Math.max(el.span.nInicio, g.desde), hasta = Math.min(el.span.nFin, g.hasta);
+      if (desde < hasta) salida.push({ patrones: g.sustituye, desde, hasta, forma: g.id });
+    }
+  }
+  return salida;
 }
 
 /** Panel que corresponde al año t: el que lo contiene o, si ninguno, el más cercano. */
@@ -318,6 +397,41 @@ export function geojsonRutas(modelo, cfg, t, margen) {
     }
   }
   return { type: 'FeatureCollection', features };
+}
+
+/**
+ * La geografía de detalle para el mapa: cada forma con su tipo, sus años y su
+ * zoom, y un punto para el nombre de las áreas y las cataratas (los ríos,
+ * canales y uadis lo llevan a lo largo).
+ */
+export function geojsonGeografia(modelo, cfg) {
+  const features = [];
+  for (const g of modelo.geografia || []) {
+    const p = g.feature.properties || {};
+    const properties = {
+      id: g.id, tipo: g.tipo, desde: g.desde, hasta: g.hasta, zmin: g.zoom,
+      ...Object.fromEntries(cfg.idiomas.map(i => [`nombre_${i.codigo}`, String(p[`nombre_${i.codigo}`] || '')])),
+    };
+    features.push({ type: 'Feature', properties, geometry: g.feature.geometry });
+    const definicion = TIPOS_GEOGRAFIA[g.tipo];
+    if (!cfg.idiomas.some(i => properties[`nombre_${i.codigo}`])) continue;
+    if (definicion.geometria === 'area') {
+      const punto = puntoParaNombre(g.feature.geometry);
+      if (punto) features.push({ type: 'Feature', properties: { ...properties, etiqueta: true }, geometry: { type: 'Point', coordinates: punto.coordenadas } });
+    } else if (g.tipo === 'catarata') {
+      const punto = puntoMedio(g.feature.geometry);
+      if (punto) features.push({ type: 'Feature', properties: { ...properties, etiqueta: true }, geometry: { type: 'Point', coordinates: punto } });
+    }
+  }
+  return { type: 'FeatureCollection', features };
+}
+
+/** El punto de en medio (por número de vértices) de una línea, o de la primera de varias. */
+function puntoMedio(geometria) {
+  const linea = geometria.type === 'MultiLineString' ? geometria.coordinates[0] : geometria.coordinates;
+  if (!linea?.length) return null;
+  const a = linea[Math.floor((linea.length - 1) / 2)], b = linea[Math.ceil((linea.length - 1) / 2)];
+  return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 }
 
 /** Un punto por cada nombre de lugar, activo solo mientras se usó ese nombre y existió el lugar. */
