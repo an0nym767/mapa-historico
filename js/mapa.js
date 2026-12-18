@@ -22,6 +22,7 @@ import { Paisaje } from './paisaje.js';
 import { Hielo } from './hielo.js';
 import { Costas } from './costas.js';
 import { Escala } from './escala.js';
+import { usarHighpEnRaster } from './precision.js';
 
 // Fuentes del mapa con las fronteras de la capa base (las arma fronteras-cliente.js).
 const FUENTES_FRONTERAS = ['fronteras', 'fronteras-lineas', 'fronteras-nombres'];
@@ -524,6 +525,7 @@ export class Mapa {
   /** Crea el mapa y espera a que cargue el estilo. */
   iniciar({ anio, centro = [15, 35], zoom = 1.6 }) {
     this.anio = anio;
+    usarHighpEnRaster(); // sin esto, en el móvil los biomas y las manchas se ven en bloques al acercarse (ver precision.js)
     this.map = new maplibregl.Map({
       container: this.contenedor,
       style: estilo(this.cfg, anio),

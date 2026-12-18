@@ -32,7 +32,7 @@ import { exportarElemento, exportarIndice, compartirODescargar, descargar } from
 import { escribirZip } from './zip.js';
 import { Visor } from './visor.js';
 
-export const VERSION = '0.12.0';
+export const VERSION = '0.13.0';
 
 const CLAVE_VISTA = 'mapa-historico.vista';
 const CLAVE_IDIOMA = 'mapa-historico.idioma';

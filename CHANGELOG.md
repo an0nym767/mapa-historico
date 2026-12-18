@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.13.0 · 18 de diciembre de 2026
+
+- **Corregido: los biomas, en bloques al acercarse en el móvil.** El cambio del desenfoque de la 0.10 no bastaba: los bloques venían de la precisión de la GPU del móvil. MapLibre lee las imágenes del mapa con una posición de precisión media, que en los móviles es un número de 16 bits. En la imagen de los biomas, de 2880 píxeles de ancho para todo el mundo, esa posición solo puede caer cada 0,7 a 1,4 píxeles, así que el filtro lineal no suaviza y se ven escalones de un píxel de la imagen (unos 14 km). En el escritorio esa precisión es de 32 bits y no se notaba. Ahora la app hace que MapLibre lea las imágenes con precisión alta, como ya hace con el relieve (`js/precision.js`). Arregla también las manchas difusas, que de muy cerca se veían en cuadritos tenues. Probado emulando en el escritorio lo que hace la GPU de un móvil.
+
 ## 0.12.0 · 18 de diciembre de 2026
 
 - **Bordes difusos sin cuñas.** En el mapa político, el color de un estado se desvanece hacia la tierra sin estado con un mapa de calor: un punto cada 5 km a lo largo del borde, cada uno una campana de Gauss de 19 km, que juntas dan una franja lisa. Antes era una línea muy ancha y desenfocada; de cerca medía más que sus propios tramos y, en las curvas, sus uniones se plegaban y dejaban cuñas y rayas del color del estado al otro lado del borde (en Panonia, en el 470, a zoom 8).

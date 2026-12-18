@@ -11,3 +11,5 @@ Copias locales de las bibliotecas que usa la app, para que funcione sin conexió
 | `fuentes/` | Noto Sans Regular e Italic, glifos para MapLibre de [maplibre/demotiles](https://github.com/maplibre/demotiles) | — | SIL Open Font License 1.1 | Etiquetas del mapa (latín, griego, cirílico y signos) |
 
 Para actualizar una biblioteca, se sustituyen sus archivos por los de la versión nueva (del paquete de npm) y se anota aquí la versión.
+
+Las copias no se tocan. Con MapLibre, la app cambia una cosa al vuelo: `js/precision.js` pasa a `highp` la posición en la imagen del shader raster, cuando MapLibre le da su texto a WebGL (sin eso, en los móviles los biomas se veían en bloques al acercarse). Después de actualizar MapLibre, hay que comprobar que se sigue aplicando: si el texto del shader ha cambiado, la consola lo avisa al encender los biomas («precision.js: el shader raster de MapLibre ha cambiado…»), y entonces hay que adaptar `precision.js` (o quitarlo, si MapLibre ya lo hace).
