@@ -127,6 +127,25 @@ export class GitHubRepo {
       body: { message: mensaje, content: await enBase64(blob), branch: this.rama },
     });
   }
+
+  /**
+   * Si este token puede escribir en el repositorio, sin escribir nada: true,
+   * false o null (no se ha podido saber). Pide subir un archivo sin contenido,
+   * que GitHub rechaza siempre: con permiso de escritura, porque falta el
+   * contenido (422); sin él, antes de mirar nada más, porque el token no puede
+   * (403, o 404 en un repositorio privado). La API no tiene otra forma de
+   * preguntar qué permisos tiene un token de grano fino.
+   */
+  async puedeEscribir() {
+    try {
+      await this.request(`/contents/${rutaUrl('paquetes/entrada/.comprobar-escritura')}`, { method: 'PUT', body: {} });
+      return true; // no debería pasar (sin contenido no se crea nada), pero si pasa, es que puede
+    } catch (error) {
+      if (error.status === 422 || error.status === 400) return true;
+      if (error.tipo === 'escritura') return false;
+      return null;
+    }
+  }
 }
 
 /** Una ruta del repositorio para la URL de la API: cada parte codificada, con las barras. */

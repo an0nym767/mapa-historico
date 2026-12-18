@@ -190,6 +190,16 @@ function capaDesvanecido() {
  * franja blanca. Donde no hay rendija, lo tapan los colores de encima.
  */
 const RENDIJA_KM = 8;
+
+/**
+ * MapLibre compone el mapa de calor del desvanecido sin mirar la profundidad:
+ * queda encima de todo lo opaco ya dibujado, también del mar y de los lagos,
+ * aunque estén más arriba. Donde un borde contra tierra sin estado llega al
+ * agua, se veía un halo color tierra sobre ella. Encima de cada agua va un
+ * velo de su color, casi opaco: así se dibuja en la pasada translúcida,
+ * después del mapa de calor, y lo tapa (siendo opaco no lo haría).
+ */
+const VELO = 0.999;
 /** Lo mismo junto a la costa en Cliopatria, cuyas costas son toscas: su color llega hasta el mar (que lo recorta). */
 const COSTA_KM = 20;
 
@@ -388,13 +398,16 @@ function estilo(cfg, anio) {
       // en un golfo que después se rellenó, los ríos de la prehistoria por las plataformas cuando volvían a estar bajo
       // el mar). Cada lago se ve en sus años (desde, hasta).
       { id: 'lagos', type: 'fill', source: 'lagos', filter: EN_SUS_ANIOS, paint: { 'fill-color': COLOR.mar } },
+      { id: 'lagos-velo', type: 'fill', source: 'lagos', filter: EN_SUS_ANIOS, paint: { 'fill-color': COLOR.mar, 'fill-opacity': VELO } },
       { id: 'rios-grandes', type: 'line', source: 'rios', filter: ['all', ['<=', ['get', 'rango'], 4], EN_SUS_ANIOS], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': COLOR.rio, 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.6, 6, 1.6] } },
       { id: 'rios', type: 'line', source: 'rios', minzoom: 3, filter: ['all', ['>', ['get', 'rango'], 4], EN_SUS_ANIOS], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': COLOR.rio, 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 0.4, 6, 1.1] } },
       // El mar encima: recorta por la costa los colores de las fronteras y las áreas de tierra, y los ríos y los lagos.
       { id: 'oceano', type: 'fill', source: 'oceano', paint: { 'fill-color': COLOR.mar } },
+      { id: 'oceano-velo', type: 'fill', source: 'oceano', paint: { 'fill-color': COLOR.mar, 'fill-opacity': VELO } }, // ver VELO
       { id: 'costa', type: 'line', source: 'costa', paint: { 'line-color': COLOR.costa, 'line-width': ANCHO_COSTA } },
       // Las costas locales de cada año, encima: su mar tapa también la costa de hoy que queda dentro (y su tierra, el mar).
       { id: 'mar-local', type: 'fill', source: 'costas-locales', filter: ['all', ['==', ['get', 'tipo'], 'mar'], EN_SUS_ANIOS], paint: { 'fill-color': COLOR.mar } },
+      { id: 'mar-local-velo', type: 'fill', source: 'costas-locales', filter: ['all', ['==', ['get', 'tipo'], 'mar'], EN_SUS_ANIOS], paint: { 'fill-color': COLOR.mar, 'fill-opacity': VELO } },
       { id: 'tierra-local', type: 'fill', source: 'costas-locales', filter: ['all', ['==', ['get', 'tipo'], 'tierra'], EN_SUS_ANIOS], paint: { 'fill-color': COLOR.tierra } },
       // Los ríos de otras épocas que cruzan esa tierra (el brazo canópico por el promontorio que hoy está bajo el mar).
       { id: 'rios-sobre-costa-local', type: 'line', source: 'rios', filter: ['all', ['==', ['get', 'sobre_costa_local'], true], EN_SUS_ANIOS], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': COLOR.rio, 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.6, 6, 1.6] } },
@@ -878,7 +891,7 @@ export class Mapa {
       document.body.append(this.leyenda);
     }
     this.leyenda.hidden = this.modoPaisaje !== 'biomas';
-    if (this.leyenda.hidden) return;
+    if (this.leyenda.hidden) { this.onLeyenda?.(); return; }
     const resumen = Object.assign(document.createElement('summary'), { textContent: this.cfg.t('paisaje.leyenda') });
     const lista = document.createElement('ul');
     for (const { nombre, color } of this.paisaje.leyenda(this.cfg.idioma)) {
@@ -890,6 +903,7 @@ export class Mapa {
     }
     const nota = Object.assign(document.createElement('p'), { textContent: this.cfg.t('paisaje.nota') });
     this.leyenda.replaceChildren(resumen, lista, nota);
+    this.onLeyenda?.(); // la app la coloca junto al deslizador (ver colocarLoDeAbajo en js/app.js)
   }
 
   /** Carga (o recarga) los datos y los símbolos en el mapa. */

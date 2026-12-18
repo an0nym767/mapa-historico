@@ -40,11 +40,18 @@ que esas dos no tienen. Este script:
   Cliopatria (o, desde 1800, OHM) no cubre (base/fronteras/rellenos.topo.json).
   Antes de 1800, un estado de historical-basemaps que Cliopatria ya ocupa en
   buena parte no rellena nada: sería un resto de otra época (un trozo de
-  «Asiria» en el 580 a. C.);
+  «Asiria» en el 580 a. C.). Y lo que sobra de un estado que la fuente
+  principal ya tiene al lado, con otra extensión (el Egipto ancho de
+  historical-basemaps junto al Egipto del valle del Nilo de Cliopatria), no se
+  dibuja como otro estado: según herramientas/rellenos_mismo_estado.csv, se
+  quita (manda la fuente principal) o, donde a ella le falta ese territorio,
+  se queda con su nombre y su color;
 - elige un color por estado (el mismo en todas las épocas y distinto del de
-  sus vecinos) y un punto para su nombre en cada mapa, y marca qué líneas
-  son costa (para la app, las demás fronteras con un solo estado son bordes
-  contra tierra sin estado).
+  sus vecinos; los de la importación anterior se conservan, salvo con
+  --colores-nuevos) y un
+  punto para su nombre en cada mapa, y marca qué líneas son costa (para la
+  app, las demás fronteras con un solo estado son bordes contra tierra sin
+  estado).
 
 Escribe base/fronteras/fronteras.topo.json, rellenos.topo.json, indice.json y
 la licencia. Necesita Node (usa mapshaper con npx), shapely 2 y, sin
@@ -92,6 +99,7 @@ MAX_HUECO = 5000             # los huecos vacíos de un estado de menos de estos
 ANCHO_RENDIJA = 30          # km: un hueco sin estado más estrecho que esto entre dos o más estados se reparte entre ellos
 MAX_CUBIERTO = 0.3          # antes de 1800, un estado de hb con más de esta parte ocupada por Cliopatria no rellena nada
 FIN_CLIOPATRIA = 1800       # desde aquí, los rellenos son respecto a OHM (que no tiene esa regla)
+TOL_MISMO = 0.05            # grados (~5 km): una parte de un relleno a esta distancia de un estado principal lo toca
 SIN_NOMBRE = {'', '?'}
 POBLAMIENTO_MAPA = -123000   # el mapa al que se aplica fronteras_poblamiento.csv
 SAPIENS = 'Homo sapiens'
@@ -120,6 +128,48 @@ def leer_correcciones():
         return {fila['id']: {'nombre': fila['nombre'].strip(), 'desde': int(fila['desde']) if fila['desde'].strip() else None,
                              'hasta': int(fila['hasta']) if fila['hasta'].strip() else None, 'motivo': fila['motivo']}
                 for fila in csv.DictReader(f)}
+
+
+def leer_mismos():
+    """
+    Las parejas revisadas de herramientas/rellenos_mismo_estado.csv: un estado
+    de historical-basemaps y uno de la fuente principal (Cliopatria u OHM),
+    por sus nombres en inglés, que son el mismo estado con distinta
+    extensión. (nombre hb, nombre principal) → 'quitar' (lo que sobra junto a
+    él no se dibuja: manda la fuente principal) o 'unir' (se queda, con el
+    nombre y el color del estado principal: a la fuente principal le falta ese
+    territorio). Las filas con 'no' son parejas revisadas que no son el mismo
+    estado (los escitas y los indoescitas).
+    """
+    ruta = Path(__file__).with_name('rellenos_mismo_estado.csv')
+    if not ruta.exists():
+        return {}
+    with open(ruta, encoding='utf-8') as f:
+        return {(fila['historical_basemaps'], fila['principal']): fila['accion']
+                for fila in csv.DictReader(f) if fila['accion'] in ('quitar', 'unir')}
+
+
+def colores_anteriores(claves):
+    """
+    {clave de color: color} de la importación anterior (base/fronteras), para
+    sembrar colorear() (forzados: se conservan tal cual). Sin esto, cualquier
+    cambio en los rellenos podía cambiar los colores de cientos de estados (el
+    reparto depende del orden y de los vecinos), y con ellos los de Cliopatria y
+    OHM, que los toman de aquí. Las piezas unidas a un estado principal
+    (propiedad «mismo») llevan su color, no el suyo: no cuentan.
+    """
+    semillas = {}
+    for archivo in ('fronteras.topo.json', 'rellenos.topo.json'):
+        ruta = SALIDA / archivo
+        if not ruta.exists():
+            continue
+        for objeto in json.loads(ruta.read_text(encoding='utf-8'))['objects'].values():
+            for g in objeto['geometries']:
+                props = g.get('properties') or {}
+                clave = claves.get(g.get('id'))
+                if clave and 'c' in props and 'mismo' not in props:
+                    semillas.setdefault(clave, props['c'])
+    return semillas
 
 
 def leer_poblamiento():
@@ -727,7 +777,7 @@ def vecinos_por_arcos(topo, clave_de, vecinos):
 
 # ── Rellenos: lo que historical-basemaps tiene y Cliopatria u OHM no ──────────
 
-def calcular_rellenos(mapas, principales, desde, rejilla):
+def calcular_rellenos(mapas, principales, desde, rejilla, nombres=(), mismos=None, cuentas=None):
     """
     Año a año desde `desde`, las partes de cada estado del mapa de
     historical-basemaps de ese momento que no cubre ningún estado de la fuente
@@ -747,6 +797,15 @@ def calcular_rellenos(mapas, principales, desde, rejilla):
     mismo (y no se vuelve a calcular); los años seguidos con el mismo relleno
     se juntan en una pieza. Un año en el que no cambia nada (ni el mapa ni los
     estados principales) alarga sin más las piezas del anterior.
+
+    El mismo estado con otra extensión (`mismos`, de leer_mismos(): por el
+    nombre en inglés del estado, en `nombres`, y el del principal vecino): con
+    'quitar', las partes del relleno que tocan ese estado principal se quitan
+    (las que no lo tocan, como Groenlandia junto al reino de Noruega, se
+    quedan); con 'unir', el relleno se queda y la pieza lleva `unir`, el
+    índice de ese estado principal, para tomar su nombre y su color. En
+    `cuentas` ({(nombre hb, nombre principal, acción): partes-año}) se anota
+    lo que se ha hecho, para FUENTES.md.
     """
     desdes = np.array([f['desde'] for f in principales])
     hastas = np.array([f['hasta'] if f['hasta'] is not None else math.inf for f in principales])
@@ -761,8 +820,11 @@ def calcular_rellenos(mapas, principales, desde, rejilla):
         if firma == firma_anterior:
             for pieza in del_anterior:
                 pieza['hasta'] = anio + 1
+            if cuentas is not None:
+                for pareja, n in del_anterior_cuentas:
+                    cuentas[pareja] += n
             continue
-        firma_anterior, del_anterior = firma, []
+        firma_anterior, del_anterior, del_anterior_cuentas = firma, [], []
         # Qué estado principal tiene cada celda este año (todo el año: los que existen en algún momento).
         dueno = np.full(len(rejilla.xs), -1, np.int64)
         for k in vivos:
@@ -794,8 +856,27 @@ def calcular_rellenos(mapas, principales, desde, rejilla):
                     ancho = 2 * p.area / max(p.length, 1e-9) * 111.32 * math.cos(math.radians(p.centroid.y))  # ancho medio, en km
                     if (celdas >= MIN_RELLENO and ancho >= MIN_ANCHO_RELLENO) or (celdas >= 1 and ancho >= MIN_ANCHO_PEQUENO):
                         buenas.append(p)
-                cache[clave] = solo_poligonos(MultiPolygon(buenas)) if buenas else None
-            if cache[clave] is None:
+                # El mismo estado que un vecino principal, con otra extensión: ver la doc.
+                unir, hechas = None, []
+                mio = nombres[f['n']][0] if mismos else None
+                for k in vecinos if mismos else ():
+                    pareja = (mio, principales[k]['nombre'][0])
+                    accion = mismos.get(pareja)
+                    if accion == 'quitar':
+                        quedan = [p for p in buenas if p.distance(principales[k]['forma']) >= TOL_MISMO]
+                        if len(quedan) < len(buenas):
+                            hechas.append(((*pareja, 'quitar'), len(buenas) - len(quedan)))
+                        buenas = quedan
+                    elif accion == 'unir' and unir is None and any(p.distance(principales[k]['forma']) < TOL_MISMO for p in buenas):
+                        unir = int(k)
+                        hechas.append(((*pareja, 'unir'), len(buenas)))
+                cache[clave] = (solo_poligonos(MultiPolygon(buenas)) if buenas else None, unir, hechas)
+            geo, unir, hechas = cache[clave]
+            if cuentas is not None:
+                for pareja, n in hechas:
+                    cuentas[pareja] += n
+                del_anterior_cuentas.extend(hechas)
+            if geo is None:
                 continue
             previa = abiertas.get(f['id'])
             if previa and previa['clave'] == clave and previa['hasta'] == anio:
@@ -803,7 +884,7 @@ def calcular_rellenos(mapas, principales, desde, rejilla):
                 del_anterior.append(previa)
             else:
                 pieza = {'id': f['id'], 'n': f['n'], 'p': f['p'], 'clave_color': f['clave'], 'clave': clave,
-                         'desde': anio, 'hasta': anio + 1, 'geo': cache[clave]}
+                         'desde': anio, 'hasta': anio + 1, 'geo': geo, 'unir': unir}
                 piezas.append(pieza)
                 abiertas[f['id']] = pieza
                 del_anterior.append(pieza)
@@ -930,6 +1011,9 @@ def costuras(topo_r, costa_r, rellenos, topos_principales):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--fuente', help='carpeta con historical-basemaps ya descargado (si no, se clona)')
+    p.add_argument('--colores-nuevos', action='store_true',
+                   help='elegir todos los colores de cero (si no, se conservan los de la importación anterior y solo se colorean '
+                        'los estados nuevos; con colores nuevos hay que volver a importar Cliopatria y OHM, que se siembran con ellos)')
     p.add_argument('--reusar', action='store_true',
                    help='reutilizar la topología de la última ejecución (tmp/hb-*), para probar cambios en los rellenos sin esperar '
                         'otra vez al relleno de costas (unos 20 minutos)')
@@ -937,6 +1021,7 @@ def main():
     traducciones = leer_traducciones()
     correcciones = leer_correcciones()
     poblamiento = leer_poblamiento()
+    mismos = leer_mismos()
     if not (TMP / 'ohm-formas.pkl').exists() or not (SALIDA / 'ohm.topo.json').exists():
         sys.exit('Falta la importación de OpenHistoricalMap: ejecuta antes herramientas/importar_ohm.py')
     if not (TMP / 'clio-formas.pkl').exists() or not (SALIDA / 'clio.topo.json').exists():
@@ -1035,8 +1120,12 @@ def main():
                 geo = forma_de(g, arcos)
                 simplificadas.append({**f, 'geo': geo, 'celdas': rejilla.celdas(geo)})
             posteriores.append((anio, simplificadas))
-        rellenos = calcular_rellenos([(astronomico(a), fs) for a, fs in posteriores], clio + ohm, desde, rejilla)
-        print(f'Rellenos desde {desde}: {len(rellenos)} piezas de {len({r["id"] for r in rellenos})} estados')
+        cuentas = collections.Counter()
+        rellenos = calcular_rellenos([(astronomico(a), fs) for a, fs in posteriores], clio + ohm, desde, rejilla,
+                                     nombres=nombres, mismos=mismos, cuentas=cuentas)
+        print(f'Rellenos desde {desde}: {len(rellenos)} piezas de {len({r["id"] for r in rellenos})} estados; el mismo estado que uno '
+              f'principal: {sum(n for (_, _, a), n in cuentas.items() if a == "quitar")} partes-año quitadas en '
+              f'{len({p for p in cuentas if p[2] == "quitar"})} parejas, {sum(1 for r in rellenos if r["unir"] is not None)} piezas unidas')
         (tmp / 'rellenos.geojson').write_text(json.dumps({'type': 'FeatureCollection', 'features': [
             {'type': 'Feature', 'properties': {'id': r['id']}, 'geometry': mapping(r['geo'])} for r in rellenos]}), encoding='utf-8')
         topo_r = mapshaper([str(tmp / 'rellenos.geojson')], tmp / 'rellenos.topo.json', simplificar=False)
@@ -1050,7 +1139,7 @@ def main():
         vecinos = collections.defaultdict(set)
         vecinos_por_arcos(topo, lambda g: claves.get(g.get('id')), vecinos)
         vecinos_por_arcos(topo_r, lambda g: claves.get(g.get('id')), vecinos)
-        colores = colorear(vecinos)
+        colores = colorear(vecinos, None if args.colores_nuevos else colores_anteriores(claves), forzar=True)
         for objeto in topo['objects'].values():
             for g in objeto['geometries']:
                 props = g.get('properties') or {}
@@ -1062,8 +1151,20 @@ def main():
                     if props.get(k) is not None:
                         compactas[k] = props[k]
                 g['properties'] = compactas
+        # Las piezas unidas a un estado principal toman su nombre (se añade a la tabla) y su color, y lo dicen («mismo»).
+        color_principal = {g['id']: (g.get('properties') or {}).get('c', 0)
+                           for t in topos_principales for o in t['objects'].values() for g in o['geometries']}
+        indice_de_nombre = {tuple(n): i for i, n in enumerate(nombres)}
+        nombres_propios = len(nombres)  # los que vienen después son de la fuente principal (piezas unidas)
+        principales = clio + ohm
         for g, r in zip(topo_r['objects']['rellenos']['geometries'], rellenos):
             g['properties'] = {'n': r['n'], 'p': r['p'], 'c': colores.get(r['clave_color'], 0), 'd': r['desde']}
+            if r['unir'] is not None:
+                otro = principales[r['unir']]
+                if tuple(otro['nombre']) not in indice_de_nombre:
+                    indice_de_nombre[tuple(otro['nombre'])] = len(nombres)
+                    nombres.append(list(otro['nombre']))
+                g['properties'].update(n=indice_de_nombre[tuple(otro['nombre'])], c=color_principal.get(otro['id'], 0), mismo=otro['id'])
             if r['hasta'] is not None:
                 g['properties']['h'] = r['hasta']
 
@@ -1158,9 +1259,10 @@ def main():
         (SALIDA / 'indice.json').write_text(json.dumps(indice, separators=(',', ':'), ensure_ascii=False), encoding='utf-8')
         shutil.copy(fuente / 'LICENSE', SALIDA / 'LICENSE.txt')
 
-    traducidos = sum(1 for n in nombres if n[1] != n[0] or n[2] != n[0])
-    escribir_fuentes(commit, fecha, len(instantaneas), len(nombres), traducidos, descartadas, desde, desde_ohm, len(rellenos),
-                     correcciones, sorted(anio for anio, _ in mapas if objeto_de[anio] in extendidos), poblamiento)
+    traducidos = sum(1 for n in nombres[:nombres_propios] if n[1] != n[0] or n[2] != n[0])
+    escribir_fuentes(commit, fecha, len(instantaneas), nombres_propios, traducidos, descartadas, desde, desde_ohm, len(rellenos),
+                     correcciones, sorted(anio for anio, _ in mapas if objeto_de[anio] in extendidos), poblamiento, cuentas,
+                     len(nombres) - nombres_propios)
     tamano = sum((SALIDA / a).stat().st_size for a in ('fronteras.topo.json', 'rellenos.topo.json', 'indice.json'))
     print(f'{len(instantaneas)} mapas (antes del año {desde}) y {len(rellenos)} rellenos, {len(nombres)} nombres ({traducidos} traducidos), '
           f'{tamano / 1e6:.1f} MB')
@@ -1176,8 +1278,12 @@ def fecha_legible(anio):
 
 
 def escribir_fuentes(commit, fecha, n_mapas, n_nombres, traducidos, descartadas, desde, desde_ohm, n_rellenos, correcciones, extendidos,
-                     poblamiento):
+                     poblamiento, cuentas, de_principal=0):
     lineas = '\n'.join(f'  - {motivo}: {n} formas.' for motivo, n in descartadas.items())
+    quitadas = sorted({(hb, pr) for hb, pr, a in cuentas if a == 'quitar'})
+    unidas = sorted({(hb, pr) for hb, pr, a in cuentas if a == 'unir'})
+    ejemplos = ', '.join(f'{hb} junto a {pr}' for hb, pr in quitadas if hb in ('Carthaginian Empire', 'Axum', 'Elam'))
+    lista_unidas = '; '.join(f'{hb} → {pr}' for hb, pr in unidas) or 'ninguna'
 
     def cambio(c):
         partes = ['no se usa' if c['nombre'] == '-' else f'se llama «{c["nombre"]}»' if c['nombre'] else '']
@@ -1206,10 +1312,11 @@ def escribir_fuentes(commit, fecha, n_mapas, n_nombres, traducidos, descartadas,
 - Generado con `herramientas/importar_fronteras.py`:
   - {n_mapas} mapas se ven tal cual, hasta el {inicio}, cuando empieza Cliopatria (`FUENTES-CLIOPATRIA.md`).
   - Desde ahí, los «rellenos» (`rellenos.topo.json`, {n_rellenos} piezas): año a año, las partes de los estados de historical-basemaps que no cubre ningún estado de la fuente principal (Cliopatria hasta {desde_ohm}; OpenHistoricalMap desde entonces, ver `FUENTES-OHM.md`). Antes de {desde_ohm}, un estado de historical-basemaps ocupado en más de un {round(MAX_CUBIERTO * 100)} % por Cliopatria no rellena nada: su mapa es de otra época y lo que quedara de él sería un resto anacrónico. Sus bordes que van por una línea de la fuente principal (costuras) se parten donde empiezan y acaban de ir por ella; la app solo los dibuja si esa línea no se dibuja (es costa, la tapa otro estado o no existe en ese año), para que el contorno del relleno no quede abierto.
+  - El mismo estado con otra extensión (`herramientas/rellenos_mismo_estado.csv`, parejas revisadas a mano): lo que sobra de un estado de historical-basemaps junto a ese mismo estado en la fuente principal no se dibuja como un estado aparte, con su propio color y una frontera entre los dos. En {len(quitadas)} parejas manda la fuente principal y lo que sobra junto a ella se quita: el Egipto de Cliopatria es el valle del Nilo y el delta, y los desiertos de los lados que historical-basemaps le añade quedan sin estado; otros ejemplos: {ejemplos}. Las partes que no tocan al estado principal se quedan (Groenlandia, junto al reino de Noruega hacia el 1000). En {len(unidas)}, a la fuente principal le falta ese territorio y se queda con el nombre y el color de su estado: {lista_unidas}.
   - Costas: la tierra junto a la costa que queda fuera de todo estado (las costas del original son más toscas que las del mapa) pasa al estado más cercano, hasta unos 30 km de él; los huecos pequeños y vacíos dentro de un estado (lagos dibujados más grandes) se tapan.
   - Rendijas entre vecinos: muchas fronteras están dibujadas dos veces, una por cada lado, y no casan. Los solapes pasan al estado menor; los huecos sin estado de menos de unos {ANCHO_RENDIJA} km de ancho entre dos o más estados se reparten entre ellos por cercanía; y en las uniones en T (el vértice donde se juntan tres estados que falta en el contorno del tercero) se añade el vértice. Así los vecinos comparten una sola frontera.
   - Todas las formas de todos los mapas van en una sola topología (cada frontera y cada costa se guarda una vez; antes se juntan los vértices casi iguales), simplificadas a unos 500 m y con las coordenadas a unos 40 m.
-- Nombres: {n_nombres}, en inglés en el original; {traducidos} traducidos al español y al alemán con `herramientas/fronteras_nombres.csv`. Los demás (casi siempre nombres propios de pueblos) se escriben igual en los tres idiomas.
+- Nombres: {n_nombres}, en inglés en el original; {traducidos} traducidos al español y al alemán con `herramientas/fronteras_nombres.csv`. Los demás (casi siempre nombres propios de pueblos) se escriben igual en los tres idiomas. {f'Además, {de_principal} de la fuente principal, ya en los tres idiomas, para los rellenos que se quedan con el nombre de uno de sus estados.' if de_principal else ''}
 - Descartado al importar:
 {lineas}
 - Corregido a mano (errores claros de historical-basemaps, como anacronismos o erratas; `herramientas/fronteras_correcciones.csv`). Las fechas acortan las del mapa de cada forma, que sin corrección se ve hasta el mapa siguiente:

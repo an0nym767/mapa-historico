@@ -120,12 +120,15 @@ def buffer_km(geometria, km, franja=5):
     return shapely.make_valid(unary_union(partes))
 
 
-def colorear(vecinos, semillas=None):
+def colorear(vecinos, semillas=None, forzar=False):
     """
     Un color (0–7) por clave de {clave: set(vecinas)}: distinto del de sus
     vecinas y, si se puede, no parecido. Las `semillas` ({clave: color}) se
     respetan si no chocan con nada (así un estado conserva el color que ya
-    tenía en la otra fuente).
+    tenía en la otra fuente). Con `forzar`, se respetan siempre: son los colores
+    de la importación anterior de la misma fuente, que ya se eligieron así (y a
+    veces, sin otra salida, iguales o parecidos a los de un vecino); solo las
+    claves nuevas se colorean.
     """
     def choca(a, b):
         return a == b or (min(a, b), max(a, b)) in PARECIDOS
@@ -133,7 +136,7 @@ def colorear(vecinos, semillas=None):
     colores, uso = {}, collections.Counter()
     for clave in sorted(semillas or {}, key=lambda k: (-len(vecinos.get(k, ())), k)):
         color = semillas[clave]
-        if clave in vecinos and not any(choca(colores[v], color) for v in vecinos[clave] if v in colores):
+        if clave in vecinos and (forzar or not any(choca(colores[v], color) for v in vecinos[clave] if v in colores)):
             colores[clave] = color
             uso[color] += 1
     for clave in sorted(vecinos, key=lambda k: (-len(vecinos[k]), k)):

@@ -8,7 +8,10 @@
  * centro no cae sobre la Tierra, la barra se esconde.
  */
 
-const ANCHO_MAXIMO = 120; // píxeles
+const ANCHO_MAXIMO = 120; // píxeles; en una pantalla estrecha, menos (ver anchoMaximo)
+
+/** En el móvil, la escala más corta: así cabe abajo del todo junto a la pastilla del deslizador recogido. */
+const anchoMaximo = () => Math.min(ANCHO_MAXIMO, Math.round(innerWidth / 4.5));
 const TRAMOS = 4;
 
 /** Distancia en metros entre dos puntos {lng, lat} (fórmula del semiverseno). */
@@ -66,7 +69,7 @@ export class Escala {
     const valida = Number.isFinite(porPixel) && porPixel > 0 && porPixel < 2e5;
     this.contenedor.hidden = !valida;
     if (!valida) return;
-    const total = redondo(porPixel * ANCHO_MAXIMO);
+    const total = redondo(porPixel * anchoMaximo());
     const enKm = total >= 1000;
     const unidad = enKm ? 'km' : 'm';
     const valor = v => (enKm ? v / 1000 : v).toLocaleString(this.idioma(), { maximumFractionDigits: 2 });

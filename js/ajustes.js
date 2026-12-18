@@ -1,7 +1,8 @@
 /**
  * Diálogo de ajustes: idioma, estilo de las fronteras, paisaje de fondo,
- * conexión con el repositorio de datos, elementos a mano, el índice de tus
- * datos para Claude, vista previa de paquetes y avisos.
+ * conexión con el repositorio de datos (y si su token puede escribir),
+ * elementos a mano, el índice de tus datos para Claude, los elementos ocultos
+ * en este dispositivo, vista previa de paquetes y avisos.
  *
  * La conexión (repositorio y token) se guarda solo en este dispositivo. El
  * token nunca se muestra después de guardarlo.
@@ -22,6 +23,8 @@ export class Ajustes {
    * @param {() => Promise<void>} acciones.onDesconectar
    * @param {() => void} acciones.onAnadir  abre el editor de un elemento nuevo
    * @param {() => void} acciones.onIndice  exporta el índice de tus datos para Claude
+   * @param {() => Promise<boolean|null>} acciones.onComprobarToken  pregunta a GitHub si el token puede escribir
+   * @param {(ids: string[]|null) => void} acciones.onMostrar  vuelve a mostrar elementos ocultos (null: todos)
    */
   constructor(dialogo, acciones) {
     this.dialogo = dialogo;
@@ -40,12 +43,20 @@ export class Ajustes {
     if (!this.dialogo.open) this.dialogo.showModal();
   }
 
-  /** Cambia parte del estado sin volver a dibujar el diálogo: solo el texto del estado de la conexión. */
+  /** Cambia parte del estado sin volver a dibujar el diálogo: solo los textos del estado de la conexión y del token. */
   actualizarEstado(cambios) {
     if (!this.estado) return;
     Object.assign(this.estado, cambios);
     const parrafo = this.dialogo.querySelector('.ajustes-estado');
     if (parrafo) parrafo.textContent = this.textoEstado();
+    const token = this.dialogo.querySelector('.ajustes-token-texto');
+    if (token) token.textContent = this.textoToken();
+  }
+
+  /** Lo que puede hacer el token de este dispositivo: leer y escribir, solo leer, o aún no se sabe. */
+  textoToken() {
+    const { cfg, estado } = this;
+    return cfg.t(estado.escritura === true ? 'ajustes.token_escribe' : estado.escritura === false ? 'ajustes.token_solo_lee' : 'ajustes.token_sin_comprobar');
   }
 
   textoEstado() {
@@ -94,6 +105,8 @@ export class Ajustes {
         <fieldset class="ajustes-datos">
           <legend>${escapar(cfg.t('ajustes.datos'))}</legend>
           <p class="ajustes-estado">${escapar(this.textoEstado())}</p>
+          ${conectado ? `<p class="ajustes-token"><span class="ajustes-token-texto">${escapar(this.textoToken())}</span>
+            <button type="button" data-accion="comprobar-token" class="ajustes-enlace">${escapar(cfg.t('ajustes.token_comprobar'))}</button></p>` : ''}
           <div class="ajustes-conexion" ${estado.modo === 'local' ? 'hidden' : ''}>
             <label class="ajustes-campo">${escapar(cfg.t('ajustes.repositorio'))}
               <input name="repo" autocomplete="off" spellcheck="false" placeholder="usuario/mapa-historico-datos" value="${escapar(estado.repo || '')}">
@@ -125,6 +138,14 @@ export class Ajustes {
           <div class="ajustes-botones">
             <button type="button" data-accion="indice">${escapar(cfg.t('ajustes.indice_boton'))}</button>
           </div>
+        </fieldset>
+
+        <fieldset class="ajustes-datos ajustes-ocultos" ${estado.ocultos?.length ? '' : 'hidden'}>
+          <legend>${escapar(cfg.t('ajustes.ocultos'))}</legend>
+          <p class="ajustes-ayuda">${escapar(cfg.t('ajustes.ocultos_ayuda'))}</p>
+          <ul>${(estado.ocultos || []).map(o => `<li><span>${escapar(o.titulo)}</span>
+            <button type="button" data-accion="mostrar" data-id="${escapar(o.id)}">${escapar(cfg.t('ajustes.mostrar'))}</button></li>`).join('')}</ul>
+          ${estado.ocultos?.length > 1 ? `<div class="ajustes-botones"><button type="button" data-accion="mostrar-todos">${escapar(cfg.t('ajustes.mostrar_todos'))}</button></div>` : ''}
         </fieldset>
 
         <fieldset class="ajustes-datos">
@@ -190,6 +211,14 @@ export class Ajustes {
       } else if (accion === 'indice') {
         this.dialogo.close();
         this.acciones.onIndice?.();
+      } else if (accion === 'comprobar-token') {
+        this.mensaje(cfg.t('ajustes.token_comprobando'));
+        const escribe = await this.acciones.onComprobarToken?.();
+        this.mensaje(escribe === null ? cfg.t('ajustes.token_sin_respuesta') : '', escribe === null);
+      } else if (accion === 'mostrar') {
+        this.acciones.onMostrar?.([boton.dataset.id]);
+      } else if (accion === 'mostrar-todos') {
+        this.acciones.onMostrar?.(null);
       }
     } catch (error) {
       this.mensaje(error.message, true);

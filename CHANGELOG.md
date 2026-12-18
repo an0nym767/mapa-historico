@@ -1,5 +1,24 @@
 # Cambios
 
+## 0.14.0 · 19 de diciembre de 2026
+
+- **Borrar u ocultar.** *Borrar*, en el panel de un elemento, abre una ventana de la app (antes era la del navegador, que solo tenía Aceptar y Cancelar) con lo que tiene el elemento y lo que se puede hacer, según el token del dispositivo:
+  - con el token que puede escribir: *Borrar del repositorio* (como en la 0.12) u *Ocultar en este dispositivo*;
+  - con uno que solo lee: *Ocultar en este dispositivo*, *Descargar el paquete que lo borra* (para subirlo en github.com) o *Exportar el índice para Claude* (para que prepare el paquete, si quieres con otros cambios).
+  - Si la app aún no sabe qué puede hacer el token, ofrece borrar; si GitHub no la deja, lo dice, ofrece descargar el paquete y lo recuerda para la próxima vez.
+- **Ocultar en este dispositivo:** el elemento deja de verse ahí (en el mapa, en las marcas del deslizador y en las relaciones de otros elementos), pero sigue en tus datos y en tus otros dispositivos, y sigue oculto al sincronizar. *Deshacer*, en el aviso; después, ⚙ → *Ocultos en este dispositivo*, con *Mostrar* (y *Mostrar todos*). El índice para Claude los sigue teniendo.
+- **⚙ dice qué puede hacer el token** de ese dispositivo: «puede leer y escribir» o «solo puede leer», con *Comprobar*. La app lo prueba al conectar sin escribir nada: pide a GitHub subir un archivo sin contenido, que rechaza por incompleto si el token puede escribir y por falta de permiso si no.
+- **Los avisos se cierran con su ✕.** En el móvil, el error de borrar con un token de solo lectura se quedaba en pantalla. Y allí usan todo el ancho, con el botón debajo del texto: antes el texto se apretaba en una columna estrecha.
+- **Abajo, nada pisa el deslizador.** La escala, la leyenda de los biomas y el ⓘ de los créditos se ponen al lado del deslizador, en el borde de la pantalla, si caben; si no, encima, con aire. Al recogerlo, bajan al borde. A la derecha, la leyenda y el ⓘ van en fila o, en el móvil, uno encima del otro. En pantallas estrechas la escala es algo más corta.
+- **Capa base: sin rellenos del mismo estado.** Donde Cliopatria u OpenHistoricalMap no tienen ningún estado, se ven los de historical-basemaps; pero a veces lo que rellenaba era el mismo estado, más ancho, junto al de la fuente principal, con un borde entre los dos. Así salía el borde que cruzaba Egipto en el 3000–2000 a. C.: el Egipto de historical-basemaps llegaba al mar Rojo y a Libia, alrededor del Egipto del Nilo de Cliopatria. Revisados uno a uno 124 casos (`herramientas/rellenos_mismo_estado.csv`):
+  - en la mayoría (113) se quita el relleno junto al estado: su extensión la decide la fuente principal, más precisa (Egipto, Aksum, Cartago, Elam…);
+  - en 3, lo que rellena es tierra del estado que la fuente principal no dibuja, y se une a él, con su color y su nombre y sin borde: la estepa kazaja del Imperio ruso, el Fezán y partes de Arabia del Imperio otomano y el desierto occidental del Jedivato de Egipto;
+  - en 8 son estados distintos y se quedan (Sudán y Sudán del Sur, Egipto y el Sudán anglo-egipcio, Francia y su zona de ocupación en Alemania…).
+
+  Los colores no cambian. La regla, en `base/fronteras/FUENTES.md`; cada caso, con su motivo, en la lista.
+- **Corregido: el desvanecido de los bordes se veía sobre el mar.** Donde el borde de un estado contra tierra sin estado llega a la costa (o a un lago), su desvanecido dejaba una mancha color tierra sobre el agua, de unas decenas de km (desde la 0.12). Ahora el agua lo tapa.
+- El skill y el ejemplo: `sustituye` ya no nombra el relleno de Egipto, que no existe.
+
 ## 0.13.0 · 18 de diciembre de 2026
 
 - **Corregido: los biomas, en bloques al acercarse en el móvil.** El cambio del desenfoque de la 0.10 no bastaba: los bloques venían de la precisión de la GPU del móvil. MapLibre lee las imágenes del mapa con una posición de precisión media, que en los móviles es un número de 16 bits. En la imagen de los biomas, de 2880 píxeles de ancho para todo el mundo, esa posición solo puede caer cada 0,7 a 1,4 píxeles, así que el filtro lineal no suaviza y se ven escalones de un píxel de la imagen (unos 14 km). En el escritorio esa precisión es de 32 bits y no se notaba. Ahora la app hace que MapLibre lea las imágenes con precisión alta, como ya hace con el relieve (`js/precision.js`). Arregla también las manchas difusas, que de muy cerca se veían en cuadritos tenues. Probado emulando en el escritorio lo que hace la GPU de un móvil.

@@ -13,7 +13,12 @@
   --radio: 12px;
   --letra-ui: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
   --letra-texto: Georgia, 'Noto Serif', 'DejaVu Serif', 'Times New Roman', serif;
-  --alto-deslizador: 132px;
+  --alto-deslizador: 132px; /* lo que ocupa el deslizador desde abajo: la app lo mide (colocarLoDeAbajo en js/app.js) */
+  --abajo-izquierda: calc(var(--alto-deslizador) + 10px); /* la escala: encima del deslizador o, si cabe a su lado, abajo */
+  --abajo-derecha: calc(var(--alto-deslizador) + 10px); /* el ⓘ de los créditos… */
+  --abajo-leyenda: calc(var(--alto-deslizador) + 10px); /* …y la leyenda de los biomas, a su izquierda o encima */
+  --derecha-leyenda: calc(var(--margen-lado) + 32px);
+  --margen-lado: 12px;
 }
 
 * { box-sizing: border-box; }
@@ -42,13 +47,21 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 
 /* ── Avisos breves ── */
 .aviso {
-  position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 20;
-  display: flex; gap: 12px; align-items: center; max-width: min(560px, 90vw);
-  padding: 10px 14px; border-radius: var(--radio); background: var(--papel); box-shadow: var(--sombra);
+  /* Centrado con left y right (no con left: 50%, que dejaría a su texto solo media pantalla de ancho). */
+  position: fixed; top: 12px; left: 0; right: 0; margin: 0 auto; width: fit-content; z-index: 20;
+  display: flex; gap: 8px 12px; align-items: center; max-width: min(560px, 90vw);
+  padding: 10px 40px 10px 14px; border-radius: var(--radio); background: var(--papel); box-shadow: var(--sombra);
   font-size: 14px; border: 1px solid var(--borde);
 }
+/* El texto, al lado del botón; en una pantalla estrecha, si es largo, ocupa su línea y el botón pasa debajo. */
+.aviso-texto { flex: 1 1 auto; min-width: 0; }
+@media (max-width: 600px) { .aviso { flex-wrap: wrap; } }
 .aviso.error { border-color: var(--acento); color: #7d2a1a; }
-.aviso button { border: 1px solid var(--borde); background: var(--papel-oscuro); border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+.aviso button { border: 1px solid var(--borde); background: var(--papel-oscuro); border-radius: 8px; padding: 4px 10px; cursor: pointer; flex: none; }
+/* El ✕ de los avisos, en la esquina: un aviso que se queda (un error con «Descargar el paquete») también se puede cerrar. */
+.aviso .aviso-cerrar { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; padding: 0; border: 0; background: transparent; color: inherit; display: grid; place-items: center; }
+.aviso .aviso-cerrar svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; }
+.aviso .aviso-cerrar:hover { background: var(--papel-oscuro); }
 
 /* ── Deslizador ── */
 .contenedor-deslizador {
@@ -193,6 +206,30 @@ body.deslizador-recogido { --alto-deslizador: 36px; }
 .ajustes-avisos { font-size: 13px; }
 .ajustes-avisos ul { padding-left: 18px; }
 .ajustes-version { font-size: 12px; color: var(--tinta-suave); margin-bottom: 0; }
+/* Qué puede hacer el token de este dispositivo, con un botón con aspecto de enlace para comprobarlo otra vez */
+.ajustes-token { font-size: 13px; color: var(--tinta-suave); }
+.ajustes-enlace { padding: 0; border: 0; background: none; color: var(--tinta); text-decoration: underline; font: inherit; cursor: pointer; }
+.ajustes-enlace:disabled { opacity: 0.5; cursor: default; }
+/* Elementos ocultos en este dispositivo */
+.ajustes-ocultos ul { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.ajustes-ocultos li { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; }
+.ajustes-ocultos li button { flex: none; padding: 4px 12px; border: 1px solid var(--borde); border-radius: 8px; background: var(--papel-oscuro); cursor: pointer; }
+
+/* Pregunta con varias salidas (js/pregunta.js): «Borrar» en el panel de un elemento */
+dialog.pregunta { width: min(460px, 94vw); padding: 0; border: 0; border-radius: 14px; background: var(--papel); color: var(--tinta); box-shadow: var(--sombra); }
+dialog.pregunta::backdrop { background: rgba(40, 30, 20, 0.35); }
+.pregunta form { padding: 16px 20px 14px; }
+.pregunta h2 { margin: 0 0 8px; font: 600 19px var(--letra-texto); }
+.pregunta-texto { margin: 0 0 12px; font-size: 14px; color: var(--tinta-suave); }
+.pregunta-texto + .pregunta-texto { margin-top: -4px; }
+.pregunta-opciones { display: grid; gap: 8px; }
+.pregunta-opcion { display: grid; gap: 2px; text-align: left; padding: 10px 14px; border: 1px solid var(--borde); border-radius: 10px; background: #fffdf7; color: var(--tinta); font: inherit; cursor: pointer; }
+.pregunta-opcion:hover, .pregunta-opcion:focus-visible { background: var(--papel-oscuro); }
+.pregunta-nombre { font-weight: 600; font-size: 15px; }
+.pregunta-ayuda { font-size: 13px; color: var(--tinta-suave); }
+.pregunta-opcion.peligro .pregunta-nombre { color: #9a2f1c; }
+.pregunta-pie { display: flex; justify-content: flex-end; margin-top: 12px; }
+.pregunta-cancelar { padding: 8px 16px; border: 1px solid var(--borde); border-radius: 8px; background: var(--papel-oscuro); color: var(--tinta); font: inherit; cursor: pointer; }
 
 /* Editor de elementos a mano */
 .editor .ajustes-campo textarea { font: 15px var(--letra-ui); font-weight: 400; padding: 8px 10px; border: 1px solid var(--borde); border-radius: 8px; background: #fffdf7; color: var(--tinta); resize: vertical; }
@@ -254,7 +291,8 @@ svg.visor-imagen { width: 94vw; height: 84vh; height: 84dvh; padding: 12px; bord
 
 /* ── Leyenda de los biomas (paisaje): abajo a la derecha, sobre el deslizador ── */
 .leyenda-paisaje {
-  position: fixed; right: 12px; bottom: calc(var(--alto-deslizador) + 24px); z-index: 4;
+  position: fixed; right: var(--derecha-leyenda); bottom: var(--abajo-leyenda); z-index: 4; /* junto al ⓘ (colocarLoDeAbajo) */
+  transition: bottom 0.2s, right 0.2s;
   max-width: 230px; padding: 6px 10px; border-radius: var(--radio); font-size: 12.5px;
   background: color-mix(in srgb, var(--papel) 94%, transparent); box-shadow: var(--sombra);
 }
@@ -271,9 +309,12 @@ svg.visor-imagen { width: 94vw; height: 84vh; height: 84dvh; padding: 12px; bord
 .maplibregl-ctrl-top-right { top: 4px; }
 /* La escala (js/escala.js): abajo a la izquierda, sobre el deslizador (como la leyenda de los biomas a la derecha).
    Cuatro tramos alternos, oscuros y claros, con el 0, la mitad y el final encima. */
-.maplibregl-ctrl-bottom-left { bottom: calc(var(--alto-deslizador) + 18px); }
+.maplibregl-ctrl-bottom-left { bottom: var(--abajo-izquierda); transition: bottom 0.2s; }
+/* El ⓘ de los créditos: en la misma fila que la leyenda, en la esquina (en el móvil, el deslizador lo tapaba). */
+.maplibregl-ctrl-bottom-right { bottom: var(--abajo-derecha); transition: bottom 0.2s; }
+.maplibregl-ctrl-bottom-right .maplibregl-ctrl { margin: 0 var(--margen-lado) 0 0; }
 .maplibregl-ctrl-bottom-left .escala {
-  margin: 0 0 0 12px; padding: 3px 18px 5px 10px; border-radius: 8px; pointer-events: none;
+  margin: 0 0 0 var(--margen-lado); padding: 3px 18px 5px 10px; border-radius: 8px; pointer-events: none;
   background: color-mix(in srgb, var(--papel) 88%, transparent); box-shadow: 0 1px 5px rgba(40, 30, 20, 0.16);
   color: var(--tinta); font: 11px/1 var(--letra-ui); font-variant-numeric: tabular-nums;
 }
@@ -286,13 +327,13 @@ svg.visor-imagen { width: 94vw; height: 84vh; height: 84dvh; padding: 12px; bord
 
 /* ── Pantallas estrechas (móvil): el panel sube desde abajo, sobre el deslizador ── */
 @media (max-width: 700px) {
-  :root { --alto-deslizador: 124px; }
+  :root { --alto-deslizador: 148px; --margen-lado: 6px; }
   .barra h1 { font-size: 15px; }
   .contenedor-deslizador { left: 6px; right: 6px; bottom: 6px; padding: 11px 8px 8px; }
   .desl-fecha { font-size: 17px; }
   .panel { top: auto; left: 6px; right: 6px; width: auto; bottom: calc(var(--alto-deslizador) + 12px); max-height: 56vh; }
   .maplibregl-ctrl-top-right { display: none; } /* en el móvil se hace zoom con los dedos */
-  .leyenda-paisaje { right: 6px; bottom: calc(var(--alto-deslizador) + 14px); }
+
 }
 
 /* Enlaces del texto a una línea o un área del mapa: del color de la forma, subrayados como sus líneas */

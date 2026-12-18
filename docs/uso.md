@@ -22,6 +22,8 @@ Mientras no conectes tu repositorio de datos, la app muestra unos datos de ejemp
 
 La app descarga los datos y desde entonces, cada vez que se abre con conexión, comprueba si hay cambios y descarga solo lo que cambió. El token se guarda solo en ese navegador; si pierdes un dispositivo, borra su token en GitHub y los demás siguen funcionando.
 
+En ⚙, bajo la conexión, la app dice qué puede hacer el token de ese dispositivo: «solo puede leer» o «puede leer y escribir» (el que sube tus elementos y borra, ver abajo). Lo comprueba al conectar, sin escribir nada; *Comprobar* lo vuelve a mirar, por ejemplo después de cambiar los permisos del token en GitHub.
+
 ## El deslizador
 
 - **Arrastrar** mueve el tiempo despacio (modo fino, ×0,1), para afinar.
@@ -45,7 +47,8 @@ Al arrastrar, el mapa se pone al día tan deprisa como puede el equipo: las fron
 - Los ríos y lagos llevan su nombre en el idioma elegido: los grandes desde lejos, los demás al acercarse. Algunos cambian de nombre con la época, y cada lago se ve solo en sus años (ver *Los ríos, los lagos y las costas de cada época*).
 - Las áreas de un elemento son de tierra: el mar las recorta por la costa. Las que también son de mar (una zona de batallas navales) se dibujan encima del mar.
 - Al seleccionar un elemento, sus áreas se marcan con una línea discontinua; las muy difusas (un imperio sin fronteras claras, una zona de influencia), que no tienen un borde que seguir, se intensifican y se rodean de un halo desenfocado.
-- La escala, abajo a la izquierda (sobre el deslizador), en cuatro tramos como la de los mapas de papel, mide en el centro del mapa: con el globo entero a la vista, las distancias cambian mucho de un sitio a otro y es solo orientativa.
+- La escala, abajo a la izquierda, en cuatro tramos como la de los mapas de papel, mide en el centro del mapa: con el globo entero a la vista, las distancias cambian mucho de un sitio a otro y es solo orientativa.
+- Lo de abajo (la escala, la leyenda de los biomas y el botón ⓘ) no pisa el deslizador: va a su lado, en el borde de la pantalla, si cabe, y si no, encima, con algo de aire. Al recoger el deslizador baja al borde. En el móvil, la leyenda va encima del ⓘ.
 - Un clic (o un toque) en algo de la geografía de detalle dice qué es (ver abajo); en otro sitio, con los biomas encendidos, qué bioma hay.
 
 ## Las fronteras
@@ -54,7 +57,7 @@ Al arrastrar, el mapa se pone al día tan deprisa como puede el equipo: las fron
   - Antes del 3400 a. C. vienen de [historical-basemaps](https://github.com/aourednik/historical-basemaps): mapas del mundo del 123000, 10000, 8000, 5000 y 4000 a. C., cada uno visible hasta el siguiente. Son aproximados, pensados para ver un continente. Donde el mapa daba algo claramente falso, está corregido (los neandertales del mapa del 123000 a. C. no llegan al 10000 a. C., sino hasta hace unos 40 000 años; la lista, en `base/fronteras/FUENTES.md`). Ese mapa, que se ve hasta el 10 000 a. C., solo ponía a Homo sapiens en el norte y el este de África: aquí llega a cada región en su época, según los yacimientos más antiguos aceptados (Asia del sur, hace unos 60 000 años; Australia, 50 000; Europa y el norte de Asia, 45 000–40 000; América, 16 000). Cuando el mar estaba más bajo, cada pueblo de esos mapas se extiende por la tierra que entonces estaba al aire a su lado (los neandertales, por el Doggerland y el canal de la Mancha).
   - Del 3400 a. C. a 1800 vienen de [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria) (proyecto Seshat): cada estado cambia cada pocos años (el Imperio neoasirio crece en varias etapas, cae y lo sustituyen el neobabilónico y el medo). Los estados que formaban parte de otro mayor (los feudos del Reino de Francia, los territorios del Sacro Imperio) llevan su color, y el nombre del conjunto se ve de lejos; al acercarse, los de cada parte. Donde un año era claramente falso, está corregido (el Imperio Antiguo de Egipto empieza hacia el 2686 a. C., con la III dinastía, y no en el 2500; la lista, en `base/fronteras/FUENTES-CLIOPATRIA.md`).
   - Desde 1800 vienen de [OpenHistoricalMap](https://www.openhistoricalmap.org), mucho más precisos y con las fechas de cada cambio.
-  - Donde la fuente de cada época no tiene ningún estado (pueblos y culturas sin estado, regiones sin datos), se ven los de historical-basemaps.
+  - Donde la fuente de cada época no tiene ningún estado (pueblos y culturas sin estado, regiones sin datos), se ven los de historical-basemaps. Si lo que historical-basemaps pone ahí es el mismo estado que la fuente principal dibuja al lado, más ancho, manda la principal: el Egipto de historical-basemaps del 3000 a. C., que llegaba al mar Rojo y a Libia, no se ve alrededor del Egipto del Nilo de Cliopatria. Si a la principal le falta tierra de ese estado, se une a él, con su color y sin frontera (la estepa kazaja, al Imperio ruso de OpenHistoricalMap).
 - Las fronteras fijadas son líneas nítidas; las aproximadas (en la Antigüedad y la Edad Media, casi todas), difuminadas. Donde un estado limita con tierra sin estado, su color se desvanece hacia ese borde (con solo líneas, el borde es discontinuo). El mismo estado conserva su color en todas las épocas, y las colonias llevan el de su imperio.
 - **Un área difusa de un elemento puede ocupar el lugar del mapa político** mientras se ve: el Imperio Antiguo de Egipto de los datos de ejemplo es una mancha a lo largo del Nilo, y las formas de Egipto de Cliopatria de esos años, con sus bordes, no se dibujan (los vecinos se desvanecen hacia ella como hacia tierra sin estado). El panel del elemento lo dice: «Mientras se ve su mancha, el mapa político no dibuja: …». Solo mientras el área se ve entera: fuera de sus años, y mientras aparece o se desvanece, el mapa político se ve como siempre. Claude solo lo pone si se lo pides, o te pregunta antes.
 - Con solo líneas, cada estado queda rodeado por las suyas o por las de sus vecinos. Donde dos vecinos dibujaron cada uno su frontera, a pocos km la una de la otra, se ve una sola. Las fronteras por un lago no se dibujan: se ve el agua.
@@ -105,7 +108,7 @@ Lo que no hace falta en todo el mundo pero sí en la región que estudias: la cu
 - Los enlaces de color con subrayado discontinuo son una ruta, una línea o un área del mapa: al pasar por encima se resalta en el mapa, y al pulsarlo el mapa la enseña (si no se ve en el año del deslizador, el deslizador va a un año en que se ve; en una ruta, al final del recorrido).
 - Las notas con fondo amarillo son tuyas, copiadas tal cual. En otro idioma aparecen traducidas, con un botón para ver tu original.
 - **Imágenes y esquemas a pantalla completa:** al tocarlos se abren en grande. Se acercan con la rueda, pellizcando, con doble toque o con + y −; acercados, se mueven arrastrando. Deslizando de lado (o con las flechas) se pasa a la siguiente imagen o esquema del panel. Se cierra con la ✕, con Esc, con «atrás» o deslizando hacia abajo.
-- Al final: relaciones con otros elementos, fuentes y quién redactó el texto; y los botones: **Exportar para Claude** (ver más abajo), en los elementos que has hecho tú en la app **Cambiar**, y, con tus datos conectados, **Borrar** (ver *Borrar un elemento*).
+- Al final: relaciones con otros elementos, fuentes y quién redactó el texto; y los botones: **Exportar para Claude** (ver más abajo), en los elementos que has hecho tú en la app **Cambiar**, y, con tus datos conectados, **Borrar** (ver *Borrar u ocultar un elemento*).
 - Un elemento (o un texto) que no está en el idioma de la app se ve en el suyo, con un aviso encima del texto: «Este texto solo está en alemán».
 - El botón de las cuatro esquinas, junto a la ✕, pone el panel en **pantalla completa**, para leer con calma (con el texto en una columna y algo más grande). Se sale con el mismo botón, con Esc o con el botón «atrás» del móvil.
 
@@ -116,18 +119,27 @@ Para cosas sencillas no hace falta Claude: ⚙ → *Tus elementos* → *Añadir 
 - **Un solo idioma:** el elemento se guarda en el idioma de la app. En los otros idiomas se ve en ese, con el aviso de arriba. Para traducirlo, *Exportar para Claude*.
 - **Ver en el mapa** lo enseña como una vista previa, sin guardar nada; *Volver al editor* sigue con él.
 - **Guardar y subir:** la app arma un paquete como los de Claude y lo sube ella misma a `paquetes/entrada/` de tu repositorio de datos; la GitHub Action lo aplica en uno o dos minutos y la app, que va mirando, lo descarga sola y avisa. Si la Action lo rechaza, la app lo dice (con el motivo) y ofrece volver al editor.
-- **Para subir hace falta un token que pueda escribir,** y conviene tenerlo en **un solo dispositivo**: un token *fine-grained* como el de solo lectura, pero con *Contents* → *Read and write*; pégalo en ⚙ en lugar del otro y pulsa *Conectar*. En los demás dispositivos (o sin conectar tus datos), *Guardar* descarga el paquete, para subirlo en github.com como los de Claude.
+- **Para subir hace falta un token que pueda escribir,** y conviene tenerlo en **un solo dispositivo**: un token *fine-grained* como el de solo lectura, pero con *Contents* → *Read and write*; pégalo en ⚙ en lugar del otro y pulsa *Conectar* (⚙ dirá entonces «puede leer y escribir»). En los demás dispositivos (o sin conectar tus datos), *Guardar* descarga el paquete, para subirlo en github.com como los de Claude.
 - **Cambiar o borrar:** en el panel de un elemento hecho así, *Cambiar* abre el editor con lo que tiene (en su idioma, aunque la app esté en otro); ahí también está *Borrar el elemento*. Los demás elementos se cambian con Claude (y se borran con *Borrar*, en su panel).
 - Lo que escribes se guarda mientras escribes: si cierras el editor, *Seguir con el elemento a medias* lo retoma; *Descartar* lo olvida.
 
-## Borrar un elemento
+## Borrar u ocultar un elemento
 
-Con tus datos conectados, el panel de cada elemento tiene **Borrar** (no en los datos de ejemplo ni en la vista previa de un paquete). Antes, un aviso dice lo que se va: sus paneles con sus textos, sus formas del mapa, sus imágenes y sus relaciones con otros elementos. Si aceptas, la app sube a `paquetes/entrada/` un paquete que lo borra con todo lo suyo, como los de tus elementos; la GitHub Action lo aplica en uno o dos minutos y la app se pone al día y avisa.
+Con tus datos conectados, el panel de cada elemento tiene **Borrar** (no en los datos de ejemplo ni en la vista previa de un paquete). Abre una ventana con lo que tiene el elemento (paneles con sus textos, formas del mapa, relaciones con otros elementos) y lo que puedes hacer con él, según el token del dispositivo (⚙ lo dice):
 
-- Hace falta el token que puede escribir (ver *Tus elementos*). Con uno de solo lectura, la app lo dice y ofrece **Descargar el paquete**, para subirlo en github.com.
+- **Con el token que puede escribir** (ver *Tus elementos*): *Borrar del repositorio* u *Ocultar en este dispositivo*.
+- **Con uno que solo lee:** *Ocultar en este dispositivo*; *Descargar el paquete que lo borra*, para subirlo a `paquetes/entrada/` en github.com, como los de Claude; o *Exportar el índice para Claude*, para que Claude prepare el paquete que lo borra, si quieres junto con otros cambios.
+- Si la app aún no sabe qué puede hacer el token (por ejemplo, porque al conectar no había internet), ofrece borrar; si GitHub no la deja, lo dice, ofrece descargar el paquete y lo recuerda.
+
+**Borrar del repositorio:** la app sube a `paquetes/entrada/` un paquete que lo borra con todo lo suyo (también sus imágenes), como los de tus elementos; la GitHub Action lo aplica en uno o dos minutos y la app se pone al día y avisa. Se borra en todos tus dispositivos.
+
 - Los textos de otros elementos que lo enlazaban se quedan con las palabras como texto normal; el informe de la Action dice cuáles son.
 - Desde la app no se puede deshacer. Con git, sí: el paquete se aplica como un commit, que se puede revertir.
 - Para borrar varias cosas a la vez, o lo que trajo un paquete de Claude (también la geografía de detalle), dale a Claude el índice (abajo) y dile qué quieres quitar: prepara un paquete de bajas.
+
+**Ocultar en este dispositivo:** el elemento deja de verse en ese dispositivo (en el mapa, en las marcas del deslizador y en las relaciones de otros elementos), pero sigue en tus datos y en tus otros dispositivos, y sigue oculto al sincronizar. Se guarda en ese navegador, como los ajustes. *Deshacer*, en el aviso, lo vuelve a poner; después, ⚙ → *Ocultos en este dispositivo* tiene la lista, con *Mostrar* en cada uno y *Mostrar todos*. El índice para Claude sigue teniendo los ocultos: son parte de tus datos.
+
+Los avisos de arriba (también los de error) se cierran con su ✕.
 
 ## Exportar para Claude
 

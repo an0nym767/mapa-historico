@@ -11,7 +11,11 @@
  *
  * Los elementos hechos a mano (js/a-mano.js) se guardan como paquetes: con un
  * token que puede escribir, se suben a paquetes/entrada/ y la app vigila el
- * informe de la GitHub Action para sincronizar en cuanto se aplican.
+ * informe de la GitHub Action para sincronizar en cuanto se aplican. Si el
+ * token puede escribir se comprueba al conectar (y se ve en los ajustes).
+ *
+ * Hay dos modelos: el completo, como está en los datos, y el visible
+ * (app.modelo), sin los elementos ocultos en este dispositivo (js/ocultos.js).
  */
 
 import { HttpSource, CacheSource, abrirFuenteDatos, leerConexion, guardarConexion, repoDesdeConexion } from './datos.js';
@@ -31,8 +35,10 @@ import { Editor, esAMano, leerBorrador, paqueteBaja } from './a-mano.js';
 import { exportarElemento, exportarIndice, compartirODescargar, descargar } from './exportar.js';
 import { escribirZip } from './zip.js';
 import { Visor } from './visor.js';
+import { elegir } from './pregunta.js';
+import { leerOcultos, guardarOcultos, soloVisibles } from './ocultos.js';
 
-export const VERSION = '0.13.0';
+export const VERSION = '0.14.0';
 
 const CLAVE_VISTA = 'mapa-historico.vista';
 const CLAVE_IDIOMA = 'mapa-historico.idioma';
@@ -41,12 +47,13 @@ const CLAVE_PAISAJE = 'mapa-historico.paisaje'; // paisaje de fondo elegido en e
 const CLAVE_RELIEVE = 'mapa-historico.relieve'; // relieve sombreado en este dispositivo ('si' o 'no')
 const CLAVE_AHORRO = 'mapa-historico.ahorro'; // dibujar con menos resolución en este dispositivo ('si' o 'no')
 const CLAVE_PENDIENTES = 'mapa-historico.pendientes'; // paquetes subidos cuyo informe aún no se ha visto
+const CLAVE_ESCRITURA = 'mapa-historico.escritura'; // si el token de este dispositivo puede escribir: {repo, escribe}
 const $ = selector => document.querySelector(selector);
 
 const fuenteApp = new HttpSource('./');
 
 /** Estado compartido de la app. */
-const app = { fuente: null, modo: 'ejemplo', cfg: null, modelo: null, mapa: null, deslizador: null, paneles: null, ajustes: null, editor: null, vistaPrevia: null, ultimaComprobacion: null };
+const app = { fuente: null, modo: 'ejemplo', cfg: null, modelo: null, modeloCompleto: null, simbolos: null, mapa: null, deslizador: null, paneles: null, ajustes: null, editor: null, vistaPrevia: null, ultimaComprobacion: null };
 
 // ── Pantalla de carga y avisos ────────────────────────────────────────────
 
@@ -64,16 +71,21 @@ function ocultarCarga() {
 }
 
 let temporizadorAviso = 0;
-/** Mensaje breve en la parte de arriba. Con `accion`, añade un botón. */
+/** Mensaje breve en la parte de arriba. Con `accion`, añade un botón. Siempre se puede cerrar con su ✕. */
 function avisar(texto, { error = false, duracion = 5000, accion = null } = {}) {
   const aviso = $('#aviso');
   aviso.innerHTML = '';
-  aviso.append(document.createTextNode(texto));
+  aviso.append(Object.assign(document.createElement('span'), { className: 'aviso-texto', textContent: texto }));
   if (accion) {
     const boton = Object.assign(document.createElement('button'), { type: 'button', textContent: accion.texto });
     boton.addEventListener('click', accion.alPulsar);
     aviso.append(boton);
   }
+  const cerrar = Object.assign(document.createElement('button'), { type: 'button', className: 'aviso-cerrar', title: app.cfg?.t('panel.cerrar') || '' });
+  cerrar.setAttribute('aria-label', app.cfg?.t('panel.cerrar') || '×');
+  cerrar.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  cerrar.addEventListener('click', () => { clearTimeout(temporizadorAviso); aviso.hidden = true; });
+  aviso.append(cerrar);
   aviso.classList.toggle('error', error);
   aviso.hidden = false;
   clearTimeout(temporizadorAviso);
@@ -92,14 +104,19 @@ async function cargarTodo() {
   // Los datos de ejemplo usan la configuración de la app; tus datos pueden traer la suya.
   const cfg = await cargarConfiguracion(app.modo === 'ejemplo' ? fuenteApp : app.fuente, fuenteApp);
   cfg.setIdioma(localStorage.getItem(CLAVE_IDIOMA) || cfg.ajuste('idioma.defecto', '') || navigator.language?.slice(0, 2));
-  const [modelo, simbolos] = await Promise.all([cargarModelo(app.fuente, fuenteApp, cfg), crearSimbolos(cfg)]);
-  return { cfg, modelo, simbolos };
+  const [completo, simbolos] = await Promise.all([cargarModelo(app.fuente, fuenteApp, cfg), crearSimbolos(cfg)]);
+  return { cfg, modelo: soloVisibles(completo, leerOcultos(claveFuente())), modeloCompleto: completo, simbolos };
+}
+
+/** De qué datos son los ocultos de este dispositivo: tu repositorio o los ejemplos. */
+function claveFuente() {
+  return app.modo === 'github' ? `github:${leerConexion().repo || ''}` : app.modo;
 }
 
 /** Vuelve a leer configuración y contenido (tras sincronizar o cambiar de fuente) sin reiniciar la app. */
 async function recargarDatos() {
-  const { cfg, modelo, simbolos } = await cargarTodo();
-  Object.assign(app, { cfg, modelo });
+  const { cfg, modelo, modeloCompleto, simbolos } = await cargarTodo();
+  Object.assign(app, { cfg, modelo, modeloCompleto, simbolos });
   app.mapa.cfg = cfg;
   app.mapa.cargarDatos(modelo, simbolos);
   app.mapa.actualizarIdioma();
@@ -382,8 +399,12 @@ async function guardarPaquete(paquete, borrador, { descargar: soloDescargar = fa
   }
   try {
     await repoDesdeConexion(leerConexion()).subirArchivo(`paquetes/entrada/${paquete.nombre}`, blob, paquete.descripcion);
+    guardarEscritura(true);
   } catch (error) {
-    if (error instanceof GitHubError && error.tipo === 'escritura') throw new Error(cfg.t('error.escritura'));
+    if (error instanceof GitHubError && error.tipo === 'escritura') {
+      guardarEscritura(false);
+      throw new Error(cfg.t('error.escritura'));
+    }
     throw new Error(mensajeError(error, cfg));
   }
   const pendientes = leerPendientes();
@@ -394,13 +415,16 @@ async function guardarPaquete(paquete, borrador, { descargar: soloDescargar = fa
 }
 
 /**
- * «Borrar» en el panel de un elemento de tus datos: tras un aviso, sube a tu
- * repositorio el paquete que lo borra con todo lo suyo (como el editor con los
- * hechos a mano). Si el token de este dispositivo solo puede leer, lo dice y
- * ofrece descargar el paquete para subirlo en github.com.
+ * «Borrar» en el panel de un elemento de tus datos: pregunta qué hacer, con
+ * las salidas que permite el token de este dispositivo. Con uno que puede
+ * escribir (o si aún no se sabe), borrarlo del repositorio (sube el paquete que
+ * lo borra con todo lo suyo, como el editor con los hechos a mano) u ocultarlo
+ * aquí. Con uno de solo lectura, ocultarlo aquí, descargar ese paquete para
+ * subirlo en github.com o exportar el índice para que lo haga Claude.
  */
 async function borrarElemento(id) {
-  const elemento = app.modelo.elementos.get(id);
+  // Del modelo completo: el borrado en el repositorio necesita sus relaciones con los ocultos también.
+  const elemento = app.modeloCompleto.elementos.get(id);
   if (!elemento) return;
   const { cfg } = app;
   const titulo = cfg.campo(elemento.fila, 'titulo') || id;
@@ -410,9 +434,25 @@ async function borrarElemento(id) {
     return;
   }
   const otros = new Set(elemento.relaciones.map(r => r.otro)).size;
-  const pregunta = cfg.t('borrar.seguro', { titulo, paneles: elemento.paneles.length, formas: elemento.geometrias.length, relaciones: otros });
-  if (!window.confirm(pregunta)) return;
+  const soloLee = leerEscritura() === false;
+  const ocultar = { id: 'ocultar', texto: cfg.t('borrar.ocultar'), ayuda: cfg.t('borrar.ocultar_ayuda') };
+  const opciones = soloLee
+    ? [ocultar,
+      { id: 'descargar', texto: cfg.t('borrar.descargar_paquete'), ayuda: cfg.t('borrar.descargar_ayuda') },
+      { id: 'indice', texto: cfg.t('borrar.indice'), ayuda: cfg.t('borrar.indice_ayuda') }]
+    : [{ id: 'borrar', texto: cfg.t('borrar.repositorio'), ayuda: cfg.t('borrar.repositorio_ayuda'), peligro: true }, ocultar];
+  const contenido = cfg.t('borrar.contenido', { paneles: elemento.paneles.length, formas: elemento.geometrias.length, relaciones: otros });
+  const eleccion = await elegir({
+    titulo: cfg.t('borrar.titulo', { titulo }),
+    texto: soloLee ? [contenido, cfg.t('borrar.solo_lectura')] : contenido,
+    opciones,
+    cancelar: cfg.t('editor.cancelar'),
+  });
+  if (!eleccion) return;
+  if (eleccion === 'ocultar') { ocultarElemento(id); return; }
+  if (eleccion === 'indice') { exportarIndiceDeDatos(); return; }
   const paquete = paqueteBaja(elemento, { idioma: cfg.idioma, descripcion: t => cfg.t('borrar.paquete', { titulo: t }) });
+  if (eleccion === 'descargar') { guardarPaquete(paquete, null, { descargar: true }); return; }
   try {
     await guardarPaquete(paquete, null, { baja: true, titulo, id });
   } catch (error) {
@@ -423,11 +463,66 @@ async function borrarElemento(id) {
   }
 }
 
+/** Oculta un elemento en este dispositivo (sigue en tus datos), con un aviso que lo deshace. */
+function ocultarElemento(id) {
+  const { cfg } = app;
+  const elemento = app.modeloCompleto.elementos.get(id);
+  const titulo = elemento ? cfg.campo(elemento.fila, 'titulo') || id : id;
+  const ocultos = leerOcultos(claveFuente());
+  ocultos.add(id);
+  guardarOcultos(claveFuente(), ocultos);
+  if (app.paneles.elemento?.id === id) app.paneles.cerrar();
+  aplicarOcultos();
+  avisar(cfg.t('ocultar.hecho', { titulo }), { duracion: 10000, accion: { texto: cfg.t('ocultar.deshacer'), alPulsar: () => mostrarOcultos([id]) } });
+}
+
+/** Vuelve a mostrar en este dispositivo los elementos ocultos que se digan (o todos, sin lista). */
+function mostrarOcultos(ids = null) {
+  const ocultos = leerOcultos(claveFuente());
+  for (const id of ids || [...ocultos]) ocultos.delete(id);
+  guardarOcultos(claveFuente(), ocultos);
+  $('#aviso').hidden = true;
+  aplicarOcultos();
+  abrirAjustes(true);
+}
+
+/** Rehace el modelo visible con la lista de ocultos de ahora, sin volver a leer los datos. */
+function aplicarOcultos() {
+  app.modelo = soloVisibles(app.modeloCompleto, leerOcultos(claveFuente()));
+  app.mapa.cargarDatos(app.modelo, app.simbolos);
+  app.deslizador.setMarcas(marcasDeslizador());
+  app.paneles.setContexto(app.cfg, app.modelo, app.fuente);
+  app.paneles.refrescar();
+}
+
+/** Si el token de este dispositivo puede escribir en el repositorio conectado: true, false o null (no se sabe). */
+function leerEscritura() {
+  try {
+    const guardado = JSON.parse(localStorage.getItem(CLAVE_ESCRITURA));
+    return guardado && guardado.repo === leerConexion().repo ? guardado.escribe : null;
+  } catch {
+    return null;
+  }
+}
+
+function guardarEscritura(escribe) {
+  if (escribe === null) localStorage.removeItem(CLAVE_ESCRITURA);
+  else localStorage.setItem(CLAVE_ESCRITURA, JSON.stringify({ repo: leerConexion().repo, escribe }));
+  app.ajustes?.actualizarEstado({ escritura: escribe });
+}
+
+/** Pregunta a GitHub (sin escribir nada) si el token de este dispositivo puede escribir, y lo guarda. */
+async function comprobarEscritura(repo = repoDesdeConexion(leerConexion())) {
+  const escribe = await repo.puedeEscribir();
+  if (escribe !== null || leerEscritura() === null) guardarEscritura(escribe); // un fallo de red no borra lo que ya se sabía
+  return escribe;
+}
+
 /** «Exportar el índice para Claude» (en los ajustes): la lista de todo lo tuyo, para enlazarlo, cambiarlo o borrarlo. */
 async function exportarIndiceDeDatos() {
   const { cfg } = app;
   try {
-    const { nombre, blob } = await exportarIndice({ modelo: app.modelo, fuente: app.fuente, cfg, version: VERSION });
+    const { nombre, blob } = await exportarIndice({ modelo: app.modeloCompleto, fuente: app.fuente, cfg, version: VERSION });
     const resultado = await compartirODescargar(nombre, blob, cfg.t('indice.titulo'));
     if (resultado !== 'cancelado') avisar(cfg.t('indice.hecho'), { duracion: 10000 });
   } catch (error) {
@@ -491,11 +586,12 @@ function vigilarPendientes() {
 
 /** «Exportar para Claude»: el elemento en un .zip, compartido (en el móvil) o descargado. */
 async function exportar(id) {
-  const elemento = app.modelo.elementos.get(id);
+  // Para Claude, el elemento como está en tus datos: con sus relaciones con los ocultos en este dispositivo.
+  const elemento = app.modeloCompleto.elementos.get(id);
   if (!elemento) return;
   const { cfg } = app;
   try {
-    const { nombre, blob } = await exportarElemento(elemento, { modelo: app.modelo, fuente: app.fuente, cfg, version: VERSION });
+    const { nombre, blob } = await exportarElemento(elemento, { modelo: app.modeloCompleto, fuente: app.fuente, cfg, version: VERSION });
     const resultado = await compartirODescargar(nombre, blob, cfg.campo(elemento.fila, 'titulo'));
     if (resultado !== 'cancelado') avisar(cfg.t('exportar.hecho'), { duracion: 10000 });
   } catch (error) {
@@ -528,6 +624,11 @@ async function abrirAjustes(soloRefrescar = false) {
     ahorro: app.mapa.ahorro,
     densidad: window.devicePixelRatio || 1,
     borrador: Boolean(leerBorrador() && !leerBorrador().id), // un elemento nuevo a medias (los cambios a medias se retoman desde su panel)
+    escritura: app.modo === 'github' ? leerEscritura() : undefined,
+    ocultos: [...leerOcultos(claveFuente())].map(id => {
+      const elemento = app.modeloCompleto.elementos.get(id);
+      return { id, titulo: elemento ? app.cfg.campo(elemento.fila, 'titulo') || id : id };
+    }),
   });
   const fecha = await store.getMeta('ultimaComprobacion');
   if (fecha !== app.ultimaComprobacion) {
@@ -569,8 +670,9 @@ async function conectar(repo, token) {
   const anterior = leerConexion();
   const tokenFinal = token || (anterior.repo === repo ? anterior.token : '');
   const api = new URLSearchParams(location.search).get('api') || undefined; // solo para pruebas
+  const github = new GitHubRepo({ repo, token: tokenFinal, api });
   try {
-    await new GitHubRepo({ repo, token: tokenFinal, api }).verify();
+    await github.verify();
   } catch (error) {
     throw new Error(mensajeError(error, app.cfg));
   }
@@ -578,6 +680,8 @@ async function conectar(repo, token) {
   requestPersistence();
   if (anterior.repo && anterior.repo !== repo) await store.clear();
   guardarConexion({ modo: 'github', repo, token: tokenFinal });
+  guardarEscritura(null); // un token nuevo: lo que se sabía era del anterior
+  await comprobarEscritura(github);
   await sincronizar(true);
 }
 
@@ -616,6 +720,7 @@ async function sincronizar(manual) {
 }
 
 async function desconectar() {
+  guardarEscritura(null);
   guardarConexion({ modo: 'ejemplo' });
   await store.clear();
   app.fuente = new HttpSource('ejemplo/');
@@ -634,6 +739,62 @@ function registrarServiceWorker() {
     // Una versión nueva de la app se acaba de instalar: se ofrece recargar.
     if (habiaControlador && app.cfg) avisar(app.cfg.t('aviso.version_nueva'), { duracion: 0, accion: { texto: app.cfg.t('aviso.recargar'), alPulsar: () => location.reload() } });
   });
+}
+
+// ── Lo de abajo: escala, leyenda y créditos junto al deslizador ──────────
+
+/**
+ * Coloca la escala (abajo a la izquierda) y, abajo a la derecha, el ⓘ de los
+ * créditos en la esquina con la leyenda de los biomas a su izquierda, según
+ * dónde está el deslizador: a su lado, abajo del todo, si caben sin tocarlo
+ * (en una pantalla ancha, o con el deslizador recogido en su pastilla); si en
+ * fila no cabe pero sí la leyenda sola, en columna, encima del ⓘ; y si no,
+ * justo encima del deslizador, con aire. El deslizador se mide de verdad,
+ * porque su alto cambia con el idioma, la letra y la pantalla:
+ * --alto-deslizador es lo que ocupa desde el borde de abajo, y lo usa también
+ * el panel.
+ */
+function colocarLoDeAbajo() {
+  const d = $('#deslizador')?.getBoundingClientRect();
+  if (!d?.height) return;
+  const AIRE = 10, HUECO = 6, ENTRE = 8; // px: encima del deslizador, a su lado, entre la leyenda y el ⓘ
+  const margen = parseFloat(getComputedStyle(document.body).getPropertyValue('--margen-lado')) || 12;
+  const medida = selector => {
+    const e = $(selector);
+    const caja = e && !e.hidden ? e.getBoundingClientRect() : null;
+    return { ancho: caja?.width || 0, alto: caja?.height || 0 };
+  };
+  const alto = Math.ceil(innerHeight - d.top);
+  const borde = Math.max(0, Math.round(innerHeight - d.bottom)); // abajo del todo: a la altura del deslizador o de la pastilla
+  const encima = alto + AIRE;
+  const libreHasta = d.left - HUECO + 0.5, libreDesde = d.right + HUECO - 0.5; // fuera de esto se tocaría el deslizador (medio píxel de tolerancia)
+
+  const escala = medida('.maplibregl-ctrl-bottom-left .escala');
+  const izquierda = !escala.ancho || margen + escala.ancho <= libreHasta ? borde : encima;
+
+  const creditos = medida('.maplibregl-ctrl-bottom-right .maplibregl-ctrl');
+  const leyenda = medida('.leyenda-paisaje');
+  let derecha = encima, abajoLeyenda = encima, derechaLeyenda = margen + creditos.ancho + ENTRE;
+  if (innerWidth - margen - creditos.ancho - (leyenda.ancho ? ENTRE + leyenda.ancho : 0) >= libreDesde) {
+    derecha = abajoLeyenda = borde; // en fila, abajo del todo
+  } else if (innerWidth - margen - Math.max(creditos.ancho, leyenda.ancho) >= libreDesde) {
+    derecha = borde; // en columna: el ⓘ en la esquina y la leyenda encima
+    abajoLeyenda = borde + creditos.alto + ENTRE;
+    derechaLeyenda = margen;
+  }
+  const estilo = document.body.style;
+  estilo.setProperty('--alto-deslizador', `${alto}px`);
+  estilo.setProperty('--abajo-izquierda', `${izquierda}px`);
+  estilo.setProperty('--abajo-derecha', `${derecha}px`);
+  estilo.setProperty('--abajo-leyenda', `${abajoLeyenda}px`);
+  estilo.setProperty('--derecha-leyenda', `${derechaLeyenda}px`);
+}
+
+/** colocarLoDeAbajo en el siguiente fotograma (una vez, aunque se pida varias veces), con todo ya en su sitio. */
+let fotogramaAbajo = 0;
+function recolocarLoDeAbajo() {
+  cancelAnimationFrame(fotogramaAbajo);
+  fotogramaAbajo = requestAnimationFrame(colocarLoDeAbajo);
 }
 
 // ── Arranque ──────────────────────────────────────────────────────────────
@@ -656,8 +817,8 @@ async function iniciar() {
   app.fuente = apertura.fuente;
   app.modo = apertura.modo;
 
-  const { cfg, modelo, simbolos } = await cargarTodo();
-  Object.assign(app, { cfg, modelo });
+  const { cfg, modelo, modeloCompleto, simbolos } = await cargarTodo();
+  Object.assign(app, { cfg, modelo, modeloCompleto, simbolos });
   aplicarIdiomaDocumento();
   if (apertura.error) avisar(mensajeError(apertura.error, cfg), { error: true, duracion: 10000 });
 
@@ -693,8 +854,18 @@ async function iniciar() {
 
   app.deslizador = new Deslizador($('#deslizador'), cfg, { anio: vista.anio, ventana: vista.ventana, onCambio: alCambiarAnio });
   app.deslizador.setMarcas(marcasDeslizador());
+  // La escala, la leyenda y los créditos, al lado del deslizador o encima: cuando cambia su tamaño (al recogerlo,
+  // al girar el móvil), al abrir o plegar la leyenda y cuando la escala cambia de ancho.
+  new ResizeObserver(recolocarLoDeAbajo).observe($('#deslizador'));
+  new MutationObserver(recolocarLoDeAbajo).observe($('#deslizador'), { attributes: true, attributeFilter: ['class'] });
+  window.addEventListener('resize', recolocarLoDeAbajo);
+  document.addEventListener('toggle', recolocarLoDeAbajo, true);
+  app.mapa.map.on('moveend', recolocarLoDeAbajo);
+  app.mapa.onLeyenda = recolocarLoDeAbajo;
+  recolocarLoDeAbajo();
 
-  app.ajustes = new Ajustes($('#ajustes'), { onIdioma: cambiarIdioma, onFronteras: cambiarFronteras, onPaisaje: cambiarPaisaje, onRelieve: cambiarRelieve, onAhorro: cambiarAhorro, onConectar: conectar, onSincronizar: () => sincronizar(true), onDesconectar: desconectar, onPaquete: archivo => verPaquete(archivo), onAnadir: () => abrirEditor(), onIndice: exportarIndiceDeDatos });
+  app.ajustes = new Ajustes($('#ajustes'), { onIdioma: cambiarIdioma, onFronteras: cambiarFronteras, onPaisaje: cambiarPaisaje, onRelieve: cambiarRelieve, onAhorro: cambiarAhorro, onConectar: conectar, onSincronizar: () => sincronizar(true), onDesconectar: desconectar, onPaquete: archivo => verPaquete(archivo), onAnadir: () => abrirEditor(), onIndice: exportarIndiceDeDatos,
+    onComprobarToken: () => comprobarEscritura(), onMostrar: ids => mostrarOcultos(ids) });
   app.editor = new Editor($('#editor'), {
     onGuardar: guardarPaquete,
     onVer: verPaqueteDelEditor,
@@ -712,7 +883,7 @@ async function iniciar() {
   $('#boton-ajustes').addEventListener('click', () => abrirAjustes());
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && app.mapa.eligiendo) { app.mapa.cancelarElegir(); return; }
-    if (e.key !== 'Escape' || !app.paneles.abierto || $('#ajustes').open || $('#editor').open || $('#visor').open) return;
+    if (e.key !== 'Escape' || !app.paneles.abierto || document.querySelector('dialog[open]')) return;
     // Esc sale primero de la pantalla completa; otra vez, cierra el panel.
     if (app.paneles.completo) app.paneles.setCompleto(false);
     else app.paneles.cerrar();
@@ -723,6 +894,8 @@ async function iniciar() {
   ocultarCarga();
   if (apertura.pendienteSincronizar) sincronizar(false);
   vigilarPendientes(); // paquetes subidos antes de cerrar la app, cuyo informe aún no se había visto
+  // Un token conectado con una versión anterior de la app: se comprueba ahora si puede escribir (sin escribir nada).
+  if (app.modo === 'github' && leerEscritura() === null) comprobarEscritura().catch(error => console.warn('Token sin comprobar', error));
   if (modelo.avisos.length) console.info('Avisos de datos:', modelo.avisos);
   window.mapaHistorico = app; // para depurar desde la consola del navegador
 }
