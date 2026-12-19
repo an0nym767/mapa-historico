@@ -28,17 +28,17 @@ import { Mapa } from './mapa.js';
 import { Deslizador } from './deslizador.js';
 import { Paneles } from './paneles.js';
 import { Ajustes } from './ajustes.js';
-import { formatearRango, leerFecha, astro } from './fechas.js';
+import { formatearRango, leerFecha, astro, historico } from './fechas.js';
 import { opacidadEn } from './tiempo.js';
 import { abrirPaquete } from './paquete.js';
 import { Editor, esAMano, leerBorrador, paqueteBaja } from './a-mano.js';
-import { exportarElemento, exportarIndice, compartirODescargar, descargar } from './exportar.js';
+import { exportarElemento, exportarIndice, exportarZona, compartirODescargar, descargar } from './exportar.js';
 import { escribirZip } from './zip.js';
 import { Visor } from './visor.js';
 import { elegir } from './pregunta.js';
 import { leerOcultos, guardarOcultos, soloVisibles } from './ocultos.js';
 
-export const VERSION = '0.14.0';
+export const VERSION = '0.15.0';
 
 const CLAVE_VISTA = 'mapa-historico.vista';
 const CLAVE_IDIOMA = 'mapa-historico.idioma';
@@ -48,6 +48,9 @@ const CLAVE_RELIEVE = 'mapa-historico.relieve'; // relieve sombreado en este dis
 const CLAVE_AHORRO = 'mapa-historico.ahorro'; // dibujar con menos resolución en este dispositivo ('si' o 'no')
 const CLAVE_PENDIENTES = 'mapa-historico.pendientes'; // paquetes subidos cuyo informe aún no se ha visto
 const CLAVE_ESCRITURA = 'mapa-historico.escritura'; // si el token de este dispositivo puede escribir: {repo, escribe}
+const FRANJA_ZONA = 0.4; // al exportar una zona, la franja de alrededor: esta parte del ancho y del alto de la pantalla por cada lado
+const VENTANA_ZONA = 300; // y sus años: la ventana del deslizador, como mucho estos a cada lado,
+const MARGEN_ZONA = 50; // más un margen antes y después (la mitad de esa ventana, y al menos estos años)
 const $ = selector => document.querySelector(selector);
 
 const fuenteApp = new HttpSource('./');
@@ -365,10 +368,44 @@ function menuDelMapa(lngLat) {
   if (!app.cfg) return null;
   const boton = Object.assign(document.createElement('button'), { type: 'button', textContent: app.cfg.t('mapa.anadir_aqui') });
   boton.addEventListener('click', () => abrirEditor({ lugar: { lng: ((lngLat.lng + 540) % 360) - 180, lat: lngLat.lat } }));
+  const zona = Object.assign(document.createElement('button'), { type: 'button', textContent: app.cfg.t('mapa.exportar_zona') });
+  zona.addEventListener('click', exportarZonaDelMapa);
   const caja = document.createElement('div');
   caja.className = 'menu-mapa';
-  caja.append(boton);
+  caja.append(boton, zona);
   return caja;
+}
+
+/**
+ * «Exportar esta zona para Claude»: lo que se ve en pantalla, con una franja
+ * alrededor, en los años de la ventana del deslizador (como mucho VENTANA_ZONA
+ * a cada lado) y un margen antes y después: para que lo redibujado empalme con
+ * lo de alrededor, en el espacio y en el tiempo.
+ */
+async function exportarZonaDelMapa() {
+  const { cfg } = app;
+  app.mapa.quitarAviso();
+  const limites = app.mapa.map.getBounds();
+  const zona = [Math.max(-180, limites.getWest()), Math.max(-85, limites.getSouth()), Math.min(180, limites.getEast()), Math.min(85, limites.getNorth())];
+  const [dx, dy] = [(zona[2] - zona[0]) * FRANJA_ZONA, (zona[3] - zona[1]) * FRANJA_ZONA];
+  const franja = [Math.max(-180, zona[0] - dx), Math.max(-85, zona[1] - dy), Math.min(180, zona[2] + dx), Math.min(85, zona[3] + dy)];
+  const anio = app.deslizador.anio;
+  const medio = Math.min(app.deslizador.ventana, VENTANA_ZONA);
+  const margen = Math.max(MARGEN_ZONA, Math.round(medio / 2));
+  avisar(cfg.t('zona.exportando'), { duracion: 0 });
+  try {
+    const { nombre, blob } = await exportarZona({
+      fronteras: app.mapa.fronteras, zona, franja, desde: anio - medio, hasta: anio + medio, margen, anio,
+      fuente: app.fuente, cfg, version: VERSION, base: new URL('./', location.href).href,
+    });
+    const resultado = await compartirODescargar(nombre, blob, cfg.t('zona.titulo'));
+    const fecha = t => ({ anio: historico(Math.floor(t)), mes: null, dia: null, precision: '', aprox: false });
+    if (resultado === 'cancelado') $('#aviso').hidden = true;
+    else avisar(cfg.t('zona.hecho', { anios: formatearRango(fecha(anio - medio), fecha(anio + medio), cfg) }), { duracion: 12000 });
+  } catch (error) {
+    console.error(error);
+    avisar(mensajeError(error, cfg), { error: true, duracion: 10000 });
+  }
 }
 
 /** Mientras el editor espera un lugar: un aviso arriba, con un botón para cancelar. */

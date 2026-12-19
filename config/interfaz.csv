@@ -153,6 +153,10 @@ carga.abriendo,Abriendo el mapa…,Opening the map…,Karte wird geöffnet…
 carga.comprobando,Comprobando los datos…,Checking the data…,Daten werden geprüft…
 carga.descargando,Descargando datos: {n} de {total},Downloading data: {n} of {total},Daten werden geladen: {n} von {total}
 mapa.anadir_aqui,Añadir un elemento aquí,Add an item here,Hier ein Element hinzufügen
+mapa.exportar_zona,Exportar esta zona para Claude,Export this area for Claude,Diesen Bereich für Claude exportieren
+zona.exportando,Preparando la zona para Claude…,Preparing the area for Claude…,Bereich für Claude wird vorbereitet…
+zona.hecho,"Zona exportada ({anios}), con una franja alrededor. Dásela a Claude con el skill del mapa histórico y dile qué quieres redibujar.","Area exported ({anios}), with a band around it. Give it to Claude with the historical map skill and say what you want redrawn.","Bereich exportiert ({anios}), mit einem Streifen ringsum. Gib ihn Claude mit dem Skill der historischen Karte und sag, was neu gezeichnet werden soll."
+zona.titulo,Zona del mapa para Claude,Map area for Claude,Kartenbereich für Claude
 panel.editar,Cambiar,Edit,Bearbeiten
 panel.exportar,Exportar para Claude,Export for Claude,Für Claude exportieren
 panel.exportar_ayuda,"Descarga este elemento para dárselo a Claude, que puede cambiarlo, añadirle paneles o traducirlo.","Downloads this item to give to Claude, who can change it, add panels to it or translate it.","Lädt dieses Element herunter, damit Claude es ändern, um Seiten ergänzen oder übersetzen kann."

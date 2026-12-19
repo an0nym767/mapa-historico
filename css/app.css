@@ -251,7 +251,8 @@ dialog.pregunta::backdrop { background: rgba(40, 30, 20, 0.35); }
 }
 
 /* El menú del botón derecho en el mapa y las acciones al final de un panel */
-.menu-mapa button { padding: 6px 10px; border: 1px solid var(--borde); border-radius: 8px; background: var(--papel-oscuro); cursor: pointer; font: inherit; }
+.menu-mapa { display: grid; gap: 6px; }
+.menu-mapa button { padding: 6px 10px; border: 1px solid var(--borde); border-radius: 8px; background: var(--papel-oscuro); cursor: pointer; text-align: left; font: inherit; }
 .panel-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; padding-top: 10px; border-top: 1px solid var(--borde); }
 .panel-acciones:empty { display: none; }
 .panel-acciones button { padding: 6px 12px; border: 1px solid var(--borde); border-radius: 8px; background: var(--papel-oscuro); color: var(--tinta); cursor: pointer; font-size: 13px; }

@@ -15,6 +15,11 @@
  * estaba al aire se ve como tierra sin más capas. Cada costa se descarga la
  * primera vez que hace falta.
  *
+ * Después, en los años de una costa local de tierra (el promontorio del brazo
+ * canópico del Nilo, hoy bajo el mar), el mar es el de hoy sin ella: una costa
+ * más («locales» del índice), con el fondo del color de la tierra. Así esa
+ * tierra se ve como la de alrededor, con los colores de debajo.
+ *
  * Al mover el deslizador por la prehistoria, manda lo último (ver ultimo.js):
  * no se descargan ni se arman las costas de las épocas por las que solo se
  * pasa. Cada costa armada se guarda también como blob, para que MapLibre la
@@ -52,19 +57,38 @@ export class Costas {
     this.indice = await r.json();
   }
 
-  /** La época que corresponde al año t (la más cercana), o -1 si valen las costas de hoy. */
+  /**
+   * La época que corresponde al año t (la más cercana), o -1 si valen las
+   * costas de hoy. Las costas locales de tierra van detrás de las épocas de la
+   * prehistoria: la i-ésima es la época pasos.length + i.
+   */
   pasoEn(t) {
     const pasos = this.indice?.pasos;
-    if (!pasos?.length || t >= this.indice.hasta) return -1;
+    if (!pasos?.length) return -1;
+    if (t >= this.indice.hasta) {
+      const i = (this.indice.locales || []).findIndex(x => x.desde <= t && t < x.hasta);
+      return i < 0 ? -1 : pasos.length + i;
+    }
     let k = 0;
     while (k + 1 < pasos.length && pasos[k + 1].anio <= t) k++;
     if (k + 1 < pasos.length && t - pasos[k].anio > (pasos[k + 1].anio - pasos[k].anio) / 2) k++;
     return k;
   }
 
-  /** El año (astronómico) de la época cuyas costas se ven, o null si son las de hoy. */
+  /** El año (astronómico) de la época cuyas costas se ven, o null si son las de hoy (o las de hoy con una costa local). */
   anioVisible() {
-    return this.actual >= 0 ? this.indice.pasos[this.actual].anio : null;
+    return this.actual >= 0 && this.actual < this.indice.pasos.length ? this.indice.pasos[this.actual].anio : null;
+  }
+
+  /** El número de la costa (costa-<n>.json) de la época k. */
+  formaDe(k) {
+    const pasos = this.indice.pasos;
+    return k < pasos.length ? pasos[k].forma : this.indice.locales[k - pasos.length].forma;
+  }
+
+  /** Las ids de las costas locales de tierra que van como costa propia (no se pintan encima). */
+  localesComoCosta() {
+    return [...new Set((this.indice?.locales || []).flatMap(x => x.ids))];
   }
 
   /** Pone el mar y la costa del año t (astronómico), cuando le toque (ver ultimo.js). */
@@ -80,7 +104,7 @@ export class Costas {
       this.poner(-1, null);
       return;
     }
-    const armada = await this.armar(this.indice.pasos[k].forma);
+    const armada = await this.armar(this.formaDe(k));
     if (this.pasoEn(this.pedido) === k) this.poner(k, armada); // si entre tanto se ha pedido otra época, la pone la vuelta siguiente
   }
 
@@ -90,7 +114,7 @@ export class Costas {
     this.urls = false;
     const k = this.actual;
     this.actual = -2;
-    if (k >= 0) this.poner(k, this.armadas.get(this.indice.pasos[k].forma));
+    if (k >= 0) this.poner(k, this.armadas.get(this.formaDe(k)));
   }
 
   /** Los anillos del mar de hoy, en el mismo orden que el importador (rasgo, polígono, anillo), sin el punto repetido. */
@@ -127,7 +151,7 @@ export class Costas {
     if (this.armadas.size > GUARDADAS) {
       const [vieja, otra] = this.armadas.entries().next().value;
       // La que se ve no se suelta (MapLibre puede estar leyéndola).
-      if (this.actual < 0 || this.indice.pasos[this.actual].forma !== vieja) {
+      if (this.actual < 0 || this.formaDe(this.actual) !== vieja) {
         if (otra.urlMar) URL.revokeObjectURL(otra.urlMar);
         if (otra.urlCosta) URL.revokeObjectURL(otra.urlCosta);
         this.armadas.delete(vieja);

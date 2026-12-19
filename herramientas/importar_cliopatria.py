@@ -25,12 +25,19 @@ siglos. Este script:
   ahí, con los de historical-basemaps);
 - corrige los años de las filas de herramientas/cliopatria_correcciones.csv,
   donde Cliopatria (que va por siglos en la Antigüedad) se equivoca claramente
-  (el Egipto de las pirámides de Guiza no es del período dinástico temprano);
+  (el Egipto de las pirámides de Guiza no es del período dinástico temprano),
+  y con herramientas/cliopatria_partes.csv pasa a otra entidad la parte de
+  algunas filas que no era suya (Ática y Beocia, de la Corona de Aragón al
+  Ducado de Atenas después de 1388);
 - da a cada fila una id («clio-neo-assyrian-empire-700ac»: nombre y primer año
   de la fila), un color (el que tiene en historical-basemaps si se llama igual,
   y distinto del de sus vecinos) y un punto para escribir su nombre;
 - marca qué líneas son costa, cuáles caen dentro de otro estado y cuáles
-  tienen otro estado a pocos km al otro lado, como en importar_ohm.py.
+  tienen otro estado a pocos km al otro lado (por tierra: el de enfrente de
+  un estrecho no cuenta), como en importar_ohm.py.
+
+Los colores de las filas que ya estaban en base/fronteras/clio.topo.json se
+conservan (--colores-nuevos los vuelve a repartir de cero).
 
 Escribe base/fronteras/clio.topo.json, clio-indice.json, FUENTES-CLIOPATRIA.md y
 LICENSE-CLIOPATRIA.txt, y deja en tmp/clio-formas.pkl las formas de cada fila
@@ -97,6 +104,87 @@ def leer_correcciones():
                 for fila in csv.DictReader(f)}
 
 
+def leer_partes():
+    """
+    Partes de filas que eran de otra entidad (herramientas/cliopatria_partes.csv):
+    [{filas, desde, hasta, zona, entidad, motivo}], con los años en astronómicos
+    ([desde, hasta), como las filas) y la zona como forma de shapely. `filas` es
+    una id o el principio de varias acabado en «*»; `zona`, una caja («lon0 lat0
+    lon1 lat1») o un polígono («lon lat, lon lat, …»).
+    """
+    partes = []
+    with open(Path(__file__).with_name('cliopatria_partes.csv'), encoding='utf-8') as f:
+        for fila in csv.DictReader(f):
+            numeros = [float(x) for x in re.split(r'[\s,]+', fila['zona'].strip())]
+            if len(numeros) == 4:
+                zona = shapely.box(*numeros)
+            else:
+                zona = shapely.Polygon(list(zip(numeros[::2], numeros[1::2])))
+            partes.append({'filas': fila['filas'], 'desde': astronomico(int(fila['desde'])), 'hasta': astronomico(int(fila['hasta'])) + 1,
+                           'años': (int(fila['desde']), int(fila['hasta'])), 'zona': zona, 'entidad': fila['entidad'], 'motivo': fila['motivo']})
+    return partes
+
+
+def historico(anio):
+    """Año astronómico → histórico (sin año 0): el 0 es el 1 a. C."""
+    return anio - 1 if anio <= 0 else anio
+
+
+def aplicar_partes(filas, partes):
+    """
+    Pasa a otra entidad la parte de las filas que cae en la zona de cada
+    corrección, en sus años: si la fila dura más, se parte en el tiempo (antes
+    y después sigue igual). El resto de la fila conserva su id en sus años (o
+    la id con el año en que empieza, si la fila se partió); la parte es una
+    fila nueva con la id del resto y el nombre de la entidad. Devuelve las
+    filas y cuántas filas cambió cada corrección.
+    """
+    cuantas = collections.Counter()
+    for k, parte in enumerate(partes):
+        patron = parte['filas']
+        coincide = (lambda i: i.startswith(patron[:-1])) if patron.endswith('*') else (lambda i: i == patron)
+        plantilla = next((f for f in filas if f['nombre_en'] == parte['entidad']), None)
+        nuevas = []
+        for fila in filas:
+            a, b = max(fila['desde'], parte['desde']), min(fila['hasta'], parte['hasta'])
+            trozo = solo_poligonos(fila['geo'].intersection(parte['zona'])) if coincide(fila['id']) and a < b else None
+            if trozo is None or trozo.is_empty or trozo.area < 1e-6:
+                nuevas.append(fila)
+                continue
+            if fila['desde'] < a:
+                nuevas.append({**fila, 'hasta': a})
+            if b < fila['hasta']:
+                nuevas.append({**fila, 'desde': b, 'anio': historico(b), 'id': f"{fila['id']}-{etiqueta_anio(historico(b))}"})
+            id_resto = fila['id'] if fila['desde'] >= a else f"{fila['id']}-{etiqueta_anio(historico(a))}"
+            resto = solo_poligonos(fila['geo'].difference(parte['zona']))
+            if not resto.is_empty:
+                nuevas.append({**fila, 'desde': a, 'hasta': b, 'anio': historico(a), 'id': id_resto, 'geo': resto})
+            nuevas.append({
+                **fila, 'original': parte['entidad'], 'nombre_en': parte['entidad'], 'desde': a, 'hasta': b, 'anio': historico(a),
+                'id': f"{id_resto}-{slug(parte['entidad'])}", 'geo': trozo,
+                'miembro_de': list(plantilla['miembro_de']) if plantilla else [], 'wikidata': plantilla['wikidata'] if plantilla else '',
+            })
+            cuantas[k] += 1
+        filas = nuevas
+    ids = [f['id'] for f in filas]
+    assert len(ids) == len(set(ids)), 'cliopatria_partes.csv: dos filas con la misma id'
+    return filas, cuantas
+
+
+def colores_previos(filas):
+    """{clave de color: color} de las filas que ya estaban en base/fronteras/clio.topo.json (por su id)."""
+    ruta = SALIDA / 'clio.topo.json'
+    if not ruta.exists():
+        return {}
+    anteriores = {g['id']: g['properties'].get('c', 0) for o in json.loads(ruta.read_text(encoding='utf-8'))['objects'].values()
+                  for g in o['geometries'] if g.get('id')}
+    previos = {}
+    for f in filas:
+        if f['id'] in anteriores:
+            previos.setdefault(f['clave'], anteriores[f['id']])
+    return previos
+
+
 def corregir_anios_ya_importados():
     """
     Aplica herramientas/cliopatria_correcciones.csv al base/fronteras/clio.topo.json
@@ -159,6 +247,8 @@ def main():
     parser.add_argument('--fuente', type=Path, help='cliopatria.geojson, su .zip o la carpeta del repositorio (si no, se clona)')
     parser.add_argument('--solo-correcciones', action='store_true',
                         help='aplica cliopatria_correcciones.csv al clio.topo.json que ya hay, sin volver a importar')
+    parser.add_argument('--colores-nuevos', action='store_true',
+                        help='reparte los colores de cero (si no, cada fila conserva el que tenía en base/fronteras/clio.topo.json)')
     args = parser.parse_args()
     if args.solo_correcciones:
         corregir_anios_ya_importados()
@@ -218,6 +308,13 @@ def main():
         sin_fila = sorted(set(correcciones) - {f['id'] for f in filas})
         if sin_fila:
             sys.exit(f'cliopatria_correcciones.csv: no hay ninguna fila {sin_fila}')
+        # Partes de filas que eran de otra entidad (Ática y Beocia no eran de la Corona de Aragón después de 1388).
+        partes = leer_partes()
+        filas, cuantas = aplicar_partes(filas, partes)
+        for k, parte in enumerate(partes):
+            if not cuantas[k]:
+                sys.exit(f"cliopatria_partes.csv: «{parte['filas']}» no tiene ninguna fila con algo en su zona en {parte['años']}")
+        print(f'  partes pasadas a otra entidad: {sum(cuantas.values())} filas')
 
         # 2. Topología: todas las filas en un TopoJSON con las fronteras compartidas, simplificado a unos 500 m.
         capa = tmp / 'clio.geojson'
@@ -260,7 +357,7 @@ def main():
              for k in range(len(arcos))]
     indice = {id(f): k for k, f in enumerate(filas)}
     duenos = [[indice[id(f)] for f in por_arco.get(k, [])] for k in range(len(arcos))]
-    etiquetas = partir_topologia(topo, clasificar_lineas(arcos, duenos, filas, entre, CERCA_COSTA_CLIO))
+    etiquetas = partir_topologia(topo, clasificar_lineas(arcos, duenos, filas, entre, CERCA_COSTA_CLIO, por_tierra=True))
     arcos = arcos_topojson(topo)
     costa = [e[0] for e in etiquetas]
     dentro = {a: list(e[1]) for a, e in enumerate(etiquetas) if not e[0] and e[1]}
@@ -293,7 +390,11 @@ def main():
         nombre_es = nombres[f['n']][1] if f['clave'].startswith('nombre-') else nombres[numero(visible(f['clave'][6:]))][1]
         if f['clave'] not in semillas and nombre_es in color_hb:
             semillas[f['clave']] = color_hb[nombre_es]
-    colores = colorear(vecinos, semillas)
+    # Los de la importación anterior se conservan tal cual: el reparto va en cadena, y sin esto cualquier cambio (una
+    # corrección, una versión nueva de Cliopatria) cambiaría los colores de miles de filas.
+    previos = {} if args.colores_nuevos else colores_previos(filas)
+    colores = colorear(vecinos, {**semillas, **previos}, forzar=bool(previos))
+    print(f'  colores: {len(previos)} de {len(vecinos)} estados con el de la importación anterior')
 
     # 8. Nombres: uno por fila (salvo si es el mismo que el de su agrupación, que ya lo pone) y uno por agrupación.
     etiquetas = [punto_para_nombre(f['forma']) for f in filas]
@@ -332,7 +433,7 @@ def main():
     with open(TMP / 'clio-formas.pkl', 'wb') as fp:
         pickle.dump({'formas': [{'id': f['id'], 'desde': f['desde'], 'hasta': f['hasta'], 'nombre': nombres[f['n']], 'forma': f['forma'],
                                  'celdas': f['celdas']} for f in filas]}, fp)
-    escribir_fuentes(version, fecha, filas, agrupaciones, len(nombres), traducidos, descartadas, len(arcos))
+    escribir_fuentes(version, fecha, filas, agrupaciones, len(nombres), traducidos, descartadas, len(arcos), partes, cuantas)
     tam = sum((SALIDA / a).stat().st_size for a in ('clio.topo.json', 'clio-indice.json'))
     print(f'{len(filas)} filas, {len(nombres)} nombres ({traducidos} traducidos), {tam / 1e6:.1f} MB')
     sin = sorted({n[0] for n in nombres if n[1] == n[0] and n[2] == n[0] and re.search(r'[a-z]', n[0])})
@@ -362,20 +463,32 @@ def iterar_arcos(x):
             yield from iterar_arcos(y)
 
 
-def escribir_fuentes(version, fecha, filas, agrupaciones, n_nombres, traducidos, descartadas, n_arcos):
+def zona_legible(zona):
+    """«la caja 21.5–24.4° E, 37.5–39.2° N» (o el polígono, si no es una caja)."""
+    x0, y0, x1, y1 = zona.bounds
+    caja = f'{x0:g}–{x1:g}° E, {y0:g}–{y1:g}° N'
+    return f'la caja {caja}' if zona.equals(shapely.box(x0, y0, x1, y1)) else f'un polígono dentro de {caja}'
+
+
+def escribir_fuentes(version, fecha, filas, agrupaciones, n_nombres, traducidos, descartadas, n_arcos, partes, cuantas):
     lineas = '\n'.join(f'  - {motivo}: {n} filas.' for motivo, n in descartadas.items())
     años = lambda d, h: f'{"desde el " + str(d) if d is not None else ""}{" " if d is not None and h is not None else ""}{"hasta el " + str(h) if h is not None else ""}'  # noqa: E731
     años_corregidos = '\n'.join(f'  - `{id_}`: {años(d, h)} (años históricos: el negativo, antes de Cristo), porque {motivo}'
                                  for id_, (d, h, motivo) in leer_correcciones().items())
+    partes_corregidas = '\n'.join(f"  - `{p['filas']}`, de {p['años'][0]} a {p['años'][1]}: lo que cae en {zona_legible(p['zona'])} pasa a «{p['entidad']}» "
+                                   f"({cuantas[k]} {'fila' if cuantas[k] == 1 else 'filas'}), porque {p['motivo']}" for k, p in enumerate(partes))
     (SALIDA / 'FUENTES-CLIOPATRIA.md').write_text(f"""# Fronteras del 3400 a. C. a 1800: Cliopatria
 
 - Fuente: [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria), del Seshat Global History Databank, versión {version or '¿?'} ({fecha or 'fecha desconocida'}). Descripción: Bennett, J. S. et al. (2025), «Cliopatria – A geospatial database of world-wide political entities from 3400BCE to 2024CE», *Scientific Data* 12, 247.
 - Licencia: **CC BY 4.0** (ver `LICENSE-CLIOPATRIA.txt`): se puede usar y transformar citando la fuente. La app la cita en la atribución del mapa (el botón ⓘ).
 - Qué es: entidades políticas en filas; cada fila, las fronteras de una entidad durante un intervalo de años. Sus autores advierten de que es una versión posible de esos territorios, no la única.
-- Generado con `herramientas/importar_cliopatria.py`: {len(filas)} filas de {len({f['nombre_en'] for f in filas})} entidades hasta {HASTA} (desde ese año manda OpenHistoricalMap), con las formas de todas las filas en una sola topología ({n_arcos} líneas, simplificadas a unos 500 m). Las líneas que van por el mar o pegadas a la costa (las de una sola entidad, a menos de {CERCA_COSTA_CLIO} km: las costas de Cliopatria son toscas) se marcan como costa, y la app rellena con el color de la entidad lo que queda hasta el mar. Cada línea se mira cada 10 km: si va por la costa, si cae dentro de otra entidad o si tiene a menos de 25 km una línea de otra que existe a la vez (dos vecinas no suelen compartir su línea: cada una dibujó la suya), y se parte donde eso cambia. Con eso la app decide tramo a tramo qué se dibuja: de dos líneas paralelas, solo la de la entidad mayor si se dibuja; si no, la de la menor, para que ningún contorno quede abierto. Junto a la costa, una línea con la de otra entidad al lado (casi siempre, la costa de otra entidad de otros años) cuenta como costa si en el año que se ve esa otra no está.
+- Generado con `herramientas/importar_cliopatria.py`: {len(filas)} filas de {len({f['nombre_en'] for f in filas})} entidades hasta {HASTA} (desde ese año manda OpenHistoricalMap), con las formas de todas las filas en una sola topología ({n_arcos} líneas, simplificadas a unos 500 m). Las líneas que van por el mar o pegadas a la costa (las de una sola entidad, a menos de {CERCA_COSTA_CLIO} km: las costas de Cliopatria son toscas) se marcan como costa, y la app rellena con el color de la entidad lo que queda hasta el mar. Cada línea se mira cada 10 km: si va por la costa, si cae dentro de otra entidad o si tiene a menos de 25 km una línea de otra que existe a la vez (dos vecinas no suelen compartir su línea: cada una dibujó la suya), y se parte donde eso cambia. Una línea al otro lado del mar o de un lago no cuenta como vecina (si la recta hasta ella va por el agua): si no, la costa tosca de un lado de un estrecho o de un golfo se dibujaba como frontera con el estado de enfrente. Con eso la app decide tramo a tramo qué se dibuja: de dos líneas paralelas, solo la de la entidad mayor si se dibuja; si no, la de la menor, para que ningún contorno quede abierto. Junto a la costa, una línea con la de otra entidad al lado (casi siempre, la costa de otra entidad de otros años) cuenta como costa si en el año que se ve esa otra no está.
 - Agrupaciones (nombres entre paréntesis, como «(Holy Roman Empire)»): {len(agrupaciones)} filas. Sus miembros las cubren enteras, así que no se pintan: ponen su nombre y, las que son un mismo estado o imperio (lista en el script), el color de sus miembros.
 - Corregido al importar: el Imperio neoasirio de 650 a 616 a. C. viene como «Assyrian Egypt»; se le da su nombre. Y los años de estas filas (`herramientas/cliopatria_correcciones.csv`; la id no cambia):
 {años_corregidos}
+- Y estas partes de filas, que eran de otra entidad (`herramientas/cliopatria_partes.csv`; la fila se parte en el tiempo si hace falta, y la parte es una fila nueva con la id del resto y el nombre de la entidad):
+{partes_corregidas}
+- Colores: cada fila conserva el de la importación anterior (si no, el reparto en cadena los cambiaría al volver a importar); las nuevas, distinto del de sus vecinas.
 - Descartado:
 {lineas}
 - Nombres: {n_nombres}, en inglés en el original; {traducidos} traducidos al español y al alemán con `herramientas/cliopatria_nombres.csv` (traducción propia) o, si no están ahí, con los de historical-basemaps. Los demás se escriben igual en los tres idiomas.

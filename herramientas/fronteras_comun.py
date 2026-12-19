@@ -240,7 +240,7 @@ def densificar(c, paso_km=PASO_KM):
     return np.vstack([puntos, c[-1:]]), np.r_[paso == 0, True]
 
 
-def clasificar_lineas(lineas, duenos, piezas, entre_estados=None, cerca_costa=CERCA_COSTA, vecino_km=VECINO_KM):
+def clasificar_lineas(lineas, duenos, piezas, entre_estados=None, cerca_costa=CERCA_COSTA, vecino_km=VECINO_KM, por_tierra=False):
     """
     Qué hay al otro lado de cada punto de cada línea, para las fuentes con
     versiones fechadas (Cliopatria, OHM), donde dos vecinos no suelen compartir
@@ -252,6 +252,9 @@ def clasificar_lineas(lineas, duenos, piezas, entre_estados=None, cerca_costa=CE
     tiene ningún vecino cerca, a menos de `cerca_costa` km), dentro de qué
     otras piezas cae y qué líneas de otras piezas pasan a menos de
     `vecino_km` (las de piezas que viven a la vez que alguna de las suyas).
+    Con `por_tierra`, una línea al otro lado del mar o de un lago no cuenta:
+    en una fuente de costas toscas, la costa de un lado de un estrecho o de un
+    golfo tendría al estado de enfrente «al lado» y se dibujaría como frontera.
     Cada línea se parte donde eso cambia, para que la app lo decida tramo a
     tramo (antes se decidía para la línea entera con tres puntos, y una línea
     con un vecino solo en parte desaparecía o se dibujaba mal).
@@ -323,11 +326,15 @@ def clasificar_lineas(lineas, duenos, piezas, entre_estados=None, cerca_costa=CE
         pz_d.append(pz[ok])
     dentro = agrupar(np.concatenate(pt_d), np.concatenate(pz_d))
 
+    agua = shapely.make_valid(unary_union([fisica('oceano'), fisica('lagos')]))
+    shapely.prepare(agua)
+
     # 2. Qué líneas de otras piezas pasan a menos de vecino_km de cada punto (en grados, más anchos hacia los polos).
     d_ptr = np.zeros(n + 1, np.int64)
     d_ptr[1:] = np.cumsum([len(d) for d in duenos])
     d_idx = np.array([k for d in duenos for k in d], dtype=np.int64)
     geometrias_l = [LineString(c) if len(c) > 1 else shapely.Point(c[0]) for c in originales]
+    lineas_g = np.array(geometrias_l, dtype=object)
     grados = np.array([vecino_km / 111.32 / math.sqrt(max(math.cos(math.radians(float(np.mean(c[:, 1])))), 0.3)) for c in lineas])
     pt_c, pz_c, pt_l, li_l = [vacio], [vacio], [vacio], [vacio]
     for a in range(0, n, 2000):
@@ -335,6 +342,14 @@ def clasificar_lineas(lineas, duenos, piezas, entre_estados=None, cerca_costa=CE
         li = li + a
         otra = li != linea_de[pt]
         pt, li = pt[otra], li[otra]
+        if por_tierra and len(pt):
+            # Una línea al otro lado del agua no es de un vecino: la recta hasta ella va por el mar o un lago (en dos
+            # de sus tres puntos interiores). Así la costa tosca de un estrecho o un golfo no se toma por frontera.
+            recta = shapely.shortest_line(puntos[pt], lineas_g[li])
+            medios = shapely.line_interpolate_point(np.repeat(recta, 3), np.tile([0.25, 0.5, 0.75], len(recta)), normalized=True)
+            x, y = shapely.get_coordinates(medios).T
+            enfrente = shapely.contains_xy(agua, x, y).reshape(-1, 3).sum(axis=1) >= 2
+            pt, li = pt[~enfrente], li[~enfrente]
         # Cada par (punto, línea) pasa a un par por cada dueña de la línea; cuentan las que valen.
         cuantos = d_ptr[li + 1] - d_ptr[li]
         desde = np.repeat(d_ptr[li], cuantos)
@@ -349,7 +364,6 @@ def clasificar_lineas(lineas, duenos, piezas, entre_estados=None, cerca_costa=CE
     cerca_l = agrupar(np.concatenate(pt_l), np.concatenate(li_l))
 
     # 3. Costa: en el agua, en el antimeridiano o junto a la orilla (más lejos, solo sin vecinos ni nada alrededor).
-    agua = shapely.make_valid(unary_union([fisica('oceano'), fisica('lagos')]))
     orilla = unary_union([fisica('costa'), fisica('lagos').boundary])
     zonas = {d: shapely.make_valid(unary_union([agua, buffer_km(orilla, d)])) for d in {cerca_costa, CERCA_FRONTERA}}
     en_zona = {d: shapely.contains_xy(z, xy[:, 0], xy[:, 1]) if len(xy) else np.zeros(0, bool) for d, z in zonas.items()}

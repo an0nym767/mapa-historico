@@ -12,12 +12,16 @@
  * repositorio de datos («Elementos a mano y elementos exportados»).
  *
  * Aquí está también el índice de todos los datos (exportarIndice), para que
- * Claude sepa qué existe sin tener el repositorio.
+ * Claude sepa qué existe sin tener el repositorio, y una zona del mapa
+ * (exportarZona): lo que la capa base tiene ahí, con la costa, los ríos y una
+ * franja alrededor, para que Claude la redibuje con más detalle.
  */
 
 import { filasACsv, parseCsv } from './csv.js';
 import { escribirZip } from './zip.js';
 import { idiomasDe } from './a-mano.js';
+import { cajasSeTocan, geometriaEnCaja } from './recorte.js';
+import { historico } from './fechas.js';
 
 const sinFila = ({ _fila, ...resto }) => resto;
 
@@ -186,6 +190,79 @@ Con el skill \`mapa-historico\`, sirve para:
 - **Comprobar el paquete contra el índice**: \`python3 scripts/paquete.py comprobar PAQUETE.zip --datos indice_${fecha}.zip\`.
 
 Columnas que no están en los datos: \`paneles\` y \`formas\` en \`elementos.csv\` (las ids de sus paneles y de sus geometrías, separadas por \`|\`), \`forma\` en \`geometrias.csv\` (linea, area, difusa o ruta), \`con_forma\` en \`fronteras.csv\` (si la corrección trae un polígono) y \`lon\`, \`lat\` y \`caja\` (oeste sur este norte) en \`geografia.csv\`.
+`;
+}
+
+/**
+ * «Exportar esta zona para Claude»: lo que hay en una zona del mapa en unos
+ * años, para que Claude la redibuje con más detalle (una zona en
+ * base/propio/fronteras.geojson). `zona` es lo que se ve en pantalla y
+ * `franja`, una caja mayor alrededor; [desde, hasta) son los años de la
+ * ventana del deslizador y `margen`, los que se añaden antes y después. La
+ * franja y el margen sirven para que lo redibujado empalme con lo de
+ * alrededor, en el espacio y en el tiempo. Van también las correcciones
+ * propias de ahí, con las zonas que ya se redibujaron: ahí, lo que se ve son
+ * ellas y no la capa base. Años en astronómicos.
+ * @returns {Promise<{nombre: string, blob: Blob}>}
+ */
+export async function exportarZona({ fronteras, zona, franja, desde, hasta, margen, anio, fuente, cfg, version, base }) {
+  const archivos = new Map();
+  const json = objeto => JSON.stringify(objeto);
+  const recortar = (features, conservar = () => true) => features.flatMap(f => {
+    if (!conservar(f)) return [];
+    const geometry = geometriaEnCaja(f.geometry, franja);
+    return geometry ? [{ ...f, geometry }] : [];
+  });
+  const leer = ruta => fetch(new URL(ruta, base)).then(r => (r.ok ? r.json() : { features: [] })).catch(() => ({ features: [] }));
+  const [antes, despues] = [desde - margen, hasta + margen];
+
+  // La capa base de la franja, recortada (las formas enteras serían imperios de miles de km), con el margen de años.
+  const formas = await fronteras.zona(franja, antes, despues);
+  archivos.set('capa_base.geojson', json(formas));
+  // La tierra de hoy, los lagos y ríos de cada época y las costas locales (con sus años), para seguir la costa y los ríos.
+  const [tierra, lagos, rios, costas] = await Promise.all(['base/fisica/tierra.geojson', 'base/aguas/lagos.geojson', 'base/aguas/rios.geojson', 'base/aguas/costas.geojson'].map(leer));
+  const enSusAnios = f => {
+    const p = f.properties || {};
+    return !(typeof p.hasta === 'number' && p.hasta <= antes) && !(typeof p.desde === 'number' && p.desde >= despues);
+  };
+  archivos.set('tierra.geojson', json({ type: 'FeatureCollection', features: recortar(tierra.features || []) }));
+  archivos.set('lagos.geojson', json({ type: 'FeatureCollection', features: recortar(lagos.features || [], enSusAnios) }));
+  archivos.set('rios.geojson', json({ type: 'FeatureCollection', features: recortar(rios.features || [], enSusAnios) }));
+  const locales = recortar(costas.features || [], enSusAnios);
+  if (locales.length) archivos.set('costas_locales.geojson', json({ type: 'FeatureCollection', features: locales }));
+  // Lo propio que toca la franja (enteros): las correcciones (también otras zonas) y la geografía de detalle.
+  for (const [nombre, ruta] of [['correcciones.geojson', 'base/propio/fronteras.geojson'], ['geografia.geojson', 'base/propio/geografia.geojson']]) {
+    const texto = await fuente?.text(ruta).catch(() => null);
+    const features = texto ? (JSON.parse(texto).features || []).filter(f => !f.geometry || cajasSeTocan(caja(f.geometry), franja)) : [];
+    if (features.length) archivos.set(nombre, json({ type: 'FeatureCollection', features }));
+  }
+
+  const fecha = new Date().toISOString().slice(0, 10);
+  const anios = [desde, hasta, antes, despues].map(t => historico(Math.floor(t)));
+  archivos.set('zona.json', JSON.stringify({
+    zona: zona.map(v => +v.toFixed(4)), franja: franja.map(v => +v.toFixed(4)), anio: historico(Math.floor(anio)),
+    desde: anios[0], hasta: anios[1], margen_desde: anios[2], margen_hasta: anios[3],
+    fecha, version_app: version, esquema: cfg.ajuste('esquema.version', ''),
+  }, null, 1));
+  archivos.set('LEEME.md', leemeZona(fecha, anios, zona, franja, formas.features.length, archivos.has('correcciones.geojson')));
+  const [lon, lat] = [(zona[0] + zona[2]) / 2, (zona[1] + zona[3]) / 2];
+  const h = historico(Math.floor(anio));
+  const nombre = `zona_${h < 0 ? `${-h}ac` : h}_${Math.abs(lat).toFixed(1)}${lat < 0 ? 'S' : 'N'}_${Math.abs(lon).toFixed(1)}${lon < 0 ? 'W' : 'E'}.zip`;
+  return { nombre, blob: await escribirZip(archivos) };
+}
+
+function leemeZona(fecha, [desde, hasta, antes, despues], zona, franja, n, conCorrecciones) {
+  const cajaTexto = c => `${c[0].toFixed(2)}–${c[2].toFixed(2)}° E, ${c[1].toFixed(2)}–${c[3].toFixed(2)}° N`;
+  return `# Zona del mapa histórico para redibujar
+
+La app la ha exportado («Exportar esta zona para Claude», en el menú del mapa) el ${fecha}. **No es un paquete**: no se sube a \`paquetes/entrada/\`. Con el skill \`mapa-historico\`, sirve para redibujar con más detalle las fronteras de esta zona (ver «Redibujar una región» en SKILL.md): el resultado es una zona en \`base/propio/fronteras.geojson\`, dentro de la cual la app dibuja las formas del usuario en lugar de las de la capa base.
+
+- **Zona** (lo que el usuario tenía en pantalla): ${cajaTexto(zona)}. **Franja** alrededor (para empalmar con la capa base): ${cajaTexto(franja)}.
+- **Años**: de ${desde} a ${hasta} (años históricos: el negativo, antes de Cristo), la ventana del deslizador; con un **margen** de ${antes} a ${despues}, para que lo redibujado empalme también en el tiempo con lo de antes y lo de después.
+- \`capa_base.geojson\`: las ${n} formas de la capa base que tocan la franja en algún momento de esos años (con el margen), recortadas a la franja. Propiedades: \`id\`; \`fuente\` (cliopatria, openhistoricalmap, historical-basemaps o relleno: lo que historical-basemaps pone donde las demás no tienen nada); \`desde\` y \`hasta\` (primer y último año, históricos) y \`desde_t\`, \`hasta_t\` (años astronómicos decimales, [desde, hasta)); \`nombre_es\`, \`nombre_en\`, \`nombre_de\`; \`color\` (0–7, el de la app: úsalo para el mismo estado dentro de la zona) y \`precision\` (1 aproximada, 3 fijada); \`sin_estado\` = si, tierra sin estado; \`corregida\` = si, si el usuario ya la cambia u oculta en sus correcciones.
+- \`tierra.geojson\`: la tierra de hoy (Natural Earth), recortada a la franja: la costa que dibuja la app. \`lagos.geojson\`, \`rios.geojson\` y, si las hay, \`costas_locales.geojson\`: los de cada época, con sus años (\`desde\`, \`hasta\`, astronómicos).
+- \`correcciones.geojson\`${conCorrecciones ? '' : ' (aquí no hay)'}: las correcciones del usuario que tocan la franja, enteras, de cualquier año. Entre ellas, las **zonas que ya redibujó** (\`zona\` = si) y sus formas: en sus años, lo que dibuja la app ahí son ellas, no la capa base, y con ellas hay que empalmar. \`scripts/region.py\` lo tiene en cuenta. \`geografia.geojson\` (si hay): su geografía de detalle de ahí.
+- \`zona.json\`: lo mismo en números (cajas en oeste, sur, este, norte; años históricos; \`anio\` es el del deslizador).
 `;
 }
 

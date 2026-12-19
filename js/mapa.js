@@ -203,6 +203,8 @@ const VELO = 0.999;
 /** Lo mismo junto a la costa en Cliopatria, cuyas costas son toscas: su color llega hasta el mar (que lo recorta). */
 const COSTA_KM = 20;
 
+/** Las formas de las fronteras sin la máscara de las zonas redibujadas (que tiene su capa). */
+const SIN_MASCARA = ['!', ['has', 'mascara']];
 /** Las formas propias de las fronteras se ven entre su «desde» y su «hasta». */
 const EN_SUS_FECHAS = ['all', ['<=', ['get', 'desde'], ['global-state', 'anio']], ['<', ['global-state', 'anio'], ['get', 'hasta']]];
 /** El ancho de las costas según el zoom (las de hoy, las de la prehistoria y las locales). */
@@ -222,10 +224,10 @@ const ESTILOS_FRONTERA = {
   colores: { relleno: true, nitida: { ancho: 0.9, color: COLOR.frontera }, difusa: { ancho: 3, desenfoque: 2.5, color: '#a6937c' } },
   lineas: { relleno: false, nitida: { ancho: 1.6, color: COLOR.fronteraFuerte }, difusa: { ancho: 4.5, desenfoque: 3, color: '#7f6e5a' } },
 };
-const CAPAS_FRONTERA = ['fronteras-rendija', 'fronteras-costa', 'fronteras-relleno', 'fronteras-relleno-propio', 'fronteras-frente', 'fronteras-frente-linea', 'fronteras-linea-difusa',
-  'fronteras-linea', 'fronteras-linea-propia-difusa', 'fronteras-linea-propia', 'fronteras-nombre', 'fronteras-nombre-propio'];
+const CAPAS_FRONTERA = ['fronteras-rendija', 'fronteras-costa', 'fronteras-relleno', 'fronteras-mascara', 'fronteras-relleno-propio', 'fronteras-frente', 'fronteras-frente-linea',
+  'fronteras-linea-difusa', 'fronteras-linea', 'fronteras-nombre', 'fronteras-nombre-propio'];
 // Capas que solo se ven en un estilo: los colores (y el desvanecido de sus bordes) en el político; la línea discontinua de esos bordes, en el de líneas.
-const SOLO_COLORES = ['fronteras-rendija', 'fronteras-costa', 'fronteras-relleno', 'fronteras-relleno-propio', 'fronteras-frente'];
+const SOLO_COLORES = ['fronteras-rendija', 'fronteras-costa', 'fronteras-relleno', 'fronteras-mascara', 'fronteras-relleno-propio', 'fronteras-frente'];
 const SOLO_LINEAS = ['fronteras-frente-linea'];
 
 /**
@@ -356,14 +358,16 @@ function estilo(cfg, anio) {
 
       // Fronteras históricas: colores por estado y líneas entre estados (las aproximadas, difuminadas).
       {
-        id: 'fronteras-rendija', type: 'line', source: 'fronteras', layout: { 'line-join': 'round' },
+        id: 'fronteras-rendija', type: 'line', source: 'fronteras', filter: SIN_MASCARA, layout: { 'line-join': 'round' },
         paint: { 'line-color': COLOR_FRONTERA, 'line-width': porZoom(2 * RENDIJA_KM / DESVANECER_KM) },
       },
       {
         id: 'fronteras-costa', type: 'line', source: 'fronteras-lineas', filter: ['==', ['get', 'tipo'], 'costa'], layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: { 'line-color': COLOR_FRONTERA, 'line-width': porZoom(2 * COSTA_KM / DESVANECER_KM) },
       },
-      { id: 'fronteras-relleno', type: 'fill', source: 'fronteras', paint: { 'fill-color': COLOR_FRONTERA } },
+      { id: 'fronteras-relleno', type: 'fill', source: 'fronteras', filter: SIN_MASCARA, paint: { 'fill-color': COLOR_FRONTERA } },
+      // Las zonas redibujadas (ver js/fronteras.js): del color de la tierra, tapan los colores de la capa base; encima, los propios.
+      { id: 'fronteras-mascara', type: 'fill', source: 'fronteras', filter: ['has', 'mascara'], paint: { 'fill-color': COLOR.tierra } },
       { id: 'fronteras-relleno-propio', type: 'fill', source: 'fronteras-propias', filter: EN_SUS_FECHAS, paint: { 'fill-color': COLOR_FRONTERA } },
       // Bordes contra tierra sin estado: el color se desvanece (político) o una línea discontinua (líneas).
       capaDesvanecido(),
@@ -372,16 +376,17 @@ function estilo(cfg, anio) {
         layout: { 'line-join': 'round', visibility: 'none' },
         paint: { 'line-color': COLOR.fronteraFuerte, 'line-width': 1.3, 'line-dasharray': [3, 2.5], 'line-opacity': 0.8 },
       },
-      ...[['fronteras-linea-difusa', 'fronteras-lineas'], ['fronteras-linea-propia-difusa', 'fronteras-propias']].map(([id, source]) => ({
-        id, type: 'line', source, filter: source === 'fronteras-lineas' ? ['==', ['get', 'tipo'], 'difusa'] : ['all', EN_SUS_FECHAS, ['!', ['get', 'exacta']]],
+      // Las fronteras: las de la capa base y las de las formas propias (que arma también js/fronteras.js, año a año).
+      {
+        id: 'fronteras-linea-difusa', type: 'line', source: 'fronteras-lineas', filter: ['==', ['get', 'tipo'], 'difusa'],
         layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: { 'line-color': ESTILOS_FRONTERA.colores.difusa.color, 'line-width': ESTILOS_FRONTERA.colores.difusa.ancho, 'line-blur': ESTILOS_FRONTERA.colores.difusa.desenfoque },
-      })),
-      ...[['fronteras-linea', 'fronteras-lineas'], ['fronteras-linea-propia', 'fronteras-propias']].map(([id, source]) => ({
-        id, type: 'line', source, filter: source === 'fronteras-lineas' ? ['==', ['get', 'tipo'], 'nitida'] : ['all', EN_SUS_FECHAS, ['get', 'exacta']],
+      },
+      {
+        id: 'fronteras-linea', type: 'line', source: 'fronteras-lineas', filter: ['==', ['get', 'tipo'], 'nitida'],
         layout: { 'line-join': 'round' },
         paint: { 'line-color': ESTILOS_FRONTERA.colores.nitida.color, 'line-width': ESTILOS_FRONTERA.colores.nitida.ancho },
-      })),
+      },
 
       // Áreas de los elementos que son de tierra: el mar las tapa por la costa.
       ...capasDeArea(false, opacidadGeometria, esForma),
@@ -405,12 +410,12 @@ function estilo(cfg, anio) {
       { id: 'oceano', type: 'fill', source: 'oceano', paint: { 'fill-color': COLOR.mar } },
       { id: 'oceano-velo', type: 'fill', source: 'oceano', paint: { 'fill-color': COLOR.mar, 'fill-opacity': VELO } }, // ver VELO
       { id: 'costa', type: 'line', source: 'costa', paint: { 'line-color': COLOR.costa, 'line-width': ANCHO_COSTA } },
-      // Las costas locales de cada año, encima: su mar tapa también la costa de hoy que queda dentro (y su tierra, el mar).
+      // Las costas locales de cada año, encima: su mar tapa también la costa de hoy que queda dentro. Su tierra, la de la
+      // prehistoria (el Caspio, entonces más bajo), también se pinta encima; la de los tiempos históricos (el promontorio
+      // del brazo canópico) es una costa de js/costas.js, con lo de debajo a la vista, y aquí no se pinta (filtro abajo).
       { id: 'mar-local', type: 'fill', source: 'costas-locales', filter: ['all', ['==', ['get', 'tipo'], 'mar'], EN_SUS_ANIOS], paint: { 'fill-color': COLOR.mar } },
       { id: 'mar-local-velo', type: 'fill', source: 'costas-locales', filter: ['all', ['==', ['get', 'tipo'], 'mar'], EN_SUS_ANIOS], paint: { 'fill-color': COLOR.mar, 'fill-opacity': VELO } },
       { id: 'tierra-local', type: 'fill', source: 'costas-locales', filter: ['all', ['==', ['get', 'tipo'], 'tierra'], EN_SUS_ANIOS], paint: { 'fill-color': COLOR.tierra } },
-      // Los ríos de otras épocas que cruzan esa tierra (el brazo canópico por el promontorio que hoy está bajo el mar).
-      { id: 'rios-sobre-costa-local', type: 'line', source: 'rios', filter: ['all', ['==', ['get', 'sobre_costa_local'], true], EN_SUS_ANIOS], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': COLOR.rio, 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.6, 6, 1.6] } },
       { id: 'costa-local', type: 'line', source: 'costas-locales', filter: ['all', ['==', ['get', 'tipo'], 'costa'], EN_SUS_ANIOS], layout: { 'line-join': 'round' }, paint: { 'line-color': COLOR.costa, 'line-width': ANCHO_COSTA } },
       // La geografía de detalle de tus datos, encima del mar de cada época y de las costas locales.
       ...capasGeografia(),
@@ -582,7 +587,16 @@ export class Mapa {
       // Las fronteras (unos 21 MB) se cargan después, sin hacer esperar al mapa.
       this.cargarFronteras().catch(error => console.warn('Fronteras históricas no disponibles', error));
       this.hielo.cargar().then(() => this.hielo.actualizar(this.anio)).catch(error => console.warn('Hielo no disponible', error));
-      this.costas.cargarIndice().then(() => this.costas.actualizar(this.anio)).catch(error => console.warn('Costas de la prehistoria no disponibles', error));
+      this.costas.cargarIndice().then(() => {
+        // La tierra local que va como costa no se pinta encima, ni su costa (la dibuja ya la de esa época).
+        const comoCosta = this.costas.localesComoCosta();
+        if (comoCosta.length) {
+          const fuera = ['!', ['in', ['get', 'id'], ['literal', comoCosta]]];
+          this.map.setFilter('tierra-local', ['all', ['==', ['get', 'tipo'], 'tierra'], EN_SUS_ANIOS, fuera]);
+          this.map.setFilter('costa-local', ['all', ['==', ['get', 'tipo'], 'costa'], EN_SUS_ANIOS, fuera]);
+        }
+        this.costas.actualizar(this.anio);
+      }).catch(error => console.warn('Costas de la prehistoria no disponibles', error));
       resolve();
     }));
   }
@@ -658,15 +672,11 @@ export class Mapa {
       this.map.setLayoutProperty(capa, 'visibility', visible ? 'visible' : 'none');
     }
     if (efectivo === 'ocultas') return;
-    for (const capa of ['fronteras-linea', 'fronteras-linea-propia']) {
-      this.map.setPaintProperty(capa, 'line-width', estilo.nitida.ancho);
-      this.map.setPaintProperty(capa, 'line-color', estilo.nitida.color);
-    }
-    for (const capa of ['fronteras-linea-difusa', 'fronteras-linea-propia-difusa']) {
-      this.map.setPaintProperty(capa, 'line-width', estilo.difusa.ancho);
-      this.map.setPaintProperty(capa, 'line-blur', estilo.difusa.desenfoque);
-      this.map.setPaintProperty(capa, 'line-color', estilo.difusa.color);
-    }
+    this.map.setPaintProperty('fronteras-linea', 'line-width', estilo.nitida.ancho);
+    this.map.setPaintProperty('fronteras-linea', 'line-color', estilo.nitida.color);
+    this.map.setPaintProperty('fronteras-linea-difusa', 'line-width', estilo.difusa.ancho);
+    this.map.setPaintProperty('fronteras-linea-difusa', 'line-blur', estilo.difusa.desenfoque);
+    this.map.setPaintProperty('fronteras-linea-difusa', 'line-color', estilo.difusa.color);
   }
 
   /**

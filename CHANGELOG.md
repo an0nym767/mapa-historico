@@ -1,5 +1,16 @@
 # Cambios
 
+## 0.15.0 · 19 de diciembre de 2026
+
+- **Redibujar una región con más detalle.** En el menú del mapa (botón derecho; en el móvil, mantener pulsado), *Exportar esta zona para Claude* guarda (o comparte) lo que hay en pantalla y en una franja alrededor, de los años de la ventana del deslizador y un margen antes y después: las fronteras de la capa base, la costa, los ríos, los lagos y tus correcciones de ahí, también las regiones que ya redibujaste. Con ese archivo, Claude (con el skill del mapa histórico) redibuja la región en los periodos que le pidas y te da un paquete con una **zona** (esquema 7 de los datos): en esos años, dentro de ella, la app no dibuja nada de la capa base (ni colores, ni líneas, ni nombres), sino esas fronteras. Es la manera de arreglar de verdad, donde te interese, los huecos y las formas raras de Cliopatria. Para que no se note el empalme:
+  - **en el espacio:** en el borde de la zona solo hay línea donde fuera se ve otro estado (o ninguno); donde sigue el mismo, no hay costura. El skill sabe dónde llegan al borde las fronteras de fuera, para continuarlas dentro;
+  - **en el tiempo:** con el margen de años y las zonas que ya tienes (que cuentan en lugar de la capa base), el skill compara lo que dibuja con lo de justo antes y justo después. Si después redibujas una época más tardía de la misma región, empieza donde acaba la anterior y parte de sus líneas. Dos zonas no pueden tener la misma tierra en los mismos años: el skill lo comprueba.
+  - Las líneas de tus formas de fronteras ya no se dibujan por el mar (el contorno de una forma de una zona pasa un poco al mar; de lejos, ancha y difuminada, la línea habría asomado por la costa), y su nombre se escribe en tierra.
+- **Atenas en el siglo XV.** Cliopatria dejaba Ática y Beocia en la Corona de Aragón hasta 1458. Ahora son del Ducado de Atenas de 1388 a 1455 y otomanas desde 1456 (`herramientas/cliopatria_partes.csv`; las fuentes, en `base/fronteras/FUENTES-CLIOPATRIA.md`).
+- **Menos fronteras falsas junto a la costa.** Al importar Cliopatria, una línea al otro lado de un estrecho, de un golfo o de un lago ya no cuenta como vecina: la costa tosca de un estado frente a la de otro se dibujaba a veces como frontera (en el mar de Mármara, por ejemplo). Los colores de los estados no cambian: la importación conserva los de la anterior.
+- **Corregido: el promontorio canópico se veía de color tierra en medio de Egipto** (del 5300 a. C. al 800): la tierra que había donde hoy está la bahía de Abukir se dibujaba encima de los colores de los estados. Ahora es parte de la costa de esa época, debajo de ellos, y lleva el color del estado que la tiene.
+- El skill: «Redibujar una región» en `SKILL.md` y `scripts/region.py`; `referencias/fronteras.csv`, al día.
+
 ## 0.14.0 · 19 de diciembre de 2026
 
 - **Borrar u ocultar.** *Borrar*, en el panel de un elemento, abre una ventana de la app (antes era la del navegador, que solo tenía Aceptar y Cancelar) con lo que tiene el elemento y lo que se puede hacer, según el token del dispositivo:

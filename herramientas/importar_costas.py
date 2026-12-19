@@ -29,8 +29,15 @@ el signo de la cuenta según el sentido) y tramos nuevos (coordenadas en
 milésimas de grado, en diferencias). Un archivo por costa distinta
 (costa-<n>.json), que la app descarga cuando hace falta.
 
+Además, las costas locales de tierra de los tiempos históricos (las de
+base/aguas/costas.geojson con `tipo` = tierra, de importar_aguas.py: el
+promontorio del brazo canópico del Nilo, hoy bajo el mar): en sus años, el
+mar de hoy sin ellas, como una costa más («locales» en el índice). Así lo que
+entonces era tierra se ve como la de alrededor, con los colores de debajo.
+
 Uso:
     python3 herramientas/importar_costas.py hielo-ice6g.zip relieve-gebco.zip --nivel-mar spratt2016-noaa.txt
+    python3 herramientas/importar_costas.py --solo-locales   (solo las locales, con las de la prehistoria que ya hay)
 
 Escribe base/costas/costa-<n>.json, base/costas/indice.json y
 base/costas/FUENTES.md. Necesita base/hielo/ (importar_hielo.py) y
@@ -66,9 +73,11 @@ SALIDA = RAIZ / 'base' / 'costas'
 BIOMAS = RAIZ / 'base' / 'biomas'
 HIELO = RAIZ / 'base' / 'hielo'
 OCEANO = RAIZ / 'base' / 'fisica' / 'oceano.geojson'
+COSTAS_LOCALES = RAIZ / 'base' / 'aguas' / 'costas.geojson'
 ANIO_PRESENTE = 1950       # «antes del presente» = antes de 1950
 DESDE_KA = 7.5             # de aquí hacia atrás, costas de cada época; después, las de hoy
 MINIMO_KM2 = 150           # tierras y mares nuevos menores no se dibujan
+MIGAJA_KM2 = 5             # en las costas locales de tierra, los trozos de mar menores que quedan junto a esa tierra se quitan
 POZA_KM2 = 1000            # un mar de entonces más pequeño, rodeado de tierra (una cubeta de la plataforma), es tierra
 ABERTURA_KM = 3            # las tiras más estrechas que el doble (diferencias de detalle con la costa de hoy) se quitan
 FONDO_OCEANO = -3000       # una celda más honda es océano abierto: el mar conectado con ella es el océano
@@ -408,13 +417,94 @@ def comprobar(mar, piezas_mar, anillos):
     return problemas
 
 
+def indice_de_puntos(anillos):
+    """Cada punto de los anillos del mar de hoy → (anillo, vértice): para encontrar los tramos de hoy."""
+    indice = {}
+    for k, a in enumerate(anillos):
+        for i, c in enumerate(a):
+            indice.setdefault(punto(c), (k, i))
+    return indice
+
+
+def costas_locales_de_tierra(hasta, primera, anillos, indice):
+    """
+    Las costas locales de tierra de los tiempos históricos (desde `hasta`, el
+    año en que empiezan las costas de hoy): por cada tramo de años con alguna,
+    el mar de hoy sin ellas, guardado como las costas de la prehistoria
+    (costa-<n>.json, desde el número `primera`). Devuelve la lista para
+    «locales» del índice: [{desde, hasta, forma, ids}], años astronómicos.
+    """
+    datos = json.loads(COSTAS_LOCALES.read_text(encoding='utf-8'))
+    tierras = [(f['properties'], shapely.geometry.shape(f['geometry'])) for f in datos['features']
+               if f['properties'].get('tipo') == 'tierra' and f['properties'].get('desde', -1e9) >= hasta]
+    cortes = sorted({x for p, _ in tierras for x in (p['desde'], p['hasta'])})
+    oceano_hoy = fisica('oceano')
+    locales, hechas, n = [], {}, primera
+    for desde, fin in zip(cortes, cortes[1:]):
+        activas = [(p, g) for p, g in tierras if p['desde'] <= desde and fin <= p['hasta']]
+        if not activas:
+            continue
+        ids = sorted({p['id'] for p, _ in activas})
+        if tuple(ids) not in hechas:
+            tierra = shapely.union_all([g for _, g in activas])
+            # Sin las migajas de mar que deja el borde de esa tierra junto a la costa de hoy (se verían como un punto).
+            cerca = tierra.buffer(0.01)
+            mar = solo_poligonos(oceano_hoy.difference(tierra))
+            mar = en_rejilla(MultiPolygon([q for q in mar.geoms if km2(q) >= MIGAJA_KM2 or not q.intersects(cerca)]))
+            piezas_mar = a_piezas(mar, indice, anillos)
+            problemas = comprobar(mar, piezas_mar, anillos)
+            if problemas:
+                sys.exit(f'Costa local {ids}: ' + '; '.join(problemas))
+            texto = json.dumps({'mar': piezas_mar}, separators=(',', ':'))
+            (SALIDA / f'costa-{n}.json').write_text(texto, encoding='utf-8')
+            print(f'  costa local {", ".join(ids)} ({desde}–{fin}): costa-{n}.json, {len(texto) / 1e3:.0f} kB')
+            hechas[tuple(ids)] = n
+            n += 1
+        locales.append({'desde': desde, 'hasta': fin, 'forma': hechas[tuple(ids)], 'ids': ids})
+    return locales
+
+
+def texto_locales(locales):
+    """El párrafo de FUENTES.md sobre las costas locales de tierra."""
+    if not locales:
+        return ''
+    tramos = '; '.join(f"{', '.join(x['ids'])}, del {x['desde']} al {x['hasta']}" for x in locales)
+    return (f"- **Costas locales de tierra de los tiempos históricos** (`../aguas/costas.geojson`, `tipo` = tierra: {tramos}; años astronómicos): "
+            f"en esos años, el mar es el de hoy sin esa tierra (`locales` en `indice.json`, con su `costa-<n>.json`). Así se ve como la tierra de "
+            f"alrededor, con los colores de las fronteras, las áreas y los biomas (antes se pintaba encima, del color de la tierra, y quedaba como un parche).\n")
+
+
+def solo_locales():
+    """--solo-locales: rehace solo las costas locales de tierra, con las de la prehistoria que ya hay."""
+    indice_json = json.loads((SALIDA / 'indice.json').read_text(encoding='utf-8'))
+    for x in indice_json.get('locales', []):
+        (SALIDA / f"costa-{x['forma']}.json").unlink(missing_ok=True)
+    primera = max(x['forma'] for x in indice_json['pasos']) + 1
+    anillos = anillos_de_hoy()
+    indice_json['locales'] = costas_locales_de_tierra(indice_json['hasta'], primera, anillos, indice_de_puntos(anillos))
+    (SALIDA / 'indice.json').write_text(json.dumps(indice_json, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    fuentes = SALIDA / 'FUENTES.md'
+    texto = fuentes.read_text(encoding='utf-8')
+    inicio = texto.find('- **Costas locales de tierra')
+    if inicio >= 0:
+        texto = texto[:inicio] + texto[texto.index('\n', inicio) + 1:]
+    limites = texto.index('- Límites:')
+    fuentes.write_text(texto[:limites] + texto_locales(indice_json['locales']) + texto[limites:], encoding='utf-8')
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('hielo', type=Path, help='hielo-ice6g.zip (de herramientas/extraer_hielo.py)')
-    p.add_argument('relieve', type=Path, help='relieve-gebco.zip o relieve-etopo2022.zip (de herramientas/extraer_relieve.py)')
+    p.add_argument('hielo', type=Path, nargs='?', help='hielo-ice6g.zip (de herramientas/extraer_hielo.py)')
+    p.add_argument('relieve', type=Path, nargs='?', help='relieve-gebco.zip o relieve-etopo2022.zip (de herramientas/extraer_relieve.py)')
     p.add_argument('--nivel-mar', type=Path, help='la curva del nivel del mar de Spratt y Lisiecki (2016), para antes de hace 26 000 años')
     p.add_argument('--solo', type=float, nargs='*', help='solo estas edades (miles de años), para probar')
+    p.add_argument('--solo-locales', action='store_true', help='solo las costas locales de tierra de los tiempos históricos')
     args = p.parse_args()
+    if args.solo_locales:
+        solo_locales()
+        return
+    if not args.hielo or not args.relieve:
+        p.error('hacen falta hielo-ice6g.zip y el relieve (o --solo-locales)')
 
     meta_r, altura, hondo10 = leer_relieve(args.relieve)
     r = meta_r['elevacion']
@@ -433,10 +523,7 @@ def main():
     oceano_mundial = max(getattr(oceano_hoy, 'geoms', [oceano_hoy]), key=lambda g: g.area)  # sin el Caspio
     hielo = leer_hielo()
     anillos = anillos_de_hoy()
-    indice = {}
-    for k, a in enumerate(anillos):
-        for i, c in enumerate(a):
-            indice.setdefault(punto(c), (k, i))
+    indice = indice_de_puntos(anillos)
 
     # Las épocas: las de ICE-6G_C desde DESDE_KA y, antes, las de los mapas de los biomas con la curva del mar.
     indice_biomas = json.loads((BIOMAS / 'indice.json').read_text(encoding='utf-8'))
@@ -503,6 +590,8 @@ def main():
         # Cada época: año (astronómico), edad (miles de años antes de 1950), fuente, nivel del mar (las de la curva) y
         # el número de su costa (costa-<n>.json).
         'pasos': [{k: x[k] for k in ('anio', 'e', 'f', 'nivel', 'forma') if k in x} for x in epocas],
+        # Después de `hasta`, las costas locales de tierra (ver costas_locales_de_tierra): sus años y su costa.
+        'locales': costas_locales_de_tierra(anio_de(DESDE_KA) + 250, len(tamanos), anillos, indice),
     }
     if curva:
         indice_json['fuentes']['spratt'] = {'nombre': 'Spratt y Lisiecki (2016), Late Pleistocene sea level stack (SeaLev_shortPC1)',
@@ -546,7 +635,7 @@ Generado por `herramientas/importar_costas.py` el {hoy}. No se edita a mano.
   - **Tierra que estaba al aire**: la de esa época que en el mapa de hoy es mar (sin el Caspio, cuyo nivel no sigue al del mar). **Mar de entonces**: el de hoy, menos esa tierra, más la tierra de hoy que entonces estaba por debajo del mar y conectada con el océano (no la que ocupaba el hielo). Los mares que quedaban aislados y los lagos conservan su forma de hoy. Se quitan las tiras de menos de {2 * ABERTURA_KM} km de ancho (diferencias de detalle entre la costa de hoy y la rejilla) y las piezas de menos de {MINIMO_KM2} km².
   - La costa es el borde del mar de entonces; bajo el hielo también se dibuja, debajo de él.
   - Cada mar se guarda como tramos del mar de hoy y tramos nuevos: {len(tamanos)} archivos (`costa-<n>.json`, {sum(a for a, _ in tamanos) / 1e6:.1f} MB en total, {sum(b for _, b in tamanos) / 1e6:.1f} MB comprimidos), que la app descarga cuando hacen falta. Pasa de una época a otra a medio camino entre las dos.
-- Límites: ICE-6G_C es un modelo ajustado a dataciones de costas antiguas, y sus celdas son de 10′ a 30′; antes de hace 26 000 años no se tiene en cuenta el hundimiento de la corteza junto a los casquetes, y la curva del nivel del mar tiene un margen de unos 10 m. Las costas antiguas son aproximadas: sirven para ver qué estaba al aire, no para trazar una línea de costa exacta.
+{texto_locales(indice['locales'])}- Límites: ICE-6G_C es un modelo ajustado a dataciones de costas antiguas, y sus celdas son de 10′ a 30′; antes de hace 26 000 años no se tiene en cuenta el hundimiento de la corteza junto a los casquetes, y la curva del nivel del mar tiene un margen de unos 10 m. Las costas antiguas son aproximadas: sirven para ver qué estaba al aire, no para trazar una línea de costa exacta.
 """, encoding='utf-8')
 
 

@@ -8,6 +8,7 @@
  *   correcciones del repositorio de datos y las manchas que sustituyen formas (que añaden cortes).
  * - {tipo: 'mapa', t, idiomas, urls} → {formas, lineas, nombres}: el GeoJSON del año t; con `urls`, como
  *   direcciones de blobs que MapLibre lee en su propio hilo (así no pasan por el principal).
+ * - {tipo: 'zona', caja, desde, hasta} → {formas}: las formas de una caja en esos años, para exportarlas.
  * Si algo falla: {tipo: 'error', id, mensaje}.
  */
 
@@ -36,7 +37,7 @@ self.onmessage = async ({ data }) => {
       await fronteras.cargar();
       self.postMessage({ id, tipo: 'listo', cortes: fronteras.cortes, avisos: fronteras.avisos });
     } else if (tipo === 'propias') {
-      fronteras.ponerPropias(data.features, data.sustituciones);
+      await fronteras.ponerPropias(data.features, data.sustituciones); // con la tierra, si hace falta (ver cargarTierra)
       self.postMessage({
         id, tipo, propias: fronteras.geojsonPropias(), nombresPropios: fronteras.geojsonNombresPropios(), avisos: fronteras.avisos,
         cortes: fronteras.cortes, nombresSustituidas: fronteras.nombresSustituidas,
@@ -45,6 +46,8 @@ self.onmessage = async ({ data }) => {
       const { formas, lineas, nombres } = fronteras.mapa(data.t, data.idiomas);
       const datos = { formas, lineas, nombres };
       self.postMessage({ id, tipo, epoca: fronteras.epoca(data.t), datos: data.urls ? comoUrls(datos) : datos });
+    } else if (tipo === 'zona') {
+      self.postMessage({ id, tipo, formas: fronteras.zona(data.caja, data.desde, data.hasta) });
     }
   } catch (error) {
     self.postMessage({ id, tipo: 'error', mensaje: String(error?.stack || error) });

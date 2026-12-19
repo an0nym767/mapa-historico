@@ -94,7 +94,7 @@ export class ClienteFronteras {
    */
   async ponerPropias(features, sustituciones = []) {
     if (this.local) {
-      this.local.ponerPropias(features, sustituciones);
+      await this.local.ponerPropias(features, sustituciones);
       this.avisos = this.local.avisos;
       this.cortes = this.local.cortes;
       return { propias: this.local.geojsonPropias(), nombresPropios: this.local.geojsonNombresPropios(), nombresSustituidas: this.local.nombresSustituidas };
@@ -114,6 +114,12 @@ export class ClienteFronteras {
     if (this.local) return this.local.mapa(t, idiomas);
     const r = await this.pedir({ tipo: 'mapa', t, idiomas, urls: this.urls });
     return r.datos;
+  }
+
+  /** Las formas de la capa base de una caja en [desde, hasta), recortadas (para «Exportar esta zona para Claude»). */
+  async zona(caja, desde, hasta) {
+    if (this.local) return this.local.zona(caja, desde, hasta);
+    return (await this.pedir({ tipo: 'zona', caja, desde, hasta })).formas;
   }
 
   /** MapLibre no ha podido leer un blob: desde ahora, el GeoJSON tal cual. */
