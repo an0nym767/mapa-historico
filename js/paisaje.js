@@ -21,6 +21,7 @@
 
 import { SIN_GRUPO, desenfocar, mercator, pintarMapa, posicionesMercator, prepararCeldas } from './paisaje-celdas.js';
 import { Ultimo } from './ultimo.js';
+import { empezar, terminar } from './ocupado.js';
 
 const ANCHO = 2880;              // píxeles de la imagen para 360° (cuatro por celda)
 const NORTE = 85.0511;           // la proyección de Mercator llega hasta aquí
@@ -57,40 +58,45 @@ export class Paisaje {
     this.activo = false;
     this.imagenes = new Map(); // paso → URL de la imagen pintada
     this.par = null;           // [paso de abajo, paso de encima] que se ven
-    this.imagenesUltimo = new Ultimo(() => this.ponerImagenes()); // pinta y pone el último par pedido
+    this.imagenesUltimo = new Ultimo(() => this.ponerImagenes(), 'biomas'); // pinta y pone el último par pedido
   }
 
-  /** Descarga los datos (una vez). */
+  /** Descarga los datos (una vez); mientras, el indicador de carga del deslizador lo dice. */
   async cargar() {
     if (this.datos) return;
-    const [indice, comprimido] = await Promise.all([
-      fetch(`${this.base}base/biomas/indice.json`).then(r => { if (!r.ok) throw new Error(`indice.json: ${r.status}`); return r.json(); }),
-      fetch(`${this.base}base/biomas/biomas.bin.gz`).then(r => { if (!r.ok) throw new Error(`biomas.bin.gz: ${r.status}`); return r.arrayBuffer(); }),
-    ]);
-    // Si el servidor ya lo ha descomprimido por el camino (Content-Encoding), no empieza por la firma de gzip.
-    const bytes = new Uint8Array(comprimido);
-    const esGzip = bytes[0] === 0x1f && bytes[1] === 0x8b;
-    const crudo = esGzip
-      ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-      : comprimido;
-    this.indice = indice;
-    this.datos = new Uint8Array(crudo);
-    const { filas, columnas, sur } = indice.rejilla;
-    if (this.datos.length !== indice.anios.length * filas * columnas) throw new Error('biomas.bin.gz no tiene el tamaño esperado');
-    // Grupo de cada clase y color de cada grupo (mezclado con el papel del mapa), como enteros RGBA para el canvas.
-    this.grupoDe = new Uint8Array(256).fill(SIN_GRUPO);
-    indice.clases.forEach((clase, codigo) => { if (clase.grupo !== null) this.grupoDe[codigo] = clase.grupo; });
-    // Celdas rellenadas al importar (hielo del modelo y tierra que estaba al aire): relleno + grupo, sin clase exacta.
-    if (indice.relleno !== undefined) indice.grupos.forEach((_, g) => { this.grupoDe[indice.relleno + g] = g; });
-    this.colorDe = new Uint32Array(indice.grupos.length);
-    indice.grupos.forEach((grupo, i) => {
-      const [r, g, b] = mezclarColor(grupo.color, this.colorTierra, 0.85);
-      this.colorDe[i] = (255 << 24) | (b << 16) | (g << 8) | r; // en memoria: R, G, B, A
-    });
-    this.grupoHielo = indice.grupos.findIndex(g => g.id === 'hielo');
-    this.sur = Math.max(sur, -NORTE);
-    this.alto = Math.round(ANCHO * (mercator(NORTE) - mercator(this.sur)) / (2 * Math.PI));
-    this.pintor = this.crearPintor();
+    empezar('biomas');
+    try {
+      const [indice, comprimido] = await Promise.all([
+        fetch(`${this.base}base/biomas/indice.json`).then(r => { if (!r.ok) throw new Error(`indice.json: ${r.status}`); return r.json(); }),
+        fetch(`${this.base}base/biomas/biomas.bin.gz`).then(r => { if (!r.ok) throw new Error(`biomas.bin.gz: ${r.status}`); return r.arrayBuffer(); }),
+      ]);
+      // Si el servidor ya lo ha descomprimido por el camino (Content-Encoding), no empieza por la firma de gzip.
+      const bytes = new Uint8Array(comprimido);
+      const esGzip = bytes[0] === 0x1f && bytes[1] === 0x8b;
+      const crudo = esGzip
+        ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+        : comprimido;
+      this.indice = indice;
+      this.datos = new Uint8Array(crudo);
+      const { filas, columnas, sur } = indice.rejilla;
+      if (this.datos.length !== indice.anios.length * filas * columnas) throw new Error('biomas.bin.gz no tiene el tamaño esperado');
+      // Grupo de cada clase y color de cada grupo (mezclado con el papel del mapa), como enteros RGBA para el canvas.
+      this.grupoDe = new Uint8Array(256).fill(SIN_GRUPO);
+      indice.clases.forEach((clase, codigo) => { if (clase.grupo !== null) this.grupoDe[codigo] = clase.grupo; });
+      // Celdas rellenadas al importar (hielo del modelo y tierra que estaba al aire): relleno + grupo, sin clase exacta.
+      if (indice.relleno !== undefined) indice.grupos.forEach((_, g) => { this.grupoDe[indice.relleno + g] = g; });
+      this.colorDe = new Uint32Array(indice.grupos.length);
+      indice.grupos.forEach((grupo, i) => {
+        const [r, g, b] = mezclarColor(grupo.color, this.colorTierra, 0.85);
+        this.colorDe[i] = (255 << 24) | (b << 16) | (g << 8) | r; // en memoria: R, G, B, A
+      });
+      this.grupoHielo = indice.grupos.findIndex(g => g.id === 'hielo');
+      this.sur = Math.max(sur, -NORTE);
+      this.alto = Math.round(ANCHO * (mercator(NORTE) - mercator(this.sur)) / (2 * Math.PI));
+      this.pintor = this.crearPintor();
+    } finally {
+      terminar('biomas');
+    }
   }
 
   /** El hilo que pinta los mapas (si el navegador no puede, se pintan en este). */

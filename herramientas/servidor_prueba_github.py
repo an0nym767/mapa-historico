@@ -99,8 +99,12 @@ class Manejador(BaseHTTPRequestHandler):
                 sha = resto[len('/git/blobs/'):]
                 return self.responder(200, git(self.repo_local, 'cat-file', 'blob', sha), 'application/octet-stream')
             if resto.startswith('/contents/'):
+                camino = unquote(resto[len('/contents/'):]).rstrip('/')
+                # Una carpeta: la lista de lo que tiene, en JSON, como la API de GitHub.
+                if git(self.repo_local, 'cat-file', '-t', f'HEAD:{camino}').decode().strip() == 'tree':
+                    nombres = git(self.repo_local, 'ls-tree', '--name-only', f'HEAD:{camino}').decode().splitlines()
+                    return self.responder(200, [{'name': n, 'path': f'{camino}/{n}'} for n in nombres])
                 # El archivo tal cual (como con «Accept: application/vnd.github.raw+json»), del último commit.
-                camino = unquote(resto[len('/contents/'):])
                 return self.responder(200, git(self.repo_local, 'show', f'HEAD:{camino}'), 'application/octet-stream')
         except subprocess.CalledProcessError:
             return self.responder(404, {'message': 'Not Found'})

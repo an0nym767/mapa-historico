@@ -37,19 +37,23 @@ La fecha de arriba se ajusta al zoom: con poco zoom se redondea y lleva ≈, por
 
 Al arrastrar, el mapa se pone al día tan deprisa como puede el equipo: las fronteras se preparan en segundo plano, y si el deslizador ya está en otro año cuando acaban, se preparan las de ese año, sin pasar por los de en medio. En un equipo lento el mapa salta algunos años mientras arrastras, pero al soltar se queda enseguida en el año del deslizador. Lo mismo con las costas y los biomas de la prehistoria.
 
+Mientras algo se está preparando (las fronteras, los biomas, la costa de la prehistoria o el dibujo del mapa), junto al año gira un anillo pequeño (también en la pastilla, si el deslizador está recogido); al pasar por encima dice qué falta. Si todo está listo enseguida, ni aparece.
+
 ## El mapa
 
 - Los símbolos aparecen y se desvanecen con el tiempo. Su forma indica el tipo (círculo: evento; halo difuso: desarrollo; cuadrado redondeado: persona; hexágono: época, como un reino o una dinastía), su color e icono la categoría, y su tamaño el impacto.
-- Si no caben todos, se ven los de más impacto; al acercar el mapa aparecen los demás.
+- Si no caben todos, se ven los de más impacto; al acercar el mapa aparecen los demás. Un símbolo que tapa a otros lleva un distintivo con cuántos hay a su alrededor (**+3**): al pulsarlo, el mapa encuadra el grupo y aparecen; si algunos siguen muy juntos, llevan su propio distintivo.
 - Con el ratón, al pasar por encima de un símbolo se ve un resumen, y al pasar por una ruta, una línea o un área, qué es y a qué elemento pertenece. Un clic abre el panel.
 - En el móvil, tocar un símbolo abre su panel; tocar una ruta, una línea o un área muestra qué es, con un botón *Abrir* para ver el panel.
 - Una ruta discontinua con un punto es algo que se mueve con el tiempo (un ejército, un viaje, los lugares donde vivió alguien): el punto marca dónde estaba en el año del deslizador.
 - Los ríos y lagos llevan su nombre en el idioma elegido: los grandes desde lejos, los demás al acercarse. Algunos cambian de nombre con la época, y cada lago se ve solo en sus años (ver *Los ríos, los lagos y las costas de cada época*).
 - Las áreas de un elemento son de tierra: el mar las recorta por la costa. Las que también son de mar (una zona de batallas navales) se dibujan encima del mar.
 - Al seleccionar un elemento, sus áreas se marcan con una línea discontinua; las muy difusas (un imperio sin fronteras claras, una zona de influencia), que no tienen un borde que seguir, se intensifican y se rodean de un halo desenfocado.
+- De cerca, una mancha difusa mucho más grande que la pantalla ya no tiñe todo el mapa: su interior se apaga poco a poco al acercarse y queda una franja suave por dentro de su borde, para ver dónde acaba. Seleccionada, se ve entera.
+- En el panel de un elemento con áreas, *Su área en el mapa, solo al seleccionarlo* hace que sus áreas y manchas solo se vean con su panel abierto (o resaltadas desde un enlace). Se guarda en ese dispositivo; los datos pueden traerlo marcado por defecto (`solo_seleccion`).
 - La escala, abajo a la izquierda, en cuatro tramos como la de los mapas de papel, mide en el centro del mapa: con el globo entero a la vista, las distancias cambian mucho de un sitio a otro y es solo orientativa.
 - Lo de abajo (la escala, la leyenda de los biomas y el botón ⓘ) no pisa el deslizador: va a su lado, en el borde de la pantalla, si cabe, y si no, encima, con algo de aire. Al recoger el deslizador baja al borde. En el móvil, la leyenda va encima del ⓘ.
-- Un clic (o un toque) en algo de la geografía de detalle dice qué es (ver abajo); en otro sitio, con los biomas encendidos, qué bioma hay.
+- Un clic (o un toque) en algo de la geografía de detalle dice qué es (ver abajo); en otro sitio, con los biomas encendidos, qué bioma hay y la altura media del terreno. En el mar o en un lago, nada.
 
 ## Las fronteras
 
@@ -68,7 +72,7 @@ Al arrastrar, el mapa se pone al día tan deprisa como puede el equipo: las fron
 
 ## El paisaje (biomas)
 
-- ⚙ → *Paisaje* → *Biomas* colorea la tierra con la vegetación natural de cada época: selva, bosque templado, taiga, sabana, estepa, desierto, estepa-tundra, tundra, hielo… Sale una leyenda abajo a la derecha (se puede plegar), y un clic en el mapa dice qué bioma hay ahí y para qué año es el mapa del modelo.
+- ⚙ → *Paisaje* → *Biomas* colorea la tierra con la vegetación natural de cada época: selva, bosque templado, taiga, sabana, estepa, desierto, estepa-tundra, tundra, hielo… Sale una leyenda abajo a la derecha (se puede plegar), y un clic en el mapa dice qué bioma hay ahí, para qué año es el mapa del modelo y la altura media del terreno (de los datos del relieve: la media de celdas de unos 4 km, así que en las montañas sale menos que las cumbres; bajo cero, en las depresiones como el mar Muerto o en las plataformas que estaban al aire en las glaciaciones).
 - Viene de un modelo del clima y de la vegetación ([Beyer, Krapp y Manica, 2020](https://doi.org/10.1038/s41597-020-0552-1)): es la vegetación que permitía el clima, sin agricultura ni talas, no un mapa de lo que había. Hay un mapa cada 2000 años hasta hace 22 000 años y cada 1000 después, hasta la época preindustrial; entre dos mapas, uno se funde con el siguiente. Las celdas miden unos 55 km; los bordes entre biomas se dibujan suavizados, con la misma anchura en km en todas las direcciones (cerca del polo las celdas son estrechas y, sin eso, los biomas salían en rayas).
 - Donde el modelo no tenía tierra pero con las costas de la prehistoria la había (sobre todo en plataformas muy llanas, como la del norte de Siberia), los biomas se extienden con los de alrededor, en manchas. Un clic ahí dice el bioma, pero no el tipo exacto.
 - El hielo no es parte de los biomas: es su propia capa (ver abajo). Con los biomas, un clic en el hielo dice de qué época es su mapa.
@@ -105,7 +109,7 @@ Lo que no hace falta en todo el mundo pero sí en la región que estudias: la cu
 
 - Arriba, las fechas y, si aporta algo, la fecha en el calendario de la época.
 - Los elementos con varias fases tienen flechas: al pasar de fase, el deslizador salta a ella; y al mover el deslizador con el panel abierto, la fase cambia sola. Algunos elementos tienen además páginas sin fechas (imágenes, un esquema), que se recorren con las mismas flechas.
-- Los enlaces subrayados normales llevan a otros elementos del mapa. Uno a un elemento que no existe (porque se borró, o porque aún no lo has añadido) se ve como texto normal.
+- Los enlaces subrayados normales llevan a otros elementos del mapa, y el mapa va a ellos con el zoom que les toca: sus áreas y rutas encuadradas o, si no tienen, un zoom según su importancia (un imperio, de lejos; una villa, de cerca). Uno a un elemento que no existe (porque se borró, o porque aún no lo has añadido) se ve como texto normal.
 - Los enlaces de color con subrayado discontinuo son una ruta, una línea o un área del mapa: al pasar por encima se resalta en el mapa, y al pulsarlo el mapa la enseña (si no se ve en el año del deslizador, el deslizador va a un año en que se ve; en una ruta, al final del recorrido).
 - Las notas con fondo amarillo son tuyas, copiadas tal cual. En otro idioma aparecen traducidas, con un botón para ver tu original.
 - **Imágenes y esquemas a pantalla completa:** al tocarlos se abren en grande. Se acercan con la rueda, pellizcando, con doble toque o con + y −; acercados, se mueven arrastrando. Deslizando de lado (o con las flechas) se pasa a la siguiente imagen o esquema del panel. Se cierra con la ✕, con Esc, con «atrás» o deslizando hacia abajo.
@@ -153,6 +157,8 @@ En el panel de cualquier elemento, *Exportar para Claude* descarga (en el móvil
 ## Ver un paquete antes de aplicarlo
 
 Los paquetes que prepara Claude (archivos .zip) se pueden mirar en el mapa antes de subirlos al repositorio de datos: ⚙ → *Ver un paquete antes de aplicarlo* → *Elegir paquete…*, o arrastra el .zip sobre el mapa. La app lo aplica en memoria sobre los datos que estás viendo y abre lo primero que trae. Una barra arriba dice qué es, cuántas filas añade, cambia o borra y, si encuentra problemas (algo que se añade y ya existe, algo que se cambia y no existe), los lista: ese paquete se rechazaría al aplicarlo. Nada se guarda; *Salir de la vista previa* lo deja todo como estaba. Cómo se aplica un paquete está en el README del repositorio de datos.
+
+Con un token que puede escribir, la barra tiene además **Subir al repositorio**: el .zip va tal cual a `paquetes/entrada/` (si ya se usó ese nombre, con -2, -3…), como si lo subieras en github.com. La vista previa sigue hasta que la GitHub Action lo aplica (uno o dos minutos); entonces la app sincroniza y sale de ella, y lo ves ya en tus datos. Si la vista previa ve problemas, pregunta antes de subirlo; si la Action lo rechaza, lo dice y la barra vuelve a ofrecer subirlo. Así puedes pedirle cambios a Claude, mirar cada versión aquí y subir solo la buena.
 
 ## Sin conexión y varios dispositivos
 

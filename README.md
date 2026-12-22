@@ -6,16 +6,16 @@ Es una aplicación web instalable (PWA) que funciona en Windows, Linux y Android
 
 ## Estado
 
-Versión 0.6. Mapa con globo y geografía física, fronteras históricas (hasta el 3400 a. C., unos pocos mapas de historical-basemaps; hasta 1800, las de Cliopatria, que cambian cada pocos años; desde entonces, las de OpenHistoricalMap, al día; colores suaves o solo líneas, corregibles desde los datos), biomas de los últimos 120 000 años como fondo opcional, ríos y lagos con nombre, deslizador de tiempo, símbolos que aparecen y se desvanecen (sucesos, desarrollos, personas y épocas), manchas difusas, rutas que avanzan con el tiempo, paneles con fases y páginas, imágenes, notas, esquemas, enlaces del texto a las formas del mapa y calendarios de la época, nombres de lugares que cambian con las épocas, tres idiomas, sincronización con el repositorio de datos, uso sin conexión y vista previa de los paquetes que prepara Claude. Mientras no haya datos conectados, muestra unos datos de ejemplo.
+Versión 0.16. Mapa con globo y geografía física; fronteras históricas (hasta el 3400 a. C., unos pocos mapas de historical-basemaps; hasta 1800, las de Cliopatria, que cambian cada pocos años; desde entonces, las de OpenHistoricalMap; colores suaves o solo líneas, corregibles desde los datos y con regiones redibujadas con más detalle); como fondo opcional, biomas de los últimos 120 000 años y relieve sombreado; hielo y costas de la prehistoria según el nivel del mar; ríos, lagos y costas locales de cada época, con su nombre, y geografía de detalle desde los datos; deslizador de tiempo; símbolos que aparecen y se desvanecen (sucesos, desarrollos, personas y épocas), con un «+N» cuando tapan a otros; manchas difusas y rutas que avanzan con el tiempo; paneles con fases y páginas, imágenes, notas, esquemas, enlaces a otros elementos y a las formas del mapa, y calendarios de la época; nombres de lugares que cambian con las épocas; tres idiomas; sincronización con el repositorio de datos y uso sin conexión; elementos hechos a mano en la app; borrar u ocultar; exportar para Claude (un elemento, el índice o una zona), y vista previa de los paquetes que prepara Claude, con subida directa al repositorio. Mientras no haya datos conectados, muestra unos datos de ejemplo.
 
-Próximamente: costas y hielo de la prehistoria (con el nivel del mar), relieve, y buscar y filtrar.
+Próximamente: ríos con anchura, texturas de los biomas de cerca y zonas de geografía (la costa, los ríos y los lagos de una región, redibujados con más detalle) en la 0.17; un editor completo de elementos en la 0.18 y la 0.19.
 
 ## Cómo funciona
 
 - La app es un conjunto de archivos estáticos (HTML, CSS y JavaScript) publicados con GitHub Pages.
-- Al arrancar, lee los datos del repositorio privado con un token de solo lectura, descarga solo lo que cambió y guarda una copia para usarla sin conexión.
+- Al arrancar, lee los datos del repositorio privado con un token (de solo lectura; de lectura y escritura solo en el dispositivo desde el que subes cosas), descarga solo lo que cambió y guarda una copia para usarla sin conexión.
 - Todo lo que se ve (textos, categorías, iconos, idiomas y ajustes) sale de archivos de datos y configuración: el código no lleva contenido.
-- La capa base (geografía física de Natural Earth; fronteras de historical-basemaps, Cliopatria y OpenHistoricalMap; biomas de Beyer, Krapp y Manica) va con la app, en `base/`, cada fuente con su licencia y un `FUENTES.md` que dice de dónde sale y cómo se trató ([base/LEEME.md](base/LEEME.md) los resume).
+- La capa base (geografía física de Natural Earth; fronteras de historical-basemaps, Cliopatria y OpenHistoricalMap; biomas de Beyer, Krapp y Manica; hielo de ICE-6G_C; relieve de GEBCO; costas de la prehistoria a partir del relieve y del nivel del mar de cada época) va con la app, en `base/`, cada fuente con su licencia y un `FUENTES.md` que dice de dónde sale y cómo se trató ([base/LEEME.md](base/LEEME.md) los resume).
 
 ## Documentación
 

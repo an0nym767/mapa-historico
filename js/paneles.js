@@ -34,7 +34,7 @@ export class Paneles {
    * @param {(elemento) => object[]} [eventos.sustituidas] los nombres de las formas del mapa político que
    *   sustituyen sus manchas
    */
-  constructor(contenedor, { onIrAElemento, onIrAAnio, onResaltarForma, onIrAForma, onCerrar, onExportar, onEditar, editable, onBorrar, borrable, onVerImagen, sustituidas }) {
+  constructor(contenedor, { onIrAElemento, onIrAAnio, onResaltarForma, onIrAForma, onCerrar, onExportar, onEditar, editable, onBorrar, borrable, onVerImagen, sustituidas, soloSeleccion, onSoloSeleccion }) {
     this.contenedor = contenedor;
     this.onIrAElemento = onIrAElemento;
     this.onIrAAnio = onIrAAnio;
@@ -48,6 +48,9 @@ export class Paneles {
     this.borrable = borrable || (() => false);
     this.onVerImagen = onVerImagen;
     this.sustituidas = sustituidas || (() => []);
+    // «Su área, solo al seleccionarlo»: lo que está elegido para un elemento (true o false) y la función que lo cambia.
+    this.soloSeleccion = soloSeleccion || (() => false);
+    this.onSoloSeleccion = onSoloSeleccion;
     this.elemento = null;
     this.panel = null;
     this.urls = [];
@@ -241,6 +244,10 @@ export class Paneles {
       <p class="panel-sustituye" hidden></p>
       <section class="panel-relaciones"></section>
       <section class="panel-fuentes"></section>
+      ${this.onSoloSeleccion && el.geometrias.some(g => g.forma === 'area' || g.forma === 'difusa') ? `
+      <label class="panel-opcion" title="${escapar(cfg.t('panel.solo_seleccion_ayuda'))}">
+        <input type="checkbox" data-opcion="solo-seleccion"${this.soloSeleccion(el) ? ' checked' : ''}> ${escapar(cfg.t('panel.solo_seleccion'))}
+      </label>` : ''}
       <footer class="panel-acciones">
         ${this.onEditar && this.editable(el) ? `<button type="button" data-accion="editar">${escapar(cfg.t('panel.editar'))}</button>` : ''}
         ${this.onExportar ? `<button type="button" data-accion="exportar" title="${escapar(cfg.t('panel.exportar_ayuda'))}">${escapar(cfg.t('panel.exportar'))}</button>` : ''}
@@ -259,6 +266,7 @@ export class Paneles {
     this.contenedor.querySelector('[data-accion="editar"]')?.addEventListener('click', () => this.onEditar(el.id));
     this.contenedor.querySelector('[data-accion="exportar"]')?.addEventListener('click', () => this.onExportar(el.id));
     this.contenedor.querySelector('[data-accion="borrar"]')?.addEventListener('click', () => this.onBorrar(el.id));
+    this.contenedor.querySelector('[data-opcion="solo-seleccion"]')?.addEventListener('change', e => this.onSoloSeleccion(el.id, e.target.checked));
     this.dibujarSustituidas();
     this.dibujarRelaciones();
     this.dibujarFuentes();

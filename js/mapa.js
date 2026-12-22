@@ -17,7 +17,9 @@ import { PIXEL_RATIO } from './iconos.js';
 import { PALETA, PASO_FRENTE_KM } from './fronteras.js';
 import { ClienteFronteras } from './fronteras-cliente.js';
 import { Ultimo } from './ultimo.js';
+import { empezar as empezarCarga, terminar as terminarCarga, escuchar as escucharCarga } from './ocupado.js';
 import { Manchas, UMBRAL_RESALTE } from './manchas.js';
+import { calcularCercanos, camaraParaCercanos, imagenDistintivo } from './cercanos.js';
 import { Paisaje } from './paisaje.js';
 import { Hielo } from './hielo.js';
 import { Costas } from './costas.js';
@@ -28,8 +30,35 @@ import { usarHighpEnRaster } from './precision.js';
 const FUENTES_FRONTERAS = ['fronteras', 'fronteras-lineas', 'fronteras-nombres'];
 const VACIO = { type: 'FeatureCollection', features: [] };
 
+/**
+ * Zoom al que se va a un elemento sin áreas ni rutas al llegar por un enlace,
+ * según su impacto (de 1 a 5): con el 5, la escala de un continente; con el 1,
+ * la de una comarca.
+ */
+const zoomPorImpacto = impacto => 9 - 1.25 * (Math.min(5, Math.max(1, impacto)) - 1);
+
+/**
+ * La caja [[oeste, sur], [este, norte]] de las áreas y rutas de un elemento
+ * que se ven en el año `anio` (las fechadas, en sus años), o null si no tiene.
+ */
+function cajaDeFormas(el, anio) {
+  let oeste = 180, sur = 90, este = -180, norte = -90, hay = false;
+  const recorrer = c => {
+    if (typeof c[0] === 'number') {
+      oeste = Math.min(oeste, c[0]); este = Math.max(este, c[0]); sur = Math.min(sur, c[1]); norte = Math.max(norte, c[1]);
+      hay = true;
+    } else c.forEach(recorrer);
+  };
+  for (const g of el.geometrias) {
+    if (anio < g.desde || anio > g.hasta) continue;
+    recorrer(g.feature.geometry.coordinates);
+  }
+  // Más ancha que medio mundo (cruza el antimeridiano o casi): mejor el punto.
+  return hay && este - oeste < 180 ? [[oeste, sur], [este, norte]] : null;
+}
+
 // Capas que se pueden pulsar, de más a menos prioritaria: si bajo el dedo hay varias cosas, gana la primera.
-const CAPAS_PULSABLES = ['elementos', 'rutas-posicion', 'rutas-tramo', 'geo-linea', 'geo-area', 'geo-difusa', 'geo-area-mar', 'geo-difusa-mar'];
+const CAPAS_PULSABLES = ['cercanos', 'elementos', 'rutas-posicion', 'rutas-tramo', 'geo-linea', 'geo-area', 'geo-difusa', 'geo-area-mar', 'geo-difusa-mar'];
 
 // Colores de la capa base: tonos de atlas antiguo, que dejan destacar a los elementos.
 const COLOR = {
@@ -271,8 +300,16 @@ function filtroEtiqueta(cfg, tipo) {
   const formas = tipo === 'linea' ? ['linea'] : ['area', 'difusa'];
   // Las áreas se nombran en su punto (lo añade geojsonGeometrias), no en el polígono.
   const geometria = tipo === 'linea' ? ['!=', ['geometry-type'], 'Point'] : ['==', ['geometry-type'], 'Point'];
-  return ['all', ['in', ['get', 'forma'], ['literal', formas]], geometria, ['!=', campoIdioma(cfg, 'etiqueta'), ''], filtroGeometria];
+  return ['all', ['in', ['get', 'forma'], ['literal', formas]], geometria, ['!=', campoIdioma(cfg, 'etiqueta'), ''], filtroGeometria, ...(tipo === 'linea' ? [] : [ALCANZABLE])];
 }
+
+/**
+ * Un área que solo se ve con su elemento seleccionado («Su área, solo al
+ * seleccionarlo», en el panel, o `solo_seleccion` en los datos: soloSel en
+ * geojsonGeometrias) se ve entonces, o resaltada desde un enlace; las demás,
+ * siempre (en sus años).
+ */
+const ALCANZABLE = ['any', ['!', ['to-boolean', ['get', 'soloSel']]], ['==', ['get', 'elemento'], ['global-state', 'seleccion']], ['==', ['get', 'id'], ['global-state', 'forma']]];
 
 /**
  * Capas de las áreas de los elementos (relleno, borde, manchas difusas,
@@ -286,14 +323,14 @@ function capasDeArea(mar, opacidadGeometria, esForma) {
   // Las manchas muy difusas con imagen se resaltan con un halo desenfocado (js/manchas.js), no con estas líneas.
   const conLinea = ['!', ['all', ['==', ['get', 'imagen'], true], ['>=', ['coalesce', ['get', 'difusa'], 0], UMBRAL_RESALTE]]];
   return [
-    { id: `geo-area${sufijo}`, type: 'fill', source: 'geometrias', filter: ['all', esForma('area'), enSuSitio, filtroGeometria], paint: { 'fill-color': ['get', 'color'], 'fill-opacity': opacidadGeometria(0.22) } },
-    { id: `geo-area-borde${sufijo}`, type: 'line', source: 'geometrias', filter: ['all', esForma('area'), enSuSitio, filtroGeometria], paint: { 'line-color': ['get', 'color'], 'line-width': 1.2, 'line-opacity': opacidadGeometria(0.8) } },
+    { id: `geo-area${sufijo}`, type: 'fill', source: 'geometrias', filter: ['all', esForma('area'), enSuSitio, filtroGeometria, ALCANZABLE], paint: { 'fill-color': ['get', 'color'], 'fill-opacity': opacidadGeometria(0.22) } },
+    { id: `geo-area-borde${sufijo}`, type: 'line', source: 'geometrias', filter: ['all', esForma('area'), enSuSitio, filtroGeometria, ALCANZABLE], paint: { 'line-color': ['get', 'color'], 'line-width': 1.2, 'line-opacity': opacidadGeometria(0.8) } },
     // La mancha difusa: una imagen desenfocada (js/manchas.js), debajo de estas capas. Su polígono sigue aquí, sin
     // pintar, para poder pulsarla. Si no tiene imagen (cruza el antimeridiano): un relleno suave y, en su borde, una
     // línea ancha y desenfocada, cuyo ancho va con el zoom para medir siempre unas decenas de kilómetros.
-    { id: `geo-difusa${sufijo}`, type: 'fill', source: 'geometrias', filter: ['all', esForma('difusa'), enSuSitio, filtroGeometria], paint: { 'fill-color': ['get', 'color'], 'fill-opacity': ['case', ['==', ['get', 'imagen'], true], 0, opacidadGeometria(0.2)] } },
+    { id: `geo-difusa${sufijo}`, type: 'fill', source: 'geometrias', filter: ['all', esForma('difusa'), enSuSitio, filtroGeometria, ALCANZABLE], paint: { 'fill-color': ['get', 'color'], 'fill-opacity': ['case', ['==', ['get', 'imagen'], true], 0, opacidadGeometria(0.2)] } },
     {
-      id: `geo-difusa-borde${sufijo}`, type: 'line', source: 'geometrias', filter: ['all', esForma('difusa'), ['!=', ['get', 'imagen'], true], enSuSitio, filtroGeometria],
+      id: `geo-difusa-borde${sufijo}`, type: 'line', source: 'geometrias', filter: ['all', esForma('difusa'), ['!=', ['get', 'imagen'], true], enSuSitio, filtroGeometria, ALCANZABLE],
       layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: {
         'line-color': ['get', 'color'], 'line-opacity': opacidadGeometria(0.22),
@@ -351,6 +388,7 @@ function estilo(cfg, anio) {
       geometrias: { type: 'geojson', data: VACIO },
       rutas: { type: 'geojson', data: VACIO },
       elementos: { type: 'geojson', data: VACIO },
+      cercanos: { type: 'geojson', data: VACIO }, // los distintivos «+3» (cercanos.js)
     },
     layers: [
       { id: 'mar', type: 'background', paint: { 'background-color': COLOR.mar } },
@@ -505,6 +543,19 @@ function estilo(cfg, anio) {
           'text-color': COLOR.texto, 'text-halo-color': COLOR.halo, 'text-halo-width': 1.5,
         },
       },
+      // «+3»: cuántos elementos más hay junto a uno, escondidos porque chocaban con él (cercanos.js). En la
+      // esquina de arriba a la derecha de su icono (que crece con el impacto); no aparta nada.
+      {
+        id: 'cercanos', type: 'symbol', source: 'cercanos',
+        layout: {
+          'icon-image': 'distintivo-cercanos', 'icon-allow-overlap': true, 'icon-ignore-placement': true,
+          'icon-offset': ['interpolate', ['linear'], ['get', 'impacto'], 1, ['literal', [10, -10]], 5, ['literal', [15, -15]]],
+          'text-field': ['concat', '+', ['to-string', ['get', 'n']]], 'text-font': ['Noto Sans Regular'], 'text-size': 10,
+          'text-offset': ['interpolate', ['linear'], ['get', 'impacto'], 1, ['literal', [1, -0.95]], 5, ['literal', [1.5, -1.45]]],
+          'text-allow-overlap': true, 'text-ignore-placement': true,
+        },
+        paint: { 'text-color': '#fbf7ee' },
+      },
     ],
   };
 }
@@ -537,7 +588,8 @@ export class Mapa {
     this.ahorro = false;
     this.epocaFronteras = null; // época de las fronteras que se ve (ver js/fronteras.js)
     this.forzarFronteras = false;
-    this.fronterasUltimo = new Ultimo(() => this.ponerFronteras());
+    this.fronterasUltimo = new Ultimo(() => this.ponerFronteras(), 'fronteras');
+    this.soloSeleccion = new Map(); // «Su área, solo al seleccionarlo» en este dispositivo (solo-seleccion.js)
   }
 
   /** Crea el mapa y espera a que cargue el estilo. */
@@ -553,6 +605,20 @@ export class Mapa {
       dragRotate: false,
     });
     this.map.touchZoomRotate.disableRotation();
+    // El indicador de carga del deslizador (ocupado.js): tras un cambio de año, o cuando una capa acaba de
+    // prepararse, el mapa sigue «cargando» hasta que MapLibre lo ha dibujado todo ('idle').
+    this.dibujando = false;
+    this.map.on('idle', () => {
+      if (this.dibujando) { this.dibujando = false; terminarCarga('mapa'); }
+      if (this.cercanosPendientes) this.ponerCercanos();
+    });
+    this.map.on('moveend', () => { this.cercanosPendientes = true; });
+    let trabajos = 0;
+    escucharCarga(lista => {
+      const ahora = lista.filter(nombre => nombre !== 'mapa').length;
+      if (ahora < trabajos) this.marcarDibujo();
+      trabajos = ahora;
+    });
     // Sin conexión, las teselas del relieve que no se habían visto no llegan: esa parte se queda sin sombrear, sin más.
     // Los demás errores del mapa se anotan en la consola, como haría MapLibre sin este manejador.
     this.map.on('error', evento => {
@@ -582,6 +648,8 @@ export class Mapa {
     this.prepararInteraccion();
     return new Promise(resolve => this.map.once('load', () => {
       for (const [id, datos, opciones] of imagenesGeografia()) if (!this.map.hasImage(id)) this.map.addImage(id, datos, opciones);
+      const distintivo = imagenDistintivo();
+      if (!this.map.hasImage('distintivo-cercanos')) this.map.addImage('distintivo-cercanos', distintivo.datos, { pixelRatio: distintivo.pixelRatio });
       // La atribución empieza plegada (el botón ⓘ la abre): desplegada quedaría debajo del deslizador.
       this.contenedor.querySelector('.maplibregl-compact-show')?.classList.remove('maplibregl-compact-show');
       // Las fronteras (unos 21 MB) se cargan después, sin hacer esperar al mapa.
@@ -699,6 +767,7 @@ export class Mapa {
         if (!this.mostrarGeografia(evento.point, evento.lngLat, conRaton ? 4 : 10)) this.mostrarBioma(evento.lngLat);
         return;
       }
+      if (objetivo.tipo === 'cercanos') { this.acercarCercanos(objetivo); return; }
       if (objetivo.tipo === 'forma' && !conRaton) {
         this.mostrarAviso(objetivo, evento.lngLat, { abrir: () => { this.quitarAviso(); this.onSeleccion(objetivo.elemento); } });
         return;
@@ -726,8 +795,8 @@ export class Mapa {
       const objetivo = this.objetivoEn(evento.point, 4);
       this.map.getCanvas().style.cursor = objetivo ? 'pointer' : '';
       if (!objetivo) { this.quitarAviso(); return; }
-      // Sobre un símbolo, el aviso se queda junto a él; sobre una forma, sigue al ratón.
-      this.mostrarAviso(objetivo, objetivo.tipo === 'elemento' ? objetivo.coordenadas : evento.lngLat);
+      // Sobre un símbolo (o su distintivo), el aviso se queda junto a él; sobre una forma, sigue al ratón.
+      this.mostrarAviso(objetivo, objetivo.coordenadas || evento.lngLat);
     });
     this.map.on('mouseout', () => { if (!fijo()) this.quitarAviso(); }); // el menú y el aviso de la geografía se quedan para pulsarlos
   }
@@ -739,6 +808,7 @@ export class Mapa {
     const encontradas = this.map.queryRenderedFeatures(caja, { layers: capas });
     if (!encontradas.length) return null;
     const f = encontradas.reduce((mejor, g) => (CAPAS_PULSABLES.indexOf(g.layer.id) < CAPAS_PULSABLES.indexOf(mejor.layer.id) ? g : mejor));
+    if (f.layer.id === 'cercanos') return { tipo: 'cercanos', elemento: f.properties.id, n: f.properties.n, dmin: f.properties.dmin, otros: f.properties.otros, coordenadas: f.geometry.coordinates };
     if (f.layer.id === 'elementos') return { tipo: 'elemento', elemento: f.properties.id, coordenadas: f.geometry.coordinates };
     return { tipo: 'forma', elemento: f.properties.elemento, forma: f.properties.id };
   }
@@ -746,9 +816,11 @@ export class Mapa {
   mostrarAviso(objetivo, lngLat, opciones = {}) {
     const clave = `${objetivo.tipo}|${objetivo.elemento}|${objetivo.forma || ''}|${opciones.abrir ? 'boton' : ''}`;
     if (clave !== this.avisoDe || !this.aviso.isOpen()) {
-      const contenido = this.contenidoAviso(objetivo, opciones);
+      const contenido = objetivo.tipo === 'cercanos'
+        ? Object.assign(document.createElement('div'), { className: 'aviso-cercanos', textContent: this.cfg.t('cercanos.aviso', { n: objetivo.n }) })
+        : this.contenidoAviso(objetivo, opciones);
       if (!contenido) { this.quitarAviso(); return; }
-      this.aviso.setDOMContent(contenido).setOffset(objetivo.tipo === 'elemento' ? 20 : 10);
+      this.aviso.setDOMContent(contenido).setOffset(objetivo.tipo === 'forma' ? 10 : 20);
       this.avisoDe = clave;
     }
     this.aviso.setLngLat(lngLat);
@@ -834,28 +906,107 @@ export class Mapa {
     return visible ? this.hielo.pasos[f < 0.5 ? i : j].anio : null;
   }
 
-  mostrarBioma(lngLat) {
+  /**
+   * Al pulsar el mapa donde no hay nada, con los biomas encendidos: el bioma
+   * de ese punto y año, y la altura media del terreno. En el mar o en un lago,
+   * nada: el bioma de las celdas de la costa se alarga un poco por el mar al
+   * pintarlo, y ahí no tiene sentido.
+   */
+  async mostrarBioma(lngLat) {
     if (this.modoPaisaje !== 'biomas') return;
-    // En el mar de una costa local (el golfo Pérsico de hace 6000 años) no hay bioma que decir.
-    if (this.map.queryRenderedFeatures(this.map.project(lngLat), { layers: ['mar-local'] }).length) return;
+    const punto = this.map.project(lngLat);
+    if (this.esAgua(punto)) return;
+    const turno = (this.turnoBioma = (this.turnoBioma || 0) + 1);
     // Donde se ve el hielo (hielo.js, de otra fuente que los biomas), el aviso dice «hielo» y la fecha de su mapa.
-    const hielo = this.hieloEn(this.map.project(lngLat));
+    const hielo = this.hieloEn(punto);
     const bioma = hielo !== null ? { ...this.paisaje.hielo(this.cfg.idioma), clase: null, anio: hielo } : this.paisaje.biomaEn(lngLat.lng, lngLat.lat, this.anio, this.cfg.idioma);
-    if (!bioma?.grupo) return;
+    const altura = await this.alturaEn(lngLat.lng, lngLat.lat).catch(error => { console.warn('Altura no disponible', error); return null; });
+    if (turno !== this.turnoBioma) return; // mientras tanto se ha pulsado en otro sitio
+    if (!bioma?.grupo && altura === null) return;
     const caja = document.createElement('div');
     caja.className = 'aviso-bioma';
-    const titulo = document.createElement('strong');
-    titulo.textContent = bioma.grupo;
-    titulo.style.setProperty('--color-bioma', bioma.color);
-    caja.append(titulo);
-    if (bioma.clase && bioma.clase !== bioma.grupo) caja.append(Object.assign(document.createElement('span'), { textContent: bioma.clase }));
-    // Los mapas del modelo son de «hace tantos años» (antes de 1950); el último, de la época preindustrial.
-    const hace = 1950 - bioma.anio;
-    const texto = hace <= 0 ? this.cfg.t('paisaje.preindustrial') : this.cfg.t('paisaje.modelo', { anios: hace.toLocaleString(this.cfg.idioma) });
-    caja.append(Object.assign(document.createElement('small'), { textContent: texto }));
+    if (bioma?.grupo) {
+      const titulo = document.createElement('strong');
+      titulo.textContent = bioma.grupo;
+      titulo.style.setProperty('--color-bioma', bioma.color);
+      caja.append(titulo);
+      if (bioma.clase && bioma.clase !== bioma.grupo) caja.append(Object.assign(document.createElement('span'), { textContent: bioma.clase }));
+    }
+    if (altura !== null) caja.append(Object.assign(document.createElement('span'), { className: 'aviso-altura', textContent: this.textoAltura(altura) }));
+    if (bioma?.grupo) {
+      // Los mapas del modelo son de «hace tantos años» (antes de 1950); el último, de la época preindustrial.
+      const hace = 1950 - bioma.anio;
+      const texto = hace <= 0 ? this.cfg.t('paisaje.preindustrial') : this.cfg.t('paisaje.modelo', { anios: hace.toLocaleString(this.cfg.idioma) });
+      caja.append(Object.assign(document.createElement('small'), { textContent: texto }));
+    }
     this.aviso.setDOMContent(caja).setOffset(10).setLngLat(lngLat);
     this.avisoDe = 'bioma';
     if (!this.aviso.isOpen()) this.aviso.addTo(this.map);
+  }
+
+  /**
+   * ¿Se ve agua en ese punto de la pantalla? Lo que esté más arriba de lo que
+   * dibuja agua o tierra en el mapa de ese año: el mar (el de hoy o el de la
+   * época), los lagos, el mar de las costas locales y la geografía de detalle.
+   */
+  esAgua(punto) {
+    const agua = ['oceano', 'lagos', 'mar-local', 'geografia-mar', 'geografia-lago'];
+    const capas = [...agua, 'tierra-local', 'geografia-tierra'].filter(capa => this.map.getLayer(capa));
+    const encima = this.map.queryRenderedFeatures(punto, { layers: capas })[0];
+    return Boolean(encima && agua.includes(encima.layer.id));
+  }
+
+  /** El texto de la altura: redondeada (es una media de unos 4 km), «casi al nivel del mar» o bajo él. */
+  textoAltura(metros) {
+    const redondo = Math.round(Math.abs(metros) / 10) * 10;
+    if (redondo < 20) return this.cfg.t('altura.nivel_mar');
+    return this.cfg.t(metros > 0 ? 'altura.sobre' : 'altura.bajo', { m: redondo.toLocaleString(this.cfg.idioma) });
+  }
+
+  /**
+   * La altura media del terreno en un punto (en metros; null si no hay
+   * datos): de las teselas del relieve sombreado (base/relieve/, GEBCO en
+   * celdas de 2′, en el zoom 4, el de más detalle), interpolada entre los
+   * cuatro píxeles más cercanos. Guarda las últimas teselas leídas.
+   */
+  async alturaEn(lon, lat) {
+    if (Math.abs(lat) > 85.05) return null;
+    const ZOOM = 4, LADO = 512, mundo = LADO * 2 ** ZOOM;
+    const x = ((lon + 180) / 360) * mundo;
+    const y = ((1 - Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / Math.PI) / 2) * mundo;
+    const tx = Math.min(2 ** ZOOM - 1, Math.floor(x / LADO)), ty = Math.min(2 ** ZOOM - 1, Math.floor(y / LADO));
+    this.teselasAltura ??= new Map();
+    const clave = `${tx}/${ty}`;
+    if (!this.teselasAltura.has(clave)) {
+      const url = new URL(`base/relieve/${ZOOM}/${tx}/${ty}.webp`, location.href);
+      this.teselasAltura.set(clave, fetch(url).then(async r => {
+        if (!r.ok) throw new Error(`${url.pathname}: ${r.status}`);
+        // Sin convertir colores ni premultiplicar: los valores de los píxeles son números, no colores.
+        const imagen = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+        const lienzo = document.createElement('canvas');
+        lienzo.width = imagen.width;
+        lienzo.height = imagen.height;
+        const g = lienzo.getContext('2d', { willReadFrequently: true });
+        g.drawImage(imagen, 0, 0);
+        return g.getImageData(0, 0, imagen.width, imagen.height);
+      }));
+      if (this.teselasAltura.size > 6) this.teselasAltura.delete(this.teselasAltura.keys().next().value);
+    }
+    let datos;
+    try {
+      datos = await this.teselasAltura.get(clave);
+    } catch (error) {
+      this.teselasAltura.delete(clave); // otra vez la próxima (sin conexión, por ejemplo)
+      throw error;
+    }
+    // «terrarium»: altura + 32768 = R·256 + G + B/256.
+    const pixel = (px, py) => {
+      const i = (Math.min(datos.height - 1, Math.max(0, py)) * datos.width + Math.min(datos.width - 1, Math.max(0, px))) * 4;
+      return datos.data[i] * 256 + datos.data[i + 1] + datos.data[i + 2] / 256 - 32768;
+    };
+    const px = x - tx * LADO - 0.5, py = y - ty * LADO - 0.5;
+    const x0 = Math.floor(px), y0 = Math.floor(py), fx = px - x0, fy = py - y0;
+    return (pixel(x0, y0) * (1 - fx) + pixel(x0 + 1, y0) * fx) * (1 - fy) + (pixel(x0, y0 + 1) * (1 - fx) + pixel(x0 + 1, y0 + 1) * fx) * fy;
   }
 
   /**
@@ -927,7 +1078,8 @@ export class Mapa {
     const elementos = geojsonElementos(modelo, this.cfg);
     for (const f of elementos.features) if (!simbolos.has(f.properties.icono)) f.properties.icono = `desconocida|${f.properties.tipo}`;
     this.map.getSource('elementos').setData(elementos);
-    const geometrias = geojsonGeometrias(modelo, this.cfg);
+    this.cercanosPendientes = true;
+    const geometrias = geojsonGeometrias(modelo, this.cfg, this.soloSeleccion);
     this.manchas.poner(geometrias.features, { tierra: 'geo-area', mar: 'geo-area-mar' });
     this.map.getSource('geometrias').setData(geometrias);
     this.manchas.actualizar(this.anio, this.margen);
@@ -1025,10 +1177,46 @@ export class Mapa {
     return dentro && grande;
   }
 
+  /** Hasta el próximo 'idle' de MapLibre, el mapa cuenta como «cargando» en el indicador del deslizador. */
+  marcarDibujo() {
+    if (!this.map) return;
+    if (!this.dibujando) {
+      this.dibujando = true;
+      empezarCarga('mapa');
+    }
+    this.map.triggerRepaint(); // para que haya un 'idle' aunque no cambie nada
+  }
+
+  /** Otra elección de «Su área, solo al seleccionarlo» (id del elemento → true o false; ver solo-seleccion.js). */
+  setSoloSeleccion(eleccion) {
+    this.soloSeleccion = eleccion;
+    if (!this.modelo) return;
+    const geometrias = geojsonGeometrias(this.modelo, this.cfg, eleccion);
+    this.manchas.cambiarSoloSeleccion(geometrias.features);
+    this.map.getSource('geometrias').setData(geometrias);
+  }
+
+  /** Los distintivos «+3» de la vista actual (ver cercanos.js). */
+  ponerCercanos() {
+    this.cercanosPendientes = false;
+    if (!this.modelo || !this.map.getSource('cercanos')) return;
+    this.map.getSource('cercanos').setData(calcularCercanos(this.map, this.modelo, this.anio, this.margen));
+  }
+
+  /** Al pulsar un distintivo: el mapa encuadra su elemento y los que tenía escondidos (ver cercanos.js). */
+  acercarCercanos(objetivo) {
+    this.quitarAviso();
+    let otros = [];
+    try { otros = JSON.parse(objetivo.otros || '[]'); } catch { /* sin posiciones: solo se acerca */ }
+    this.map.easeTo({ ...camaraParaCercanos(this.map, objetivo.coordenadas, otros, objetivo.dmin), duration: 700 });
+  }
+
   /** Cambia el año que se muestra. `margen` (en años) es la tolerancia que da el zoom del deslizador. */
   setAnio(anio, margen) {
     this.anio = anio;
     this.margen = margen;
+    this.cercanosPendientes = true;
+    this.marcarDibujo();
     this.map.setGlobalStateProperty('anio', anio);
     this.map.setGlobalStateProperty('margen', margen);
     this.quitarAviso(); // lo que había debajo puede haber desaparecido
@@ -1063,6 +1251,35 @@ export class Mapa {
   seleccionar(id) {
     this.map.setGlobalStateProperty('seleccion', id || '');
     this.manchas.resaltar('elemento', id);
+  }
+
+  /**
+   * Lleva la vista a un elemento al que se llega por un enlace (o el primero
+   * de un paquete en vista previa), con el zoom que le toca: sus áreas y rutas
+   * de ese año, encuadradas; si no tiene, su punto, a un zoom según su
+   * importancia (zoomPorImpacto: de cerca lo pequeño, de lejos lo grande). Acerca
+   * o aleja; si la vista ya es parecida, solo lo trae al hueco libre.
+   */
+  irAElemento(el, margen = {}, anio = this.anio) {
+    const relleno = rellenoDe(margen);
+    const { clientWidth: ancho, clientHeight: alto } = this.map.getCanvas();
+    const cabe = relleno.left + relleno.right < ancho - 60 && relleno.top + relleno.bottom < alto - 60;
+    const padding = cabe ? relleno : 20;
+    const zoomImpacto = zoomPorImpacto(el.impacto);
+    const caja = cajaDeFormas(el, anio);
+    let camara;
+    if (caja) {
+      camara = this.map.cameraForBounds(caja, { padding, maxZoom: zoomImpacto + 3 });
+      if (!camara) { this.mostrarPunto(el.lon, el.lat, margen); return; }
+      // Ya encuadrada (entera y a un zoom parecido): no se mueve.
+      if (this.seVe(caja, relleno, 0) && Math.abs(this.map.getZoom() - camara.zoom) < 0.75) return;
+    } else {
+      if (Math.abs(this.map.getZoom() - zoomImpacto) < 0.75) { this.mostrarPunto(el.lon, el.lat, margen); return; }
+      // El punto queda en el centro del hueco libre, no en el del mapa.
+      const desplazamiento = [((margen.left || 0) - (margen.right || 0)) / 2, ((margen.top || 0) - (margen.bottom || 0)) / 2];
+      camara = { center: [el.lon, el.lat], zoom: zoomImpacto, offset: desplazamiento };
+    }
+    this.map.easeTo({ ...camara, duration: 1000 });
   }
 
   /** Lleva la vista a un punto si no se ve en el hueco libre (`margen`, como en mostrarForma). */

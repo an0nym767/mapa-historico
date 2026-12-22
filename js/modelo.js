@@ -175,8 +175,11 @@ export async function cargarModelo(fuente, fuenteApp, cfg) {
       // ids acabados en «*», en una lista o separados por «|».
       const sustituye = esLinea ? [] : listaDe(props.sustituye);
       if (esLinea && props.sustituye) avisos.push(`geometrias.geojson, «${props.id}»: «sustituye» solo vale en un área`);
+      // Un área que solo se ve con su elemento seleccionado (cada dispositivo puede cambiarlo: solo-seleccion.js).
+      const soloSeleccion = !esLinea && props.solo_seleccion === 'si';
+      if (esLinea && props.solo_seleccion === 'si') avisos.push(`geometrias.geojson, «${props.id}»: «solo_seleccion» solo vale en un área`);
       // Las áreas se recortan por la costa, salvo las que son también de mar (una zona naval, un mar interior).
-      elemento.geometrias.push({ id: props.id, forma, desde, hasta, tiempos, feature, mar: props.mar === 'si', difusa, sustituye });
+      elemento.geometrias.push({ id: props.id, forma, desde, hasta, tiempos, feature, mar: props.mar === 'si', difusa, sustituye, soloSeleccion });
     } catch (error) {
       avisos.push(`geometrias.geojson, «${props.id}»: ${error.message}`);
     }
@@ -313,15 +316,18 @@ export function geojsonElementos(modelo, cfg) {
 }
 
 /** Líneas, áreas y manchas difusas (las rutas con tiempos se dibujan aparte, porque crecen). */
-export function geojsonGeometrias(modelo, cfg) {
+export function geojsonGeometrias(modelo, cfg, soloSeleccion = new Map()) {
   const features = [];
   for (const el of modelo.elementos.values()) {
     const color = cfg.categorias.get(el.categoria)?.color || '#7a6a58';
+    // Lo que se eligió en este dispositivo para el elemento manda sobre lo que digan sus áreas.
+    const elegido = soloSeleccion.get(el.id);
     for (const g of el.geometrias) {
       if (g.forma === 'ruta') continue;
       const duracion = g.hasta - g.desde;
       const properties = {
         id: g.id, elemento: el.id, forma: g.forma, color, mar: g.mar, difusa: g.difusa, ...momentos(el.span),
+        soloSel: g.forma !== 'linea' && (elegido ?? g.soloSeleccion),
         gDesde: g.desde, gHasta: g.hasta,
         // Fundido entre áreas fechadas: una quinta parte de su duración, como mucho 10 años.
         gFundido: Number.isFinite(duracion) && duracion < 1e6 ? Math.min(10, Math.max(0.05, duracion / 5)) : 0.0001,

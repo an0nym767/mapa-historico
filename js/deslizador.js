@@ -18,12 +18,14 @@
  */
 
 import { astro, partesDeDecimal, formatearFecha, formatearDecimal, textoAnio, historico } from './fechas.js';
+import { escuchar as escucharCarga } from './ocupado.js';
 
 const ALTO = 64;              // alto de la regla en píxeles
 const SEPARACION_ANIOS = 90;  // píxeles mínimos entre dos marcas de año con texto
 const MOVIMIENTO_MINIMO = 6;  // píxeles antes de decidir que se está arrastrando
 const DESLIZAR_RECOGER = 36;  // píxeles hacia abajo (o hacia arriba) para recoger (o sacar) el deslizador
 const CLAVE_RECOGIDO = 'mapa-historico.deslizador'; // 'recogido' si se dejó recogido en este dispositivo
+const ESPERA_CARGA = 300; // ms que tiene que durar una carga para que se vea el indicador
 const PASOS_ANIOS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000];
 const DIAS_ANIO = 365.2425;
 const DIAS_MES = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
@@ -80,10 +82,10 @@ export class Deslizador {
     this.contenedor = contenedor;
     contenedor.innerHTML = `
       <button type="button" class="desl-asa"><span></span></button>
-      <button type="button" class="desl-pastilla" hidden>${ICONOS.arriba}<span class="desl-pastilla-fecha"></span></button>
+      <button type="button" class="desl-pastilla" hidden>${ICONOS.arriba}<span class="desl-cargando" hidden></span><span class="desl-pastilla-fecha"></span></button>
       <div class="desl">
         <div class="desl-cabecera">
-          <div class="desl-fecha" aria-live="polite"></div>
+          <div class="desl-fecha-fila"><div class="desl-fecha" aria-live="polite"></div><span class="desl-cargando" role="status" hidden></span></div>
           <div class="desl-info"><span class="desl-modo"></span><span class="desl-ventana"></span></div>
         </div>
         <div class="desl-progreso"></div>
@@ -105,6 +107,8 @@ export class Deslizador {
       asa: $('.desl-asa'), pastilla: $('.desl-pastilla'), fechaPastilla: $('.desl-pastilla-fecha'), cabecera: $('.desl-cabecera'),
     };
     contenedor.querySelectorAll('.desl-boton').forEach(boton => boton.addEventListener('click', () => this.accion(boton.dataset.accion)));
+    this.el.cargando = [...contenedor.querySelectorAll('.desl-cargando')];
+    escucharCarga(lista => this.alCargar(lista));
     this.conectarPunteros();
     this.conectarRecoger();
     new ResizeObserver(() => this.pedirDibujo()).observe(this.el.regla);
@@ -115,6 +119,34 @@ export class Deslizador {
   }
 
   get recogido() { return this.contenedor.classList.contains('recogido'); }
+
+  /**
+   * El indicador de carga, junto a la fecha (y en la pastilla, en el sitio de
+   * la flecha, para que no cambie de ancho: si no, la escala y el ⓘ saltarían
+   * de su lado a encima en los móviles): gira mientras algo sigue cargándose o
+   * preparándose (ocupado.js), pero solo si tarda más de ESPERA_CARGA ms, para
+   * que no parpadee con lo que es casi inmediato. Al pasar por encima (o con
+   * un lector de pantalla), dice qué falta.
+   */
+  alCargar(lista) {
+    if (!lista.length) {
+      clearTimeout(this.esperaCarga);
+      this.esperaCarga = null;
+      this.el.cargando.forEach(el => { el.hidden = true; });
+      this.el.pastilla.classList.remove('cargando');
+      return;
+    }
+    const texto = this.cfg.t('carga.indicador', { que: lista.map(nombre => this.cfg.t(`carga.${nombre}`)).join(', ') });
+    this.el.cargando.forEach(el => { el.title = texto; el.setAttribute('aria-label', texto); });
+    // La espera cuenta desde que empezó a cargar algo, aunque entretanto empiecen o acaben otras cosas.
+    if (this.el.cargando[0].hidden && !this.esperaCarga) {
+      this.esperaCarga = setTimeout(() => {
+        this.esperaCarga = null;
+        this.el.cargando.forEach(el => { el.hidden = false; });
+        this.el.pastilla.classList.add('cargando');
+      }, ESPERA_CARGA);
+    }
+  }
 
   /**
    * Recoge el deslizador en la pastilla con la fecha (o lo vuelve a sacar).

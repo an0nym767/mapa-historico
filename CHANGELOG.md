@@ -1,5 +1,15 @@
 # Cambios
 
+## 0.16.0 · 22 de diciembre de 2026
+
+- **Indicador de carga en el deslizador.** Junto al año (y en la pastilla, si está recogido), un anillo pequeño gira mientras la app sigue preparando algo: las fronteras, los biomas, la costa de la prehistoria o el dibujo del mapa. Sale solo si tarda más de tres décimas, y al pasar por encima dice qué falta.
+- **«+3»: elementos escondidos cerca.** Cuando varios elementos están tan juntos que sus símbolos chocarían, el mapa solo dibuja el más importante. Ahora ese lleva un distintivo con cuántos más hay a su alrededor; al pulsarlo, el mapa encuadra el grupo y aparecen (los que sigan juntos llevan su propio distintivo).
+- **Subir un paquete desde la vista previa.** Con un token que puede escribir, la barra de la vista previa tiene «Subir al repositorio»: el .zip va a `paquetes/entrada/` (con otro nombre si ese ya se usó) y, cuando la GitHub Action lo aplica, la app sincroniza y sale de la vista previa. Si la vista previa ve problemas, avisa antes; si la Action lo rechaza, lo dice y la barra vuelve a ofrecerlo.
+- **Al seguir un vínculo, el zoom que le toca.** El mapa encuadra las áreas y rutas del elemento en ese año; si no tiene, va a un zoom según su importancia (de un continente a una comarca). También se aleja: de una villa a un imperio.
+- **Manchas de cerca.** Una mancha mucho más grande que la pantalla ya no tiñe todo el mapa: al acercarse, su interior se apaga poco a poco y queda una franja suave por dentro de su borde. Seleccionada, se ve entera.
+- **«Su área en el mapa, solo al seleccionarlo».** Casilla en el panel de los elementos con áreas o manchas: marcada, solo se ven con su panel abierto. Se guarda en este dispositivo. En los datos, `solo_seleccion` = `si` en un área hace lo mismo por defecto (esquema 8).
+- **Al pulsar el mapa con los biomas:** además del bioma, la altura media del terreno (de los datos del relieve, en celdas de unos 4 km). En el mar o en un lago ya no sale un bioma.
+
 ## 0.15.0 · 19 de diciembre de 2026
 
 - **Redibujar una región con más detalle.** En el menú del mapa (botón derecho; en el móvil, mantener pulsado), *Exportar esta zona para Claude* guarda (o comparte) lo que hay en pantalla y en una franja alrededor, de los años de la ventana del deslizador y un margen antes y después: las fronteras de la capa base, la costa, los ríos, los lagos y tus correcciones de ahí, también las regiones que ya redibujaste. Con ese archivo, Claude (con el skill del mapa histórico) redibuja la región en los periodos que le pidas y te da un paquete con una **zona** (esquema 7 de los datos): en esos años, dentro de ella, la app no dibuja nada de la capa base (ni colores, ni líneas, ni nombres), sino esas fronteras. Es la manera de arreglar de verdad, donde te interese, los huecos y las formas raras de Cliopatria. Para que no se note el empalme:

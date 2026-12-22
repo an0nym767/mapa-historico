@@ -37,8 +37,9 @@ import { escribirZip } from './zip.js';
 import { Visor } from './visor.js';
 import { elegir } from './pregunta.js';
 import { leerOcultos, guardarOcultos, soloVisibles } from './ocultos.js';
+import { leerSoloSeleccion, ponerSoloSeleccion } from './solo-seleccion.js';
 
-export const VERSION = '0.15.0';
+export const VERSION = '0.16.0';
 
 const CLAVE_VISTA = 'mapa-historico.vista';
 const CLAVE_IDIOMA = 'mapa-historico.idioma';
@@ -111,6 +112,25 @@ async function cargarTodo() {
   return { cfg, modelo: soloVisibles(completo, leerOcultos(claveFuente())), modeloCompleto: completo, simbolos };
 }
 
+/**
+ * «Su área, solo al seleccionarlo», para el panel de un elemento: lo elegido
+ * en este dispositivo o, si no se eligió nada, lo que dicen sus áreas en los
+ * datos (`solo_seleccion`).
+ */
+function soloSeleccionDe(elemento) {
+  const elegido = leerSoloSeleccion(claveFuente()).get(elemento.id);
+  return elegido ?? elemento.geometrias.some(g => g.soloSeleccion);
+}
+
+/** Al marcarlo o desmarcarlo en el panel: se guarda en este dispositivo (o se olvida si es lo de los datos) y se aplica. */
+function cambiarSoloSeleccion(id, valor) {
+  const elemento = app.modelo.elementos.get(id);
+  if (!elemento) return;
+  const deDatos = elemento.geometrias.some(g => g.soloSeleccion);
+  ponerSoloSeleccion(claveFuente(), id, valor === deDatos ? null : valor);
+  app.mapa.setSoloSeleccion(leerSoloSeleccion(claveFuente()));
+}
+
 /** De qué datos son los ocultos de este dispositivo: tu repositorio o los ejemplos. */
 function claveFuente() {
   return app.modo === 'github' ? `github:${leerConexion().repo || ''}` : app.modo;
@@ -121,6 +141,7 @@ async function recargarDatos() {
   const { cfg, modelo, modeloCompleto, simbolos } = await cargarTodo();
   Object.assign(app, { cfg, modelo, modeloCompleto, simbolos });
   app.mapa.cfg = cfg;
+  app.mapa.soloSeleccion = leerSoloSeleccion(claveFuente());
   app.mapa.cargarDatos(modelo, simbolos);
   app.mapa.actualizarIdioma();
   app.deslizador.cfg = cfg;
@@ -161,7 +182,7 @@ async function verPaquete(archivo, { borrador = null } = {}) {
     const base = app.vistaPrevia ? app.vistaPrevia.fuenteReal : app.fuente; // un paquete nuevo sustituye al anterior
     const paquete = await abrirPaquete(archivo, base);
     // `borrador`: el paquete sale del editor, y la barra ofrece volver a él.
-    app.vistaPrevia = { ...paquete, fuenteReal: base, borrador };
+    app.vistaPrevia = { ...paquete, fuenteReal: base, borrador, archivo, subido: '' };
     app.fuente = paquete.fuente;
     await recargarDatos();
     mostrarBarraVistaPrevia();
@@ -190,11 +211,19 @@ function mostrarBarraVistaPrevia() {
   const salir = Object.assign(document.createElement('button'), { type: 'button', textContent: cfg.t('vista.salir') });
   salir.addEventListener('click', salirDeVistaPrevia);
   barra.append(titulo, resumen, salir);
-  if (v.borrador) {
+  if (v.borrador && !v.subido) {
     // Se vuelve al editor con los datos de siempre: si no, el elemento que se ve en la vista previa ya «existiría».
     const volver = Object.assign(document.createElement('button'), { type: 'button', textContent: cfg.t('vista.volver_editor') });
     volver.addEventListener('click', async () => { const { borrador } = v; await salirDeVistaPrevia(); app.editor.abrir({ borrador }); });
     barra.append(volver);
+  }
+  if (v.subido) {
+    barra.append(Object.assign(document.createElement('span'), { className: 'vista-subido', textContent: cfg.t('vista.subido') }));
+  } else if (app.modo === 'github' && leerEscritura() !== false && v.archivo) {
+    // Con un token que puede escribir (o si aún no se sabe), el paquete se sube tal cual desde aquí.
+    const subir = Object.assign(document.createElement('button'), { type: 'button', className: 'principal', textContent: cfg.t('vista.subir') });
+    subir.addEventListener('click', () => subirVistaPrevia(subir));
+    barra.append(subir);
   }
   if (v.problemas.length) {
     const detalles = document.createElement('details');
@@ -205,6 +234,54 @@ function mostrarBarraVistaPrevia() {
     barra.append(detalles);
   }
   barra.hidden = false;
+}
+
+/**
+ * «Subir al repositorio», en la barra de la vista previa: el .zip tal cual, a
+ * paquetes/entrada/ (lo que harías en github.com), con un nombre que no se haya
+ * usado. La vista previa sigue hasta que la GitHub Action lo aplica: entonces
+ * la app sincroniza y sale de ella (vigilarPendientes).
+ */
+async function subirVistaPrevia(boton) {
+  const { cfg, vistaPrevia: v } = app;
+  if (!v?.archivo || v.subido) return;
+  if (v.problemas.length && !window.confirm(cfg.t('vista.subir_con_problemas', { n: v.problemas.length }))) return;
+  boton.disabled = true;
+  try {
+    const repo = repoDesdeConexion(leerConexion());
+    const nombre = await nombreLibre(repo, v.archivo.name);
+    await repo.subirArchivo(`paquetes/entrada/${nombre}`, v.archivo, v.descripcion || nombre);
+    guardarEscritura(true);
+    const pendientes = leerPendientes();
+    pendientes.push({ nombre, titulo: v.descripcion || nombre, borrador: v.borrador, vista: true, subido: Date.now() });
+    guardarPendientes(pendientes);
+    if (v.borrador) app.editor.olvidar(); // ya está subido: el borrador del editor sobra
+    v.subido = nombre;
+    mostrarBarraVistaPrevia();
+    vigilarPendientes();
+  } catch (error) {
+    boton.disabled = false;
+    if (error instanceof GitHubError && error.tipo === 'escritura') {
+      guardarEscritura(false);
+      mostrarBarraVistaPrevia(); // sin el botón: este token no puede
+      avisar(cfg.t('error.escritura'), { error: true, duracion: 10000 });
+      return;
+    }
+    avisar(mensajeError(error, cfg), { error: true, duracion: 10000 });
+  }
+}
+
+/**
+ * Un nombre para el paquete en paquetes/entrada/ que no esté ya en entrada,
+ * aplicados ni rechazados (la GitHub Action mueve allí cada paquete con su
+ * informe): el suyo o, si ya se usó, con -2, -3…
+ */
+async function nombreLibre(repo, nombre) {
+  const usados = new Set((await Promise.all(['entrada', 'aplicados', 'rechazados'].map(c => repo.listarCarpeta(`paquetes/${c}`)))).flat());
+  const base = nombre.replace(/\.zip$/i, '').replace(/[^\p{L}\p{N}._-]+/gu, '-') || 'paquete';
+  let candidato = `${base}.zip`;
+  for (let n = 2; usados.has(candidato) || usados.has(candidato.replace(/\.zip$/, '.informe.md')); n++) candidato = `${base}-${n}.zip`;
+  return candidato;
 }
 
 // ── Vista guardada (año, zoom del deslizador y posición del mapa) ─────────
@@ -237,9 +314,10 @@ function alCambiarAnio(anio, aniosPorPixel) {
 }
 
 /**
- * Abre el panel de un elemento (o su panel `panel`, si se da). Con `saltar`,
- * si el elemento no se ve en el año actual (por ejemplo, al seguir un
- * enlace), el deslizador va a su inicio, o al de la fase pedida.
+ * Abre el panel de un elemento (o su panel `panel`, si se da). Con `saltar`
+ * (al seguir un enlace, o el primero de un paquete en vista previa): si el
+ * elemento no se ve en el año actual, el deslizador va a su inicio, o al de la
+ * fase pedida, y el mapa va a él con el zoom que le toca (Mapa.irAElemento).
  */
 function abrirElemento(id, { saltar = false, panel: panelId = '' } = {}) {
   const el = app.modelo.elementos.get(id);
@@ -253,7 +331,9 @@ function abrirElemento(id, { saltar = false, panel: panelId = '' } = {}) {
   }
   app.paneles.abrir(id, app.deslizador.anio, panel?.id);
   app.mapa.seleccionar(id);
-  app.mapa.mostrarPunto(el.lon, el.lat, huecoDelPanel());
+  // Por un enlace, con el zoom que le toca (sus áreas o su importancia); al pulsarlo en el mapa, solo si no se ve.
+  if (saltar) app.mapa.irAElemento(el, huecoDelPanel(), app.deslizador.anio);
+  else app.mapa.mostrarPunto(el.lon, el.lat, huecoDelPanel());
 }
 
 /**
@@ -526,6 +606,7 @@ function mostrarOcultos(ids = null) {
 /** Rehace el modelo visible con la lista de ocultos de ahora, sin volver a leer los datos. */
 function aplicarOcultos() {
   app.modelo = soloVisibles(app.modeloCompleto, leerOcultos(claveFuente()));
+  app.mapa.soloSeleccion = leerSoloSeleccion(claveFuente());
   app.mapa.cargarDatos(app.modelo, app.simbolos);
   app.deslizador.setMarcas(marcasDeslizador());
   app.paneles.setContexto(app.cfg, app.modelo, app.fuente);
@@ -592,18 +673,21 @@ function vigilarPendientes() {
     const { cfg } = app;
     const repo = repoDesdeConexion(leerConexion());
     let aplicados = 0;
+    const nombresAplicados = new Set();
     const quedan = [];
     for (const p of leerPendientes()) {
       const base = p.nombre.replace(/\.zip$/, '');
       try {
         if (await repo.leerArchivo(`paquetes/aplicados/${base}.informe.md`) !== null) {
           aplicados++;
+          nombresAplicados.add(p.nombre);
           avisar(cfg.t(p.baja ? 'borrar.aplicado' : 'editor.aplicado', { titulo: p.titulo }), { duracion: 8000 });
           continue;
         }
         const informe = await repo.leerArchivo(`paquetes/rechazados/${base}.informe.md`);
         if (informe !== null) {
           const motivo = (informe.split('\n').find(l => l.startsWith('- ')) || '').slice(2);
+          if (app.vistaPrevia?.subido === p.nombre) { app.vistaPrevia.subido = ''; mostrarBarraVistaPrevia(); }
           avisar(cfg.t('editor.rechazado', { titulo: p.titulo, motivo }), {
             error: true, duracion: 0,
             accion: p.borrador ? { texto: cfg.t('editor.reabrir'), alPulsar: () => { $('#aviso').hidden = true; app.editor.abrir({ borrador: p.borrador }); } } : null,
@@ -616,7 +700,11 @@ function vigilarPendientes() {
       if (Date.now() - p.subido < VIGILAR_HASTA_MS) quedan.push(p);
     }
     guardarPendientes(quedan);
-    if (aplicados) await sincronizar(false);
+    if (aplicados) {
+      await sincronizar(false);
+      // Si era el de la vista previa, ya está en tus datos: se sale de ella para verlos.
+      if (app.vistaPrevia?.subido && nombresAplicados.has(app.vistaPrevia.subido)) await salirDeVistaPrevia();
+    }
     vigilarPendientes();
   }, VIGILAR_CADA_MS);
 }
@@ -867,6 +955,7 @@ async function iniciar() {
   if (paisaje !== 'ninguno') app.mapa.setPaisaje(paisaje).catch(error => console.warn('Biomas no disponibles', error));
   app.mapa.setRelieve((localStorage.getItem(CLAVE_RELIEVE) || cfg.ajuste('mapa.relieve', 'si')) === 'si');
   app.mapa.setAhorro((localStorage.getItem(CLAVE_AHORRO) || cfg.ajuste('mapa.ahorro', 'no')) === 'si');
+  app.mapa.soloSeleccion = leerSoloSeleccion(claveFuente());
   app.mapa.cargarDatos(modelo, simbolos);
 
   app.visor = new Visor($('#visor'), () => app.cfg);
@@ -884,6 +973,8 @@ async function iniciar() {
     borrable: () => app.modo === 'github' && !app.vistaPrevia,
     onVerImagen: (contenedor, nodo) => app.visor.abrirDesde(contenedor, nodo),
     sustituidas: elemento => app.mapa.sustituidasPor(elemento),
+    soloSeleccion: elemento => soloSeleccionDe(elemento),
+    onSoloSeleccion: cambiarSoloSeleccion,
   });
   app.paneles.setContexto(cfg, modelo, app.fuente);
   // Las formas que sustituyen las manchas se saben cuando están las fronteras: entonces el panel abierto lo dice.

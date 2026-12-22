@@ -71,6 +71,11 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 }
 .desl-cabecera { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
 .desl-fecha { font: 600 19px var(--letra-texto); font-variant-numeric: tabular-nums; }
+/* El indicador de carga: un anillo que gira junto a la fecha (y en la pastilla) mientras algo se prepara (ocupado.js). */
+.desl-fecha-fila { display: inline-flex; align-items: center; gap: 8px; }
+.desl-cargando { display: inline-block; flex: none; width: 11px; height: 11px; border: 2px solid color-mix(in srgb, var(--tinta-suave) 70%, transparent); border-right-color: transparent; border-radius: 50%; animation: girar 0.9s linear infinite; }
+.desl-cargando[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .desl-cargando { animation-duration: 3s; } }
 .desl-info { display: flex; gap: 10px; align-items: center; font-size: 12.5px; color: var(--tinta-suave); }
 .desl-modo { padding: 1px 9px; border-radius: 999px; border: 1px solid var(--borde); }
 .desl-modo.activo { background: var(--acento); border-color: var(--acento); color: #fff; }
@@ -107,6 +112,9 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
   background: color-mix(in srgb, var(--papel) 95%, transparent); box-shadow: var(--sombra); font: 600 15px var(--letra-texto); font-variant-numeric: tabular-nums;
 }
 .desl-pastilla svg { width: 16px; height: 16px; color: var(--tinta-suave); }
+/* Mientras carga, el anillo ocupa el sitio de la flecha (los mismos 16 px): la pastilla no cambia de ancho. */
+.desl-pastilla .desl-cargando { width: 14px; height: 14px; margin: 1px; }
+.desl-pastilla.cargando svg { display: none; }
 body.deslizador-recogido { --alto-deslizador: 36px; }
 
 /* ── Panel de un elemento ── */
@@ -258,6 +266,10 @@ dialog.pregunta::backdrop { background: rgba(40, 30, 20, 0.35); }
 .panel-acciones button { padding: 6px 12px; border: 1px solid var(--borde); border-radius: 8px; background: var(--papel-oscuro); color: var(--tinta); cursor: pointer; font-size: 13px; }
 .panel-acciones button.peligro { color: #9a2f1c; margin-left: auto; }
 .panel-sustituye { font-size: 12px; color: var(--tinta-suave); margin: 4px 0 0; font-style: italic; }
+/* «Su área en el mapa, solo al seleccionarlo» (solo-seleccion.js), encima de los botones. */
+.panel-opcion { display: flex; align-items: center; gap: 7px; margin-top: 16px; font-size: 13px; color: var(--tinta-suave); cursor: pointer; }
+.panel-opcion input { margin: 0; accent-color: var(--acento); }
+.panel-opcion + .panel-acciones { margin-top: 10px; }
 
 /* Las imágenes y los esquemas de un panel se abren en el visor */
 .panel .markdown .figura img, .panel .markdown pre.mermaid svg { cursor: zoom-in; }
@@ -305,6 +317,8 @@ svg.visor-imagen { width: 94vw; height: 84vh; height: 84dvh; padding: 12px; bord
 .aviso-bioma { display: grid; gap: 2px; font-size: 13px; }
 .aviso-bioma strong { border-left: 10px solid var(--color-bioma, transparent); padding-left: 6px; }
 .aviso-bioma small { color: var(--tinta-suave); }
+.aviso-bioma .aviso-altura { color: var(--tinta); }
+.aviso-cercanos { font-size: 13px; }
 
 /* Controles del mapa por debajo de la barra superior en pantallas estrechas */
 .maplibregl-ctrl-top-right { top: 4px; }
@@ -351,6 +365,10 @@ svg.visor-imagen { width: 94vw; height: 84vh; height: 84dvh; padding: 12px; bord
 .vista-previa strong { font: 600 15px var(--letra-texto); flex-basis: 100%; }
 .vista-previa span { color: var(--tinta-suave); }
 .vista-previa button { margin-left: auto; padding: 5px 12px; border: 1px solid var(--borde); border-radius: 8px; background: var(--papel); cursor: pointer; }
+.vista-previa button + button { margin-left: 0; }
+.vista-previa button.principal { background: var(--tinta); color: var(--papel); border-color: var(--tinta); }
+.vista-previa button:disabled { opacity: 0.6; cursor: default; }
+.vista-previa .vista-subido { flex-basis: 100%; font-size: 13px; }
 .vista-previa details { flex-basis: 100%; font-size: 13px; color: #7d2a1a; }
 .vista-previa ul { margin: 4px 0 0; padding-left: 18px; max-height: 30vh; overflow: auto; }
 @media (max-width: 700px) { .vista-previa { top: 60px; left: 6px; right: 6px; max-width: none; } }

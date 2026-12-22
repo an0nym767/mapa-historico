@@ -1,3 +1,5 @@
+import { empezar, terminar } from './ocupado.js';
+
 /**
  * «Manda lo último»: hace un trabajo (asíncrono) de uno en uno y siempre con
  * lo último que se ha pedido.
@@ -12,9 +14,13 @@
  * salta lo que no le da tiempo.
  */
 export class Ultimo {
-  /** @param {(valor: any) => Promise<void>|void} trabajo */
-  constructor(trabajo) {
+  /**
+   * @param {(valor: any) => Promise<void>|void} trabajo
+   * @param {string} [nombre]  si se da, mientras trabaja sale en el indicador de carga del deslizador (ocupado.js)
+   */
+  constructor(trabajo, nombre = '') {
     this.trabajo = trabajo;
+    this.nombre = nombre;
     this.enMarcha = false;
     this.hayPedido = false;
     this.valor = undefined;
@@ -29,6 +35,7 @@ export class Ultimo {
 
   async seguir() {
     this.enMarcha = true;
+    if (this.nombre) empezar(this.nombre);
     while (this.hayPedido) {
       this.hayPedido = false;
       try {
@@ -38,5 +45,6 @@ export class Ultimo {
       }
     }
     this.enMarcha = false;
+    if (this.nombre) terminar(this.nombre);
   }
 }

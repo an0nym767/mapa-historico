@@ -113,6 +113,17 @@ export class GitHubRepo {
     }
   }
 
+  /** Los nombres de los archivos de una carpeta de la rama ([] si no existe). */
+  async listarCarpeta(ruta) {
+    try {
+      const lista = await this.request(`/contents/${rutaUrl(ruta)}?ref=${encodeURIComponent(this.rama)}`);
+      return Array.isArray(lista) ? lista.map(e => e.name) : [];
+    } catch (error) {
+      if (error.status === 404) return [];
+      throw error;
+    }
+  }
+
   /**
    * Sube un archivo nuevo a la rama, con un commit (lo mismo que «Add file» →
    * «Upload files» en github.com). Hace falta un token que pueda escribir

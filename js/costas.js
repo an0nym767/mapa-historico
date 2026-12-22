@@ -48,7 +48,7 @@ export class Costas {
     this.actual = -1;         // la época que se ve (-1: la de hoy)
     this.pedido = null;       // el último año pedido
     this.urls = typeof Blob !== 'undefined'; // pasar las costas a MapLibre como blobs (hasta que no pueda leerlos)
-    this.ultimo = new Ultimo(() => this.ponerPedido());
+    this.ultimo = new Ultimo(() => this.ponerPedido(), 'costa');
   }
 
   async cargarIndice() {

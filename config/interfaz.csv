@@ -112,6 +112,9 @@ paisaje.nota,"Vegetación natural según un modelo del clima, sin la acción hum
 paisaje.modelo,Modelo para hace {anios} años,Model for {anios} years ago,Modell für vor {anios} Jahren
 paisaje.preindustrial,Modelo para la época preindustrial,Model for pre-industrial times,Modell für die vorindustrielle Zeit
 paisaje.error,No se pudieron cargar los biomas,Could not load the biomes,Die Biome konnten nicht geladen werden
+altura.sobre,Altura media: unos {m} m,Average elevation: about {m} m,Mittlere Höhe: etwa {m} m
+altura.bajo,Unos {m} m bajo el nivel del mar actual,About {m} m below today's sea level,Etwa {m} m unter dem heutigen Meeresspiegel
+altura.nivel_mar,Casi al nivel del mar,Near sea level,Fast auf Meereshöhe
 ajustes.datos,Datos,Data,Daten
 ajustes.repositorio,Repositorio de datos (usuario/repositorio),Data repository (user/repository),Datenrepository (Benutzer/Repository)
 ajustes.token,Token de acceso,Access token,Zugriffstoken
@@ -152,8 +155,14 @@ aviso.recargar,Recargar,Reload,Neu laden
 carga.abriendo,Abriendo el mapa…,Opening the map…,Karte wird geöffnet…
 carga.comprobando,Comprobando los datos…,Checking the data…,Daten werden geprüft…
 carga.descargando,Descargando datos: {n} de {total},Downloading data: {n} of {total},Daten werden geladen: {n} von {total}
+carga.indicador,Cargando: {que},Loading: {que},Lädt: {que}
+carga.fronteras,fronteras,borders,Grenzen
+carga.biomas,biomas,biomes,Biome
+carga.costa,costa,coastline,Küste
+carga.mapa,mapa,map,Karte
 mapa.anadir_aqui,Añadir un elemento aquí,Add an item here,Hier ein Element hinzufügen
 mapa.exportar_zona,Exportar esta zona para Claude,Export this area for Claude,Diesen Bereich für Claude exportieren
+cercanos.aviso,Más elementos aquí: {n}. Pulsa para acercarte.,More items here: {n}. Click to zoom in.,Weitere Elemente hier: {n}. Zum Heranzoomen klicken.
 zona.exportando,Preparando la zona para Claude…,Preparing the area for Claude…,Bereich für Claude wird vorbereitet…
 zona.hecho,"Zona exportada ({anios}), con una franja alrededor. Dásela a Claude con el skill del mapa histórico y dile qué quieres redibujar.","Area exported ({anios}), with a band around it. Give it to Claude with the historical map skill and say what you want redrawn.","Bereich exportiert ({anios}), mit einem Streifen ringsum. Gib ihn Claude mit dem Skill der historischen Karte und sag, was neu gezeichnet werden soll."
 zona.titulo,Zona del mapa para Claude,Map area for Claude,Kartenbereich für Claude
@@ -163,6 +172,9 @@ panel.exportar_ayuda,"Descarga este elemento para dárselo a Claude, que puede c
 exportar.hecho,Elemento exportado: dáselo a Claude junto con lo que quieras cambiar o añadir.,Item exported: give it to Claude together with what you want to change or add.,"Element exportiert: Gib es Claude zusammen mit dem, was du ändern oder ergänzen möchtest."
 exportar.error,No se ha podido exportar: {detalle},Could not export: {detalle},Export nicht möglich: {detalle}
 vista.volver_editor,Volver al editor,Back to the editor,Zurück zum Editor
+vista.subir,Subir al repositorio,Upload to the repository,Ins Repository hochladen
+vista.subido,"Subido: se verá en tus datos cuando la GitHub Action lo aplique, en uno o dos minutos.","Uploaded: it will show up in your data once the GitHub Action applies it, in a minute or two.","Hochgeladen: Es erscheint in deinen Daten, sobald die GitHub Action es anwendet, in ein bis zwei Minuten."
+vista.subir_con_problemas,La vista previa ve {n} problemas: la GitHub Action probablemente rechazará el paquete. ¿Subirlo igualmente?,The preview found {n} problems: the GitHub Action will probably reject the package. Upload it anyway?,Die Vorschau hat {n} Probleme gefunden: Die GitHub Action wird das Paket wahrscheinlich ablehnen. Trotzdem hochladen?
 ajustes.a_mano,Tus elementos,Your items,Deine Elemente
 ajustes.a_mano_ayuda,"Puedes añadir tú elementos sencillos, en el idioma de la app: un punto en el mapa, fechas, un texto y fuentes (también con el botón derecho o manteniendo pulsado el mapa). Para subirlos desde aquí, el token de este dispositivo necesita el permiso Contents: Read and write (ponlo solo en un dispositivo); si no, se descargan como paquete.","You can add simple items yourself, in the app's language: a point on the map, dates, a text and sources (also with a right-click or a long press on the map). To upload them from here, the token on this device needs the Contents: Read and write permission (use it on one device only); otherwise they are downloaded as a package.","Du kannst selbst einfache Elemente hinzufügen, in der Sprache der App: einen Punkt auf der Karte, Daten, einen Text und Quellen (auch per Rechtsklick oder langem Drücken auf die Karte). Um sie von hier hochzuladen, braucht das Token auf diesem Gerät die Berechtigung Contents: Read and write (nur auf einem Gerät); sonst werden sie als Paket heruntergeladen."
 ajustes.a_mano_ayuda_sin_github,"Puedes añadir tú elementos sencillos, en el idioma de la app: un punto en el mapa, fechas, un texto y fuentes. Sin tu repositorio de datos conectado, se descargan como paquete para subirlo en github.com.","You can add simple items yourself, in the app's language: a point on the map, dates, a text and sources. Without your data repository connected, they are downloaded as a package to upload on github.com.","Du kannst selbst einfache Elemente hinzufügen, in der Sprache der App: einen Punkt auf der Karte, Daten, einen Text und Quellen. Ohne verbundenes Datenrepository werden sie als Paket heruntergeladen, das du auf github.com hochlädst."
@@ -227,6 +239,8 @@ idioma.en,inglés,English,Englisch
 idioma.de,alemán,German,Deutsch
 panel.borrar,Borrar,Delete,Löschen
 panel.borrar_ayuda,Borrarlo de tus datos u ocultarlo en este dispositivo.,Delete it from your data or hide it on this device.,Aus deinen Daten löschen oder auf diesem Gerät ausblenden.
+panel.solo_seleccion,"Su área en el mapa, solo al seleccionarlo",Show its area on the map only when selected,Fläche auf der Karte nur bei Auswahl zeigen
+panel.solo_seleccion_ayuda,"En este dispositivo. Sin marcar, su área o su mancha se ve siempre en sus años; marcado, solo con su panel abierto.","On this device. Unchecked, its area is always shown in its years; checked, only while its panel is open.","Auf diesem Gerät. Ohne Haken ist die Fläche in ihren Jahren immer zu sehen, mit Haken nur bei geöffnetem Panel."
 panel.enlace_sin_elemento,Este elemento no está (todavía) en tus datos.,This item is not (yet) in your data.,Dieses Element ist (noch) nicht in deinen Daten.
 panel.sustituye,"Mientras se ve su mancha, el mapa político no dibuja: {formas}.","While its area is shown, the political map leaves out: {formas}.","Solange seine Fläche zu sehen ist, lässt die politische Karte weg: {formas}."
 borrar.paquete,Baja desde la app: {titulo},Deleted in the app: {titulo},In der App gelöscht: {titulo}

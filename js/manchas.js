@@ -20,6 +20,14 @@
  * se marca con la línea discontinua de las áreas, que iría por un borde que no
  * se ve: la mancha se intensifica y su franja de transición se marca con un
  * halo igual de desenfocado, del color de la selección.
+ *
+ * De cerca, una mancha mucho más grande que la pantalla ya no dice nada en su
+ * interior: solo tiñe todo el mapa. Desde que mide unas dos pantallas (según
+ * su tamaño: un imperio antes que una comarca), su interior se va apagando y
+ * queda una franja suave por dentro de su borde, para que se vea dónde acaba
+ * (otra imagen, que se pinta cuando hace falta). Seleccionada, se ve entera.
+ * Un área con soloSel (solo-seleccion.js) solo se ve con su elemento
+ * seleccionado o resaltada desde un enlace.
  */
 
 import { opacidadEn } from './tiempo.js';
@@ -38,6 +46,17 @@ const OPACIDAD_MAXIMA = 0.75;
 /** Opacidad del halo de la selección y su color (el de la selección en el mapa). */
 const OPACIDAD_HALO = 0.45;
 const COLOR_HALO = '#b5402a';
+/**
+ * De cerca: una mancha llena la pantalla (de unos PANTALLA píxeles) en un
+ * zoom; desde ACERCA_DESDE niveles más (dos pantallas), su interior se apaga
+ * hasta desaparecer en ACERCA_HASTA (unas seis), mientras se enciende su
+ * franja junto al borde (de ANCHO_FRANJA veces su difuminado).
+ */
+const PANTALLA = 1000;
+const ACERCA_DESDE = 1;
+const ACERCA_HASTA = 2.5;
+const OPACIDAD_FRANJA = 0.45;
+const ANCHO_FRANJA = 1.2;
 
 const RAD = Math.PI / 180;
 const mercator = lat => Math.log(Math.tan(Math.PI / 4 + lat * RAD / 2));
@@ -49,18 +68,25 @@ export function kmDifusa(valor) {
   return Number.isFinite(km) && km > 0 ? Math.min(km, 500) : 0;
 }
 
-/**
- * La imagen desenfocada de una forma: {url, coordenadas} para una fuente de
- * tipo 'image' de MapLibre, o null si la forma cruza el antimeridiano. Con
- * `borde`, se pinta el contorno y no el relleno: el halo de la selección.
- */
-export function imagenMancha(geometria, color, km, borde = false) {
-  const poligonos = geometria.type === 'Polygon' ? [geometria.coordinates] : geometria.type === 'MultiPolygon' ? geometria.coordinates : [];
-  if (!poligonos.length) return null;
+/** La caja [oeste, sur, este, norte] de las coordenadas exteriores de unos polígonos. */
+function cajaDe(poligonos) {
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (const pol of poligonos) for (const [x, y] of pol[0]) {
     x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
   }
+  return [x0, y0, x1, y1];
+}
+
+/**
+ * La imagen desenfocada de una forma: {url, coordenadas} para una fuente de
+ * tipo 'image' de MapLibre, o null si la forma cruza el antimeridiano.
+ * `modo`: 'relleno' (la mancha), 'halo' (el contorno: el halo de la
+ * selección) o 'franja' (por dentro del borde: la mancha de cerca).
+ */
+export function imagenMancha(geometria, color, km, modo = 'relleno') {
+  const poligonos = geometria.type === 'Polygon' ? [geometria.coordinates] : geometria.type === 'MultiPolygon' ? geometria.coordinates : [];
+  if (!poligonos.length) return null;
+  let [x0, y0, x1, y1] = cajaDe(poligonos);
   // Margen de 3 veces el difuminado, para que el desvanecido no se corte en el borde de la imagen.
   const margen = 3 * km;
   const latMedia = (y0 + y1) / 2;
@@ -76,24 +102,57 @@ export function imagenMancha(geometria, color, km, borde = false) {
   canvas.height = h;
   const ctx = canvas.getContext('2d');
   const kmPorPixel = (x1 - x0) * 111.32 * Math.cos(latMedia * RAD) / w;
-  // El halo, una franja algo más estrecha que el difuminado a lo largo del contorno, y algo menos desenfocada.
-  ctx.filter = `blur(${((borde ? 0.5 : 1) * km / kmPorPixel).toFixed(2)}px)`;
-  ctx.fillStyle = color;
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 0.8 * km / kmPorPixel;
-  ctx.lineJoin = 'round';
-  ctx.beginPath();
-  for (const pol of poligonos) {
-    for (const anillo of pol) {
-      anillo.forEach(([lon, lat], i) => {
-        const x = (lon - x0) / (x1 - x0) * w, y = (mercator(y1) - mercator(lat)) / alto * h;
-        if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
-      });
-      ctx.closePath();
+  const trazar = g => {
+    g.beginPath();
+    for (const pol of poligonos) {
+      for (const anillo of pol) {
+        anillo.forEach(([lon, lat], i) => {
+          const x = (lon - x0) / (x1 - x0) * w, y = (mercator(y1) - mercator(lat)) / alto * h;
+          if (i) g.lineTo(x, y); else g.moveTo(x, y);
+        });
+        g.closePath();
+      }
     }
+  };
+  if (modo === 'franja') {
+    // Por dentro del borde: un trazo ancho recortado por la propia forma (en otro lienzo) y desenfocado al copiarlo.
+    const trazo = document.createElement('canvas');
+    trazo.width = w;
+    trazo.height = h;
+    const g = trazo.getContext('2d');
+    g.strokeStyle = g.fillStyle = color;
+    g.lineWidth = 2 * ANCHO_FRANJA * km / kmPorPixel;
+    g.lineJoin = 'round';
+    trazar(g);
+    g.stroke();
+    g.globalCompositeOperation = 'destination-in';
+    g.fill('evenodd');
+    ctx.filter = `blur(${(0.6 * km / kmPorPixel).toFixed(2)}px)`;
+    ctx.drawImage(trazo, 0, 0);
+  } else {
+    // El halo, una franja algo más estrecha que el difuminado a lo largo del contorno, y algo menos desenfocada.
+    ctx.filter = `blur(${((modo === 'halo' ? 0.5 : 1) * km / kmPorPixel).toFixed(2)}px)`;
+    ctx.fillStyle = color;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 0.8 * km / kmPorPixel;
+    ctx.lineJoin = 'round';
+    trazar(ctx);
+    if (modo === 'halo') ctx.stroke(); else ctx.fill('evenodd');
   }
-  if (borde) ctx.stroke(); else ctx.fill('evenodd');
   return { url: canvas.toDataURL('image/png'), coordenadas: [[x0, y1], [x1, y1], [x1, y0], [x0, y0]] };
+}
+
+/**
+ * Los zooms entre los que el interior de una mancha se apaga al acercarse: el
+ * zoom en que su forma llena una pantalla, más ACERCA_DESDE y ACERCA_HASTA.
+ */
+function zoomsDeCerca(poligonos) {
+  const [x0, y0, x1, y1] = cajaDe(poligonos);
+  // Lo que mide en píxeles en el zoom 0 (el mundo, 512 píxeles de ancho, en la proyección de Mercator).
+  const ancho = (x1 - x0) / 360 * 512;
+  const alto = (mercator(Math.min(84, y1)) - mercator(Math.max(-84, y0))) / (2 * Math.PI) * 512;
+  const lleno = Math.log2(PANTALLA / Math.max(1e-6, ancho, alto));
+  return [lleno + ACERCA_DESDE, lleno + ACERCA_HASTA];
 }
 
 /** El fundido de una geometría con fechas propias (factorGeometria de tiempo.js). */
@@ -107,8 +166,10 @@ export class Manchas {
   /** @param map el mapa de MapLibre */
   constructor(map) {
     this.map = map;
-    this.manchas = []; // {capa, fuente, props, geometria, opacidad, halo}
+    this.manchas = []; // {capa, fuente, props, geometria, estado, halo, franja, cerca: [z1, z2], caja}
     this.resaltadas = { elemento: '', forma: '' }; // elemento seleccionado y forma resaltada desde un enlace
+    map.on('zoomend', () => this.ponerFranjas());
+    map.on('moveend', () => this.ponerFranjas());
   }
 
   /**
@@ -128,15 +189,37 @@ export class Manchas {
       this.map.addSource(fuente, { type: 'image', url: imagen.url, coordinates: imagen.coordenadas });
       this.map.addLayer({ id: capa, type: 'raster', source: fuente, paint: { 'raster-opacity': 0, 'raster-fade-duration': 0, 'raster-resampling': 'linear' } },
         f.properties.mar ? antesDe.mar : antesDe.tierra);
-      this.manchas.push({ capa, fuente, props: f.properties, geometria: f.geometry, opacidad: 0, halo: null, antesDe: f.properties.mar ? antesDe.mar : antesDe.tierra });
+      const poligonos = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
+      this.manchas.push({
+        capa, fuente, props: f.properties, geometria: f.geometry, estado: '', halo: null, franja: null, presencia: 0,
+        antesDe: f.properties.mar ? antesDe.mar : antesDe.tierra, cerca: zoomsDeCerca(poligonos), caja: cajaDe(poligonos),
+      });
       f.properties.imagen = true;
     });
     this.ponerHalos();
   }
 
+  /**
+   * Otra elección de «Su área, solo al seleccionarlo» (features de
+   * geojsonGeometrias rehechas): pasa su soloSel a las manchas y marca, como
+   * poner(), las que tienen imagen.
+   */
+  cambiarSoloSeleccion(features) {
+    const porId = new Map(this.manchas.map(m => [m.props.id, m]));
+    for (const f of features) {
+      const mancha = porId.get(f.properties.id);
+      if (!mancha) continue;
+      f.properties.imagen = true;
+      mancha.props.soloSel = f.properties.soloSel;
+      mancha.estado = '';
+    }
+    if (this.ultimo) this.actualizar(...this.ultimo);
+  }
+
   quitar() {
     for (const mancha of this.manchas) {
       this.quitarHalo(mancha);
+      this.quitarCapa(mancha.franja);
       if (this.map.getLayer(mancha.capa)) this.map.removeLayer(mancha.capa);
       if (this.map.getSource(mancha.fuente)) this.map.removeSource(mancha.fuente);
     }
@@ -152,10 +235,15 @@ export class Manchas {
     this.ponerHalos();
   }
 
+  /** ¿Es del elemento seleccionado, o la forma resaltada desde un enlace? Entonces se ve entera, también de cerca. */
+  marcada(mancha) {
+    const p = mancha.props;
+    return Boolean((this.resaltadas.elemento && p.elemento === this.resaltadas.elemento) || (this.resaltadas.forma && p.id === this.resaltadas.forma));
+  }
+
   /** ¿Se marca esta mancha con el halo? Solo las muy difusas. */
   resaltada(mancha) {
-    const p = mancha.props;
-    return p.difusa >= UMBRAL_RESALTE && ((this.resaltadas.elemento && p.elemento === this.resaltadas.elemento) || (this.resaltadas.forma && p.id === this.resaltadas.forma));
+    return mancha.props.difusa >= UMBRAL_RESALTE && this.marcada(mancha);
   }
 
   /** Pone el halo a las manchas marcadas y lo quita de las demás. */
@@ -164,7 +252,7 @@ export class Manchas {
       const marcar = this.resaltada(mancha);
       if (!marcar) { this.quitarHalo(mancha); continue; }
       if (!mancha.halo) {
-        const imagen = imagenMancha(mancha.geometria, COLOR_HALO, mancha.props.difusa, true);
+        const imagen = imagenMancha(mancha.geometria, COLOR_HALO, mancha.props.difusa, 'halo');
         if (!imagen) continue;
         const id = `mancha-halo-${i}`;
         this.map.addSource(id, { type: 'image', url: imagen.url, coordinates: imagen.coordenadas });
@@ -172,33 +260,81 @@ export class Manchas {
         mancha.halo = id;
       }
     }
-    // Las opacidades cambian (más intensas las marcadas): se vuelven a calcular.
-    for (const mancha of this.manchas) mancha.opacidad = -1;
+    // Las opacidades cambian (más intensas las marcadas, y enteras también de cerca): se vuelven a calcular.
+    for (const mancha of this.manchas) mancha.estado = '';
     if (this.ultimo) this.actualizar(...this.ultimo);
   }
 
   quitarHalo(mancha) {
-    if (!mancha.halo) return;
-    if (this.map.getLayer(mancha.halo)) this.map.removeLayer(mancha.halo);
-    if (this.map.getSource(mancha.halo)) this.map.removeSource(mancha.halo);
+    this.quitarCapa(mancha.halo);
     mancha.halo = null;
   }
 
-  /** La opacidad de cada mancha (y de su halo, si lo tiene) en el año t (con el margen del deslizador). */
+  quitarCapa(id) {
+    if (!id) return;
+    if (this.map.getLayer(id)) this.map.removeLayer(id);
+    if (this.map.getSource(id)) this.map.removeSource(id);
+  }
+
+  /**
+   * Pinta la franja de cerca de las manchas que la necesitan ya: las que se
+   * ven en este año, caen en pantalla y están cerca de empezar a apagarse.
+   */
+  ponerFranjas() {
+    if (!this.manchas.length) return;
+    const zoom = this.map.getZoom();
+    const vista = this.map.getBounds();
+    const [oeste, sur, este, norte] = [vista.getWest(), vista.getSouth(), vista.getEast(), vista.getNorth()];
+    let nuevas = 0;
+    for (const [i, mancha] of this.manchas.entries()) {
+      if (mancha.franja || mancha.presencia <= 0 || zoom < mancha.cerca[0] - 0.5) continue;
+      const [x0, y0, x1, y1] = mancha.caja;
+      if (x1 < oeste || x0 > este || y1 < sur || y0 > norte) continue;
+      const imagen = imagenMancha(mancha.geometria, mancha.props.color, mancha.props.difusa, 'franja');
+      if (!imagen) continue;
+      const id = `mancha-franja-${i}`;
+      this.map.addSource(id, { type: 'image', url: imagen.url, coordinates: imagen.coordenadas });
+      this.map.addLayer({ id, type: 'raster', source: id, paint: { 'raster-opacity': 0, 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, mancha.antesDe);
+      mancha.franja = id;
+      mancha.estado = '';
+      nuevas++;
+    }
+    if (nuevas && this.ultimo) this.actualizar(...this.ultimo);
+  }
+
+  /**
+   * La opacidad de cada mancha (y de su halo y su franja, si los tiene) en el
+   * año t (con el margen del deslizador): según el año, una expresión del zoom
+   * (de cerca, el interior se apaga y la franja se enciende), salvo si está
+   * marcada, que se ve entera.
+   */
   actualizar(t, margen) {
     this.ultimo = [t, margen];
+    let faltanFranjas = false;
     for (const mancha of this.manchas) {
       const p = mancha.props;
-      const presencia = opacidadEn(t, { vDesde: p.vDesde, nInicio: p.nInicio, nFin: p.nFin, vHasta: p.vHasta }, margen) * factorGeometria(t, p);
+      const marcada = this.marcada(mancha);
+      let presencia = opacidadEn(t, { vDesde: p.vDesde, nInicio: p.nInicio, nFin: p.nFin, vHasta: p.vHasta }, margen) * factorGeometria(t, p);
+      if (p.soloSel && !marcada) presencia = 0;
       const opacidad = mancha.halo ? Math.min(OPACIDAD_MAXIMA, OPACIDAD * REFUERZO) * presencia : OPACIDAD * presencia;
-      if (Math.abs(opacidad - mancha.opacidad) < 0.004) continue;
-      mancha.opacidad = opacidad;
-      this.map.setPaintProperty(mancha.capa, 'raster-opacity', opacidad);
+      const estado = `${opacidad.toFixed(3)}|${marcada}|${Boolean(mancha.franja)}`;
+      mancha.presencia = presencia;
+      if (!mancha.franja && presencia > 0 && !marcada) faltanFranjas = true;
+      if (estado === mancha.estado) continue;
+      mancha.estado = estado;
+      const [z1, z2] = mancha.cerca;
+      this.map.setPaintProperty(mancha.capa, 'raster-opacity', marcada ? opacidad : ['interpolate', ['linear'], ['zoom'], z1, opacidad, z2, 0]);
       this.map.setLayoutProperty(mancha.capa, 'visibility', opacidad > 0 ? 'visible' : 'none');
+      if (mancha.franja) {
+        const franja = OPACIDAD_FRANJA * presencia;
+        this.map.setPaintProperty(mancha.franja, 'raster-opacity', ['interpolate', ['linear'], ['zoom'], z1, 0, z2, franja]);
+        this.map.setLayoutProperty(mancha.franja, 'visibility', franja > 0 && !marcada ? 'visible' : 'none');
+      }
       if (mancha.halo) {
         this.map.setPaintProperty(mancha.halo, 'raster-opacity', OPACIDAD_HALO * presencia);
         this.map.setLayoutProperty(mancha.halo, 'visibility', presencia > 0 ? 'visible' : 'none');
       }
     }
+    if (faltanFranjas) this.ponerFranjas();
   }
 }
