@@ -29,6 +29,8 @@ export const TIPOS_GEOGRAFIA = {
   catarata: { geometria: 'linea', zoom: 5 }, pozo: { geometria: 'punto', zoom: 6 }, monte: { geometria: 'punto', zoom: 6 },
   // Desde el esquema 9: la costa de una zona (una línea) y la zona misma (no se dibuja; ver zonas-geografia.js).
   costa: { geometria: 'linea', zoom: 0 }, zona: { geometria: 'area', zoom: 0 },
+  // Desde el esquema 10: qué vegetación hay en un área (se pinta con los biomas; ver areas-bioma.js).
+  bioma: { geometria: 'area', zoom: 0 },
 };
 /** Lo que puede sustituir una zona de geografía (`sustituye`); sin decirlo, las tres cosas. */
 const SUSTITUYE_ZONA = ['costa', 'rios', 'lagos'];
@@ -224,10 +226,10 @@ export async function cargarModelo(fuente, fuenteApp, cfg) {
   const formas = new Map();
   for (const elemento of elementos.values()) for (const g of elemento.geometrias) formas.set(g.id, { elemento, forma: g });
 
-  const zonasGeografia = [];
-  const geografia = leerGeografia(geografiaPropia, avisos, zonasGeografia);
+  const zonasGeografia = [], biomas = [];
+  const geografia = leerGeografia(geografiaPropia, avisos, zonasGeografia, biomas);
 
-  return { elementos, imagenes, lugares, nombres, formas, fronteras, geografia, zonasGeografia, relieve: leerRelieve(filasRelieve, avisos), avisos };
+  return { elementos, imagenes, lugares, nombres, formas, fronteras, geografia, zonasGeografia, biomas, relieve: leerRelieve(filasRelieve, avisos), avisos };
 }
 
 /** Las regiones con relieve detallado (relieve-propio.js): [{id, zoom, caja}]. */
@@ -245,10 +247,11 @@ function leerRelieve(filas, avisos) {
  * La geografía de detalle: lagos, pantanos, oasis, depresiones, mar o tierra
  * de otra época, costas, ríos, canales, uadis, cataratas, pozos y montes, cada
  * uno en sus años y desde su zoom. Las zonas (tipo = zona) van aparte, en
- * `zonas`: dónde y cuándo sustituyen a la capa base (zonas-geografia.js). Lo
- * que no cuadra se anota y se deja fuera.
+ * `zonas`: dónde y cuándo sustituyen a la capa base (zonas-geografia.js); las
+ * áreas de bioma (tipo = bioma), en `biomas` (areas-bioma.js). Lo que no cuadra
+ * se anota y se deja fuera.
  */
-function leerGeografia(features, avisos, zonas = []) {
+function leerGeografia(features, avisos, zonas = [], biomas = []) {
   const salida = [];
   const vistas = new Set();
   for (const feature of features) {
@@ -279,6 +282,17 @@ function leerGeografia(features, avisos, zonas = []) {
         vistas.add(props.id);
         zonas.push({ id: props.id, desde, hasta, sustituye: new Set(sustituye), geometria: feature.geometry,
                      desde_texto: String(props.desde ?? ''), hasta_texto: String(props.hasta ?? '') });
+        continue;
+      }
+      if (tipo === 'bioma') {
+        if (!props.bioma) throw new Error('falta «bioma»');
+        // Entre «desde» y «pleno_desde» se va extendiendo; entre «pleno_hasta» y «hasta», retirando.
+        const plenoDesde = props.pleno_desde ? periodo(leerFecha(String(props.pleno_desde)))[0] : desde;
+        const plenoHasta = props.pleno_hasta ? periodo(leerFecha(String(props.pleno_hasta)))[1] : hasta;
+        if (!(desde <= plenoDesde && plenoDesde <= plenoHasta && plenoHasta <= hasta)) throw new Error('las fechas no van en orden (desde, pleno_desde, pleno_hasta, hasta)');
+        if ((props.pleno_desde && !props.desde) || (props.pleno_hasta && !props.hasta)) throw new Error('«pleno_desde» necesita «desde», y «pleno_hasta», «hasta»');
+        vistas.add(props.id);
+        biomas.push({ id: props.id, bioma: String(props.bioma), desde, pleno_desde: plenoDesde, pleno_hasta: plenoHasta, hasta, geometria: feature.geometry, feature });
         continue;
       }
       if (props.ancho !== undefined && props.ancho !== '' && !(Number(props.ancho) > 0)) throw new Error(`ancho «${props.ancho}» no válido (en metros)`);

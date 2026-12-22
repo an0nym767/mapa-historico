@@ -21,6 +21,7 @@ import { empezar as empezarCarga, terminar as terminarCarga, escuchar as escucha
 import { Manchas, UMBRAL_RESALTE } from './manchas.js';
 import { calcularCercanos, camaraParaCercanos, imagenDistintivo } from './cercanos.js';
 import { Paisaje } from './paisaje.js';
+import { Pantanos } from './pantanos.js';
 import { ZonasGeografia } from './zonas-geografia.js';
 import { RelievePropio } from './relieve-propio.js';
 import { Hielo } from './hielo.js';
@@ -68,7 +69,7 @@ const COLOR = {
   texto: '#2f251b', textoLugar: '#4a3c2d', halo: '#f7f1e3', seleccion: '#b5402a', textoAgua: '#3f6b80',
   frontera: '#7a6650', fronteraFuerte: '#5a4632', textoFrontera: '#6b5a47',
   hielo: '#f4f7f9', hieloBorde: '#a9bcc8',
-  oasis: '#c3d5a3', oasisBorde: '#98b47a', textoOasis: '#4f6b35',
+  oasis: '#c3d5a3', oasisBorde: '#98b47a', textoOasis: '#4f6b35', pantano: '#80b27f', textoPantano: '#3c6b50',
 };
 
 /**
@@ -87,8 +88,8 @@ function capasGeografia() {
     { id: 'geografia-mar-velo', type: 'fill', source: 'geografia', filter: deGeografia(['mar']), paint: { 'fill-color': COLOR.mar, 'fill-opacity': VELO } },
     { id: 'geografia-depresion', type: 'fill', source: 'geografia', filter: deGeografia(['depresion']), paint: { 'fill-color': COLOR.costa, 'fill-opacity': 0.1 } },
     { id: 'geografia-oasis', type: 'fill', source: 'geografia', filter: deGeografia(['oasis']), paint: { 'fill-color': COLOR.oasis, 'fill-outline-color': COLOR.oasisBorde } },
-    { id: 'geografia-pantano', type: 'fill', source: 'geografia', filter: deGeografia(['pantano']), paint: { 'fill-color': COLOR.mar, 'fill-opacity': 0.5 } },
-    { id: 'geografia-pantano-trama', type: 'fill', source: 'geografia', filter: deGeografia(['pantano']), paint: { 'fill-pattern': 'geo-pantano' } },
+    // Los pantanos los pinta pantanos.js, con el borde suave: aquí, su polígono, solo para pulsarlo.
+    { id: 'geografia-pantano', type: 'fill', source: 'geografia', filter: deGeografia(['pantano']), paint: { 'fill-opacity': 0 } },
     { id: 'geografia-lago', type: 'fill', source: 'geografia', filter: deGeografia(['lago']), paint: { 'fill-color': COLOR.mar } },
     { id: 'geografia-lago-velo', type: 'fill', source: 'geografia', filter: deGeografia(['lago']), paint: { 'fill-color': COLOR.mar, 'fill-opacity': VELO } },
     // La costa de una zona de geografía (la de la capa base no se ve dentro de la zona).
@@ -107,10 +108,10 @@ function capasGeografia() {
 /** Los nombres: a lo largo de ríos, canales y uadis; en un punto propio las áreas y las cataratas; junto a pozos y montes. */
 function capasNombresGeografia(cfg) {
   const comun = { 'text-field': campoIdioma(cfg, 'nombre'), 'text-font': ['Noto Sans Italic'], 'text-size': 11, 'text-letter-spacing': 0.05 };
-  const color = ['match', ['get', 'tipo'], ['oasis'], COLOR.textoOasis, ['depresion', 'monte', 'tierra'], COLOR.textoLugar, COLOR.textoAgua];
+  const color = ['match', ['get', 'tipo'], ['oasis'], COLOR.textoOasis, ['pantano'], COLOR.textoPantano, ['depresion', 'monte', 'tierra'], COLOR.textoLugar, COLOR.textoAgua];
   return [
     {
-      id: 'geografia-nombre-linea', type: 'symbol', source: 'geografia', filter: ['all', ['in', ['get', 'tipo'], ['literal', ['rio', 'canal', 'uadi']]], EN_SUS_ANIOS, EN_SU_ZOOM],
+      id: 'geografia-nombre-linea', type: 'symbol', source: 'geografia-nombres', filter: ['all', ['in', ['get', 'tipo'], ['literal', ['rio', 'canal', 'uadi']]], EN_SUS_ANIOS, EN_SU_ZOOM],
       layout: { ...comun, 'symbol-placement': 'line', 'symbol-spacing': 250, 'text-max-angle': 45 },
       paint: { 'text-color': color, 'text-halo-color': COLOR.tierra, 'text-halo-width': 1.2 },
     },
@@ -129,7 +130,7 @@ function capasNombresGeografia(cfg) {
 const CAPAS_GEOGRAFIA = ['geografia-nombre', 'geografia-nombre-linea', 'geografia-monte', 'geografia-pozo', 'geografia-catarata', 'geografia-uadi', 'geografia-canal',
   'geografia-rio', 'geografia-depresion-borde', 'geografia-lago', 'geografia-pantano', 'geografia-oasis', 'geografia-depresion', 'geografia-mar'];
 
-/** La trama de los pantanos (matas de juncos) y el triángulo de los montes, dibujados aquí mismo. */
+/** El triángulo de los montes, dibujado aquí mismo. */
 function imagenesGeografia() {
   const escala = 2;
   const lienzo = (ancho, alto, dibujar) => {
@@ -140,20 +141,11 @@ function imagenesGeografia() {
     dibujar(g);
     return g.getImageData(0, 0, c.width, c.height);
   };
-  const pantano = lienzo(16, 16, g => {
-    g.strokeStyle = COLOR.textoAgua; g.lineWidth = 0.9; g.lineCap = 'round'; g.globalAlpha = 0.75;
-    for (const [x, y] of [[3, 6], [11, 14]]) {
-      g.beginPath();
-      g.moveTo(x - 2.5, y); g.lineTo(x + 2.5, y); // el agua
-      g.moveTo(x, y); g.lineTo(x, y - 3.5); g.moveTo(x - 1.3, y); g.lineTo(x - 2, y - 2.6); g.moveTo(x + 1.3, y); g.lineTo(x + 2, y - 2.6); // los juncos
-      g.stroke();
-    }
-  });
   const monte = lienzo(12, 10, g => {
     g.fillStyle = COLOR.costa; g.strokeStyle = '#ffffff'; g.lineWidth = 1;
     g.beginPath(); g.moveTo(6, 1); g.lineTo(11, 9); g.lineTo(1, 9); g.closePath(); g.fill(); g.stroke();
   });
-  return [['geo-pantano', pantano], ['geo-monte', monte]].map(([id, datos]) => [id, datos, { pixelRatio: escala }]);
+  return [['geo-monte', monte]].map(([id, datos]) => [id, datos, { pixelRatio: escala }]);
 }
 // El hielo se ve siempre; su atribución lleva también la de las costas de la prehistoria (que no tienen capa propia).
 const ATRIBUCION_HIELO = 'Hielo y costas de la prehistoria: ICE-6G_C (Peltier, Argus y Drummond, 2015), Spratt y Lisiecki (2016), GEBCO';
@@ -404,6 +396,8 @@ function estilo(cfg, anio) {
       'costas-locales': { type: 'geojson', data: `${base}base/aguas/costas.geojson` },
       // Geografía de detalle de tus datos (base/propio/geografia.geojson): lagos, oasis, cataratas…
       geografia: { type: 'geojson', data: VACIO },
+      // Sus ríos otra vez, solo para sus nombres: simplificados, como en `aguas` (con todas sus curvas no cabrían).
+      'geografia-nombres': { type: 'geojson', data: VACIO, tolerance: 8 },
       // Las zonas de geografía que cambian la costa en el año del deslizador: dentro, tierra (ver zonas-geografia.js).
       'zonas-geografia': { type: 'geojson', data: VACIO },
       reticula: { type: 'geojson', data: reticula() },
@@ -671,9 +665,10 @@ export class Mapa {
       }
       console.error(evento.error || evento);
     });
-    this.manchas = new Manchas(this.map);
+    this.manchas = new Manchas(maplibregl, this.map);
+    this.pantanos = new Pantanos(this.map, new URL('.', location.href).href);
     // Los biomas van debajo de las fronteras (y del mar, que los recorta por la costa).
-    this.paisaje = new Paisaje(this.map, new URL('.', location.href).href, 'fronteras-rendija', COLOR.tierra);
+    this.paisaje = new Paisaje(maplibregl, this.map, new URL('.', location.href).href, 'fronteras-rendija', COLOR.tierra);
     this.hielo = new Hielo(this.map, new URL('.', location.href).href);
     this.costas = new Costas(this.map, new URL('.', location.href).href, { mar: COLOR.mar, tierra: COLOR.tierra });
     // Las zonas de geografía: el mar y la costa de cada época pasan por ellas antes de llegar al mapa.
@@ -910,31 +905,39 @@ export class Mapa {
     const caja2 = document.createElement('div');
     caja2.className = 'aviso-geografia';
     caja2.append(Object.assign(document.createElement('strong'), { textContent: nombre || cfg.t(`geografia.${g.tipo}`) }));
-    const fechas = (() => {
-      try {
-        if (p.desde && p.hasta) return formatearRango(leerFecha(String(p.desde)), leerFecha(String(p.hasta)), cfg);
-        if (p.desde) return cfg.t('geografia.desde', { fecha: formatearRango(leerFecha(String(p.desde)), null, cfg) });
-        if (p.hasta) return cfg.t('geografia.hasta', { fecha: formatearRango(leerFecha(String(p.hasta)), null, cfg) });
-      } catch { /* fechas mal escritas: ya hay un aviso de datos */ }
-      return '';
-    })();
-    caja2.append(Object.assign(document.createElement('span'), { textContent: [nombre ? cfg.t(`geografia.${g.tipo}`) : '', fechas].filter(Boolean).join(' · ') }));
-    const nota = cfg.campo(p, 'nota') || p.nota;
-    if (nota) caja2.append(Object.assign(document.createElement('p'), { textContent: nota }));
-    if (p.fuente) caja2.append(Object.assign(document.createElement('small'), { textContent: cfg.t('geografia.fuente', { fuente: p.fuente }) }));
-    const elemento = p.elemento && this.modelo.elementos.get(p.elemento);
-    if (elemento) {
-      const boton = Object.assign(document.createElement('button'), { type: 'button', textContent: cfg.t('geografia.abrir', { titulo: cfg.campo(elemento.fila, 'titulo') }) });
-      boton.addEventListener('click', () => { this.quitarAviso(); this.onSeleccion(elemento.id); });
-      caja2.append(boton);
-    }
+    caja2.append(Object.assign(document.createElement('span'), { textContent: [nombre ? cfg.t(`geografia.${g.tipo}`) : '', this.fechasGeografia(p)].filter(Boolean).join(' · ') }));
+    this.ponerDetalles(caja2, p);
     this.aviso.setDOMContent(caja2).setOffset(10).setLngLat(lngLat);
     this.avisoDe = 'geografia';
     if (!this.aviso.isOpen()) this.aviso.addTo(this.map);
     return true;
   }
 
-  /** Con los biomas puestos, un clic en el mapa (fuera de los elementos) dice qué bioma hay ahí. */
+  /** Las fechas de una forma de la geografía de detalle, para su aviso ('' si no tiene). */
+  fechasGeografia({ desde, hasta }) {
+    const { cfg } = this;
+    try {
+      if (desde && hasta) return formatearRango(leerFecha(String(desde)), leerFecha(String(hasta)), cfg);
+      if (desde) return cfg.t('geografia.desde', { fecha: formatearRango(leerFecha(String(desde)), null, cfg) });
+      if (hasta) return cfg.t('geografia.hasta', { fecha: formatearRango(leerFecha(String(hasta)), null, cfg) });
+    } catch { /* fechas mal escritas: ya hay un aviso de datos */ }
+    return '';
+  }
+
+  /** El final de su aviso: la nota, de dónde sale la forma y el botón que abre su elemento. */
+  ponerDetalles(caja, p) {
+    const { cfg } = this;
+    const nota = cfg.campo(p, 'nota') || p.nota;
+    if (nota) caja.append(Object.assign(document.createElement('p'), { textContent: nota }));
+    if (p.fuente) caja.append(Object.assign(document.createElement('small'), { textContent: cfg.t('geografia.fuente', { fuente: p.fuente }) }));
+    const elemento = p.elemento && this.modelo.elementos.get(p.elemento);
+    if (elemento) {
+      const boton = Object.assign(document.createElement('button'), { type: 'button', textContent: cfg.t('geografia.abrir', { titulo: cfg.campo(elemento.fila, 'titulo') }) });
+      boton.addEventListener('click', () => { this.quitarAviso(); this.onSeleccion(elemento.id); });
+      caja.append(boton);
+    }
+  }
+
   /** Si en ese punto de la pantalla se ve hielo, el año de su mapa (el más cercano al del deslizador); si no, null. */
   hieloEn(punto) {
     if (!this.hielo.pasos) return null;
@@ -948,7 +951,8 @@ export class Mapa {
    * Al pulsar el mapa donde no hay nada, con los biomas encendidos: el bioma
    * de ese punto y año, y la altura media del terreno. En el mar o en un lago,
    * nada: el bioma de las celdas de la costa se alarga un poco por el mar al
-   * pintarlo, y ahí no tiene sentido.
+   * pintarlo, y ahí no tiene sentido. Si hay un área de bioma de tus datos,
+   * manda ella, y el aviso dice también sus fechas y de dónde sale.
    */
   async mostrarBioma(lngLat) {
     if (this.modoPaisaje !== 'biomas') return;
@@ -957,7 +961,9 @@ export class Mapa {
     const turno = (this.turnoBioma = (this.turnoBioma || 0) + 1);
     // Donde se ve el hielo (hielo.js, de otra fuente que los biomas), el aviso dice «hielo» y la fecha de su mapa.
     const hielo = this.hieloEn(punto);
-    const bioma = hielo !== null ? { ...this.paisaje.hielo(this.cfg.idioma), clase: null, anio: hielo } : this.paisaje.biomaEn(lngLat.lng, lngLat.lat, this.anio, this.cfg.idioma);
+    const area = hielo === null ? this.paisaje.areaEn(lngLat, punto, this.cfg.idioma) : null;
+    const bioma = hielo !== null ? { ...this.paisaje.hielo(this.cfg.idioma), clase: null, anio: hielo }
+      : area || this.paisaje.biomaEn(lngLat.lng, lngLat.lat, this.anio, this.cfg.idioma);
     const altura = await this.alturaEn(lngLat.lng, lngLat.lat).catch(error => { console.warn('Altura no disponible', error); return null; });
     if (turno !== this.turnoBioma) return; // mientras tanto se ha pulsado en otro sitio
     if (!bioma?.grupo && altura === null) return;
@@ -968,17 +974,25 @@ export class Mapa {
       titulo.textContent = bioma.grupo;
       titulo.style.setProperty('--color-bioma', bioma.color);
       caja.append(titulo);
-      if (bioma.clase && bioma.clase !== bioma.grupo) caja.append(Object.assign(document.createElement('span'), { textContent: bioma.clase }));
+      const mas = area ? this.cfg.campo(area.datos, 'nombre') : bioma.clase;
+      if (mas && mas !== bioma.grupo) caja.append(Object.assign(document.createElement('span'), { textContent: mas }));
     }
     if (altura !== null) caja.append(Object.assign(document.createElement('span'), { className: 'aviso-altura', textContent: this.textoAltura(altura) }));
-    if (bioma?.grupo) {
+    if (area) {
+      const { cfg } = this, { fase } = area;
+      const cuando = [this.fechasGeografia(area.datos)];
+      if (fase) cuando.push(cfg.t(`bioma.${fase}`, { fecha: formatearRango(leerFecha(String(area.datos[fase === 'extiende' ? 'pleno_desde' : 'hasta'])), null, cfg) }));
+      const texto = cuando.filter(Boolean).join(' · ');
+      if (texto) caja.append(Object.assign(document.createElement('span'), { textContent: texto }));
+      this.ponerDetalles(caja, area.datos);
+    } else if (bioma?.grupo) {
       // Los mapas del modelo son de «hace tantos años» (antes de 1950); el último, de la época preindustrial.
       const hace = 1950 - bioma.anio;
       const texto = hace <= 0 ? this.cfg.t('paisaje.preindustrial') : this.cfg.t('paisaje.modelo', { anios: hace.toLocaleString(this.cfg.idioma) });
       caja.append(Object.assign(document.createElement('small'), { textContent: texto }));
     }
     this.aviso.setDOMContent(caja).setOffset(10).setLngLat(lngLat);
-    this.avisoDe = 'bioma';
+    this.avisoDe = area?.datos.elemento ? 'geografia' : 'bioma'; // con un botón dentro, se queda hasta el siguiente clic
     if (!this.aviso.isOpen()) this.aviso.addTo(this.map);
   }
 
@@ -1050,10 +1064,6 @@ export class Mapa {
     return (pixel(x0, y0) * (1 - fx) + pixel(x0 + 1, y0) * fx) * (1 - fy) + (pixel(x0, y0 + 1) * (1 - fx) + pixel(x0 + 1, y0 + 1) * fx) * fy;
   }
 
-  /**
-   * Paisaje de fondo: 'ninguno' o 'biomas'. Con los biomas, las fronteras en
-   * modo automático pasan a líneas. Lanza un Error si no se pueden cargar.
-   */
   /** Enciende o apaga el relieve sombreado. */
   setRelieve(encendido) {
     this.relieve = !!encendido;
@@ -1076,6 +1086,10 @@ export class Mapa {
     this.map.setPixelRatio(this.ahorro ? 1 : null); // null: la de la pantalla (y la sigue si cambia)
   }
 
+  /**
+   * Paisaje de fondo: 'ninguno' o 'biomas'. Con los biomas, las fronteras en
+   * modo automático pasan a líneas. Lanza un Error si no se pueden cargar.
+   */
   async setPaisaje(modo) {
     this.modoPaisaje = modo === 'biomas' ? 'biomas' : 'ninguno';
     this.setEstiloFronteras(this.estiloFronteras);
@@ -1109,7 +1123,7 @@ export class Mapa {
       fila.append(muestra, document.createTextNode(nombre));
       lista.append(fila);
     }
-    const nota = Object.assign(document.createElement('p'), { textContent: this.cfg.t('paisaje.nota') });
+    const nota = Object.assign(document.createElement('p'), { textContent: [this.cfg.t('paisaje.nota'), this.modelo?.biomas?.length ? this.cfg.t('paisaje.nota_propias') : ''].filter(Boolean).join(' ') });
     this.leyenda.replaceChildren(resumen, lista, nota);
     this.onLeyenda?.(); // la app la coloca junto al deslizador (ver colocarLoDeAbajo en js/app.js)
   }
@@ -1132,8 +1146,19 @@ export class Mapa {
     this.map.getSource('geometrias').setData(geometrias);
     this.manchas.actualizar(this.anio, this.margen);
     this.map.getSource('lugares').setData(geojsonLugares(modelo, this.cfg));
-    this.map.getSource('geografia').setData(geojsonGeografia(modelo, this.cfg));
+    const geografia = geojsonGeografia(modelo, this.cfg);
+    this.map.getSource('geografia').setData(geografia);
+    this.map.getSource('geografia-nombres').setData({ ...geografia, features: geografia.features.filter(f => f.geometry.type.endsWith('LineString')) });
     this.zonasGeo.setZonas(modelo.zonasGeografia);
+    this.paisaje.setAreas(modelo.biomas || [], this.cfg.biomas);
+    const colorPantano = this.cfg.ajuste('geografia.color_pantano');
+    this.pantanos.poner((modelo.geografia || []).filter(g => g.tipo === 'pantano')
+      .map(g => ({ geometria: g.feature.geometry, desde: g.desde, hasta: g.hasta, zoom: g.zoom, difusa: g.feature.properties?.difusa })),
+    /^#[0-9a-f]{6}$/i.test(colorPantano) ? colorPantano : COLOR.pantano,
+    (modelo.geografia || []).filter(g => g.tipo === 'oasis' || g.tipo === 'tierra').map(g => g.feature.geometry))
+      .catch(error => console.warn('Pantanos no disponibles', error));
+    this.paisaje.tapar(this.pantanos.areas);
+    this.ponerLeyenda(); // los biomas de tus datos, si hay
     this.hayRutas = [...modelo.elementos.values()].some(el => el.geometrias.some(g => g.forma === 'ruta'));
     this.actualizarRutas();
     this.ponerFronterasPropias().then(() => this.actualizarFronteras(true)).catch(error => console.warn('Fronteras propias', error));
@@ -1161,8 +1186,9 @@ export class Mapa {
         ...lagos.features.map(f => ({ ...f, properties: { ...f.properties, clase: 'lago' } })),
       ].filter(f => f.properties.id && f.properties.nombre_en); // los tramos de la prehistoria no llevan nombre
     }
-    // Un nombre propio para un río o lago que no existe (una id mal escrita) se anota en los avisos de datos.
-    const conocidos = new Set(this.aguasBase.map(f => f.properties.id));
+    // Un nombre propio para un río o lago que no existe (una id mal escrita) se anota en los avisos de datos. Uno que cae
+    // entero en una zona de geografía sí existe, aunque ahora no se dibuje.
+    const conocidos = new Set(['rios', 'lagos'].flatMap(c => this.aguasOriginales[c].features.map(f => f.properties.id)));
     for (const id of this.modelo?.nombres.keys() || []) {
       const aviso = `nombres.csv: no hay ningún río ni lago «${id}» en la capa base`;
       if (/^(rio|lago)-/.test(id) && !conocidos.has(id) && !this.modelo.avisos.includes(aviso)) this.modelo.avisos.push(aviso);
@@ -1286,6 +1312,7 @@ export class Mapa {
     this.actualizarFronteras();
     this.manchas.actualizar(anio, margen);
     this.paisaje.actualizar(anio);
+    this.pantanos.actualizar(anio);
     this.hielo.actualizar(anio);
     this.costas.actualizar(anio);
     this.zonasGeo.actualizar(anio);

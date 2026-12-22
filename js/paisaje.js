@@ -17,11 +17,16 @@
  * celdas de mar junto a la tierra toman el bioma de su vecina, para que los
  * biomas lleguen siempre hasta la costa del mapa (las celdas son de unos
  * 55 km). El hielo no se pinta aquí: lo pone la capa de hielo (hielo.js).
+ *
+ * Encima van las áreas de bioma de los datos (areas-bioma.js), con los biomas
+ * del modelo o con los de config/biomas.csv, que no salen de él.
  */
 
 import { SIN_GRUPO, desenfocar, mercator, pintarMapa, posicionesMercator, prepararCeldas } from './paisaje-celdas.js';
 import { Ultimo } from './ultimo.js';
 import { Texturas } from './texturas.js';
+import { AreasBioma } from './areas-bioma.js';
+import { mercX, mercY } from './rejilla.js';
 import { empezar, terminar } from './ocupado.js';
 
 const ANCHO = 2880;              // píxeles de la imagen para 360° (cuatro por celda)
@@ -46,12 +51,13 @@ function pixelTransparente() {
 
 export class Paisaje {
   /**
+   * @param maplibregl  la biblioteca (para el protocolo de las parcelas, areas-bioma.js)
    * @param map  el mapa de MapLibre
    * @param {string} base  URL de la app (donde está base/biomas/)
    * @param {string} antesDe  capa debajo de la que van las imágenes
    * @param {string} colorTierra  color de la tierra del mapa, para mezclar los de los biomas
    */
-  constructor(map, base, antesDe, colorTierra) {
+  constructor(maplibregl, map, base, antesDe, colorTierra) {
     this.map = map;
     this.base = base;
     this.antesDe = antesDe;
@@ -61,6 +67,9 @@ export class Paisaje {
     this.imagenes = new Map(); // paso → URL de la imagen pintada
     this.par = null;           // [paso de abajo, paso de encima] que se ven
     this.anio = null;          // el último año pedido (también mientras se descargan los datos)
+    this.grupos = [];          // los biomas: los del modelo y, detrás, los de config/biomas.csv ({id, color, nombre, textura})
+    this.areas = new AreasBioma(maplibregl, map, antesDe);
+    this.deLosDatos = { areas: [], biomas: [] };
     this.imagenesUltimo = new Ultimo(() => this.ponerImagenes(), 'biomas'); // pinta y pone el último par pedido
   }
 
@@ -94,6 +103,7 @@ export class Paisaje {
         this.colorDe[i] = (255 << 24) | (b << 16) | (g << 8) | r; // en memoria: R, G, B, A
       });
       this.grupoHielo = indice.grupos.findIndex(g => g.id === 'hielo');
+      this.prepararAreas();
       this.sur = Math.max(sur, -NORTE);
       this.alto = Math.round(ANCHO * (mercator(NORTE) - mercator(this.sur)) / (2 * Math.PI));
       this.pintor = this.crearPintor();
@@ -149,6 +159,7 @@ export class Paisaje {
     this.anio = t;
     if (!activo) {
       for (const capa of CAPAS) if (this.map.getLayer(capa)) this.map.setLayoutProperty(capa, 'visibility', 'none');
+      this.areas.poner(false);
       this.texturas?.poner(false);
       return;
     }
@@ -166,7 +177,9 @@ export class Paisaje {
       this.map.addLayer({ id: 'paisaje-atribucion', type: 'fill', source: 'paisaje-atribucion', paint: { 'fill-opacity': 0 } }, this.antesDe);
     }
     for (const capa of CAPAS) this.map.setLayoutProperty(capa, 'visibility', 'visible');
-    // Las texturas de cerca (texturas.js), encima de los colores.
+    // Las áreas de bioma de los datos y las texturas de cerca (texturas.js), encima de los colores.
+    this.areas.setParcelas(this.conTexturas);
+    this.areas.poner(true);
     this.texturas ??= new Texturas(this.map, this, this.antesDe);
     this.texturas.poner(this.conTexturas);
     this.par = null;
@@ -176,7 +189,35 @@ export class Paisaje {
   /** Enciende o apaga las texturas de cerca (solo se ven con los biomas). */
   setTexturas(encendidas) {
     this.conTexturas = encendidas;
+    this.areas.setParcelas(encendidas);
     if (this.activo && this.texturas) this.texturas.poner(encendidas);
+  }
+
+  /**
+   * Las áreas de bioma de los datos (modelo.biomas) y los biomas de la
+   * configuración (cfg.biomas): se guardan y, si los del modelo ya están
+   * descargados, se ponen.
+   */
+  setAreas(areas, biomas) {
+    if (this.deLosDatos.areas === areas && this.deLosDatos.biomas === biomas) return; // los mismos datos (al ocultar un elemento)
+    this.deLosDatos = { areas, biomas };
+    if (!this.datos) return;
+    this.prepararAreas();
+    if (this.texturas) { this.texturas.ponerImagenes(); this.texturas.puntos.pedir(); }
+  }
+
+  /** Las áreas donde los biomas no ponen sus signos, porque llevan otros (los pantanos, Area de area.js). */
+  tapar(areas) {
+    if (!areas.length && !this.areas.tapan.length) return;
+    this.areas.tapan = areas;
+    if (this.activo) this.texturas?.puntos.pedir();
+  }
+
+  prepararAreas() {
+    const { areas, biomas } = this.deLosDatos;
+    this.grupos = [...this.indice.grupos.map(g => ({ ...g, textura: g.id })), ...biomas];
+    const hex = rgb => `#${rgb.map(v => v.toString(16).padStart(2, '0')).join('')}`;
+    this.areas.setAreas(areas, this.grupos, color => hex(mezclarColor(color, this.colorTierra, 0.85)));
   }
 
   /** Los mapas que tocan en el año t y cuánto se ve el de encima. */
@@ -190,6 +231,7 @@ export class Paisaje {
     else if (k < anios.length - 1) f = (t - anios[k]) / (anios[k + 1] - anios[k]);
     const siguiente = Math.min(k + 1, anios.length - 1);
     this.map.setPaintProperty('paisaje-b', 'raster-opacity', siguiente === k ? 0 : Math.max(0, Math.min(1, f)));
+    this.areas.actualizar(t);
     this.texturas?.actualizar([k, siguiente]);
     if (this.par && this.par[0] === k && this.par[1] === siguiente) return;
     this.par = [k, siguiente];
@@ -283,8 +325,23 @@ export class Paisaje {
     return grupo ? { grupo: grupo.nombre[idioma] || grupo.nombre.en, color: grupo.color } : null;
   }
 
-  /** Los grupos de biomas, para la leyenda: [{nombre, color}] en el idioma pedido. */
+  /**
+   * El área de bioma de los datos que se ve en un punto del mapa (`punto`, el
+   * mismo en píxeles) en el año del deslizador, si hay alguna: {grupo, color,
+   * datos (sus propiedades) y fase: 'extiende', 'retira' o null}.
+   */
+  areaEn({ lng, lat }, punto, idioma) {
+    const area = this.datos && this.areas.visibleEn(mercX(lng), mercY(lat), punto);
+    if (!area) return null;
+    const { nombre, color, id } = this.grupos[area.grupo];
+    const fase = this.anio < area.pleno_desde ? 'extiende' : this.anio >= area.pleno_hasta ? 'retira' : null;
+    return { grupo: nombre[idioma] || nombre.en || id, color, datos: area.feature?.properties || {}, fase };
+  }
+
+  /** Los biomas, para la leyenda: [{nombre, color}] en el idioma pedido. Los que no salen del modelo, solo si hay áreas suyas en los datos. */
   leyenda(idioma) {
-    return (this.indice?.grupos || []).map(g => ({ nombre: g.nombre[idioma] || g.nombre.en, color: g.color }));
+    const { length } = this.indice?.grupos || [];
+    return this.grupos.filter((g, i) => i < length || this.areas.areas.some(a => a.grupo === i))
+      .map(g => ({ nombre: g.nombre[idioma] || g.nombre.en || g.id, color: g.color }));
   }
 }

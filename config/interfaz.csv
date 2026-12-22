@@ -105,11 +105,12 @@ ajustes.fronteras_ocultas,Ocultas,Hidden,Ausgeblendet
 ajustes.paisaje,Paisaje,Landscape,Landschaft
 ajustes.paisaje_ninguno,Ninguno,None,Keine
 ajustes.paisaje_biomas,Biomas (vegetación natural simulada),Biomes (simulated natural vegetation),Biome (simulierte natürliche Vegetation)
-ajustes.texturas,"Texturas de los biomas al acercarse (árboles, matas, dunas)","Biome textures when zoomed in (trees, shrubs, dunes)","Biom-Texturen beim Heranzoomen (Bäume, Sträucher, Dünen)"
+ajustes.texturas,"Texturas de los biomas al acercarse (árboles, dunas, parcelas)","Biome textures when zoomed in (trees, dunes, fields)","Biom-Texturen beim Heranzoomen (Bäume, Dünen, Felder)"
 ajustes.relieve,Relieve sombreado,Shaded relief,Reliefschattierung
 ajustes.ahorro,"Menos resolución (más rápido)","Lower resolution (faster)","Geringere Auflösung (schneller)"
 paisaje.leyenda,Biomas,Biomes,Biome
 paisaje.nota,"Vegetación natural según un modelo del clima, sin la acción humana (Beyer y otros, 2020).","Natural vegetation according to a climate model, without human impact (Beyer et al., 2020).","Natürliche Vegetation nach einem Klimamodell, ohne menschlichen Einfluss (Beyer u. a., 2020)."
+paisaje.nota_propias,"Encima, las áreas de tus datos.","On top, the areas in your data.","Darüber die Flächen aus deinen Daten."
 paisaje.modelo,Modelo para hace {anios} años,Model for {anios} years ago,Modell für vor {anios} Jahren
 paisaje.preindustrial,Modelo para la época preindustrial,Model for pre-industrial times,Modell für die vorindustrielle Zeit
 paisaje.error,No se pudieron cargar los biomas,Could not load the biomes,Die Biome konnten nicht geladen werden
@@ -294,6 +295,8 @@ geografia.uadi,Uadi,Wadi,Wadi
 geografia.catarata,Catarata,Cataract,Katarakt
 geografia.pozo,Pozo o manantial,Well or spring,Brunnen oder Quelle
 geografia.monte,Monte,Mountain,Berg
+bioma.extiende,se va extendiendo hasta {fecha},spreading until {fecha},breitet sich bis {fecha} aus
+bioma.retira,se va retirando hasta {fecha},receding until {fecha},geht bis {fecha} zurück
 geografia.desde,desde {fecha},from {fecha},ab {fecha}
 geografia.hasta,hasta {fecha},until {fecha},bis {fecha}
 geografia.fuente,Forma: {fuente},Shape: {fuente},Form: {fuente}

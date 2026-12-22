@@ -6,12 +6,13 @@
  * ajustes se combinan clave a clave (así un texto nuevo de una versión
  * reciente de la app aparece aunque tu configuración no lo tenga todavía), y
  * los idiomas, las categorías y los calendarios se toman enteros de tus datos
- * si existen.
+ * si existen. Los biomas que no salen del modelo (biomas.csv) se combinan por
+ * su id: los de la app y los que añadas.
  */
 
 import { csvToObjects } from './csv.js';
 
-const ARCHIVOS = ['idiomas', 'interfaz', 'categorias', 'calendarios', 'ajustes'];
+const ARCHIVOS = ['idiomas', 'interfaz', 'categorias', 'calendarios', 'ajustes', 'biomas'];
 
 async function leerTabla(fuente, ruta) {
   try {
@@ -48,16 +49,23 @@ export async function cargarConfiguracion(fuenteDatos, fuenteApp) {
   const ajustes = new Map();
   for (const fila of [...tabla(4).app, ...(tabla(4).datos || [])]) ajustes.set(fila.clave, fila.valor);
 
-  return new Configuracion({ idiomas, textos, categorias, calendarios, ajustes, fuenteDatos, fuenteApp });
+  const biomas = new Map();
+  for (const { id, color, textura, ...fila } of [...tabla(5).app, ...(tabla(5).datos || [])]) {
+    if (!id || !/^#[0-9a-f]{6}$/i.test(color)) continue;
+    biomas.set(id, { id, color, textura, nombre: Object.fromEntries(idiomas.map(i => [i.codigo, fila[`nombre_${i.codigo}`] || ''])) });
+  }
+
+  return new Configuracion({ idiomas, textos, categorias, calendarios, ajustes, biomas: [...biomas.values()], fuenteDatos, fuenteApp });
 }
 
 export class Configuracion {
-  constructor({ idiomas, textos, categorias, calendarios, ajustes, fuenteDatos, fuenteApp }) {
+  constructor({ idiomas, textos, categorias, calendarios, ajustes, biomas = [], fuenteDatos, fuenteApp }) {
     this.idiomas = idiomas;
     this.textos = textos;
     this.categorias = categorias;
     this.calendarios = calendarios;
     this.ajustes = ajustes;
+    this.biomas = biomas; // los que no salen del modelo del clima: [{id, color, textura, nombre: {es, en, de}}]
     this.fuenteDatos = fuenteDatos;
     this.fuenteApp = fuenteApp;
     this.idioma = idiomas[0]?.codigo || 'es';

@@ -39,7 +39,7 @@ import { elegir } from './pregunta.js';
 import { leerOcultos, guardarOcultos, soloVisibles } from './ocultos.js';
 import { leerSoloSeleccion, ponerSoloSeleccion } from './solo-seleccion.js';
 
-export const VERSION = '0.17.0';
+export const VERSION = '0.17.1';
 
 const CLAVE_VISTA = 'mapa-historico.vista';
 const CLAVE_IDIOMA = 'mapa-historico.idioma';
@@ -478,7 +478,7 @@ async function exportarZonaDelMapa() {
   avisar(cfg.t('zona.exportando'), { duracion: 0 });
   try {
     const { nombre, blob } = await exportarZona({
-      fronteras: app.mapa.fronteras, costas: app.mapa.costas, nombres: app.modelo?.nombres, zona, franja, desde: anio - medio, hasta: anio + medio, margen, anio,
+      fronteras: app.mapa.fronteras, costas: app.mapa.costas, nombres: app.modelo?.nombres, relieve: app.mapa.relievePropio, zona, franja, desde: anio - medio, hasta: anio + medio, margen, anio,
       fuente: app.fuente, cfg, version: VERSION, base: new URL('./', location.href).href,
     });
     const resultado = await compartirODescargar(nombre, blob, cfg.t('zona.titulo'));

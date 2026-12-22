@@ -27,6 +27,7 @@ const SIN_DATO = -32768;      // un píxel (0, 0, 0): fuera del recorte
 const DETALLE = 1.6;          // cuánto se marca el detalle de la región (1: como es)
 const BORDE = 0.08;           // parte de la región en la que el detalle entra poco a poco
 const GUARDADAS = 24;
+const CELDAS = 600000;        // como mucho, en la rejilla de alturas de una zona exportada
 
 /** Lo que exagera MapLibre las pendientes en una tesela del zoom z (del shader hillshadePrepare). */
 const exageracion = z => 2 ** ((15 - z) * (z < 2 ? 0.4 : z < 4.5 ? 0.35 : 0.3));
@@ -227,6 +228,50 @@ export class RelievePropio {
       }
     }
     return salida;
+  }
+
+  /**
+   * Las alturas (m) de una caja [oeste, sur, este, norte] en una rejilla de
+   * grados, para la zona exportada (exportar.js): las de las regiones con
+   * relieve detallado y, donde no las hay, las de la app, interpoladas.
+   * @returns {Promise<{columnas, filas, paso, oeste, sur, alturas: Int16Array, regiones: string[]}>}  de norte a sur
+   */
+  async rejilla([oeste, sur, este, norte]) {
+    const regiones = this.regiones.filter(({ caja: c }) => c[0] < este && c[2] > oeste && c[1] < norte && c[3] > sur);
+    const fino = Math.min(1 / 60, ...regiones.map(r => 360 / (LADO * 2 ** r.zoom)));
+    const paso = Math.max(fino, Math.sqrt((este - oeste) * (norte - sur) / CELDAS));
+    const columnas = Math.ceil((este - oeste) / paso), filas = Math.ceil((norte - sur) / paso);
+    // Primero, todas las teselas que hacen falta; después, celda a celda, sin esperas.
+    const juntar = async (zoom, borde, leer) => {
+      const lado = LADO * 2 ** zoom, teselas = new Map();
+      const [i0, i1] = [oeste, este].map((lon, k) => Math.floor((mercX(lon) * lado + (k ? borde : -borde)) / LADO));
+      const [j0, j1] = [norte, sur].map((lat, k) => Math.floor((mercY(lat) * lado + (k ? borde : -borde)) / LADO));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) teselas.set(`${i}/${j}`, await leer(i, j));
+      return { lado, en: (i, j) => teselas.get(`${Math.floor(i / LADO)}/${Math.floor(j / LADO)}`)?.[(((j % LADO) + LADO) % LADO) * LADO + (((i % LADO) + LADO) % LADO)] };
+    };
+    const app = await juntar(ZOOM_APP, 1, (i, j) => this.tesela4(i, j));
+    const propias = await Promise.all(regiones.map(async r => ({ caja: r.caja, ...await juntar(r.zoom, 0, (i, j) => this.teselaDe(r, r.zoom, i, j)) })));
+    const alturas = new Int16Array(filas * columnas);
+    for (let f = 0; f < filas; f++) {
+      const lat = norte - (f + 0.5) * paso, v = mercY(lat);
+      const y = v * app.lado - 0.5, j = Math.floor(y), fy = y - j;
+      for (let c = 0; c < columnas; c++) {
+        const lon = oeste + (c + 0.5) * paso, u = mercX(lon);
+        let h;
+        for (const { caja, lado, en } of propias) {
+          if (lon < caja[0] || lon > caja[2] || lat < caja[1] || lat > caja[3]) continue;
+          h = en(Math.floor(u * lado), Math.floor(v * lado));
+          if (h > SIN_DATO + 1) break;
+          h = undefined;
+        }
+        if (h === undefined) {
+          const x = u * app.lado - 0.5, i = Math.floor(x), fx = x - i;
+          h = (app.en(i, j) * (1 - fx) + app.en(i + 1, j) * fx) * (1 - fy) + (app.en(i, j + 1) * (1 - fx) + app.en(i + 1, j + 1) * fx) * fy;
+        }
+        alturas[f * columnas + c] = Math.round(h);
+      }
+    }
+    return { columnas, filas, paso, oeste, sur: norte - filas * paso, alturas, regiones: regiones.map(r => r.id) };
   }
 
   /** La altura (m) de un punto según una región que lo cubra, o null. */

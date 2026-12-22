@@ -19,11 +19,11 @@
  * a ESENCIALES y subir VERSION.
  */
 
-const VERSION = '0.17.0';
+const VERSION = '0.17.1';
 const CACHE = `mapa-historico-${VERSION}`;
 const PREFIJO = 'mapa-historico-';
 
-const MODULOS = ['a-mano', 'ajustes', 'almacen', 'app', 'cercanos', 'config', 'costas', 'csv', 'datos', 'deslizador', 'escala', 'exportar', 'fechas', 'fronteras', 'fronteras-cliente', 'fronteras-hilo', 'github', 'hielo', 'iconos', 'manchas', 'mapa', 'markdown', 'modelo', 'ocultos', 'ocupado', 'paisaje', 'paisaje-celdas', 'paisaje-pintor', 'paneles', 'paquete', 'precision', 'pregunta', 'recorte', 'relieve-propio', 'solo-seleccion', 'texturas', 'tiempo', 'ultimo', 'visor', 'zip', 'zonas', 'zonas-geografia', 'zonas-hilo'];
+const MODULOS = ['a-mano', 'ajustes', 'almacen', 'app', 'area', 'areas-bioma', 'cercanos', 'config', 'costas', 'csv', 'datos', 'deslizador', 'escala', 'exportar', 'fechas', 'fronteras', 'fronteras-cliente', 'fronteras-hilo', 'github', 'hielo', 'iconos', 'manchas', 'mapa', 'markdown', 'modelo', 'ocultos', 'ocupado', 'paisaje', 'paisaje-celdas', 'paisaje-pintor', 'paneles', 'pantanos', 'paquete', 'parcelas', 'parcelas-hilo', 'precision', 'pregunta', 'recorte', 'rejilla', 'relieve-propio', 'signos', 'solo-seleccion', 'suaves', 'tesela-vectorial', 'texturas', 'tiempo', 'ultimo', 'visor', 'zip', 'zonas', 'zonas-geografia', 'zonas-hilo'];
 const RANGOS_GLIFOS = ['0-255', '256-511', '512-767', '768-1023', '1024-1279', '7680-7935', '8192-8447', '8448-8703', '8704-8959'];
 const ICONOS_CATEGORIAS = ['campfire', 'coins', 'compass', 'crown', 'flask', 'palette', 'pray', 'swords', 'users-group'];
 
@@ -42,7 +42,7 @@ const ESENCIALES = [
   // Mermaid solo se carga al abrir un esquema, pero se guarda ya para que los esquemas funcionen sin conexión.
   'vendor/mermaid/mermaid.min.js',
   ...['Noto Sans Regular', 'Noto Sans Italic'].flatMap(fuente => RANGOS_GLIFOS.map(r => `vendor/fuentes/${fuente}/${r}.pbf`)),
-  ...['idiomas', 'interfaz', 'categorias', 'calendarios', 'ajustes'].map(n => `config/${n}.csv`),
+  ...['idiomas', 'interfaz', 'categorias', 'calendarios', 'ajustes', 'biomas'].map(n => `config/${n}.csv`),
   ...ICONOS_CATEGORIAS.map(n => `config/iconos/${n}.svg`),
   ...['tierra', 'oceano', 'costa'].map(n => `base/fisica/${n}.geojson`),
   // Los ríos y los lagos de cada época.

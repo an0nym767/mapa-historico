@@ -374,4 +374,5 @@ svg.visor-imagen { width: 94vw; height: 84vh; height: 84dvh; padding: 12px; bord
 @media (max-width: 700px) { .vista-previa { top: 60px; left: 6px; right: 6px; max-width: none; } }
 
 /* Aviso de la geografía de detalle (al pulsar un lago, un oasis, una catarata…) */
+.aviso-bioma p { margin: 2px 0; }
 .aviso-geografia small { display: block; margin-top: 4px; color: var(--tinta-suave); font-size: 11.5px; }

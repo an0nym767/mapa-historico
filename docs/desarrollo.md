@@ -27,7 +27,7 @@ En este modo la app lee los archivos tal cual están en la carpeta, sin token ni
 
 Abre la app con `?api=http://localhost:8766` y conecta en los ajustes el repositorio `prueba/datos` con el token `prueba`. Cada commit en el repositorio local es una actualización.
 
-Para los elementos a mano y los paquetes subidos desde la vista previa, el servidor acepta también subidas (`PUT /contents/…`, cada una un commit), lecturas de un archivo y listas de una carpeta (`GET /contents/…`). Con `--aplicar ../mapa-historico-datos/herramientas/aplicar_paquete.py`, después de cada subida a `paquetes/entrada/` hace lo que haría la GitHub Action (aplicar los paquetes y hacer el commit), a los `--retraso` segundos (2 por defecto); con `--token-lectura OTRO`, ese token puede leer pero no escribir, como uno de solo lectura. El repositorio local tiene que estar en el esquema de la app (9 desde la 0.17).
+Para los elementos a mano y los paquetes subidos desde la vista previa, el servidor acepta también subidas (`PUT /contents/…`, cada una un commit), lecturas de un archivo y listas de una carpeta (`GET /contents/…`). Con `--aplicar ../mapa-historico-datos/herramientas/aplicar_paquete.py`, después de cada subida a `paquetes/entrada/` hace lo que haría la GitHub Action (aplicar los paquetes y hacer el commit), a los `--retraso` segundos (2 por defecto); con `--token-lectura OTRO`, ese token puede leer pero no escribir, como uno de solo lectura. El repositorio local tiene que estar en el esquema de la app (10 desde la 0.17.1).
 
 ### El service worker
 

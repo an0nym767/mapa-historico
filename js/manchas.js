@@ -24,12 +24,17 @@
  * De cerca, una mancha mucho más grande que la pantalla ya no dice nada en su
  * interior: solo tiñe todo el mapa. Desde que mide unas dos pantallas (según
  * su tamaño: un imperio antes que una comarca), su interior se va apagando y
- * queda una franja suave por dentro de su borde, para que se vea dónde acaba
- * (otra imagen, que se pinta cuando hace falta). Seleccionada, se ve entera.
+ * queda una franja suave por dentro de su borde, para que se vea dónde acaba.
+ * La franja mide siempre más o menos lo mismo en la pantalla: cuanto más cerca,
+ * menos terreno cubre, y lejos del borde no queda color por muy difusa que sea
+ * la mancha. Son teselas que se pintan aquí cuando MapLibre las pide (con el
+ * protocolo «mancha»), cada zoom con las suyas. Seleccionada, se ve entera.
  * Un área con soloSel (solo-seleccion.js) solo se ve con su elemento
  * seleccionado o resaltada desde un enlace.
  */
 
+import { latDe, mercX, mercY } from './rejilla.js';
+import { desenfocarCapa } from './suaves.js';
 import { opacidadEn } from './tiempo.js';
 
 /** Difuminado de «difusa = si», en km. */
@@ -50,13 +55,18 @@ const COLOR_HALO = '#b5402a';
  * De cerca: una mancha llena la pantalla (de unos PANTALLA píxeles) en un
  * zoom; desde ACERCA_DESDE niveles más (dos pantallas), su interior se apaga
  * hasta desaparecer en ACERCA_HASTA (unas seis), mientras se enciende su
- * franja junto al borde (de ANCHO_FRANJA veces su difuminado).
+ * franja junto al borde: de ANCHO_FRANJA veces su difuminado y, como mucho,
+ * de PIXELES_FRANJA en la pantalla.
  */
 const PANTALLA = 1000;
 const ACERCA_DESDE = 1;
 const ACERCA_HASTA = 2.5;
 const OPACIDAD_FRANJA = 0.45;
 const ANCHO_FRANJA = 1.2;
+const PIXELES_FRANJA = 80;
+const PROTOCOLO = 'mancha';
+/** Las teselas de la franja: píxeles de cada una y lo que mide su lado en la pantalla. */
+const TESELA = 256, LADO_TESELA = 512;
 
 const RAD = Math.PI / 180;
 const mercator = lat => Math.log(Math.tan(Math.PI / 4 + lat * RAD / 2));
@@ -80,8 +90,8 @@ function cajaDe(poligonos) {
 /**
  * La imagen desenfocada de una forma: {url, coordenadas} para una fuente de
  * tipo 'image' de MapLibre, o null si la forma cruza el antimeridiano.
- * `modo`: 'relleno' (la mancha), 'halo' (el contorno: el halo de la
- * selección) o 'franja' (por dentro del borde: la mancha de cerca).
+ * `modo`: 'relleno' (la mancha) o 'halo' (el contorno: el halo de la
+ * selección).
  */
 export function imagenMancha(geometria, color, km, modo = 'relleno') {
   const poligonos = geometria.type === 'Polygon' ? [geometria.coordinates] : geometria.type === 'MultiPolygon' ? geometria.coordinates : [];
@@ -114,32 +124,69 @@ export function imagenMancha(geometria, color, km, modo = 'relleno') {
       }
     }
   };
-  if (modo === 'franja') {
-    // Por dentro del borde: un trazo ancho recortado por la propia forma (en otro lienzo) y desenfocado al copiarlo.
-    const trazo = document.createElement('canvas');
-    trazo.width = w;
-    trazo.height = h;
-    const g = trazo.getContext('2d');
-    g.strokeStyle = g.fillStyle = color;
-    g.lineWidth = 2 * ANCHO_FRANJA * km / kmPorPixel;
-    g.lineJoin = 'round';
-    trazar(g);
-    g.stroke();
-    g.globalCompositeOperation = 'destination-in';
-    g.fill('evenodd');
-    ctx.filter = `blur(${(0.6 * km / kmPorPixel).toFixed(2)}px)`;
-    ctx.drawImage(trazo, 0, 0);
-  } else {
-    // El halo, una franja algo más estrecha que el difuminado a lo largo del contorno, y algo menos desenfocada.
-    ctx.filter = `blur(${((modo === 'halo' ? 0.5 : 1) * km / kmPorPixel).toFixed(2)}px)`;
-    ctx.fillStyle = color;
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 0.8 * km / kmPorPixel;
-    ctx.lineJoin = 'round';
-    trazar(ctx);
-    if (modo === 'halo') ctx.stroke(); else ctx.fill('evenodd');
-  }
+  // El halo, una franja algo más estrecha que el difuminado a lo largo del contorno, y algo menos desenfocada.
+  ctx.filter = `blur(${((modo === 'halo' ? 0.5 : 1) * km / kmPorPixel).toFixed(2)}px)`;
+  ctx.fillStyle = color;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 0.8 * km / kmPorPixel;
+  ctx.lineJoin = 'round';
+  trazar(ctx);
+  if (modo === 'halo') ctx.stroke(); else ctx.fill('evenodd');
   return { url: canvas.toDataURL('image/png'), coordenadas: [[x0, y1], [x1, y1], [x1, y0], [x0, y0]] };
+}
+
+/**
+ * Una tesela de la franja de una mancha: por dentro de su borde, dos trazos,
+ * uno estrecho y otro ancho y más tenue, recortados por la propia forma y
+ * desenfocados. Así es más intensa en el borde y se apaga hacia dentro, como
+ * los bordes teñidos de los atlas. Devuelve sus píxeles (un ImageData), o null
+ * si ahí no hay nada.
+ * @param {{poligonos: number[][][][], color: string, km: number}} mancha  los polígonos, en Mercator (el mundo de 0 a 1)
+ */
+export function teselaFranja({ poligonos, color, km }, z, x, y) {
+  const n = 2 ** z, escala = TESELA / LADO_TESELA;
+  const kmPorPixel = 40075.017 * Math.cos(latDe((y + 0.5) / n) * RAD) / (LADO_TESELA * n);
+  const ancho = Math.min(ANCHO_FRANJA * km / kmPorPixel, PIXELES_FRANJA) * escala;
+  const suave = 0.28 * ancho;
+  const margen = Math.ceil(ancho + 3 * suave);
+  // Un borde que no pasa por la tesela ni por su margen no la pinta: casi todas las del interior de una mancha grande.
+  const m = margen / TESELA;
+  const pasa = ([ax, ay], [bx, by]) => Math.max(ax, bx) * n >= x - m && Math.min(ax, bx) * n <= x + 1 + m && Math.max(ay, by) * n >= y - m && Math.min(ay, by) * n <= y + 1 + m;
+  if (!poligonos.some(p => p.some(anillo => anillo.some((b, i) => i && pasa(anillo[i - 1], b))))) return null;
+
+  const lado = TESELA + 2 * margen;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = lado;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  for (const poligono of poligonos) {
+    for (const anillo of poligono) {
+      anillo.forEach(([a, b], i) => ctx[i ? 'lineTo' : 'moveTo']((a * n - x) * TESELA + margen, (b * n - y) * TESELA + margen));
+      ctx.closePath();
+    }
+  }
+  for (const [parte, alfa] of [[1, 0.45], [0.5, 1]]) {
+    ctx.globalAlpha = alfa;
+    ctx.lineWidth = 2 * ancho * parte;
+    ctx.stroke();
+  }
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.fill('evenodd');
+  const { data } = ctx.getImageData(0, 0, lado, lado);
+  const alfa = new Uint16Array(lado * lado);
+  for (let i = 0; i < alfa.length; i++) alfa[i] = data[4 * i + 3] * 256;
+  const capa = desenfocarCapa(alfa, lado, lado, suave);
+  const imagen = new ImageData(TESELA, TESELA);
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16));
+  for (let j = 0; j < TESELA; j++) {
+    for (let i = 0; i < TESELA; i++) {
+      const k = 4 * (j * TESELA + i);
+      imagen.data[k] = r; imagen.data[k + 1] = g; imagen.data[k + 2] = b;
+      imagen.data[k + 3] = Math.round(capa[(j + margen) * lado + i + margen] / 256);
+    }
+  }
+  return imagen;
 }
 
 /**
@@ -163,9 +210,20 @@ function factorGeometria(t, p) {
 }
 
 export class Manchas {
-  /** @param map el mapa de MapLibre */
-  constructor(map) {
+  /**
+   * @param maplibregl  la biblioteca (para el protocolo de las teselas de la franja)
+   * @param map  el mapa de MapLibre
+   */
+  constructor(maplibregl, map) {
     this.map = map;
+    this.version = 0; // cambia con los datos: en la dirección de las teselas, para que MapLibre no use las de antes
+    maplibregl.addProtocol(PROTOCOLO, async ({ url }) => {
+      const [version, i, z, x, y] = url.split('/').slice(-5).map(Number);
+      await new Promise(resolve => setTimeout(resolve, 0)); // de una en una, sin parar el mapa
+      const mancha = version === this.version ? this.manchas[i] : null;
+      const imagen = mancha && teselaFranja(mancha.trazo, z, x, y);
+      return { data: await createImageBitmap(imagen || new ImageData(TESELA, TESELA)) };
+    });
     this.manchas = []; // {capa, fuente, props, geometria, estado, halo, franja, cerca: [z1, z2], caja}
     this.resaltadas = { elemento: '', forma: '' }; // elemento seleccionado y forma resaltada desde un enlace
     map.on('zoomend', () => this.ponerFranjas());
@@ -181,6 +239,7 @@ export class Manchas {
    */
   poner(features, antesDe) {
     this.quitar();
+    this.version++;
     features.forEach((f, i) => {
       if (f.properties.forma !== 'difusa' || f.geometry.type === 'Point') return;
       const imagen = imagenMancha(f.geometry, f.properties.color, f.properties.difusa);
@@ -193,6 +252,7 @@ export class Manchas {
       this.manchas.push({
         capa, fuente, props: f.properties, geometria: f.geometry, estado: '', halo: null, franja: null, presencia: 0,
         antesDe: f.properties.mar ? antesDe.mar : antesDe.tierra, cerca: zoomsDeCerca(poligonos), caja: cajaDe(poligonos),
+        trazo: { poligonos: poligonos.map(p => p.map(anillo => anillo.map(([lon, lat]) => [mercX(lon), mercY(lat)]))), color: f.properties.color, km: f.properties.difusa },
       });
       f.properties.imagen = true;
     });
@@ -277,8 +337,8 @@ export class Manchas {
   }
 
   /**
-   * Pinta la franja de cerca de las manchas que la necesitan ya: las que se
-   * ven en este año, caen en pantalla y están cerca de empezar a apagarse.
+   * Pone la franja de cerca de las manchas que la necesitan ya: las que se ven
+   * en este año, caen en pantalla y están cerca de empezar a apagarse.
    */
   ponerFranjas() {
     if (!this.manchas.length) return;
@@ -290,11 +350,13 @@ export class Manchas {
       if (mancha.franja || mancha.presencia <= 0 || zoom < mancha.cerca[0] - 0.5) continue;
       const [x0, y0, x1, y1] = mancha.caja;
       if (x1 < oeste || x0 > este || y1 < sur || y0 > norte) continue;
-      const imagen = imagenMancha(mancha.geometria, mancha.props.color, mancha.props.difusa, 'franja');
-      if (!imagen) continue;
       const id = `mancha-franja-${i}`;
-      this.map.addSource(id, { type: 'image', url: imagen.url, coordinates: imagen.coordenadas });
-      this.map.addLayer({ id, type: 'raster', source: id, paint: { 'raster-opacity': 0, 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, mancha.antesDe);
+      const fuera = 3 * mancha.props.difusa / 111; // el difuminado, por fuera de la forma
+      this.map.addSource(id, {
+        type: 'raster', tiles: [`${PROTOCOLO}://${this.version}/${i}/{z}/{x}/{y}`], tileSize: LADO_TESELA, minzoom: Math.max(0, Math.floor(mancha.cerca[0]) - 1), maxzoom: 18,
+        bounds: [Math.max(-180, x0 - 2 * fuera), Math.max(-85, y0 - fuera), Math.min(180, x1 + 2 * fuera), Math.min(85, y1 + fuera)],
+      });
+      this.map.addLayer({ id, type: 'raster', source: id, paint: { 'raster-opacity': 0, 'raster-fade-duration': 150, 'raster-resampling': 'linear' } }, mancha.antesDe);
       mancha.franja = id;
       mancha.estado = '';
       nuevas++;

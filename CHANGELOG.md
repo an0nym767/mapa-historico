@@ -1,5 +1,16 @@
 # Cambios
 
+## 0.17.1 · 22 de diciembre de 2026
+
+- **Áreas de bioma** (esquema 10). Tus datos pueden decir qué vegetación hay en un sitio y en unos años, por encima de la que da el modelo del clima, que en celdas de 55 km no ve la vega de un río en el desierto. Se ven con los biomas encendidos; al pulsarlas, el aviso dice qué son, sus fechas y de dónde sale su forma.
+- **Dos biomas nuevos, que no salen del modelo:** la **llanura inundable** (la vega de un río o un delta), con papiros y juncos, y la **tierra de cultivo**, un mosaico de parcelas pequeñas como el de las imágenes de satélite. Están en `config/biomas.csv`, y en tus datos puedes añadir otros (un arrozal, por ejemplo). Salen en la leyenda solo si tienes áreas suyas.
+- **Los cultivos se extienden poco a poco.** Un área puede ir creciendo entre dos años (y retirándose entre otros dos): de cerca, parcela a parcela, por manchas que crecen; de lejos, con el color cada vez más opaco. Cada parcela se pinta entera, así que el borde de los cultivos va en escalones.
+- **Bordes suaves.** De cerca, la vega (y cualquier área que no sea de cultivos) se difumina en el paisaje de alrededor, más cuanto más ancha es; `difusa` dice cuánto, si se quiere otra cosa.
+- **Pantanos y marismas, más verdes** y con el borde difuminado; las matas de juncos ya no salen cortadas en él. Van debajo de los ríos y del mar, así que llegan justo hasta la costa. El color se puede cambiar en `config/ajustes.csv` de tus datos (`geografia.color_pantano`).
+- **La vega, del relieve.** Con el skill, un recorte de GEBCO basta para sacar la llanura de un río y por dónde va de verdad su cauce, que se cambia para toda la historia. «Exportar esta zona para Claude» lleva ahora también las alturas del terreno (las de tu relieve detallado, si lo tienes ahí, o las de la app), así que para un valle ancho no hace falta el recorte, y los ríos y los lagos de todos los años.
+- **Las manchas, de cerca:** la franja de color que queda junto al borde mide siempre lo mismo en la pantalla. Antes medía siempre los mismos kilómetros y, en una mancha muy difusa, de cerca lo llenaba todo.
+- Los nombres de los ríos redibujados en una zona de geografía se escriben también cuando el río tiene muchas curvas, y un río con otro nombre en tus datos ya no da un aviso si queda entero dentro de una.
+
 ## 0.17.0 · 22 de diciembre de 2026
 
 - **Texturas de los biomas al acercarse.** Encima de los colores aparecen signos pequeños, como en los atlas: árboles redondos en los bosques templados, conos en la taiga, acacias en la sabana, matas en la estepa, arbustos en el matorral, dunas y piedras en el desierto. Empiezan a verse hacia el zoom 4,5; están fijos en el mapa, y cuando un bioma cambia con los años, cambian poco a poco. Se apagan en ⚙.
