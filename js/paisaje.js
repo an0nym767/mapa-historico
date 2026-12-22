@@ -21,6 +21,7 @@
 
 import { SIN_GRUPO, desenfocar, mercator, pintarMapa, posicionesMercator, prepararCeldas } from './paisaje-celdas.js';
 import { Ultimo } from './ultimo.js';
+import { Texturas } from './texturas.js';
 import { empezar, terminar } from './ocupado.js';
 
 const ANCHO = 2880;              // píxeles de la imagen para 360° (cuatro por celda)
@@ -56,8 +57,10 @@ export class Paisaje {
     this.antesDe = antesDe;
     this.colorTierra = colorTierra;
     this.activo = false;
+    this.conTexturas = true;   // las texturas de cerca (texturas.js), si se quieren
     this.imagenes = new Map(); // paso → URL de la imagen pintada
     this.par = null;           // [paso de abajo, paso de encima] que se ven
+    this.anio = null;          // el último año pedido (también mientras se descargan los datos)
     this.imagenesUltimo = new Ultimo(() => this.ponerImagenes(), 'biomas'); // pinta y pone el último par pedido
   }
 
@@ -143,8 +146,10 @@ export class Paisaje {
   /** Enciende o apaga la capa. */
   async poner(activo, t) {
     this.activo = activo;
+    this.anio = t;
     if (!activo) {
       for (const capa of CAPAS) if (this.map.getLayer(capa)) this.map.setLayoutProperty(capa, 'visibility', 'none');
+      this.texturas?.poner(false);
       return;
     }
     await this.cargar();
@@ -161,12 +166,22 @@ export class Paisaje {
       this.map.addLayer({ id: 'paisaje-atribucion', type: 'fill', source: 'paisaje-atribucion', paint: { 'fill-opacity': 0 } }, this.antesDe);
     }
     for (const capa of CAPAS) this.map.setLayoutProperty(capa, 'visibility', 'visible');
+    // Las texturas de cerca (texturas.js), encima de los colores.
+    this.texturas ??= new Texturas(this.map, this, this.antesDe);
+    this.texturas.poner(this.conTexturas);
     this.par = null;
-    this.actualizar(t);
+    this.actualizar(this.anio); // el de ahora: puede haber cambiado mientras se descargaban
+  }
+
+  /** Enciende o apaga las texturas de cerca (solo se ven con los biomas). */
+  setTexturas(encendidas) {
+    this.conTexturas = encendidas;
+    if (this.activo && this.texturas) this.texturas.poner(encendidas);
   }
 
   /** Los mapas que tocan en el año t y cuánto se ve el de encima. */
   actualizar(t) {
+    this.anio = t;
     if (!this.activo || !this.datos) return;
     const anios = this.indice.anios;
     let k = anios.findLastIndex(a => a <= t);
@@ -175,6 +190,7 @@ export class Paisaje {
     else if (k < anios.length - 1) f = (t - anios[k]) / (anios[k + 1] - anios[k]);
     const siguiente = Math.min(k + 1, anios.length - 1);
     this.map.setPaintProperty('paisaje-b', 'raster-opacity', siguiente === k ? 0 : Math.max(0, Math.min(1, f)));
+    this.texturas?.actualizar([k, siguiente]);
     if (this.par && this.par[0] === k && this.par[1] === siguiente) return;
     this.par = [k, siguiente];
     this.imagenesUltimo.pedir();
@@ -226,6 +242,12 @@ export class Paisaje {
     canvas.height = this.alto;
     canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(pintado.buffer), ANCHO, this.alto), 0, 0);
     return new Promise((resolve, reject) => canvas.toBlob(b => (b ? resolve(b) : reject(new Error('toBlob'))), 'image/png'));
+  }
+
+  /** Las celdas preparadas (prepararCeldas) del mapa número `paso`, para las texturas. */
+  celdasDe(paso) {
+    const { filas, columnas } = this.indice.rejilla;
+    return prepararCeldas(this.datos.subarray(paso * filas * columnas, (paso + 1) * filas * columnas), this.indice.rejilla, this.grupoDe, this.grupoHielo);
   }
 
   /** Nombre del bioma en un punto y el año t (o null si ahí no hay datos), en el idioma pedido. */

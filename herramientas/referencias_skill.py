@@ -63,19 +63,21 @@ def tramo_texto(p):
 
 def rios_lagos(destino):
     filas = {}
+    todos = {}  # id → sus vértices
     for archivo, clase in [('rios', 'rio'), ('lagos', 'lago')]:
         datos = json.loads((RAIZ / 'base' / 'aguas' / f'{archivo}.geojson').read_text(encoding='utf-8'))
         for f in datos['features']:
             p = f['properties']
             if not p.get('id') or not p.get('nombre_en'):
                 continue  # sin id no se puede nombrar (los tramos de la prehistoria no la llevan)
-            if p['id'] in filas:
-                # Un río en varios trozos: basta con el primero; un lago en varios tramos de años: todos.
+            if p['id'] in filas and clase == 'lago':
+                # Un lago en varios tramos de años: el punto del primero, y todos los años.
                 tramo = tramo_texto(p)
                 if tramo and tramo not in filas[p['id']]['existe'].split('; '):
                     filas[p['id']]['existe'] += f'; {tramo}'
                 continue
-            puntos = []
+            # Un río viene partido en tramos (uno por anchura, anchura_rios.py): el punto, la media de todos.
+            puntos = todos.setdefault(p['id'], [])
             pila = [f['geometry']['coordinates']]
             while pila:
                 c = pila.pop()

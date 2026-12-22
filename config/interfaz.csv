@@ -105,6 +105,7 @@ ajustes.fronteras_ocultas,Ocultas,Hidden,Ausgeblendet
 ajustes.paisaje,Paisaje,Landscape,Landschaft
 ajustes.paisaje_ninguno,Ninguno,None,Keine
 ajustes.paisaje_biomas,Biomas (vegetación natural simulada),Biomes (simulated natural vegetation),Biome (simulierte natürliche Vegetation)
+ajustes.texturas,"Texturas de los biomas al acercarse (árboles, matas, dunas)","Biome textures when zoomed in (trees, shrubs, dunes)","Biom-Texturen beim Heranzoomen (Bäume, Sträucher, Dünen)"
 ajustes.relieve,Relieve sombreado,Shaded relief,Reliefschattierung
 ajustes.ahorro,"Menos resolución (más rápido)","Lower resolution (faster)","Geringere Auflösung (schneller)"
 paisaje.leyenda,Biomas,Biomes,Biome

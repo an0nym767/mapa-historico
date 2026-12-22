@@ -1,5 +1,5 @@
 clave,valor,nota
-esquema.version,8,Versión del esquema de datos (docs/esquema.md del repositorio de datos)
+esquema.version,9,Versión del esquema de datos (docs/esquema.md del repositorio de datos)
 tiempo.inicio,-100000,Primer año del deslizador
 tiempo.fin,hoy,Último año del deslizador; hoy = el año actual
 tiempo.inicial,1500,Año en que se abre la app la primera vez
@@ -10,6 +10,7 @@ mapa.proyeccion,globo,globo o mercator
 mapa.fronteras,auto,"estilo de las fronteras por defecto: auto (colores; líneas si el paisaje son los biomas), colores, lineas u ocultas; cada dispositivo puede cambiarlo en los ajustes"
 mapa.paisaje,ninguno,"paisaje de fondo por defecto: ninguno o biomas (vegetación natural simulada); cada dispositivo puede cambiarlo en los ajustes"
 mapa.relieve,si,"relieve sombreado por defecto: si o no; cada dispositivo puede cambiarlo en los ajustes"
+mapa.texturas,si,"texturas de los biomas al acercarse (árboles, matas, dunas) por defecto: si o no; cada dispositivo puede cambiarlo en los ajustes"
 mapa.ahorro,no,"dibujar el mapa con menos resolución (más rápido en pantallas de mucha densidad): si o no; cada dispositivo puede cambiarlo en los ajustes"
 idioma.defecto,es,Idioma al abrir la app por primera vez
 paneles.mover_deslizador,si,si: las flechas de un panel llevan el deslizador al inicio de cada fase

@@ -27,7 +27,11 @@ export const TIPOS_GEOGRAFIA = {
   depresion: { geometria: 'area', zoom: 5 }, mar: { geometria: 'area', zoom: 0 }, tierra: { geometria: 'area', zoom: 0 },
   rio: { geometria: 'linea', zoom: 4 }, canal: { geometria: 'linea', zoom: 5 }, uadi: { geometria: 'linea', zoom: 5 },
   catarata: { geometria: 'linea', zoom: 5 }, pozo: { geometria: 'punto', zoom: 6 }, monte: { geometria: 'punto', zoom: 6 },
+  // Desde el esquema 9: la costa de una zona (una línea) y la zona misma (no se dibuja; ver zonas-geografia.js).
+  costa: { geometria: 'linea', zoom: 0 }, zona: { geometria: 'area', zoom: 0 },
 };
+/** Lo que puede sustituir una zona de geografía (`sustituye`); sin decirlo, las tres cosas. */
+const SUSTITUYE_ZONA = ['costa', 'rios', 'lagos'];
 const GEOMETRIAS_GEOGRAFIA = { area: ['Polygon', 'MultiPolygon'], linea: ['LineString', 'MultiLineString'], punto: ['Point', 'MultiPoint'] };
 
 const numero = (texto, porDefecto = 0) => (texto === '' || texto == null ? porDefecto : Number(texto));
@@ -76,7 +80,7 @@ async function leerGeoJson(fuente, ruta, avisos) {
 export async function cargarModelo(fuente, fuenteApp, cfg) {
   const avisos = [];
   const [filasElementos, filasPaneles, filasRelaciones, filasFuentes, filasImagenes, geometrias, lugaresImportados,
-    nombresImportados, lugaresPropios, nombresPropios, fronteras, geografiaPropia] = await Promise.all([
+    nombresImportados, lugaresPropios, nombresPropios, fronteras, geografiaPropia, filasRelieve] = await Promise.all([
     leerTabla(fuente, 'contenido/elementos.csv', avisos),
     leerTabla(fuente, 'contenido/paneles.csv', avisos),
     leerTabla(fuente, 'contenido/relaciones.csv', avisos),
@@ -89,6 +93,7 @@ export async function cargarModelo(fuente, fuenteApp, cfg) {
     leerTabla(fuente, 'base/propio/nombres.csv', avisos),
     leerGeoJson(fuente, 'base/propio/fronteras.geojson', avisos),
     leerGeoJson(fuente, 'base/propio/geografia.geojson', avisos),
+    leerTabla(fuente, 'base/propio/relieve.csv', avisos),
   ]);
 
   // ── Elementos ──
@@ -219,17 +224,31 @@ export async function cargarModelo(fuente, fuenteApp, cfg) {
   const formas = new Map();
   for (const elemento of elementos.values()) for (const g of elemento.geometrias) formas.set(g.id, { elemento, forma: g });
 
-  const geografia = leerGeografia(geografiaPropia, avisos);
+  const zonasGeografia = [];
+  const geografia = leerGeografia(geografiaPropia, avisos, zonasGeografia);
 
-  return { elementos, imagenes, lugares, nombres, formas, fronteras, geografia, avisos };
+  return { elementos, imagenes, lugares, nombres, formas, fronteras, geografia, zonasGeografia, relieve: leerRelieve(filasRelieve, avisos), avisos };
+}
+
+/** Las regiones con relieve detallado (relieve-propio.js): [{id, zoom, caja}]. */
+function leerRelieve(filas, avisos) {
+  return filas.flatMap(fila => {
+    const caja = ['oeste', 'sur', 'este', 'norte'].map(c => Number(fila[c] || NaN));
+    const zoom = Number(fila.zoom_max);
+    if (fila.id && Number.isInteger(zoom) && zoom >= 5 && zoom <= 8 && caja[0] < caja[2] && caja[1] < caja[3]) return [{ id: fila.id, zoom, caja }];
+    avisos.push(`relieve.csv, fila ${fila._fila} (${fila.id || '?'}): caja o zoom_max no válidos`);
+    return [];
+  });
 }
 
 /**
  * La geografía de detalle: lagos, pantanos, oasis, depresiones, mar o tierra
- * de otra época, ríos, canales, uadis, cataratas, pozos y montes, cada uno en
- * sus años y desde su zoom. Lo que no cuadra se anota y se deja fuera.
+ * de otra época, costas, ríos, canales, uadis, cataratas, pozos y montes, cada
+ * uno en sus años y desde su zoom. Las zonas (tipo = zona) van aparte, en
+ * `zonas`: dónde y cuándo sustituyen a la capa base (zonas-geografia.js). Lo
+ * que no cuadra se anota y se deja fuera.
  */
-function leerGeografia(features, avisos) {
+function leerGeografia(features, avisos, zonas = []) {
   const salida = [];
   const vistas = new Set();
   for (const feature of features) {
@@ -253,6 +272,16 @@ function leerGeografia(features, avisos) {
       if (hasta <= desde) throw new Error('«hasta» es anterior a «desde»');
       const zoom = props.zoom_min === undefined || props.zoom_min === '' ? definicion.zoom : Number(props.zoom_min);
       if (!(zoom >= 0 && zoom <= 22)) throw new Error(`zoom_min «${props.zoom_min}» no válido (de 0 a 22)`);
+      if (tipo === 'zona') {
+        const sustituye = props.sustituye === undefined || props.sustituye === '' ? SUSTITUYE_ZONA : listaDe(props.sustituye);
+        const raras = sustituye.filter(s => !SUSTITUYE_ZONA.includes(s));
+        if (raras.length) throw new Error(`«sustituye»: ${raras.join(', ')} no vale (${SUSTITUYE_ZONA.join(', ')})`);
+        vistas.add(props.id);
+        zonas.push({ id: props.id, desde, hasta, sustituye: new Set(sustituye), geometria: feature.geometry,
+                     desde_texto: String(props.desde ?? ''), hasta_texto: String(props.hasta ?? '') });
+        continue;
+      }
+      if (props.ancho !== undefined && props.ancho !== '' && !(Number(props.ancho) > 0)) throw new Error(`ancho «${props.ancho}» no válido (en metros)`);
       vistas.add(props.id);
       salida.push({ id: props.id, tipo, desde, hasta, zoom: Math.floor(zoom), feature });
     } catch (error) {
@@ -418,6 +447,8 @@ export function geojsonGeografia(modelo, cfg) {
       id: g.id, tipo: g.tipo, desde: g.desde, hasta: g.hasta, zmin: g.zoom,
       ...Object.fromEntries(cfg.idiomas.map(i => [`nombre_${i.codigo}`, String(p[`nombre_${i.codigo}`] || '')])),
     };
+    // Un río o un canal con su anchura (m): de cerca se dibuja con ella (como los de la capa base, ver anchoRio en mapa.js).
+    if (Number(p.ancho) > 0) Object.assign(properties, { ancho: Number(p.ancho), k: 1 / Math.cos(latitudMedia(g.feature.geometry) * Math.PI / 180) });
     features.push({ type: 'Feature', properties, geometry: g.feature.geometry });
     const definicion = TIPOS_GEOGRAFIA[g.tipo];
     if (!cfg.idiomas.some(i => properties[`nombre_${i.codigo}`])) continue;
@@ -430,6 +461,14 @@ export function geojsonGeografia(modelo, cfg) {
     }
   }
   return { type: 'FeatureCollection', features };
+}
+
+/** La latitud media de los vértices de una geometría. */
+function latitudMedia(geometria) {
+  let suma = 0, n = 0;
+  const recorrer = c => { if (typeof c[0] === 'number') { suma += c[1]; n++; } else c.forEach(recorrer); };
+  recorrer(geometria.coordinates);
+  return n ? suma / n : 0;
 }
 
 /** El punto de en medio (por número de vértices) de una línea, o de la primera de varias. */

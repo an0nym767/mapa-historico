@@ -28,7 +28,7 @@ otras épocas:
 - Ríos de otras épocas (herramientas/rios_a_mano.geojson): brazos que ya no
   existen, dibujados a mano con sus años (el pelusíaco y el canópico del
   Nilo). Los que pasan por una costa local de tierra llevan
-  sobre_costa_local = true: la app los dibuja también encima de ella.
+  sobre_costa_local = true (solo lo usaba la app 0.14).
 - Ríos: los de hoy que llegan al mar siguen, en la prehistoria, por la
   plataforma que estaba al aire hasta la costa más baja de entonces (los del
   canal de la Mancha, de la Sonda, del golfo Pérsico…). El cauce sale de la
@@ -47,7 +47,8 @@ Uso, desde la raíz del repositorio de la app:
 importar_relieve.py e importar_costas.py). Escribe base/aguas/rios.geojson,
 lagos.geojson, costas.geojson y FUENTES.md. Necesita base/fisica/, base/hielo/ y base/costas/;
 numpy, scipy, shapely, OpenCV y gcc. Descarga los lagos históricos de
-Natural Earth (o los lee de --historicos).
+Natural Earth (o los lee de --historicos). Al acabar, la anchura de cada río
+(herramientas/anchura_rios.py, que parte los ríos en tramos).
 """
 
 import argparse
@@ -331,8 +332,8 @@ def rios_a_mano(rasgos_costas):
     """
     Los ríos de herramientas/rios_a_mano.geojson, listos para la app: con su
     id, nombres, rango y años (astronómicos), y sobre_costa_local si cruzan una
-    costa local de tierra en sus años (la app los dibuja también encima de ella,
-    porque la tierra local tapa los ríos de debajo). Devuelve (features, lista
+    costa local de tierra en sus años (la marca que usaba la app 0.14 para que
+    esa tierra no los tapara). Devuelve (features, lista
     para FUENTES.md).
     """
     datos = json.loads((HERRAMIENTAS / 'rios_a_mano.geojson').read_text(encoding='utf-8'))
@@ -596,6 +597,8 @@ def main():
     escribir('rios.geojson', rios_ne + tramos_rios + rios_hechos_a_mano)
     escribir('costas.geojson', rasgos_costas)
     escribir_fuentes(meta, origen_historicos, sha_historicos, extra, fechas, motivos_fechas, ocultados, cuenta_rios, costas, lista_costas, lista_rios)
+    # La anchura de los ríos: parte rios.geojson en tramos y añade su sección a FUENTES.md.
+    subprocess.run([sys.executable, str(HERRAMIENTAS / 'anchura_rios.py')], check=True)
     con_fechas = sum(1 for t in tramos_ne if t != [[-math.inf, math.inf]])
     print(f'{len(lagos_ne)} lagos de Natural Earth ({con_fechas} con años: {dict(ocultados)}), {len(extra)} formas de otras épocas; '
           f'{len(rios_ne)} ríos y {len(tramos_rios)} tramos de la prehistoria ({dict(cuenta_rios)}); {len(lista_costas)} costas locales')
@@ -664,7 +667,7 @@ No están (todavía) otras costas que cambiaron en tiempos históricos, como las
 
 ## Ríos de otras épocas
 
-Brazos de ríos que ya no existen, dibujados a mano en `herramientas/rios_a_mano.geojson` a partir de los yacimientos que estaban en su orilla, con un error de varios km; cada uno se ve en sus años (`desde`, `hasta`, años astronómicos) y lleva `a_mano` = 1. Los que cruzan una costa local de tierra en sus años llevan `sobre_costa_local`, y la app los dibuja también encima de ella:
+Brazos de ríos que ya no existen, dibujados a mano en `herramientas/rios_a_mano.geojson` a partir de los yacimientos que estaban en su orilla, con un error de varios km; cada uno se ve en sus años (`desde`, `hasta`, años astronómicos) y lleva `a_mano` = 1. Los que cruzan una costa local de tierra en sus años llevan `sobre_costa_local`, que solo usaba la app 0.14 (desde la 0.15 se ven encima de ella sin la marca):
 {lineas_rios}
 
 Del delta del Nilo están los dos brazos de los extremos, los mejor conocidos; los de en medio (sebenítico, mendesio, tanítico) no, porque su curso es mucho más incierto. Los brazos de Rosetta y Damieta de Natural Earth se ven siempre: en la Antigüedad eran el bolbitino y el fatnítico, menores, y la app les da esos nombres hasta el año 900 (`../nombres.csv`).

@@ -95,6 +95,9 @@ export class Ajustes {
             `<option value="${v}" ${v === estado.paisaje ? 'selected' : ''}>${escapar(cfg.t(`ajustes.paisaje_${v}`))}</option>`).join('')}</select>
         </label>
 
+        <label class="ajustes-casilla" ${estado.paisaje === 'biomas' ? '' : 'hidden'}>
+          <input type="checkbox" name="texturas" ${estado.texturas ? 'checked' : ''}> ${escapar(cfg.t('ajustes.texturas'))}
+        </label>
         <label class="ajustes-casilla">
           <input type="checkbox" name="relieve" ${estado.relieve ? 'checked' : ''}> ${escapar(cfg.t('ajustes.relieve'))}
         </label>
@@ -168,7 +171,11 @@ export class Ajustes {
     const form = this.dialogo.querySelector('form');
     form.idioma.addEventListener('change', () => this.acciones.onIdioma(form.idioma.value));
     form.fronteras.addEventListener('change', () => this.acciones.onFronteras?.(form.fronteras.value));
-    form.paisaje.addEventListener('change', () => this.acciones.onPaisaje?.(form.paisaje.value));
+    form.paisaje.addEventListener('change', () => {
+      form.texturas.closest('label').hidden = form.paisaje.value !== 'biomas'; // las texturas son de los biomas
+      this.acciones.onPaisaje?.(form.paisaje.value);
+    });
+    form.texturas.addEventListener('change', () => this.acciones.onTexturas?.(form.texturas.checked));
     form.relieve.addEventListener('change', () => this.acciones.onRelieve?.(form.relieve.checked));
     form.ahorro.addEventListener('change', () => this.acciones.onAhorro?.(form.ahorro.checked));
     form.querySelectorAll('[data-accion]').forEach(boton => boton.addEventListener('click', () => this.ejecutar(boton.dataset.accion, form, boton)));

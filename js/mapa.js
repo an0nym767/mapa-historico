@@ -21,6 +21,8 @@ import { empezar as empezarCarga, terminar as terminarCarga, escuchar as escucha
 import { Manchas, UMBRAL_RESALTE } from './manchas.js';
 import { calcularCercanos, camaraParaCercanos, imagenDistintivo } from './cercanos.js';
 import { Paisaje } from './paisaje.js';
+import { ZonasGeografia } from './zonas-geografia.js';
+import { RelievePropio } from './relieve-propio.js';
 import { Hielo } from './hielo.js';
 import { Costas } from './costas.js';
 import { Escala } from './escala.js';
@@ -78,18 +80,23 @@ const COLOR = {
  */
 const EN_SU_ZOOM = ['>=', ['zoom'], ['get', 'zmin']];
 const deGeografia = tipos => ['all', ['in', ['get', 'tipo'], ['literal', tipos]], ['!', ['has', 'etiqueta']], EN_SUS_ANIOS, EN_SU_ZOOM];
-const ANCHO_RIO_PROPIO = ['interpolate', ['linear'], ['zoom'], 3, 0.8, 7, 1.8, 10, 2.6];
 function capasGeografia() {
   return [
     { id: 'geografia-tierra', type: 'fill', source: 'geografia', filter: deGeografia(['tierra']), paint: { 'fill-color': COLOR.tierra } },
     { id: 'geografia-mar', type: 'fill', source: 'geografia', filter: deGeografia(['mar']), paint: { 'fill-color': COLOR.mar } },
+    { id: 'geografia-mar-velo', type: 'fill', source: 'geografia', filter: deGeografia(['mar']), paint: { 'fill-color': COLOR.mar, 'fill-opacity': VELO } },
     { id: 'geografia-depresion', type: 'fill', source: 'geografia', filter: deGeografia(['depresion']), paint: { 'fill-color': COLOR.costa, 'fill-opacity': 0.1 } },
     { id: 'geografia-oasis', type: 'fill', source: 'geografia', filter: deGeografia(['oasis']), paint: { 'fill-color': COLOR.oasis, 'fill-outline-color': COLOR.oasisBorde } },
     { id: 'geografia-pantano', type: 'fill', source: 'geografia', filter: deGeografia(['pantano']), paint: { 'fill-color': COLOR.mar, 'fill-opacity': 0.5 } },
     { id: 'geografia-pantano-trama', type: 'fill', source: 'geografia', filter: deGeografia(['pantano']), paint: { 'fill-pattern': 'geo-pantano' } },
     { id: 'geografia-lago', type: 'fill', source: 'geografia', filter: deGeografia(['lago']), paint: { 'fill-color': COLOR.mar } },
+    { id: 'geografia-lago-velo', type: 'fill', source: 'geografia', filter: deGeografia(['lago']), paint: { 'fill-color': COLOR.mar, 'fill-opacity': VELO } },
+    // La costa de una zona de geografía (la de la capa base no se ve dentro de la zona).
+    { id: 'geografia-costa', type: 'line', source: 'geografia', filter: deGeografia(['costa']), layout: { 'line-join': 'round' }, paint: { 'line-color': COLOR.costa, 'line-width': ANCHO_COSTA } },
     { id: 'geografia-depresion-borde', type: 'line', source: 'geografia', filter: deGeografia(['depresion']), layout: { 'line-join': 'round' }, paint: { 'line-color': COLOR.costa, 'line-width': 1.1, 'line-dasharray': [3, 2], 'line-opacity': 0.8 } },
-    { id: 'geografia-rio', type: 'line', source: 'geografia', filter: deGeografia(['rio']), layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': COLOR.rio, 'line-width': ANCHO_RIO_PROPIO } },
+    // Con «ancho» (m), de cerca, con su anchura, como los de la capa base.
+    { id: 'geografia-rio', type: 'line', source: 'geografia', filter: deGeografia(['rio']), layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': COLOR.rio, 'line-width': anchoRio(z => entre(z, 3, 0.8, 7, 1.8) + entre(z, 7, 0, 10, 0.8)) } },
+    { id: 'geografia-rio-agua', type: 'line', source: 'geografia', minzoom: 7, filter: ['all', deGeografia(['rio']), ['has', 'ancho']], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': COLOR.mar, 'line-width': ANCHO_AGUA_RIO } },
     { id: 'geografia-canal', type: 'line', source: 'geografia', filter: deGeografia(['canal']), layout: { 'line-join': 'round' }, paint: { 'line-color': COLOR.textoAgua, 'line-opacity': 0.6, 'line-width': 1.4 } },
     { id: 'geografia-uadi', type: 'line', source: 'geografia', filter: deGeografia(['uadi']), layout: { 'line-join': 'round' }, paint: { 'line-color': COLOR.rio, 'line-width': 1.2, 'line-dasharray': [2.5, 2] } },
     { id: 'geografia-catarata', type: 'line', source: 'geografia', filter: deGeografia(['catarata']), layout: { 'line-cap': 'round' }, paint: { 'line-color': COLOR.textoAgua, 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 2.5, 9, 4.5] } },
@@ -242,6 +249,23 @@ const ANCHO_COSTA = ['interpolate', ['linear'], ['zoom'], 1, 0.5, 6, 1];
 const EN_SUS_ANIOS = ['all', ['<=', ['coalesce', ['get', 'desde'], SIEMPRE_ANTES], ['global-state', 'anio']],
   ['<', ['global-state', 'anio'], ['coalesce', ['get', 'hasta'], SIEMPRE_DESPUES]]];
 
+/** Metros por píxel en el ecuador en el zoom 0 (teselas de 512 píxeles). */
+const METROS_POR_PIXEL = 40075016.7 / 512;
+const ZOOMS_RIO = [1, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 22];
+/** La anchura de verdad de un río a un zoom, en píxeles: `ancho` (m) por `k` (1/cos de la latitud; Mercator). */
+const anchoReal = z => ['*', ['coalesce', ['get', 'ancho'], 0], ['coalesce', ['get', 'k'], 1], 2 ** z / METROS_POR_PIXEL];
+/**
+ * El grosor de un río según el zoom: de lejos, el de siempre (`minimo(z)`, en
+ * píxeles); de cerca, su anchura estimada (ver herramientas/anchura_rios.py),
+ * cuando es mayor. Se interpola en base 2, como crece el mapa al acercarse.
+ */
+function anchoRio(minimo) {
+  return ['interpolate', ['exponential', 2], ['zoom'], ...ZOOMS_RIO.flatMap(z => [z, ['max', minimo(z), anchoReal(z)]])];
+}
+/** El agua de dentro de un río ancho, del color del mar y de los lagos: deja de cada lado una orilla de 0,8 píxeles. */
+const ANCHO_AGUA_RIO = ['interpolate', ['exponential', 2], ['zoom'], ...ZOOMS_RIO.flatMap(z => [z, ['max', 0, ['-', anchoReal(z), 1.6]]])];
+const entre = (z, z0, v0, z1, v1) => v0 + (v1 - v0) * Math.min(1, Math.max(0, (z - z0) / (z1 - z0)));
+
 /**
  * Estilos de las fronteras: colores suaves (mapa político) o solo líneas, más
  * marcadas (pensado para el futuro mapa físico, donde los colores taparían el
@@ -380,6 +404,8 @@ function estilo(cfg, anio) {
       'costas-locales': { type: 'geojson', data: `${base}base/aguas/costas.geojson` },
       // Geografía de detalle de tus datos (base/propio/geografia.geojson): lagos, oasis, cataratas…
       geografia: { type: 'geojson', data: VACIO },
+      // Las zonas de geografía que cambian la costa en el año del deslizador: dentro, tierra (ver zonas-geografia.js).
+      'zonas-geografia': { type: 'geojson', data: VACIO },
       reticula: { type: 'geojson', data: reticula() },
       // Nombres de ríos y lagos, con los de cada época. Esta fuente solo sirve para colocar los nombres:
       // se simplifica mucho (tolerance), porque sobre las curvas menudas de un río no cabe ningún nombre.
@@ -393,6 +419,7 @@ function estilo(cfg, anio) {
     layers: [
       { id: 'mar', type: 'background', paint: { 'background-color': COLOR.mar } },
       { id: 'tierra', type: 'fill', source: 'tierra', paint: { 'fill-color': COLOR.tierra } },
+      { id: 'tierra-zonas', type: 'fill', source: 'zonas-geografia', paint: { 'fill-color': COLOR.tierra } },
 
       // Fronteras históricas: colores por estado y líneas entre estados (las aproximadas, difuminadas).
       {
@@ -442,8 +469,10 @@ function estilo(cfg, anio) {
       // el mar). Cada lago se ve en sus años (desde, hasta).
       { id: 'lagos', type: 'fill', source: 'lagos', filter: EN_SUS_ANIOS, paint: { 'fill-color': COLOR.mar } },
       { id: 'lagos-velo', type: 'fill', source: 'lagos', filter: EN_SUS_ANIOS, paint: { 'fill-color': COLOR.mar, 'fill-opacity': VELO } },
-      { id: 'rios-grandes', type: 'line', source: 'rios', filter: ['all', ['<=', ['get', 'rango'], 4], EN_SUS_ANIOS], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': COLOR.rio, 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.6, 6, 1.6] } },
-      { id: 'rios', type: 'line', source: 'rios', minzoom: 3, filter: ['all', ['>', ['get', 'rango'], 4], EN_SUS_ANIOS], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': COLOR.rio, 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 0.4, 6, 1.1] } },
+      // De cerca, cada río con su anchura (estimada): la orilla, del color de los ríos, y el agua de dentro, del de los lagos.
+      { id: 'rios-grandes', type: 'line', source: 'rios', filter: ['all', ['<=', ['get', 'rango'], 4], EN_SUS_ANIOS], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': COLOR.rio, 'line-width': anchoRio(z => entre(z, 1, 0.6, 6, 1.6)) } },
+      { id: 'rios', type: 'line', source: 'rios', minzoom: 3, filter: ['all', ['>', ['get', 'rango'], 4], EN_SUS_ANIOS], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': COLOR.rio, 'line-width': anchoRio(z => entre(z, 3, 0.4, 6, 1.1)) } },
+      { id: 'rios-agua', type: 'line', source: 'rios', minzoom: 7, filter: EN_SUS_ANIOS, layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': COLOR.mar, 'line-width': ANCHO_AGUA_RIO } },
       // El mar encima: recorta por la costa los colores de las fronteras y las áreas de tierra, y los ríos y los lagos.
       { id: 'oceano', type: 'fill', source: 'oceano', paint: { 'fill-color': COLOR.mar } },
       { id: 'oceano-velo', type: 'fill', source: 'oceano', paint: { 'fill-color': COLOR.mar, 'fill-opacity': VELO } }, // ver VELO
@@ -630,6 +659,11 @@ export class Mapa {
         this.actualizarFronteras(true);
         return;
       }
+      if (['oceano', 'costa', 'rios', 'lagos', 'costas-locales'].includes(evento.sourceId) && this.zonasGeo?.urls && this.zonasGeo.activas.length) {
+        console.warn('Zonas de geografía: sin blobs', evento.error);
+        this.zonasGeo.sinUrls();
+        return;
+      }
       if ((evento.sourceId === 'oceano' || evento.sourceId === 'costa') && this.costas?.urls && this.costas.actual >= 0) {
         console.warn('Costas: sin blobs', evento.error);
         this.costas.sinUrls();
@@ -642,6 +676,10 @@ export class Mapa {
     this.paisaje = new Paisaje(this.map, new URL('.', location.href).href, 'fronteras-rendija', COLOR.tierra);
     this.hielo = new Hielo(this.map, new URL('.', location.href).href);
     this.costas = new Costas(this.map, new URL('.', location.href).href, { mar: COLOR.mar, tierra: COLOR.tierra });
+    // Las zonas de geografía: el mar y la costa de cada época pasan por ellas antes de llegar al mapa.
+    this.zonasGeo = new ZonasGeografia(this.map, new URL('.', location.href).href, (rios, lagos) => this.ponerAguas(rios, lagos));
+    this.relievePropio = new RelievePropio(maplibregl, this.map, new URL('.', location.href).href);
+    this.costas.salida = (clave, mar, costa) => this.zonasGeo.ponerMar(clave, mar, costa);
     this.map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     // La escala (abajo a la izquierda, sobre el deslizador): mide en el centro del mapa (js/escala.js).
     this.map.addControl(new Escala(() => this.cfg.idioma), 'bottom-left');
@@ -971,6 +1009,9 @@ export class Mapa {
    */
   async alturaEn(lon, lat) {
     if (Math.abs(lat) > 85.05) return null;
+    // En una región con relieve detallado, la suya.
+    const detallada = await this.relievePropio.alturaEn(lon, lat).catch(() => null);
+    if (detallada !== null) return detallada;
     const ZOOM = 4, LADO = 512, mundo = LADO * 2 ** ZOOM;
     const x = ((lon + 180) / 360) * mundo;
     const y = ((1 - Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / Math.PI) / 2) * mundo;
@@ -1017,6 +1058,12 @@ export class Mapa {
   setRelieve(encendido) {
     this.relieve = !!encendido;
     this.map.setLayoutProperty('relieve', 'visibility', this.relieve ? 'visible' : 'none');
+  }
+
+  /** Las texturas de los biomas al acercarse (texturas.js), con los biomas encendidos. */
+  setTexturas(encendido) {
+    this.texturas = !!encendido;
+    this.paisaje.setTexturas(this.texturas);
   }
 
   /**
@@ -1068,8 +1115,9 @@ export class Mapa {
   }
 
   /** Carga (o recarga) los datos y los símbolos en el mapa. */
-  cargarDatos(modelo, simbolos) {
+  cargarDatos(modelo, simbolos, fuente) {
     this.modelo = modelo;
+    this.relievePropio.poner(modelo.relieve || [], fuente);
     for (const [clave, imagen] of simbolos) {
       if (this.map.hasImage(clave)) this.map.updateImage(clave, imagen);
       else this.map.addImage(clave, imagen, { pixelRatio: PIXEL_RATIO });
@@ -1085,6 +1133,7 @@ export class Mapa {
     this.manchas.actualizar(this.anio, this.margen);
     this.map.getSource('lugares').setData(geojsonLugares(modelo, this.cfg));
     this.map.getSource('geografia').setData(geojsonGeografia(modelo, this.cfg));
+    this.zonasGeo.setZonas(modelo.zonasGeografia);
     this.hayRutas = [...modelo.elementos.values()].some(el => el.geometrias.some(g => g.forma === 'ruta'));
     this.actualizarRutas();
     this.ponerFronterasPropias().then(() => this.actualizarFronteras(true)).catch(error => console.warn('Fronteras propias', error));
@@ -1099,10 +1148,16 @@ export class Mapa {
    */
   async actualizarNombresAgua() {
     if (!this.aguasBase) {
-      const base = new URL('.', location.href).href;
-      const [rios, lagos] = await Promise.all(['rios', 'lagos'].map(n => fetch(`${base}base/aguas/${n}.geojson`).then(r => r.json())));
+      if (!this.aguasOriginales) {
+        const base = new URL('.', location.href).href;
+        const [rios, lagos] = await Promise.all(['rios', 'lagos'].map(n => fetch(`${base}base/aguas/${n}.geojson`).then(r => r.json())));
+        this.aguasOriginales = { rios, lagos };
+      }
+      // Con zonas de geografía, los ríos y lagos que se ven (sin lo que cae dentro de las zonas).
+      const rios = this.aguasRecortadas?.rios || this.aguasOriginales.rios;
+      const lagos = this.aguasRecortadas?.lagos || this.aguasOriginales.lagos;
       this.aguasBase = [
-        ...rios.features.map(f => ({ ...f, properties: { ...f.properties, clase: 'rio' } })),
+        ...juntarTramos(rios.features).map(f => ({ ...f, properties: { ...f.properties, clase: 'rio' } })),
         ...lagos.features.map(f => ({ ...f, properties: { ...f.properties, clase: 'lago' } })),
       ].filter(f => f.properties.id && f.properties.nombre_en); // los tramos de la prehistoria no llevan nombre
     }
@@ -1128,6 +1183,13 @@ export class Mapa {
       }
     }
     this.map.getSource('aguas').setData({ type: 'FeatureCollection', features });
+  }
+
+  /** Los ríos y lagos que se ven con las zonas de geografía de ahora (null: los de siempre), para sus nombres. */
+  ponerAguas(rios, lagos) {
+    this.aguasRecortadas = rios || lagos ? { rios, lagos } : null;
+    this.aguasBase = null;
+    this.actualizarNombresAgua().catch(error => console.warn('Nombres de ríos y lagos no disponibles', error));
   }
 
   /** Resalta una forma (línea, área o ruta) por su id, o ninguna con ''. */
@@ -1226,6 +1288,7 @@ export class Mapa {
     this.paisaje.actualizar(anio);
     this.hielo.actualizar(anio);
     this.costas.actualizar(anio);
+    this.zonasGeo.actualizar(anio);
   }
 
   actualizarRutas() {
@@ -1294,6 +1357,29 @@ export class Mapa {
     const c = this.map.getCenter();
     return { centro: [c.lng, c.lat], zoom: this.map.getZoom() };
   }
+}
+
+/**
+ * Los ríos de base/aguas/rios.geojson vienen partidos en tramos, uno por cada
+ * anchura (herramientas/anchura_rios.py). Para escribir sus nombres se juntan
+ * otra vez (los tramos seguidos, en una línea): si no, cada tramo llevaría el
+ * suyo.
+ */
+function juntarTramos(rasgos) {
+  const grupos = new Map();
+  for (const f of rasgos) {
+    const { ancho, k, ...props } = f.properties; // eslint-disable-line no-unused-vars
+    const clave = JSON.stringify(props);
+    if (!grupos.has(clave)) grupos.set(clave, { props, lineas: [] });
+    const { lineas } = grupos.get(clave);
+    for (const linea of f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates) {
+      const ultima = lineas[lineas.length - 1];
+      const fin = ultima?.[ultima.length - 1];
+      if (fin && fin[0] === linea[0][0] && fin[1] === linea[0][1]) ultima.push(...linea.slice(1));
+      else lineas.push([...linea]);
+    }
+  }
+  return [...grupos.values()].map(({ props, lineas }) => ({ type: 'Feature', properties: props, geometry: { type: 'MultiLineString', coordinates: lineas } }));
 }
 
 /** Margen de seguridad alrededor del hueco libre (la barra de arriba ocupa unos 60 píxeles). */

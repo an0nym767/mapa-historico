@@ -184,6 +184,39 @@ export function pintarMapa(celdas, rejilla, posiciones, colorDe) {
   return pixeles;
 }
 
+/**
+ * El grupo que pintarMapa() pinta en un punto cualquiera (lon, lat) de un mapa
+ * ya preparado (prepararCeldas): el mismo voto, con la misma campana, que se
+ * hace para cada píxel. Para poner encima algo que case con la imagen (las
+ * texturas de texturas.js). SIN_GRUPO si ahí no hay nada.
+ */
+export function grupoEn(celdas, rejilla, lon, lat) {
+  const { filas, columnas, norte, oeste, paso } = rejilla;
+  const fx = (lon - oeste) / paso - 0.5, fy = (norte - lat) / paso - 0.5;
+  if (fy < -1.5 || fy > filas + 0.5) return SIN_GRUPO;
+  const campana = (d, s) => Math.exp(-(d * d) / (2 * s * s));
+  const sx = Math.round(sigmaColumnas(lat) * 20) / 20;
+  const medio = Math.max(2, Math.ceil(2.5 * sx));
+  const i0 = Math.floor(fx) - (medio - 1), j0 = Math.floor(fy) - 1;
+  let mejor = SIN_GRUPO, maximo = 0;
+  tocados.length = 0;
+  for (let a = 0; a < 4; a++) {
+    const fila = j0 + a;
+    if (fila < 0 || fila >= filas) continue;
+    const wy = campana(fila - fy, SIGMA);
+    for (let b = 0; b < 2 * medio; b++) {
+      const g = celdas[fila * columnas + (((i0 + b) % columnas) + columnas) % columnas];
+      if (g === SIN_GRUPO) continue;
+      if (pesosPunto[g] === 0) tocados.push(g);
+      const p = (pesosPunto[g] += wy * campana(i0 + b - fx, sx));
+      if (p > maximo) { maximo = p; mejor = g; }
+    }
+  }
+  for (const g of tocados) pesosPunto[g] = 0;
+  return mejor;
+}
+const pesosPunto = new Float64Array(SIN_GRUPO + 1), tocados = []; // de grupoEn(), para no crearlos en cada punto
+
 const PESOS_DESENFOQUE = [1, 4, 6, 4, 1]; // una campana de un píxel (binomial: suman 16)
 
 /**

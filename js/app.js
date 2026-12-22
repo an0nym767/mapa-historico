@@ -39,13 +39,14 @@ import { elegir } from './pregunta.js';
 import { leerOcultos, guardarOcultos, soloVisibles } from './ocultos.js';
 import { leerSoloSeleccion, ponerSoloSeleccion } from './solo-seleccion.js';
 
-export const VERSION = '0.16.0';
+export const VERSION = '0.17.0';
 
 const CLAVE_VISTA = 'mapa-historico.vista';
 const CLAVE_IDIOMA = 'mapa-historico.idioma';
 const CLAVE_FRONTERAS = 'mapa-historico.fronteras'; // estilo de las fronteras elegido en este dispositivo
 const CLAVE_PAISAJE = 'mapa-historico.paisaje'; // paisaje de fondo elegido en este dispositivo
 const CLAVE_RELIEVE = 'mapa-historico.relieve'; // relieve sombreado en este dispositivo ('si' o 'no')
+const CLAVE_TEXTURAS = 'mapa-historico.texturas'; // texturas de los biomas al acercarse ('si' o 'no')
 const CLAVE_AHORRO = 'mapa-historico.ahorro'; // dibujar con menos resolución en este dispositivo ('si' o 'no')
 const CLAVE_PENDIENTES = 'mapa-historico.pendientes'; // paquetes subidos cuyo informe aún no se ha visto
 const CLAVE_ESCRITURA = 'mapa-historico.escritura'; // si el token de este dispositivo puede escribir: {repo, escribe}
@@ -142,7 +143,7 @@ async function recargarDatos() {
   Object.assign(app, { cfg, modelo, modeloCompleto, simbolos });
   app.mapa.cfg = cfg;
   app.mapa.soloSeleccion = leerSoloSeleccion(claveFuente());
-  app.mapa.cargarDatos(modelo, simbolos);
+  app.mapa.cargarDatos(modelo, simbolos, app.fuente);
   app.mapa.actualizarIdioma();
   app.deslizador.cfg = cfg;
   app.deslizador.setMarcas(marcasDeslizador());
@@ -278,7 +279,9 @@ async function subirVistaPrevia(boton) {
  */
 async function nombreLibre(repo, nombre) {
   const usados = new Set((await Promise.all(['entrada', 'aplicados', 'rechazados'].map(c => repo.listarCarpeta(`paquetes/${c}`)))).flat());
-  const base = nombre.replace(/\.zip$/i, '').replace(/[^\p{L}\p{N}._-]+/gu, '-') || 'paquete';
+  let base = nombre.replace(/\.zip$/i, '').replace(/[^\p{L}\p{N}._-]+/gu, '-') || 'paquete';
+  // Con la fecha delante, como la pone la GitHub Action en el nombre del informe si falta (si no, la app no lo encontraría).
+  if (!/^\d{4}-\d{2}-\d{2}/.test(base)) base = `${new Date().toISOString().slice(0, 10)}_${base}`;
   let candidato = `${base}.zip`;
   for (let n = 2; usados.has(candidato) || usados.has(candidato.replace(/\.zip$/, '.informe.md')); n++) candidato = `${base}-${n}.zip`;
   return candidato;
@@ -475,7 +478,7 @@ async function exportarZonaDelMapa() {
   avisar(cfg.t('zona.exportando'), { duracion: 0 });
   try {
     const { nombre, blob } = await exportarZona({
-      fronteras: app.mapa.fronteras, zona, franja, desde: anio - medio, hasta: anio + medio, margen, anio,
+      fronteras: app.mapa.fronteras, costas: app.mapa.costas, nombres: app.modelo?.nombres, zona, franja, desde: anio - medio, hasta: anio + medio, margen, anio,
       fuente: app.fuente, cfg, version: VERSION, base: new URL('./', location.href).href,
     });
     const resultado = await compartirODescargar(nombre, blob, cfg.t('zona.titulo'));
@@ -607,7 +610,7 @@ function mostrarOcultos(ids = null) {
 function aplicarOcultos() {
   app.modelo = soloVisibles(app.modeloCompleto, leerOcultos(claveFuente()));
   app.mapa.soloSeleccion = leerSoloSeleccion(claveFuente());
-  app.mapa.cargarDatos(app.modelo, app.simbolos);
+  app.mapa.cargarDatos(app.modelo, app.simbolos, app.fuente);
   app.deslizador.setMarcas(marcasDeslizador());
   app.paneles.setContexto(app.cfg, app.modelo, app.fuente);
   app.paneles.refrescar();
@@ -746,6 +749,7 @@ async function abrirAjustes(soloRefrescar = false) {
     fronteras: app.mapa.estiloFronteras,
     paisaje: app.mapa.modoPaisaje,
     relieve: app.mapa.relieve,
+    texturas: app.mapa.texturas,
     ahorro: app.mapa.ahorro,
     densidad: window.devicePixelRatio || 1,
     borrador: Boolean(leerBorrador() && !leerBorrador().id), // un elemento nuevo a medias (los cambios a medias se retoman desde su panel)
@@ -777,6 +781,12 @@ function cambiarAhorro(encendido) {
 function cambiarRelieve(encendido) {
   localStorage.setItem(CLAVE_RELIEVE, encendido ? 'si' : 'no');
   app.mapa.setRelieve(encendido);
+}
+
+/** Texturas de los biomas al acercarse (texturas.js): se guarda en este dispositivo. */
+function cambiarTexturas(encendido) {
+  localStorage.setItem(CLAVE_TEXTURAS, encendido ? 'si' : 'no');
+  app.mapa.setTexturas(encendido);
 }
 
 /** Paisaje de fondo ('ninguno' o 'biomas'): se guarda en este dispositivo. */
@@ -954,9 +964,10 @@ async function iniciar() {
   const paisaje = localStorage.getItem(CLAVE_PAISAJE) || cfg.ajuste('mapa.paisaje', 'ninguno');
   if (paisaje !== 'ninguno') app.mapa.setPaisaje(paisaje).catch(error => console.warn('Biomas no disponibles', error));
   app.mapa.setRelieve((localStorage.getItem(CLAVE_RELIEVE) || cfg.ajuste('mapa.relieve', 'si')) === 'si');
+  app.mapa.setTexturas((localStorage.getItem(CLAVE_TEXTURAS) || cfg.ajuste('mapa.texturas', 'si')) === 'si');
   app.mapa.setAhorro((localStorage.getItem(CLAVE_AHORRO) || cfg.ajuste('mapa.ahorro', 'no')) === 'si');
   app.mapa.soloSeleccion = leerSoloSeleccion(claveFuente());
-  app.mapa.cargarDatos(modelo, simbolos);
+  app.mapa.cargarDatos(modelo, simbolos, app.fuente);
 
   app.visor = new Visor($('#visor'), () => app.cfg);
   app.paneles = new Paneles($('#panel'), {
@@ -992,7 +1003,7 @@ async function iniciar() {
   app.mapa.onLeyenda = recolocarLoDeAbajo;
   recolocarLoDeAbajo();
 
-  app.ajustes = new Ajustes($('#ajustes'), { onIdioma: cambiarIdioma, onFronteras: cambiarFronteras, onPaisaje: cambiarPaisaje, onRelieve: cambiarRelieve, onAhorro: cambiarAhorro, onConectar: conectar, onSincronizar: () => sincronizar(true), onDesconectar: desconectar, onPaquete: archivo => verPaquete(archivo), onAnadir: () => abrirEditor(), onIndice: exportarIndiceDeDatos,
+  app.ajustes = new Ajustes($('#ajustes'), { onIdioma: cambiarIdioma, onFronteras: cambiarFronteras, onPaisaje: cambiarPaisaje, onRelieve: cambiarRelieve, onTexturas: cambiarTexturas, onAhorro: cambiarAhorro, onConectar: conectar, onSincronizar: () => sincronizar(true), onDesconectar: desconectar, onPaquete: archivo => verPaquete(archivo), onAnadir: () => abrirEditor(), onIndice: exportarIndiceDeDatos,
     onComprobarToken: () => comprobarEscritura(), onMostrar: ids => mostrarOcultos(ids) });
   app.editor = new Editor($('#editor'), {
     onGuardar: guardarPaquete,

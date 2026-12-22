@@ -49,6 +49,7 @@ export class Costas {
     this.pedido = null;       // el último año pedido
     this.urls = typeof Blob !== 'undefined'; // pasar las costas a MapLibre como blobs (hasta que no pueda leerlos)
     this.ultimo = new Ultimo(() => this.ponerPedido(), 'costa');
+    this.salida = null;       // (clave, mar, costa) => void: quien pone el mar y la costa en el mapa, si no son estas
   }
 
   async cargarIndice() {
@@ -73,6 +74,28 @@ export class Costas {
     while (k + 1 < pasos.length && pasos[k + 1].anio <= t) k++;
     if (k + 1 < pasos.length && t - pasos[k].anio > (pasos[k + 1].anio - pasos[k].anio) / 2) k++;
     return k;
+  }
+
+  /**
+   * Los mares de las épocas de la prehistoria que se ven en algún momento
+   * entre `antes` y `despues` (años astronómicos), para exportar una zona:
+   * [{anio, desde, hasta, nivel, fuente, mar}], donde [desde, hasta) son los
+   * años en que se ve cada uno (hasta la mitad del camino a la época vecina),
+   * `nivel` el del mar respecto al de hoy (m; null en las de ICE-6G, que dan la
+   * topografía de cada sitio y no un nivel) y `mar`, su GeoJSON.
+   */
+  async maresEntre(antes, despues) {
+    if (!this.indice) await this.cargarIndice();
+    const pasos = this.indice.pasos || [];
+    const salida = [];
+    for (let k = 0; k < pasos.length; k++) {
+      const desde = k === 0 ? -Infinity : (pasos[k - 1].anio + pasos[k].anio) / 2;
+      const hasta = k === pasos.length - 1 ? this.indice.hasta : (pasos[k].anio + pasos[k + 1].anio) / 2;
+      if (hasta <= antes || desde >= despues) continue;
+      const armada = await this.armar(pasos[k].forma);
+      salida.push({ anio: pasos[k].anio, desde, hasta, nivel: pasos[k].nivel ?? null, fuente: pasos[k].f, mar: armada.mar });
+    }
+    return salida;
   }
 
   /** El año (astronómico) de la época cuyas costas se ven, o null si son las de hoy (o las de hoy con una costa local). */
@@ -182,13 +205,14 @@ export class Costas {
   }
 
   poner(k, armada) {
-    const fuente = id => this.map.getSource(id);
-    if (k < 0) {
-      fuente('oceano')?.setData(new URL('base/fisica/oceano.geojson', this.base).href);
-      fuente('costa')?.setData(new URL('base/fisica/costa.geojson', this.base).href);
-    } else {
-      fuente('oceano')?.setData(this.urls && armada.urlMar ? armada.urlMar : armada.mar);
-      fuente('costa')?.setData(this.urls && armada.urlCosta ? armada.urlCosta : armada.costa);
+    const [mar, costa] = k < 0
+      ? [new URL('base/fisica/oceano.geojson', this.base).href, new URL('base/fisica/costa.geojson', this.base).href]
+      : [this.urls && armada.urlMar ? armada.urlMar : armada.mar, this.urls && armada.urlCosta ? armada.urlCosta : armada.costa];
+    // Con zonas de geografía (zonas-geografia.js), el mar y la costa pasan antes por ellas, que los ponen.
+    if (this.salida) this.salida(k < 0 ? 'hoy' : `epoca-${k}${this.urls ? '' : '-sin-blobs'}`, mar, costa);
+    else {
+      this.map.getSource('oceano')?.setData(mar);
+      this.map.getSource('costa')?.setData(costa);
     }
     // Con las costas de hoy, el fondo es el mar (y la tierra, una capa); con las antiguas, el fondo es la tierra y el
     // mar de entonces la tapa: lo que estaba al aire queda del color de la tierra.

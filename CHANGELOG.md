@@ -1,5 +1,15 @@
 # Cambios
 
+## 0.17.0 · 22 de diciembre de 2026
+
+- **Texturas de los biomas al acercarse.** Encima de los colores aparecen signos pequeños, como en los atlas: árboles redondos en los bosques templados, conos en la taiga, acacias en la sabana, matas en la estepa, arbustos en el matorral, dunas y piedras en el desierto. Empiezan a verse hacia el zoom 4,5; están fijos en el mapa, y cuando un bioma cambia con los años, cambian poco a poco. Se apagan en ⚙.
+- **Ríos con anchura.** De cerca, los ríos grandes son una cinta de agua con sus orillas y no una raya. La anchura es una estimación tosca (de su caudal medio y del grosor que les da Natural Earth; ver `base/aguas/FUENTES.md`).
+- **Zonas de geografía** (esquema 9). Una región puede cambiar, en unos años, la costa, los ríos y los lagos de la capa base por los de tus datos, más detallados o de otra época. Las prepara el skill a partir de «Exportar esta zona para Claude», que en la prehistoria lleva ahora también el mar de cada época. Con un recorte de GEBCO, la costa de la prehistoria puede tener unos 500 m de detalle en lugar de 4 km.
+- **Relieve detallado de una región** (esquema 9). El skill lo hace con un recorte de GEBCO, después de preguntar la resolución y decir cuántos MB pesa cada opción. Solo cambia esa región; de lejos, y en el resto del mundo, el relieve es el de siempre.
+- Los ríos de tus datos admiten `ancho` (en metros).
+- Arreglado: si movías el año mientras aún se descargaban los biomas, se quedaban los del año anterior hasta mover otra vez el deslizador.
+- Arreglado: un paquete subido desde la vista previa con un nombre sin fecha delante se aplicaba, pero la app no se enteraba y seguía en la vista previa.
+
 ## 0.16.0 · 22 de diciembre de 2026
 
 - **Indicador de carga en el deslizador.** Junto al año (y en la pastilla, si está recogido), un anillo pequeño gira mientras la app sigue preparando algo: las fronteras, los biomas, la costa de la prehistoria o el dibujo del mapa. Sale solo si tarda más de tres décimas, y al pasar por encima dice qué falta.

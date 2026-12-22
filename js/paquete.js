@@ -24,6 +24,7 @@ const TABLAS = {
   imagenes: { ruta: 'contenido/imagenes.csv', clave: ['archivo'] },
   lugares: { ruta: 'base/propio/lugares.csv', clave: ['id'] },
   nombres: { ruta: 'base/propio/nombres.csv', clave: ['objeto_id', 'desde'] },
+  relieve: { ruta: 'base/propio/relieve.csv', clave: ['id'] },
 };
 const GEOJSON = { geometrias: 'contenido/geometrias.geojson', fronteras: 'base/propio/fronteras.geojson', geografia: 'base/propio/geografia.geojson' };
 const ACCIONES = ['alta', 'cambio', 'baja'];
@@ -81,6 +82,7 @@ export async function abrirPaquete(archivo, fuenteBase) {
   // agua.geojson (paquetes de antes del esquema 6): es la geografía de detalle.
   if (texto('agua.geojson') !== null) await aplicacion.geojson('geografia', texto('agua.geojson'));
   for (const [ruta, contenido] of archivos) {
+    if (ruta.startsWith('relieve/')) aplicacion.archivos.set(`base/propio/${ruta}`, contenido); // las teselas de una región
     if (ruta.startsWith('textos/') || ruta.startsWith('imagenes/')) {
       aplicacion.archivos.set(`contenido/${ruta}`, contenido);
       aplicacion.borrados.delete(`contenido/${ruta}`);
@@ -193,6 +195,8 @@ class Aplicacion {
       this.borrados.add(`contenido/${fila.archivo}`);
     } else if (nombre === 'lugares') {
       await quitar('nombres', f => f.objeto_id === fila.id);
+    } else if (nombre === 'relieve') {
+      this.borrados.add(`base/propio/relieve/${fila.id}.zip`);
     }
   }
 
