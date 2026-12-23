@@ -19,7 +19,7 @@
  * a ESENCIALES y subir VERSION.
  */
 
-const VERSION = '0.17.1';
+const VERSION = '0.17.2';
 const CACHE = `mapa-historico-${VERSION}`;
 const PREFIJO = 'mapa-historico-';
 

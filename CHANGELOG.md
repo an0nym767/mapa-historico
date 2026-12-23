@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.17.2 · 23 de diciembre de 2026
+
+- **Las parcelas más pequeñas de los cultivos son dieciséis veces más grandes:** en Egipto, de una a dos hectáreas (unos 65 × 170 metros, en lugar de 15 × 40); hacia el norte, algo menos. Se parten al acercarse hasta el zoom 12; desde ahí, solo se ven más grandes.
+
 ## 0.17.1 · 22 de diciembre de 2026
 
 - **Áreas de bioma** (esquema 10). Tus datos pueden decir qué vegetación hay en un sitio y en unos años, por encima de la que da el modelo del clima, que en celdas de 55 km no ve la vega de un río en el desierto. Se ven con los biomas encendidos; al pulsarlas, el aviso dice qué son, sus fechas y de dónde sale su forma.

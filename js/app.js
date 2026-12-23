@@ -39,7 +39,7 @@ import { elegir } from './pregunta.js';
 import { leerOcultos, guardarOcultos, soloVisibles } from './ocultos.js';
 import { leerSoloSeleccion, ponerSoloSeleccion } from './solo-seleccion.js';
 
-export const VERSION = '0.17.1';
+export const VERSION = '0.17.2';
 
 const CLAVE_VISTA = 'mapa-historico.vista';
 const CLAVE_IDIOMA = 'mapa-historico.idioma';

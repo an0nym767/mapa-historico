@@ -12,7 +12,8 @@
  * bordes. Cada bloque se reparte en unas cuantas tiras, y algunas, en dos
  * trozos. Las parcelas no son las de verdad (de lejos serían de un par de
  * kilómetros): son un signo, más o menos del mismo tamaño en la pantalla hasta
- * que, muy cerca, llegan al de un campo de verdad.
+ * que, de cerca, llegan al de un campo de verdad (NIVEL_FINO). Desde ahí ya no
+ * se parten más.
  *
  * Una parcela se pinta entera o no se pinta: el borde de los cultivos va en
  * escalones, no cortado por una línea. Las que caen a caballo del borde de su
@@ -28,6 +29,12 @@ import { EXTENSION, escribirTesela } from './tesela-vectorial.js';
 
 /** En una tesela del zoom z van los bloques del nivel z + BLOQUES: miden de 16 a 32 píxeles hasta el zoom siguiente. */
 const BLOQUES = 5;
+/**
+ * El nivel de los bloques más pequeños, el de las teselas del zoom 12. En Egipto miden unos 270 m, y sus parcelas, de
+ * una a dos hectáreas (unos 65 × 170 m); más al norte, algo menos, porque la rejilla va en Mercator: media hectárea a
+ * 52° N. Con un nivel más, serían cuatro veces más pequeñas.
+ */
+const NIVEL_FINO = 17;
 /** En cuántos pasos se extienden los cultivos de un área. */
 export const PASOS = 48;
 
@@ -252,12 +259,13 @@ export const TONOS = PESOS.length;
  * @param areas  [{poligonos, caja: [x0, y0, x1, y1], cambia: si se extiende o se retira, colores y bordes: uno por tono}]
  */
 export function teselaDeParcelas(areas, z, x, y) {
-  const lado = 2 ** z, margen = 4 / 512 / lado, bloque = 1.2 / 2 ** (z + BLOQUES);
+  const nivel = Math.min(z + BLOQUES, NIVEL_FINO);
+  const lado = 2 ** z, margen = 4 / 512 / lado, bloque = 1.2 / 2 ** nivel;
   const vista = [x / lado - margen, y / lado - margen, (x + 1) / lado + margen, (y + 1) / lado + margen];
   const rasgos = new Map();
   areas.forEach(({ poligonos, caja, cambia, colores, bordes }, k) => {
     if (caja[0] > vista[2] + bloque || caja[2] < vista[0] - bloque || caja[1] > vista[3] + bloque || caja[3] < vista[1] - bloque) return;
-    parcelas(poligonos, vista, z + BLOQUES, (esquinas, [cx, cy], tono) => {
+    parcelas(poligonos, vista, nivel, (esquinas, [cx, cy], tono) => {
       const id = idDe(k, cambia ? Math.min(PASOS - 1, Math.floor(avanceEn(cx, cy) * PASOS)) : 0, tono);
       let rasgo = rasgos.get(id);
       if (!rasgo) rasgos.set(id, rasgo = { id, propiedades: { color: colores[tono], borde: bordes[tono] }, poligonos: [] });

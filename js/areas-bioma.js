@@ -32,7 +32,7 @@ import { Suaves, kmDeBorde, sePuede } from './suaves.js';
 const PROTOCOLO = 'parcelas';
 /** Zooms entre los que aparecen las parcelas (antes, el valle de un río es más estrecho que una de ellas). */
 const DESDE = 6.2, HASTA = 7.2;
-const ZOOM_MAX = 14; // las teselas de más cerca son las de este zoom ampliadas: aquí ya miden como campos de verdad
+const ZOOM_MAX = 14; // las teselas de más cerca son las de este zoom ampliadas: aquí las parcelas ya no se parten (NIVEL_FINO, en parcelas.js)
 const VACIO = { type: 'FeatureCollection', features: [] };
 /** Cuánto se difumina el borde de un área, en partes de su anchura media (si no lo dice ella; ver kmDeBorde). */
 const DIFUMINADO = 0.06;
