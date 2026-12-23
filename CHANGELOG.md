@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.17.3 · 23 de diciembre de 2026
+
+- **Las parcelas más pequeñas de los cultivos, otras cuatro veces más grandes:** en Egipto, de cuatro a seis hectáreas (unos 140 × 370 metros); hacia el norte, algo menos. Se parten al acercarse hasta el zoom 11.
+
 ## 0.17.2 · 23 de diciembre de 2026
 
 - **Las parcelas más pequeñas de los cultivos son dieciséis veces más grandes:** en Egipto, de una a dos hectáreas (unos 65 × 170 metros, en lugar de 15 × 40); hacia el norte, algo menos. Se parten al acercarse hasta el zoom 12; desde ahí, solo se ven más grandes.

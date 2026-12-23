@@ -30,11 +30,11 @@ import { EXTENSION, escribirTesela } from './tesela-vectorial.js';
 /** En una tesela del zoom z van los bloques del nivel z + BLOQUES: miden de 16 a 32 píxeles hasta el zoom siguiente. */
 const BLOQUES = 5;
 /**
- * El nivel de los bloques más pequeños, el de las teselas del zoom 12. En Egipto miden unos 270 m, y sus parcelas, de
- * una a dos hectáreas (unos 65 × 170 m); más al norte, algo menos, porque la rejilla va en Mercator: media hectárea a
- * 52° N. Con un nivel más, serían cuatro veces más pequeñas.
+ * El nivel de los bloques más pequeños, el de las teselas del zoom 11. En Egipto miden unos 540 m, y sus parcelas, de
+ * cuatro a seis hectáreas (unos 140 × 370 m); más al norte, algo menos, porque la rejilla va en Mercator: dos hectáreas
+ * a 52° N. Con un nivel más, serían cuatro veces más pequeñas.
  */
-const NIVEL_FINO = 17;
+const NIVEL_FINO = 16;
 /** En cuántos pasos se extienden los cultivos de un área. */
 export const PASOS = 48;
 
