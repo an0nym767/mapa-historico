@@ -7,38 +7,42 @@
  * (último commit, fecha de la última sincronización) en el almacén `meta`.
  */
 
-const DB_NAME = 'mapa-historico';
-const DB_VERSION = 1;
-
-let dbPromise = null;
-
-function openDb() {
-  if (!dbPromise) {
-    dbPromise = new Promise((resolve, reject) => {
-      const request = indexedDB.open(DB_NAME, DB_VERSION);
+/**
+ * Una base de datos del navegador, que se abre la primera vez que se usa.
+ * @param {string} nombre
+ * @param {Record<string, string|string[]>} almacenes  nombre de cada almacén → su clave
+ * @returns {{openDb: () => Promise<IDBDatabase>, run: Function}} `run(almacén, modo, operación)` hace una operación y
+ *   devuelve su resultado como promesa
+ */
+export function baseDeDatos(nombre, almacenes) {
+  let dbPromise = null;
+  const openDb = () => {
+    dbPromise ??= new Promise((resolve, reject) => {
+      const request = indexedDB.open(nombre, 1);
       request.onupgradeneeded = () => {
-        const db = request.result;
-        if (!db.objectStoreNames.contains('archivos')) db.createObjectStore('archivos', { keyPath: 'ruta' });
-        if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'clave' });
+        for (const [almacen, keyPath] of Object.entries(almacenes)) {
+          if (!request.result.objectStoreNames.contains(almacen)) request.result.createObjectStore(almacen, { keyPath });
+        }
       };
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
-  }
-  return dbPromise;
+    return dbPromise;
+  };
+  const run = async (almacen, modo, operacion) => {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(almacen, modo);
+      const result = operacion(tx.objectStore(almacen));
+      tx.oncomplete = () => resolve(result?.result);
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+  };
+  return { openDb, run };
 }
 
-/** Ejecuta una operación sobre un almacén y devuelve su resultado como promesa. */
-async function run(storeName, mode, operation) {
-  const db = await openDb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(storeName, mode);
-    const result = operation(tx.objectStore(storeName));
-    tx.oncomplete = () => resolve(result?.result);
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error);
-  });
-}
+const { openDb, run } = baseDeDatos('mapa-historico', { archivos: 'ruta', meta: 'clave' });
 
 export const store = {
   /** Devuelve {ruta, sha, blob} o undefined. */

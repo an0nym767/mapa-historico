@@ -1,5 +1,20 @@
 # Cambios
 
+## 0.18.0 · 23 de diciembre de 2026
+
+- **Cambiar cualquier elemento en la app**, también los que hizo Claude: *Cambiar*, en su panel, abre un editor nuevo con sus datos, sus páginas o fases (añadir, quitar y ordenar), sus textos, sus relaciones, sus fuentes y sus imágenes. Es el mismo con el que se añaden los tuyos. Las formas del mapa, en la 0.19.
+  - El texto tiene botones para la negrita, los apartados, las listas, los enlaces a otros elementos y a formas del mapa (se buscan por su nombre), las notas tuyas y las imágenes, y una vista de cómo queda.
+  - Una imagen se añade desde el dispositivo, se pega o se arrastra al texto; se reduce sola y pierde los datos que lleva dentro, como el sitio de la foto.
+  - Se abre en el idioma, la página y el texto que estás leyendo.
+- **Los cambios se guardan en el dispositivo** y se ven enseguida, por encima de tus datos. Con un token que puede escribir se suben, uno a uno o todos juntos; si algo falla al subirlos, no se pierde nada. El panel y ⚙ → *Tus elementos* dicen qué has cambiado, y dejan verlo, deshacerlo o subirlo.
+- **Del móvil al portátil:** ⚙ → *Tus elementos* → *Descargar una copia* saca tus cambios en un archivo; se abre en otro dispositivo para seguir con ellos o subirlos. Sirve también de copia de seguridad.
+- **Si algo ha cambiado en dos sitios** (aquí y en tus datos), la app junta los dos cambios, párrafo a párrafo, y solo pregunta cuando los dos tocan lo mismo, con las dos versiones a la vista.
+- **Lo que queda por traducir** (esquema 12). Al cambiar un texto en un idioma, los otros quedan marcados (salvo que digas que era una errata); el panel avisa de que esa traducción no está al día y enseña la que sí. ⚙ → *Para Claude* → *Exportar lo que falta por traducir* lo junta todo para dárselo a Claude, con tus cambios sin subir.
+- Las notas literales pueden estar escritas en cualquiera de los idiomas, no solo en el del elemento.
+- Al llegar datos nuevos, el panel abierto se queda por donde ibas leyendo; y recargarlos cuesta mucho menos con manchas detalladas.
+- Un elemento nuevo que dejaste a medias con el editor de antes sigue ahí.
+- «Exportar para Claude» incluye también los elementos que enlazan sus textos.
+
 ## 0.17.4 · 23 de diciembre de 2026
 
 - **El mapa va bastante más fluido.** En una máquina de pruebas sin tarjeta gráfica, alrededor del doble de fotogramas por segundo al mover el mapa y al acercarse, y de dos a tres veces y media más al mover el tiempo; las pausas que se notaban como tirones casi han desaparecido. Se ve igual que antes. Lo que ha cambiado por dentro:

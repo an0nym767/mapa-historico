@@ -15,7 +15,7 @@ import { puntoParaNombre } from './fronteras.js';
 import { kmDifusa } from './manchas.js';
 
 const TIPOS = ['evento', 'desarrollo', 'persona', 'periodo'];
-const TIPOS_RELACION = ['parte_de', 'causa_de', 'influye_en', 'participa_en', 'relacionado_con'];
+export const TIPOS_RELACION = ['parte_de', 'causa_de', 'influye_en', 'participa_en', 'relacionado_con'];
 
 /**
  * Geografía de detalle (base/propio/geografia.geojson): cada tipo, con la
@@ -366,6 +366,21 @@ export function geojsonElementos(modelo, cfg) {
   };
 }
 
+/**
+ * Dónde se escribe el nombre de un área. Buscarlo cuesta (décimas de segundo
+ * en unas cuantas áreas detalladas) y los datos se recargan enteros cada vez
+ * que se guarda algo en la app: se recuerdan los de las últimas áreas.
+ */
+const nombresDeAreas = new Map(), MAX_NOMBRES = 400;
+function puntoDelNombre(geometria) {
+  const clave = JSON.stringify(geometria);
+  if (!nombresDeAreas.has(clave)) {
+    if (nombresDeAreas.size >= MAX_NOMBRES) nombresDeAreas.delete(nombresDeAreas.keys().next().value);
+    nombresDeAreas.set(clave, puntoParaNombre(geometria));
+  }
+  return nombresDeAreas.get(clave);
+}
+
 /** Líneas, áreas y manchas difusas (las rutas con tiempos se dibujan aparte, porque crecen). */
 export function geojsonGeometrias(modelo, cfg, soloSeleccion = new Map()) {
   const features = [];
@@ -389,7 +404,7 @@ export function geojsonGeometrias(modelo, cfg, soloSeleccion = new Map()) {
       // El nombre de un área va en un punto propio: si MapLibre lo pusiera en el polígono, al acercarse
       // saldría una vez por cada tesela que toca el área.
       if (g.forma !== 'linea' && cfg.idiomas.some(i => properties[`etiqueta_${i.codigo}`])) {
-        const punto = puntoParaNombre(geometry);
+        const punto = puntoDelNombre(geometry);
         if (punto) features.push({ type: 'Feature', properties, geometry: { type: 'Point', coordinates: punto.coordenadas } });
       }
     }
@@ -473,7 +488,7 @@ export function geojsonGeografia(modelo, cfg) {
     const definicion = TIPOS_GEOGRAFIA[g.tipo];
     if (!cfg.idiomas.some(i => properties[`nombre_${i.codigo}`])) continue;
     if (definicion.geometria === 'area') {
-      const punto = puntoParaNombre(g.feature.geometry);
+      const punto = puntoDelNombre(g.feature.geometry);
       if (punto) features.push({ type: 'Feature', properties: { ...properties, etiqueta: true }, geometry: { type: 'Point', coordinates: punto.coordenadas } });
     } else if (g.tipo === 'catarata') {
       const punto = puntoMedio(g.feature.geometry);

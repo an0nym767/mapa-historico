@@ -127,30 +127,63 @@ Lo que no hace falta en todo el mundo pero sí en la región que estudias: la cu
 - Los enlaces de color con subrayado discontinuo son una ruta, una línea o un área del mapa: al pasar por encima se resalta en el mapa, y al pulsarlo el mapa la enseña (si no se ve en el año del deslizador, el deslizador va a un año en que se ve; en una ruta, al final del recorrido).
 - Las notas con fondo amarillo son tuyas, copiadas tal cual. En otro idioma aparecen traducidas, con un botón para ver tu original.
 - **Imágenes y esquemas a pantalla completa:** al tocarlos se abren en grande. Se acercan con la rueda, pellizcando, con doble toque o con + y −; acercados, se mueven arrastrando. Deslizando de lado (o con las flechas) se pasa a la siguiente imagen o esquema del panel. Se cierra con la ✕, con Esc, con «atrás» o deslizando hacia abajo.
-- Al final: relaciones con otros elementos, fuentes y quién redactó el texto; y los botones: **Exportar para Claude** (ver más abajo), en los elementos que has hecho tú en la app **Cambiar**, y, con tus datos conectados, **Borrar** (ver *Borrar u ocultar un elemento*).
-- Un elemento (o un texto) que no está en el idioma de la app se ve en el suyo, con un aviso encima del texto: «Este texto solo está en alemán».
+- Al final: relaciones con otros elementos, fuentes y quién redactó el texto; y los botones: **Cambiar** (ver *Cambiar elementos y añadir los tuyos*), **Exportar para Claude** (ver más abajo) y, con tus datos conectados, **Borrar** (ver *Borrar u ocultar un elemento*).
+- Un elemento (o un texto) que no está en el idioma de la app se ve en el suyo, con un aviso encima del texto: «Este texto solo está en alemán». Si está, pero has cambiado el de otro idioma, el aviso lo dice y permite ver aquel: «Esta traducción no está al día: el texto ha cambiado en alemán. *Ver en alemán*».
+- Debajo de las fechas, una marca dice si lo has cambiado en ese dispositivo y aún no está en tu repositorio. Al pulsarla se ve qué has cambiado, y desde ahí se sube o se deshace.
 - El botón de las cuatro esquinas, junto a la ✕, pone el panel en **pantalla completa**, para leer con calma (con el texto en una columna y algo más grande). Se sale con el mismo botón, con Esc o con el botón «atrás» del móvil.
 
-## Tus elementos (hechos a mano en la app)
+## Cambiar elementos y añadir los tuyos
 
-Para cosas sencillas no hace falta Claude: ⚙ → *Tus elementos* → *Añadir un elemento*, o pulsa con el botón derecho (en el móvil, mantén pulsado) en el mapa → *Añadir un elemento aquí*. El editor pide el tipo (evento, desarrollo, persona o época), la categoría, un título, una frase de resumen (la del aviso del mapa), las fechas, la importancia (el tamaño del icono), el lugar (*Elegir en el mapa*), un texto (en Markdown) y las fuentes (una por línea, con su dirección web si la tiene). Las fechas se pueden escribir como `1618-05-23`, `23/5/1618`, `1618` o `44 a. C.`: debajo pone cómo las ha entendido. En *Más opciones*, cuánto tarda el icono en aparecer y en irse, y las etiquetas.
+*Cambiar*, en el panel de cualquier elemento (también los que hizo Claude), abre el editor con lo que tiene. Para uno nuevo: ⚙ → *Tus elementos* → *Añadir un elemento*, o botón derecho (en el móvil, mantén pulsado) en el mapa → *Añadir un elemento aquí*. Las formas del mapa (manchas, líneas y rutas) todavía no se cambian en la app: para eso, Claude.
 
-- **Un solo idioma:** el elemento se guarda en el idioma de la app. En los otros idiomas se ve en ese, con el aviso de arriba. Para traducirlo, *Exportar para Claude*.
-- **Ver en el mapa** lo enseña como una vista previa, sin guardar nada; *Volver al editor* sigue con él.
-- **Guardar y subir:** la app arma un paquete como los de Claude y lo sube ella misma a `paquetes/entrada/` de tu repositorio de datos; la GitHub Action lo aplica en uno o dos minutos y la app, que va mirando, lo descarga sola y avisa. Si la Action lo rechaza, la app lo dice (con el motivo) y ofrece volver al editor.
-- **Para subir hace falta un token que pueda escribir,** y conviene tenerlo en **un solo dispositivo**: un token *fine-grained* como el de solo lectura, pero con *Contents* → *Read and write*; pégalo en ⚙ en lugar del otro y pulsa *Conectar* (⚙ dirá entonces «puede leer y escribir»). En los demás dispositivos (o sin conectar tus datos), *Guardar* descarga el paquete, para subirlo en github.com como los de Claude.
-- **Cambiar o borrar:** en el panel de un elemento hecho así, *Cambiar* abre el editor con lo que tiene (en su idioma, aunque la app esté en otro); ahí también está *Borrar el elemento*. Los demás elementos se cambian con Claude (y se borran con *Borrar*, en su panel).
-- Lo que escribes se guarda mientras escribes: si cierras el editor, *Seguir con el elemento a medias* lo retoma; *Descartar* lo olvida.
+El editor tiene cinco pestañas:
+
+- **Datos:** el título y el resumen (la frase del aviso del mapa), el tipo (evento, desarrollo, persona o época), la categoría, las fechas, el lugar (*Elegir en el mapa*, o sus coordenadas) y la importancia (el tamaño del icono). Las fechas se pueden escribir como `1618-05-23`, `23/5/1618`, `1618` o `44 a. C.`: debajo pone cómo las ha entendido. En *Más opciones*: cuánto tarda el icono en aparecer y en irse, las etiquetas, la fecha en el calendario de la época y *Revisado*, que quita el «sin revisar» del panel.
+- **Textos:** el de cada página. *+ Página* (con una sola, *Añadir otra página o fase*, abajo) añade otra; con fechas, es una fase: al abrir el elemento o mover el deslizador se ve la del año que toca. Abajo, moverla de sitio o quitarla. Se escribe en Markdown, y los botones lo hacen por ti: negrita, cursiva, apartados, listas, enlaces a una página web, **a otro elemento** o **a una forma del mapa** (se buscan por su nombre), **notas tuyas** (las del fondo amarillo) e imágenes. *Vista* enseña cómo queda en el panel.
+- **Relaciones:** elige el tipo y busca el otro elemento. Se ven en los paneles de los dos.
+- **Fuentes:** una tarjeta cada una, con su tipo, su referencia y su dirección web.
+- **Imágenes:** las del elemento, con su autor y su licencia (hacen falta los dos). *Añadir una imagen* (también se puede pegar o arrastrar una al texto) la reduce a 1600 píxeles de ancho y le quita los datos que lleva dentro, como el sitio donde se hizo la foto.
+
+Lo que escribes se guarda mientras escribes: si cierras el editor, *Seguir editando* lo retoma (en el panel del elemento, o en ⚙ → *Tus elementos*), también otro día. *Descartar* lo olvida. *Ver en el mapa* lo enseña sin guardarlo, con *Volver al editor*.
+
+### Los idiomas
+
+Se abre en el idioma en que estás leyendo, y arriba se cambia (ES, EN, DE). Un elemento nuevo se guarda solo en el idioma en que lo escribes; en los otros se ve en ese, con un aviso.
+
+Al cambiar un texto que está en varios idiomas, los otros se quedan atrás. Al guardar, la app pregunta cuáles **quedan por traducir** (todos, si no dices nada; si solo has corregido una errata, desmárcalos). Los que queden siguen viéndose, con el aviso de que no están al día. Para ponerlos al día:
+
+- Con Claude: ⚙ → *Para Claude* → *Exportar lo que falta por traducir* junta en un archivo todos los elementos con algo pendiente, también los que están en un solo idioma. Dáselo a Claude, y te devuelve un paquete con las traducciones. No hace falta que hayas subido antes tus cambios: van en el archivo, y el paquete los lleva.
+- A mano: en el editor, elige el idioma y cambia el texto (debajo se puede ver el de otro idioma, para copiar los enlaces y las imágenes). Al guardarlo deja de estar pendiente.
+
+### Dónde se guarda
+
+*Guardar…* enseña qué cambia y pregunta dónde:
+
+- **Subir al repositorio** (con un token que puede escribir): la app arma un paquete como los de Claude y lo sube a `paquetes/entrada/`; la GitHub Action lo aplica en uno o dos minutos, y la app, que va mirando, lo descarga y avisa. Mientras tanto ya lo ves. Si no se puede subir (sin conexión, o porque la Action lo rechaza), lo dice y el cambio se queda en el dispositivo: no se pierde nada.
+- **Guardar solo en este dispositivo:** se ve ahí enseguida, por encima de tus datos, y sobrevive a las sincronizaciones. ⚙ → *Tus elementos* tiene la lista, con *Subirlos al repositorio* para subirlos todos juntos.
+
+Un cambio deja de estar pendiente cuando tus datos ya lo tienen, llegue por donde llegue: subido desde ahí, desde otro dispositivo o a mano en github.com.
+
+**Para subir hace falta un token que pueda escribir,** y conviene tenerlo en **un solo dispositivo**: un token *fine-grained* como el de solo lectura, pero con *Contents* → *Read and write*; pégalo en ⚙ en lugar del otro y pulsa *Conectar* (⚙ dirá entonces «puede leer y escribir»).
+
+**Del móvil al portátil.** En un dispositivo con un token que solo lee, los cambios se quedan en él. Para llevarlos a tus datos: ⚙ → *Tus elementos* → *Descargar una copia* (queda en las descargas del móvil: mándatela como cualquier otro archivo) y, en el dispositivo que puede escribir, ⚙ → *Tus elementos* → *Abrir una copia…* (o arrastra el archivo sobre el mapa) → *Subir al repositorio*. La copia es también un paquete normal: se puede subir en github.com. Cuando el móvil sincroniza, sus cambios se quitan solos; si después de hacer la copia has seguido cambiando algo, eso se queda.
+
+La copia sirve además de **copia de seguridad**: lo que no se ha subido solo está en ese navegador, y se pierde si borras los datos del sitio o desinstalas la app.
+
+### Si algo ha cambiado en dos sitios
+
+Si tus datos cambian por otro lado (otro dispositivo, o un paquete de Claude) mientras tienes cambios sin subir, la app junta los dos: cada dato, cada relación y cada párrafo queda como lo dejó el que lo tocó. Solo pregunta cuando los dos habéis cambiado lo mismo: enseña las dos versiones, con lo que cambió cada una, y eliges. Hasta entonces se ve la tuya, y el elemento lleva la marca *Hay que elegir versión*.
 
 ## Borrar u ocultar un elemento
 
-Con tus datos conectados, el panel de cada elemento tiene **Borrar** (no en los datos de ejemplo ni en la vista previa de un paquete). Abre una ventana con lo que tiene el elemento (paneles con sus textos, formas del mapa, relaciones con otros elementos) y lo que puedes hacer con él, según el token del dispositivo (⚙ lo dice):
+Con tus datos conectados, el panel de cada elemento tiene **Borrar** (en los datos de ejemplo, solo los que hayas añadido tú; en una vista previa, no). Abre una ventana con lo que tiene el elemento (paneles con sus textos, formas del mapa, relaciones con otros elementos) y lo que puedes hacer con él, según el token del dispositivo (⚙ lo dice):
 
-- **Con el token que puede escribir** (ver *Tus elementos*): *Borrar del repositorio* u *Ocultar en este dispositivo*.
+- **Con el token que puede escribir** (ver *Dónde se guarda*): *Borrar del repositorio* u *Ocultar en este dispositivo*.
 - **Con uno que solo lee:** *Ocultar en este dispositivo*; *Descargar el paquete que lo borra*, para subirlo a `paquetes/entrada/` en github.com, como los de Claude; o *Exportar el índice para Claude*, para que Claude prepare el paquete que lo borra, si quieres junto con otros cambios.
+- **Uno nuevo que aún no has subido** solo está en ese dispositivo: se quita y ya está (el aviso permite recuperarlo).
 - Si la app aún no sabe qué puede hacer el token (por ejemplo, porque al conectar no había internet), ofrece borrar; si GitHub no la deja, lo dice, ofrece descargar el paquete y lo recuerda.
 
-**Borrar del repositorio:** la app sube a `paquetes/entrada/` un paquete que lo borra con todo lo suyo (también sus imágenes), como los de tus elementos; la GitHub Action lo aplica en uno o dos minutos y la app se pone al día y avisa. Se borra en todos tus dispositivos.
+**Borrar del repositorio:** la app sube a `paquetes/entrada/` un paquete que lo borra con todo lo suyo (también sus imágenes), como cuando subes un cambio; la GitHub Action lo aplica en uno o dos minutos y la app se pone al día y avisa. Se borra en todos tus dispositivos.
 
 - Los textos de otros elementos que lo enlazaban se quedan con las palabras como texto normal; el informe de la Action dice cuáles son.
 - Desde la app no se puede deshacer. Con git, sí: el paquete se aplica como un commit, que se puede revertir.
@@ -162,7 +195,9 @@ Los avisos de arriba (también los de error) se cierran con su ✕.
 
 ## Exportar para Claude
 
-En el panel de cualquier elemento, *Exportar para Claude* descarga (en el móvil, abre la hoja de compartir, desde la que se puede mandar a la app de Claude) un archivo `exportado_<id>.zip` con el elemento tal como está: sus filas, sus textos en cada idioma, sus líneas y áreas, sus relaciones y sus fuentes (las imágenes no, solo de qué son). Dáselo a Claude con el skill del mapa histórico y dile qué quieres: cambiar algo, añadir paneles o traducir un elemento que hiciste a mano. Claude te devuelve un paquete normal. El archivo exportado no es un paquete: no lo subas a `paquetes/entrada/` (se rechazaría sin tocar nada).
+En el panel de cualquier elemento, *Exportar para Claude* descarga un archivo `exportado_<id>.zip` (en un móvil cuyo navegador deje compartir archivos .zip, abre la hoja de compartir; en Android normalmente no, y queda en las descargas) con el elemento tal como está: sus filas, sus textos en cada idioma, sus líneas y áreas, sus relaciones y sus fuentes (las imágenes no, solo de qué son). Dáselo a Claude con el skill del mapa histórico y dile qué quieres: cambiar algo, añadir páginas o traducirlo. Claude te devuelve un paquete normal. Si el elemento tiene cambios tuyos sin subir, van también en el archivo, y Claude los mete en su paquete. El archivo exportado no es un paquete: no lo subas a `paquetes/entrada/` (se rechazaría sin tocar nada).
+
+**Lo que falta por traducir:** ⚙ → *Para Claude* → *Exportar lo que falta por traducir* (ver *Los idiomas*, más arriba).
 
 **Una zona del mapa:** botón derecho (o mantener pulsado) en el mapa → *Exportar esta zona para Claude*, para redibujar una región con más detalle (ver «Las fronteras»).
 
@@ -172,15 +207,15 @@ En el panel de cualquier elemento, *Exportar para Claude* descarga (en el móvil
 
 Los paquetes que prepara Claude (archivos .zip) se pueden mirar en el mapa antes de subirlos al repositorio de datos: ⚙ → *Ver un paquete antes de aplicarlo* → *Elegir paquete…*, o arrastra el .zip sobre el mapa. La app lo aplica en memoria sobre los datos que estás viendo y abre lo primero que trae. Una barra arriba dice qué es, cuántas filas añade, cambia o borra y, si encuentra problemas (algo que se añade y ya existe, algo que se cambia y no existe), los lista: ese paquete se rechazaría al aplicarlo. Nada se guarda; *Salir de la vista previa* lo deja todo como estaba. Cómo se aplica un paquete está en el README del repositorio de datos.
 
-Con un token que puede escribir, la barra tiene además **Subir al repositorio**: el .zip va tal cual a `paquetes/entrada/` (si ya se usó ese nombre, con -2, -3…), como si lo subieras en github.com. La vista previa sigue hasta que la GitHub Action lo aplica (uno o dos minutos); entonces la app sincroniza y sale de ella, y lo ves ya en tus datos. Si la vista previa ve problemas, pregunta antes de subirlo; si la Action lo rechaza, lo dice y la barra vuelve a ofrecer subirlo. Así puedes pedirle cambios a Claude, mirar cada versión aquí y subir solo la buena.
+Con un token que puede escribir, la barra tiene además **Subir al repositorio**: el .zip va tal cual a `paquetes/entrada/` (si ya se usó ese nombre, con -2, -3…), como si lo subieras en github.com. La vista previa sigue hasta que la GitHub Action lo aplica (uno o dos minutos); entonces la app sincroniza y sale de ella, y lo ves ya en tus datos. Si la vista previa ve problemas, pregunta antes de subirlo; si la Action lo rechaza, lo dice y la barra vuelve a ofrecer subirlo. Así puedes pedirle cambios a Claude, mirar cada versión aquí y subir solo la buena. Si el paquete cambia algo que tú también has cambiado en ese dispositivo sin subirlo, la vista previa lo dice y enseña lo tuyo.
 
 ## Sin conexión y varios dispositivos
 
 Cada dispositivo, y cada navegador, guarda su propia copia: la app (unos 48 MB, con el mapa, las fronteras, los ríos y lagos de cada época y las letras; unos 13 MB de descarga, porque viajan comprimidos; los biomas, algo más de 1 MB, solo si se encienden) en cuanto se abre con internet, y tus datos al conectarlos. Sin internet, la app abre con la última copia y lo avisa arriba. Con internet, cada vez que se abre pregunta a GitHub y descarga solo lo que cambió.
 
-Los dispositivos no hablan entre sí: todos leen el mismo repositorio de datos, así que lo que añadas allí llega a cada uno la próxima vez que se abra con internet. Solo leen; el único que escribe, si le das un token que puede, es el dispositivo desde el que subes tus elementos, y lo hace como cualquier paquete (un archivo nuevo en `paquetes/entrada/`, que aplica la Action), así que tampoco ahí puede haber conflictos.
+Los dispositivos no hablan entre sí: todos leen el mismo repositorio de datos, así que lo que añadas allí llega a cada uno la próxima vez que se abra con internet. Solo leen; el único que escribe, si le das un token que puede, es el dispositivo desde el que subes tus cambios, y lo hace como cualquier paquete (un archivo nuevo en `paquetes/entrada/`, que aplica la Action). Lo que cambias en la app y no subes se queda en ese dispositivo (ver *Dónde se guarda*).
 
-La copia vive dentro del navegador (IndexedDB), no en una carpeta que se pueda abrir. Para verla en el ordenador: F12 → *Application* (en Firefox, *Almacenamiento*) → *IndexedDB* → `mapa-historico`. Si borras los datos del sitio, o desinstalas la app en Android, se borran la copia y el token; con internet se vuelve a conectar y se descarga todo de nuevo. Nada de esto se pierde de verdad: la copia es un espejo del repositorio de datos.
+La copia vive dentro del navegador (IndexedDB), no en una carpeta que se pueda abrir. Para verla en el ordenador: F12 → *Application* (en Firefox, *Almacenamiento*) → *IndexedDB* → `mapa-historico`. Si borras los datos del sitio, o desinstalas la app en Android, se borran la copia y el token; con internet se vuelve a conectar y se descarga todo de nuevo: la copia es un espejo del repositorio de datos. Lo que **sí** se perdería son tus cambios sin subir y lo que tengas a medias en el editor, que están en otra base (`mapa-historico-cambios`) y en ningún otro sitio: súbelos, o descarga una copia antes. Desconectar los datos en ⚙ no los borra: vuelven a verse al conectar el mismo repositorio.
 
 ## Si el mapa va lento
 
@@ -203,4 +238,4 @@ Al conectar tus datos, Firefox pregunta si el sitio puede guardar datos de forma
 
 ## Idioma
 
-⚙ → *Idioma*: español, inglés o alemán. Si a un texto le falta la traducción, se muestra en otro idioma y se avisa.
+⚙ → *Idioma*: español, inglés o alemán. Si a un texto le falta la traducción, se muestra en otro idioma y se avisa. Los textos que has cambiado en un idioma y faltan por traducir a los otros, en *Los idiomas* de *Cambiar elementos y añadir los tuyos*.

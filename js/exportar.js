@@ -1,15 +1,15 @@
 /**
- * «Exportar para Claude»: un elemento tal como está, en un .zip para dárselo
- * a Claude con el skill del mapa histórico, que con él prepara el paquete que
- * lo cambia, le añade paneles o lo traduce.
+ * «Exportar para Claude»: uno o varios elementos tal como se ven, en un .zip
+ * para dárselo a Claude con el skill del mapa histórico, que con él prepara el
+ * paquete que los cambia, les añade páginas o los traduce.
  *
- * Lleva las filas del elemento en las tablas de siempre (sin la columna
- * «accion»), sus textos y geometrías, sus relaciones con los títulos de los
- * otros elementos, las categorías y un LEEME.md que explica a Claude qué es.
- * No es un paquete: no tiene paquete.csv, así que si se sube por error a
- * paquetes/entrada/ se rechaza sin tocar nada. Las imágenes no van (solo sus
- * filas), para que pese poco. El formato está en docs/esquema.md del
- * repositorio de datos («Elementos a mano y elementos exportados»).
+ * Lleva sus filas en las tablas de siempre (sin la columna «accion»), sus
+ * textos y geometrías, sus relaciones con los títulos de los otros elementos,
+ * las categorías y un LEEME.md que explica a Claude qué es. No es un paquete:
+ * no tiene paquete.csv, así que si se sube por error a paquetes/entrada/ se
+ * rechaza sin tocar nada. Las imágenes no van (solo sus filas), para que pese
+ * poco. El formato está en docs/esquema.md del repositorio de datos («Editar en
+ * la app, elementos exportados y el índice»).
  *
  * Aquí está también el índice de todos los datos (exportarIndice), para que
  * Claude sepa qué existe sin tener el repositorio, y una zona del mapa
@@ -19,7 +19,9 @@
 
 import { filasACsv, parseCsv } from './csv.js';
 import { escribirZip } from './zip.js';
-import { idiomasDe } from './a-mano.js';
+import { instantanea } from './cambios.js';
+import { Aplicacion } from './paquete.js';
+import { idiomasDe, idiomasDeFila, porTraducirDe } from './editor-datos.js';
 import { cajasSeTocan, geometriaEnCaja } from './recorte.js';
 import { historico } from './fechas.js';
 import { SIEMPRE_ANTES, SIEMPRE_DESPUES } from './tiempo.js';
@@ -27,72 +29,102 @@ import { SIEMPRE_ANTES, SIEMPRE_DESPUES } from './tiempo.js';
 const sinFila = ({ _fila, ...resto }) => resto;
 
 /**
- * @param elemento  el elemento del modelo
- * @param {object} contexto {modelo, fuente, cfg, version}
+ * @param elementos  los del modelo
+ * @param {object} contexto
+ * @param contexto.sinSubir  el paquete con sus cambios sin subir (empaquetar, en cambios.js), o null
+ * @param contexto.datos     los datos tal como están en el repositorio, sin esos cambios
  * @returns {Promise<{nombre: string, blob: Blob}>}
  */
-export async function exportarElemento(elemento, { modelo, fuente, cfg, version }) {
-  const id = elemento.id;
+export async function exportarElementos(elementos, { modelo, fuente, datos, cfg, version, sinSubir = null }) {
   const archivos = new Map();
+  const idiomas = cfg.idiomas.map(i => i.codigo);
+  const ids = elementos.map(el => el.id);
 
-  // Cada tabla con la cabecera que tiene en los datos (para que las columnas salgan en su orden).
-  const ponerTabla = async (nombre, ruta, filas) => {
-    if (!filas.length) return;
-    const texto = await fuente.text(ruta).catch(() => null);
-    const cabecera = texto ? parseCsv(texto)[0].map(c => c.trim()) : Object.keys(sinFila(filas[0]));
-    archivos.set(`${nombre}.csv`, filasACsv(cabecera, filas.map(sinFila)));
-  };
-  await ponerTabla('elementos', 'contenido/elementos.csv', [elemento.fila]);
-  await ponerTabla('paneles', 'contenido/paneles.csv', elemento.paneles.map(p => p.fila));
-  // Cada relación está en los dos elementos; aquí, una vez.
-  await ponerTabla('relaciones', 'contenido/relaciones.csv', [...new Set(elemento.relaciones.map(r => r.fila))]);
-  await ponerTabla('fuentes', 'contenido/fuentes.csv', elemento.fuentes);
-  await ponerTabla('imagenes', 'contenido/imagenes.csv', [...modelo.imagenes.values()].filter(f => f.elemento_id === id));
-  if (elemento.geometrias.length) {
-    archivos.set('geometrias.geojson', `${JSON.stringify({ type: 'FeatureCollection', features: elemento.geometrias.map(g => g.feature) }, null, 1)}\n`);
-  }
-  for (const panel of elemento.paneles) {
-    for (const { codigo } of cfg.idiomas) {
-      const texto = await fuente.text(`contenido/textos/${id}/${panel.id}.${codigo}.md`).catch(() => null);
-      if (texto) archivos.set(`textos/${id}/${panel.id}.${codigo}.md`, texto);
+  // Unos elementos en las tablas de siempre, cada una con la cabecera que tiene en los datos (para que las columnas
+  // salgan en su orden), y sus textos.
+  const ponerElementos = async (de, cuales, carpeta = '') => {
+    const aplicacion = new Aplicacion(de);
+    const vistas = (await Promise.all(cuales.map(id => instantanea(aplicacion, id, idiomas)))).filter(Boolean);
+    const con = (id, filas) => filas.map(f => ({ elemento_id: id, ...f }));
+    const relaciones = new Map(vistas.flatMap(v => v.relaciones).map(r => [`${r.origen}|${r.destino}|${r.tipo}`, r])); // cada una, una vez
+    const tablas = {
+      elementos: vistas.map(v => v.fila), paneles: vistas.flatMap(v => con(v.fila.id, v.paneles)), relaciones: [...relaciones.values()],
+      fuentes: vistas.flatMap(v => con(v.fila.id, v.fuentes)), imagenes: vistas.flatMap(v => con(v.fila.id, v.imagenes)),
+    };
+    for (const [nombre, filas] of Object.entries(tablas)) {
+      if (!filas.length) continue;
+      const { cabecera } = await aplicacion.cargarTabla(nombre);
+      archivos.set(`${carpeta}${nombre}.csv`, filasACsv([...new Set([...cabecera, ...filas.flatMap(f => Object.keys(f))])], filas));
     }
+    for (const v of vistas) for (const [clave, texto] of Object.entries(v.textos)) archivos.set(`${carpeta}textos/${v.fila.id}/${clave}.md`, `${texto}\n`);
+  };
+  await ponerElementos(fuente, ids);
+  const formas = elementos.flatMap(el => el.geometrias.map(g => g.feature));
+  if (formas.length) archivos.set('geometrias.geojson', `${JSON.stringify({ type: 'FeatureCollection', features: formas }, null, 1)}\n`);
+  if (sinSubir) {
+    // Lo que el usuario ha cambiado en la app y aún no está en su repositorio: como paquete, y los elementos sin ello.
+    for (const [ruta, contenido] of sinSubir.archivos) archivos.set(`sin_subir/${ruta}`, contenido);
+    await ponerElementos(datos, sinSubir.ids, 'en_el_repositorio/');
   }
 
-  // Los elementos con los que se relaciona, para que Claude sepa qué son sin tener los datos.
-  const otros = [...new Set(elemento.relaciones.map(r => r.otro))].map(o => modelo.elementos.get(o)).filter(Boolean);
+  // Los elementos con los que se relacionan o que enlazan sus textos, para que Claude sepa qué son sin tener los datos.
+  const enlazados = [...archivos].filter(([ruta]) => ruta.startsWith('textos/')).flatMap(([, texto]) => [...texto.matchAll(/\]\(elemento:([^)\s]+)\)/g)].map(m => m[1]));
+  const otros = [...new Set([...elementos.flatMap(el => el.relaciones.map(r => r.otro)), ...enlazados])].filter(id => !ids.includes(id)).map(o => modelo.elementos.get(o)).filter(Boolean);
   if (otros.length) {
-    const cabecera = ['id', ...cfg.idiomas.map(i => `titulo_${i.codigo}`), 'inicio', 'fin'];
+    const cabecera = ['id', ...idiomas.map(i => `titulo_${i}`), 'inicio', 'fin'];
     archivos.set('relacionados.csv', filasACsv(cabecera, otros.map(o => Object.fromEntries(cabecera.map(c => [c, o.fila[c] || ''])))));
   }
+  const pendiente = elementos.flatMap(el => porTraducir(el, idiomas));
+  if (pendiente.length) archivos.set('por_traducir.csv', filasACsv(['elemento_id', 'panel_id', 'por_traducir', 'al_dia', 'motivo'], pendiente));
   const categorias = [...cfg.categorias.values()].map(sinFila);
   if (categorias.length) archivos.set('config/categorias.csv', filasACsv(Object.keys(categorias[0]), categorias));
 
-  const idiomas = idiomasDe(elemento, cfg);
+  const suyos = idiomas.filter(i => elementos.some(el => idiomasDe(el, cfg).includes(i)));
   const fecha = new Date().toISOString().slice(0, 10);
+  const nombre = elementos.length === 1 ? `exportado_${ids[0]}.zip` : `exportado_por-traducir_${fecha}.zip`;
   archivos.set('exportado.csv', filasACsv(['clave', 'valor'], [
-    { clave: 'elemento', valor: id }, { clave: 'fecha', valor: fecha }, { clave: 'version_app', valor: version },
-    { clave: 'esquema', valor: cfg.ajuste('esquema.version', '') }, { clave: 'idiomas', valor: idiomas.join('|') },
+    { clave: 'elemento', valor: ids.join('|') }, { clave: 'fecha', valor: fecha }, { clave: 'version_app', valor: version },
+    { clave: 'esquema', valor: cfg.ajuste('esquema.version', '') }, { clave: 'idiomas', valor: suyos.join('|') },
   ]));
-  archivos.set('LEEME.md', leeme(elemento, idiomas, fecha, cfg));
-  return { nombre: `exportado_${id}.zip`, blob: await escribirZip(archivos) };
+  archivos.set('LEEME.md', leeme({ elementos, idiomas: suyos, todos: idiomas, fecha, nombre, pendiente: pendiente.length, sinSubir: Boolean(sinSubir) }));
+  return { nombre, blob: await escribirZip(archivos) };
+}
+
+/** Lo que falta por traducir de un elemento, fila a fila (las marcas de la app y los idiomas en que no está). */
+function porTraducir(elemento, idiomas) {
+  const suyos = idiomasDeFila(elemento.fila, idiomas);
+  const faltan = idiomas.filter(i => !suyos.includes(i));
+  const fila = (panel, marcas, motivo) => ({ elemento_id: elemento.id, panel_id: panel, por_traducir: marcas.join('|'), al_dia: suyos.filter(i => !marcas.includes(i)).join('|'), motivo });
+  return [
+    ...(faltan.length ? [{ ...fila('', faltan, 'no está en ese idioma: el elemento entero, con todas sus páginas'), al_dia: suyos.join('|') }] : []),
+    ...['', ...elemento.paneles.map(p => p.id)].flatMap(panel => {
+      const marcas = porTraducirDe(panel ? elemento.paneles.find(p => p.id === panel).fila : elemento.fila);
+      return marcas.length ? [fila(panel, marcas, panel ? 'su título o su texto cambió en otro idioma, o falta en ese' : 'su título, su resumen o la nota de una relación cambió en otro idioma, o falta en ese')] : [];
+    }),
+  ];
 }
 
 /** La explicación para Claude (en español, como el skill). */
-function leeme(elemento, idiomas, fecha, cfg) {
-  const titulo = elemento.fila[`titulo_${idiomas[0]}`] || elemento.id;
+function leeme({ elementos, idiomas, todos, fecha, nombre, pendiente, sinSubir }) {
   const nombres = { es: 'español', en: 'inglés', de: 'alemán' };
-  const unIdioma = idiomas.length === 1 && cfg.idiomas.length > 1;
-  return `# Elemento exportado de la app del mapa histórico
+  const uno = elementos.length === 1 ? elementos[0] : null;
+  const titulo = el => idiomasDeFila(el.fila, todos).map(i => el.fila[`titulo_${i}`])[0] || el.id;
+  const unIdioma = uno && idiomas.length === 1 && todos.length > 1;
+  return `# ${uno ? 'Elemento exportado' : 'Elementos exportados'} de la app del mapa histórico
 
-La app lo ha exportado («Exportar para Claude») el ${fecha}: es el elemento «${titulo}» (\`${elemento.id}\`) tal como está en el repositorio de datos del usuario. **No es un paquete**: no se sube a \`paquetes/entrada/\`.
+La app ${uno ? `lo ha exportado («Exportar para Claude») el ${fecha}: es el elemento «${titulo(uno)}» (\`${uno.id}\`)`
+    : `los ha exportado («Exportar lo que falta por traducir») el ${fecha}: ${elementos.map(el => `«${titulo(el)}» (\`${el.id}\`)`).join(', ')},`} tal como ${uno ? 'lo ve' : 'los ve'} el usuario. **No es un paquete**: no se sube a \`paquetes/entrada/\`.
 
-Con el skill \`mapa-historico\`, úsalo como punto de partida del paquete que pida el usuario (cambiar el elemento, añadirle paneles, traducirlo…):
+Con el skill \`mapa-historico\`, úsalo como punto de partida del paquete que pida el usuario (cambiar algo, añadir páginas, traducir…):
 
 - Las tablas (\`elementos.csv\`, \`paneles.csv\`, \`relaciones.csv\`, \`fuentes.csv\`, \`imagenes.csv\`) tienen las filas de ahora, sin la columna \`accion\`. En el paquete, lo que cambia va con \`cambio\` (solo las celdas que cambian), lo nuevo con \`alta\` y lo que se quita con \`baja\`, con las mismas ids.
-- \`textos/\` tiene el texto de cada panel en cada idioma; \`geometrias.geojson\`, sus líneas, áreas y rutas; \`relacionados.csv\`, los elementos con los que se relaciona (para enlazarlos, sin tener que pedir más datos); \`config/categorias.csv\`, las categorías del usuario.
-- Idiomas del elemento: ${idiomas.map(i => nombres[i] || i).join(', ')}.${unIdioma ? ` Lo escribió el usuario a mano en la app, solo en ${nombres[idiomas[0]] || idiomas[0]} (\`idioma_origen\`). Si lo traduces, rellena cada idioma nuevo entero: el título y el resumen del elemento, el título de cada panel y el texto de cada panel (un idioma está entero o no está); su texto es suyo, así que tradúcelo con cuidado y sin cambiar lo que dice. Si no, lo que añadas va solo en ${nombres[idiomas[0]] || idiomas[0]} (\`Paquete(..., idiomas=['${idiomas[0]}'])\`).` : ''}
-- Las imágenes no van, solo sus filas en \`imagenes.csv\`: si hace falta una, pídesela al usuario.
-- Para comprobar el paquete contra este elemento: \`python3 scripts/paquete.py comprobar PAQUETE.zip --datos ${`exportado_${elemento.id}.zip`}\` (lo que el paquete enlace de otros elementos sale como aviso, porque no están aquí).
+- \`textos/\` tiene el texto de cada página en cada idioma; \`geometrias.geojson\`, sus líneas, áreas y rutas; \`relacionados.csv\`, los elementos con los que se relaciona${uno ? '' : 'n'} o que enlaza${uno ? '' : 'n'} sus textos (para enlazarlos, sin tener que pedir más datos); \`config/categorias.csv\`, las categorías del usuario.
+${sinSubir ? `- **Hay cambios del usuario que aún no están en su repositorio.** Las tablas y los textos de aquí ya los tienen, pero tu paquete se aplicará sobre \`en_el_repositorio/\` (los mismos elementos sin ellos). \`sin_subir/\` es un paquete con esos cambios: **mételos en el tuyo tal cual**, con \`p.incluir_sin_subir('${nombre}')\` (de \`scripts/paquete.py\`) nada más crear el \`Paquete\`, y haz lo tuyo encima. Díselo al usuario en la entrega: al aplicar el paquete, esos cambios dejan de estar pendientes en su app.
+` : ''}${pendiente ? `- \`por_traducir.csv\` dice qué textos faltan o no están al día, fila a fila (sin \`panel_id\`, el título y el resumen del elemento), y qué idiomas lo están (\`al_dia\`): el usuario los ha escrito o cambiado en la app en uno de esos. ${uno ? 'Si te pide la traducción, compara' : 'Compara'} cada texto por traducir con el que está al día y cambia solo lo que haga falta (lo demás ya estaba bien), sin tocar el que está al día. En la misma fila del paquete, quita la marca de los idiomas que pongas al día: \`por_traducir='-'\`, o con los que sigan pendientes.
+` : ''}- ${uno ? `Idiomas del elemento: ${idiomas.map(i => nombres[i] || i).join(', ')}.` : 'Cada elemento puede estar en unos idiomas y no en otros.'}${unIdioma ? ` Lo escribió el usuario a mano en la app, solo en ${nombres[idiomas[0]] || idiomas[0]} (\`idioma_origen\`). Si lo traduces, rellena cada idioma nuevo entero: el título y el resumen del elemento, el título de cada página y el texto de cada página; su texto es suyo, así que tradúcelo con cuidado y sin cambiar lo que dice. Si no, lo que añadas va solo en ${nombres[idiomas[0]] || idiomas[0]} (\`Paquete(..., idiomas=['${idiomas[0]}'])\`).` : ''}
+- Una página con \`origen\` = \`usuario\` la escribió el usuario, y una con \`retocado\`, tú (Claude), pero la cambió él: no deshagas lo que cambió.
+- Las imágenes no van, solo sus filas en \`imagenes.csv\`${sinSubir ? ' (las que acaba de añadir, sí: en `sin_subir/imagenes/`)' : ''}: si hace falta una, pídesela al usuario.
+- Para comprobar el paquete: \`python3 scripts/paquete.py comprobar PAQUETE.zip --datos ${nombre}\` (lo que el paquete enlace de otros elementos sale como aviso, porque no están aquí).
 `;
 }
 
@@ -103,18 +135,20 @@ Con el skill \`mapa-historico\`, úsalo como punto de partida del paquete que pi
  * cambiarlos o borrarlos (paquetes de baja). Pesa poco aunque haya muchos
  * elementos. Tampoco es un paquete (no tiene paquete.csv).
  *
- * @param {object} contexto {modelo, fuente, cfg, version}
+ * @param {object} contexto {modelo, fuente, cfg, version, sinSubir}; `sinSubir`: los elementos cambiados en este
+ *   dispositivo que aún no están en el repositorio (id → 'nuevo' o 'cambiado')
  * @returns {Promise<{nombre: string, blob: Blob}>}
  */
-export async function exportarIndice({ modelo, fuente, cfg, version }) {
+export async function exportarIndice({ modelo, fuente, cfg, version, sinSubir = new Map() }) {
   const archivos = new Map();
   const idiomas = cfg.idiomas.map(i => i.codigo);
   const deIdiomas = prefijo => idiomas.map(i => `${prefijo}_${i}`);
   const elementos = [...modelo.elementos.values()];
 
-  const cabElementos = ['id', 'tipo', 'categoria', ...deIdiomas('titulo'), 'inicio', 'fin', 'lat', 'lon', 'impacto', 'idioma_origen', 'paneles', 'formas'];
+  const cabElementos = ['id', 'tipo', 'categoria', ...deIdiomas('titulo'), 'inicio', 'fin', 'lat', 'lon', 'impacto', 'idioma_origen', 'paneles', 'formas', 'sin_subir'];
   archivos.set('elementos.csv', filasACsv(cabElementos, elementos.map(el => ({
     ...Object.fromEntries(cabElementos.map(c => [c, el.fila[c] || ''])),
+    sin_subir: sinSubir.get(el.id) || '',
     paneles: el.paneles.map(p => p.id).join('|'),
     formas: el.geometrias.map(g => g.id).join('|'),
   }))));
@@ -197,7 +231,7 @@ Con el skill \`mapa-historico\`, sirve para:
 - **Cambiar o borrar**: un paquete con \`cambio\` o \`baja\` y las ids de aquí (elementos, geometrías, \`fronteras.csv\` = base/propio/fronteras.geojson, \`lugares.csv\`, \`nombres.csv\`, \`geografia.csv\` = base/propio/geografia.geojson, con las zonas de geografía y las áreas de bioma, y \`relieve.csv\`, las regiones con relieve detallado). La baja de un elemento se lleva todo lo suyo. Para cambiar un texto o una forma hace falta el elemento entero: pídele al usuario que lo exporte («Exportar para Claude», en su panel).
 - **Comprobar el paquete contra el índice**: \`python3 scripts/paquete.py comprobar PAQUETE.zip --datos indice_${fecha}.zip\`.
 
-Columnas que no están en los datos: \`paneles\` y \`formas\` en \`elementos.csv\` (las ids de sus paneles y de sus geometrías, separadas por \`|\`), \`forma\` en \`geometrias.csv\` (linea, area, difusa o ruta), \`con_forma\` en \`fronteras.csv\` (si la corrección trae un polígono) y \`lon\`, \`lat\` y \`caja\` (oeste sur este norte) en \`geografia.csv\`.
+Columnas que no están en los datos: \`paneles\` y \`formas\` en \`elementos.csv\` (las ids de sus paneles y de sus geometrías, separadas por \`|\`) y \`sin_subir\` (\`nuevo\` o \`cambiado\`: el usuario lo ha hecho o cambiado en la app y aún no está en su repositorio; uno \`nuevo\` se puede enlazar, pero un \`cambio\` o una relación con él se rechazaría hasta que lo suba), \`forma\` en \`geometrias.csv\` (linea, area, difusa o ruta), \`con_forma\` en \`fronteras.csv\` (si la corrección trae un polígono) y \`lon\`, \`lat\` y \`caja\` (oeste sur este norte) en \`geografia.csv\`.
 `;
 }
 
@@ -312,8 +346,9 @@ La app la ha exportado («Exportar esta zona para Claude», en el menú del mapa
 }
 
 /**
- * Comparte el archivo (en el móvil, con la hoja de compartir: así llega a la
- * app de Claude) o lo descarga. Devuelve 'compartido', 'descargado' o 'cancelado'.
+ * Comparte el archivo, en un móvil cuyo navegador lo permita (Chrome solo deja
+ * compartir algunos tipos de archivo, y Firefox ninguno), o lo descarga.
+ * Devuelve 'compartido', 'descargado' o 'cancelado'.
  */
 export async function compartirODescargar(nombre, blob, titulo) {
   const archivo = new File([blob], nombre, { type: blob.type || 'application/zip' });

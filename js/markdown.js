@@ -43,9 +43,13 @@ marked.use({
 
 const BLOQUE_NOTA = /^:::(nota|nota-traducida)[ \t]*\n([\s\S]*?)\n:::[ \t]*$/gm;
 
-/** Extrae las notas literales de un texto, en orden (para mostrar el original de las traducidas). */
+/**
+ * Las notas literales de un texto, para mostrar el original de las traducidas:
+ * [su puesto entre todas las notas del texto, su contenido]. La nota de un
+ * puesto es la misma en todos los idiomas.
+ */
 export function extraerNotas(texto) {
-  return [...(texto || '').matchAll(BLOQUE_NOTA)].filter(m => m[1] === 'nota').map(m => m[2]);
+  return [...(texto || '').matchAll(BLOQUE_NOTA)].map((m, n) => [n, m[2], m[1]]).filter(([, , tipo]) => tipo === 'nota').map(([n, nota]) => [n, nota]);
 }
 
 /**

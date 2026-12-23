@@ -9,13 +9,17 @@
  *   4. Con GitHub y copia local ya existente, sincroniza en segundo plano y,
  *      si hay cambios, recarga los datos sin reiniciar la app.
  *
- * Los elementos hechos a mano (js/a-mano.js) se guardan como paquetes: con un
- * token que puede escribir, se suben a paquetes/entrada/ y la app vigila el
- * informe de la GitHub Action para sincronizar en cuanto se aplican. Si el
- * token puede escribir se comprueba al conectar (y se ve en los ajustes).
+ * Lo que se cambia en la app (js/editor.js) se guarda primero en este
+ * dispositivo (js/mis-cambios.js), por encima de los datos: `app.fuenteDatos`
+ * son los datos tal como están en el repositorio (o los ejemplos) y
+ * `app.fuente`, los mismos con esos cambios, que es lo que usa todo lo demás.
+ * Con un token que puede escribir, se suben como un paquete a
+ * paquetes/entrada/, y la app vigila el informe de la GitHub Action para
+ * sincronizar en cuanto se aplica. Si el token puede escribir se comprueba al
+ * conectar (y se ve en los ajustes).
  *
- * Hay dos modelos: el completo, como está en los datos, y el visible
- * (app.modelo), sin los elementos ocultos en este dispositivo (js/ocultos.js).
+ * Hay dos modelos: el completo y el visible (app.modelo), sin los elementos
+ * ocultos en este dispositivo (js/ocultos.js).
  */
 
 import { HttpSource, CacheSource, abrirFuenteDatos, leerConexion, guardarConexion, repoDesdeConexion } from './datos.js';
@@ -30,16 +34,21 @@ import { Paneles } from './paneles.js';
 import { Ajustes } from './ajustes.js';
 import { formatearRango, leerFecha, astro, historico } from './fechas.js';
 import { opacidadEn } from './tiempo.js';
-import { abrirPaquete } from './paquete.js';
-import { Editor, esAMano, leerBorrador, paqueteBaja } from './a-mano.js';
-import { exportarElemento, exportarIndice, exportarZona, compartirODescargar, descargar } from './exportar.js';
+import { Aplicacion, abrirPaquete, archivosDePaquete } from './paquete.js';
+import { empaquetar, fuenteConLoEnviado, iguales, instantanea, leerCambios, paqueteBaja } from './cambios.js';
+import { almacenBorradores } from './cambios-almacen.js';
+import { MisCambios } from './mis-cambios.js';
+import { Editor, borradorAntiguo, borradorDe } from './editor.js';
+import { SIN_ID, elementoNuevo, idiomasDeFila, imagenesDe, ponerIds, tienePorTraducir } from './editor-datos.js';
+import { elegirVersiones, verCambios } from './comparar.js';
+import { exportarElementos, exportarIndice, exportarZona, compartirODescargar, descargar } from './exportar.js';
 import { escribirZip } from './zip.js';
 import { Visor } from './visor.js';
 import { elegir } from './pregunta.js';
 import { leerOcultos, guardarOcultos, soloVisibles } from './ocultos.js';
 import { leerSoloSeleccion, ponerSoloSeleccion } from './solo-seleccion.js';
 
-export const VERSION = '0.17.4';
+export const VERSION = '0.18.0';
 
 const CLAVE_VISTA = 'mapa-historico.vista';
 const CLAVE_IDIOMA = 'mapa-historico.idioma';
@@ -58,7 +67,10 @@ const $ = selector => document.querySelector(selector);
 const fuenteApp = new HttpSource('./');
 
 /** Estado compartido de la app. */
-const app = { fuente: null, modo: 'ejemplo', cfg: null, modelo: null, modeloCompleto: null, simbolos: null, mapa: null, deslizador: null, paneles: null, ajustes: null, editor: null, vistaPrevia: null, ultimaComprobacion: null };
+const app = {
+  fuenteDatos: null, fuente: null, modo: 'ejemplo', cfg: null, modelo: null, modeloCompleto: null, simbolos: null, cambios: new MisCambios(), borradores: [],
+  mapa: null, deslizador: null, paneles: null, ajustes: null, editor: null, vistaPrevia: null, ultimaComprobacion: null,
+};
 
 // ── Pantalla de carga y avisos ────────────────────────────────────────────
 
@@ -106,12 +118,23 @@ function mensajeError(error, cfg) {
 // ── Carga de datos ────────────────────────────────────────────────────────
 
 async function cargarTodo() {
+  const vista = app.vistaPrevia;
+  const datos = vista?.fuente || app.fuenteDatos; // en la vista previa de un paquete, los datos con él aplicado
   // Los datos de ejemplo usan la configuración de la app; tus datos pueden traer la suya.
-  const cfg = await cargarConfiguracion(app.modo === 'ejemplo' ? fuenteApp : app.fuente, fuenteApp);
+  const cfg = await cargarConfiguracion(app.modo === 'ejemplo' ? fuenteApp : datos, fuenteApp);
   cfg.setIdioma(localStorage.getItem(CLAVE_IDIOMA) || cfg.ajuste('idioma.defecto', '') || navigator.language?.slice(0, 2));
+  // Los cambios de este dispositivo, por encima. Con los datos de verdad, los que ya están en ellos se quitan.
+  await app.cambios.abrir(claveFuente());
+  app.fuente = await app.cambios.poner(datos, idiomasDe(cfg), vista?.cambio);
+  if (!vista) await app.cambios.asentar();
+  app.borradores = await almacenBorradores.lista(claveFuente()).catch(() => []);
   const [completo, simbolos] = await Promise.all([cargarModelo(app.fuente, fuenteApp, cfg), crearSimbolos(cfg)]);
   return { cfg, modelo: soloVisibles(completo, leerOcultos(claveFuente())), modeloCompleto: completo, simbolos };
 }
+
+const idiomasDe = cfg => cfg.idiomas.map(i => i.codigo);
+/** Un elemento (su instantánea, ver cambios.js) como se ve en este dispositivo, o null si no está. */
+const elementoVisible = id => instantanea(new Aplicacion(app.fuente), id, idiomasDe(app.cfg));
 
 /**
  * «Su área, solo al seleccionarlo», para el panel de un elemento: lo elegido
@@ -132,7 +155,7 @@ function cambiarSoloSeleccion(id, valor) {
   app.mapa.setSoloSeleccion(leerSoloSeleccion(claveFuente()));
 }
 
-/** De qué datos son los ocultos de este dispositivo: tu repositorio o los ejemplos. */
+/** De qué datos son los ocultos y los cambios de este dispositivo: tu repositorio o los ejemplos. */
 function claveFuente() {
   return app.modo === 'github' ? `github:${leerConexion().repo || ''}` : app.modo;
 }
@@ -176,28 +199,42 @@ function aplicarIdiomaDocumento() {
 /**
  * Muestra en el mapa un paquete (.zip) como si estuviera aplicado, sin
  * guardar nada. Se abre desde los ajustes o arrastrando el .zip sobre el mapa.
+ * Si es una copia de los cambios de otro dispositivo, antes pregunta qué hacer
+ * con ella.
  */
-async function verPaquete(archivo, { borrador = null } = {}) {
+async function verPaquete(archivo) {
   const { cfg } = app;
   try {
-    const base = app.vistaPrevia ? app.vistaPrevia.fuenteReal : app.fuente; // un paquete nuevo sustituye al anterior
-    const paquete = await abrirPaquete(archivo, base);
-    // `borrador`: el paquete sale del editor, y la barra ofrece volver a él.
-    app.vistaPrevia = { ...paquete, fuenteReal: base, borrador, archivo, subido: '' };
-    app.fuente = paquete.fuente;
+    const cambios = leerCambios(await archivosDePaquete(archivo));
+    if (cambios && await recibirCambios(cambios) !== 'ver') return;
+    // Un paquete nuevo sustituye al que se estuviera viendo.
+    app.vistaPrevia = { ...(await abrirPaquete(archivo, app.fuenteDatos)), archivo, subido: '' };
     await recargarDatos();
     mostrarBarraVistaPrevia();
     // Se enseña lo primero que trae el paquete, en el panel que cambia si lo hay.
-    const primero = paquete.tocados.find(t => app.modelo.elementos.has(t.elemento));
+    const primero = app.vistaPrevia.tocados.find(t => app.modelo.elementos.has(t.elemento));
     if (primero) abrirElemento(primero.elemento, { saltar: true, panel: primero.panel });
   } catch (error) {
+    console.error(error);
     avisar(cfg.t('vista.error', { detalle: error.message }), { error: true, duracion: 10000 });
   }
 }
 
+/** «Ver en el mapa», en el editor: el elemento como va quedando, sin guardarlo. La barra ofrece volver al editor. */
+async function verBorrador(borrador, ahora) {
+  const { id, archivos, panel } = await conIds(borrador, ahora);
+  const previo = app.cambios.deId(id);
+  app.vistaPrevia = {
+    borrador, descripcion: app.cfg.campo(ahora.fila, 'titulo'), problemas: [],
+    cambio: { ...previo, id, base: previo ? previo.base : borrador.inicio, ahora, archivos: { ...previo?.archivos, ...archivos }, creado: previo?.creado ?? Date.now() },
+  };
+  await recargarDatos();
+  mostrarBarraVistaPrevia();
+  abrirElemento(id, { saltar: true, panel });
+}
+
 async function salirDeVistaPrevia() {
   if (!app.vistaPrevia) return;
-  app.fuente = app.vistaPrevia.fuenteReal;
   app.vistaPrevia = null;
   $('#vista-previa').hidden = true;
   await recargarDatos();
@@ -208,14 +245,13 @@ function mostrarBarraVistaPrevia() {
   const barra = $('#vista-previa');
   barra.innerHTML = '';
   const titulo = Object.assign(document.createElement('strong'), { textContent: cfg.t('vista.titulo', { descripcion: v.descripcion }) });
-  const resumen = Object.assign(document.createElement('span'), { textContent: cfg.t('vista.resumen', { altas: v.cuenta.alta, cambios: v.cuenta.cambio, bajas: v.cuenta.baja }) });
+  const resumen = Object.assign(document.createElement('span'), { textContent: v.borrador ? cfg.t('vista.sin_guardar') : cfg.t('vista.resumen', { altas: v.cuenta.alta, cambios: v.cuenta.cambio, bajas: v.cuenta.baja }) });
   const salir = Object.assign(document.createElement('button'), { type: 'button', textContent: cfg.t('vista.salir') });
   salir.addEventListener('click', salirDeVistaPrevia);
   barra.append(titulo, resumen, salir);
-  if (v.borrador && !v.subido) {
-    // Se vuelve al editor con los datos de siempre: si no, el elemento que se ve en la vista previa ya «existiría».
-    const volver = Object.assign(document.createElement('button'), { type: 'button', textContent: cfg.t('vista.volver_editor') });
-    volver.addEventListener('click', async () => { const { borrador } = v; await salirDeVistaPrevia(); app.editor.abrir({ borrador }); });
+  if (v.borrador) {
+    const volver = Object.assign(document.createElement('button'), { type: 'button', className: 'principal', textContent: cfg.t('vista.volver_editor') });
+    volver.addEventListener('click', async () => { await salirDeVistaPrevia(); app.editor.abrir(v.borrador); });
     barra.append(volver);
   }
   if (v.subido) {
@@ -226,6 +262,9 @@ function mostrarBarraVistaPrevia() {
     subir.addEventListener('click', () => subirVistaPrevia(subir));
     barra.append(subir);
   }
+  // Lo que cambia el paquete y también se ha cambiado aquí: se ve lo de aquí, y hay que saberlo.
+  const chocan = v.borrador ? [] : [...app.cambios.estados].filter(([, e]) => e.choques.length).map(([id]) => cfg.comillas(tituloDe(id)));
+  if (chocan.length) barra.append(Object.assign(document.createElement('span'), { className: 'vista-choques', textContent: cfg.t('vista.choques', { titulos: chocan.join(', ') }) }));
   if (v.problemas.length) {
     const detalles = document.createElement('details');
     detalles.append(Object.assign(document.createElement('summary'), { textContent: cfg.t('vista.problemas', { n: v.problemas.length }) }));
@@ -254,9 +293,8 @@ async function subirVistaPrevia(boton) {
     await repo.subirArchivo(`paquetes/entrada/${nombre}`, v.archivo, v.descripcion || nombre);
     guardarEscritura(true);
     const pendientes = leerPendientes();
-    pendientes.push({ nombre, titulo: v.descripcion || nombre, borrador: v.borrador, vista: true, subido: Date.now() });
+    pendientes.push({ nombre, titulo: v.descripcion || nombre, vista: true, subido: Date.now() });
     guardarPendientes(pendientes);
-    if (v.borrador) app.editor.olvidar(); // ya está subido: el borrador del editor sobra
     v.subido = nombre;
     mostrarBarraVistaPrevia();
     vigilarPendientes();
@@ -426,24 +464,219 @@ function cambiarIdioma(codigo) {
   abrirAjustes(true);
 }
 
-// ── Elementos a mano y «Exportar para Claude» ─────────────────────────────
+// ── Editar elementos ──────────────────────────────────────────────────────
 
 /**
- * Abre el editor de elementos: uno nuevo (en `lugar`, si se da), un borrador
- * que se había dejado a medias, o el elemento `id` para cambiarlo.
+ * Abre el editor con un elemento nuevo (en `lugar`, si se da) o con el
+ * elemento `id`, para cambiarlo. Si se había dejado a medias, sigue donde
+ * estaba.
  */
 async function abrirEditor({ lugar = null, id = null } = {}) {
   if (app.vistaPrevia) await salirDeVistaPrevia(); // se edita sobre los datos de verdad
   app.mapa.quitarAviso();
-  const elemento = id ? app.modelo.elementos.get(id) : null;
-  const borrador = leerBorrador();
-  // Un borrador del mismo elemento (o de uno nuevo, si se pide uno nuevo) se retoma.
-  if (borrador && (elemento ? borrador.id === elemento.id : !borrador.id)) {
-    if (lugar) Object.assign(borrador.datos, { lat: lugar.lat, lon: lugar.lng });
-    return app.editor.abrir({ borrador });
+  // Si también ha cambiado en los datos, primero hay que elegir con qué se sigue.
+  if (id && app.cambios.estados.get(id)?.choques.length && !await decidirChoques(id)) return;
+  const { cfg } = app;
+  const aMedias = await almacenBorradores.leer(claveFuente(), id || SIN_ID).catch(() => null);
+  if (aMedias) {
+    if (lugar) Object.assign(aMedias.ahora.fila, { lat: lugar.lat.toFixed(4), lon: lugar.lng.toFixed(4) });
+    app.editor.abrir(aMedias);
+    return;
   }
-  const centro = app.mapa.map.getCenter();
-  return app.editor.abrir({ elemento, lugar: lugar || { lng: centro.lng, lat: centro.lat } });
+  if (!id) {
+    const centro = app.mapa.map.getCenter();
+    const categoria = [...cfg.categorias.values()].find(c => !c.tipo || c.tipo === 'todos' || c.tipo === 'evento')?.id || '';
+    app.editor.abrir(borradorDe({ ahora: elementoNuevo({ idioma: cfg.idioma, categoria, lugar: lugar || centro.wrap() }), idioma: cfg.idioma }));
+    return;
+  }
+  const inicio = await elementoVisible(id);
+  if (!inicio) return;
+  // En el idioma en que se está leyendo (si está en él) y en la página que se está leyendo.
+  const suyos = idiomasDeFila(inicio.fila, idiomasDe(cfg));
+  const panel = app.paneles.elemento?.id === id ? app.paneles.panel?.id : null;
+  app.editor.abrir(borradorDe({ inicio, idioma: suyos.includes(cfg.idioma) ? cfg.idioma : inicio.fila.idioma_origen || suyos[0], panel }));
+}
+
+/** Pone sus ids a lo que se ha añadido en el editor. Devuelve la del elemento, sus imágenes nuevas y la página que se editaba. */
+async function conIds(borrador, ahora) {
+  const existentes = new Set((await new Aplicacion(app.fuente).cargarTabla('elementos')).filas.map(f => f.id));
+  const pagina = borrador.ahora.paneles.findIndex(p => p.panel_id === borrador.panel);
+  const rutas = ponerIds(ahora, { existentes, idiomas: [borrador.idioma, ...idiomasDe(app.cfg)] });
+  const archivos = Object.fromEntries(Object.entries(borrador.archivos).map(([ruta, blob]) => [rutas.get(ruta) || ruta, blob]));
+  return { id: ahora.fila.id, archivos, panel: ahora.paneles[pagina]?.panel_id };
+}
+
+/** Lo que hace el editor al guardar: siempre en este dispositivo y, si se ha pedido, además lo sube. */
+async function guardarDelEditor(borrador, ahora, { subir }) {
+  const { cfg } = app;
+  const { id, archivos, panel } = await conIds(borrador, ahora);
+  requestPersistence(); // hasta que se suban, estos cambios no están en ningún otro sitio
+  const hecho = await app.cambios.guardar({ inicio: borrador.inicio, ahora, archivos, visible: borrador.inicio ? await elementoVisible(id) : null, decidir: preguntarChoques });
+  if (!hecho) return false;
+  await recargarDatos();
+  if (app.modelo.elementos.has(id)) abrirElemento(id, { saltar: !borrador.inicio, panel });
+  if (subir) await subirCambios([id]);
+  else avisar(cfg.t('cambios.guardado'), { duracion: 8000 });
+  return true;
+}
+
+/** Los títulos de los otros elementos en cuyos textos sale una imagen. */
+async function usosDeImagen(archivo, salvo) {
+  const usan = [];
+  for (const el of app.modeloCompleto.elementos.values()) {
+    if (el.id === salvo) continue;
+    const textos = await Promise.all(el.paneles.flatMap(p => idiomasDe(app.cfg).map(i => app.fuente.text(`contenido/textos/${el.id}/${p.id}.${i}.md`).catch(() => null))));
+    if (textos.some(t => t && imagenesDe(t).includes(archivo))) usan.push(app.cfg.campo(el.fila, 'titulo') || el.id);
+  }
+  return usan;
+}
+
+/** Qué elementos tienen algo a medias en el editor: lo dicen su panel y los ajustes. */
+function apuntarBorrador(borrador, hay = true) {
+  const habia = app.borradores.some(b => b.id === borrador.id);
+  app.borradores = [...app.borradores.filter(b => b.id !== borrador.id), ...(hay ? [borrador] : [])];
+  if (habia !== hay) app.paneles.refrescarBotones();
+}
+
+/** Cerrar el editor con algo a medias no lo pierde: se dice una vez, con un botón para seguir. */
+function avisarBorrador(borrador) {
+  avisar(app.cfg.t('editor.a_medias'), { duracion: 7000, accion: { texto: app.cfg.t('editor.seguir'), alPulsar: () => { $('#aviso').hidden = true; app.editor.abrir(borrador); } } });
+}
+
+// ── Los cambios de este dispositivo ───────────────────────────────────────
+
+const contextoCambios = () => ({ cfg: app.cfg, modelo: app.modeloCompleto });
+const tituloDe = id => { const el = app.modeloCompleto.elementos.get(id); return el ? app.cfg.campo(el.fila, 'titulo') || id : id; };
+
+/** Pregunta con qué se queda uno cuando un elemento ha cambiado aquí y también en los datos (o en otro dispositivo). */
+const preguntarChoques = (choques, instantaneas) =>
+  elegirVersiones({ titulo: app.cfg.campo(instantaneas.find(Boolean).fila, 'titulo'), choques, instantaneas, contexto: contextoCambios() });
+
+async function decidirChoques(id) {
+  const elegido = await preguntarChoques(app.cambios.estados.get(id).choques, [app.cambios.deId(id).ahora, app.cambios.estados.get(id).datos]);
+  if (!elegido) return false;
+  await app.cambios.decidir(id, elegido);
+  await recargarDatos();
+  abrirAjustes(true);
+  return true;
+}
+
+/** Cómo está un elemento en este dispositivo respecto a los datos, para su panel y los ajustes: '' si no ha cambiado aquí. */
+function estadoDeCambio(id) {
+  const cambio = app.cambios.deId(id);
+  if (!cambio || app.vistaPrevia) return '';
+  if (app.cambios.estados.get(id)?.choques.length) return 'choque';
+  if (cambio.enviado && iguales(cambio.enviado.ahora, cambio.ahora)) return 'enviado'; // si se ha vuelto a cambiar, no
+  return cambio.base ? 'cambiado' : 'nuevo';
+}
+
+/** Al pulsar esa marca en el panel (o en los ajustes): qué has cambiado, y qué hacer con ello. */
+async function abrirCambio(id) {
+  const { cfg } = app;
+  const estado = estadoDeCambio(id);
+  if (!estado) return;
+  if (estado === 'choque') { await decidirChoques(id); return; }
+  const { datos, resultado } = app.cambios.estados.get(id);
+  verCambios({
+    titulo: tituloDe(id), antes: datos, ahora: resultado, contexto: contextoCambios(),
+    // Lo que ya se ha subido llegará a los datos: aquí ya no hay nada que hacer con ello.
+    acciones: estado === 'enviado' ? [] : [
+      { texto: cfg.t(datos ? 'cambios.deshacer' : 'cambios.quitar'), peligro: true, accion: () => deshacerCambio(id) },
+      ...(puedeSubir() !== false ? [{ texto: cfg.t('guardar.subir'), accion: () => subirCambios([id]) }] : []),
+    ],
+  });
+}
+
+/** Olvida lo cambiado aquí en un elemento: vuelve a verse como está en los datos. El aviso permite recuperarlo. */
+async function deshacerCambio(id) {
+  const { cfg } = app;
+  const cambio = app.cambios.deId(id);
+  const titulo = tituloDe(id);
+  await app.cambios.quitar(id);
+  await recargarDatos();
+  abrirAjustes(true);
+  avisar(cfg.t(cambio.base ? 'cambios.deshecho' : 'cambios.quitado', { titulo }), {
+    duracion: 12000,
+    accion: { texto: cfg.t('cambios.recuperar'), alPulsar: async () => { $('#aviso').hidden = true; await app.cambios.apuntar(cambio); await recargarDatos(); abrirAjustes(true); } },
+  });
+}
+
+/** Si desde aquí se puede subir al repositorio: sí, no, o null si aún no se sabe (se intenta). */
+const puedeSubir = () => (app.modo === 'github' ? leerEscritura() : false);
+
+/**
+ * Sube los cambios de esos elementos (todos, sin decir cuáles) en un paquete.
+ * Siguen viéndose como cambios de este dispositivo hasta que la GitHub Action
+ * los aplica y se sincroniza. Si algo falla, no se pierde nada: se quedan aquí.
+ */
+async function subirCambios(ids = null) {
+  const { cfg } = app;
+  for (const id of ids || app.cambios.lista.map(c => c.id)) {
+    if (app.cambios.estados.get(id)?.choques.length && !await decidirChoques(id)) return;
+  }
+  const opciones = { ids, idiomas: idiomasDe(cfg), idioma: cfg.idioma, descripcion: titulos => cfg.t('cambios.paquete', { titulos: titulos.join(', ') }) };
+  try {
+    const paquete = await empaquetar(app.fuenteDatos, app.cambios.lista, opciones);
+    if (!paquete) { avisar(cfg.t('cambios.ya_subidos'), { duracion: 8000 }); return; }
+    if (Number(paquete.esquema) > cfg.ajusteNumero('esquema.version', 0)) {
+      avisar(cfg.t('cambios.esquema', { tienes: cfg.ajuste('esquema.version'), necesitas: paquete.esquema }), { error: true, duracion: 0 });
+      return;
+    }
+    await subirPaquete(paquete, { titulo: paquete.ids.map(tituloDe).join(', '), cambios: paquete.ids });
+    await app.cambios.anotarEnviados(paquete.nombre, paquete.quedan);
+    avisar(cfg.t('editor.subido'), { duracion: 10000 });
+  } catch (error) {
+    console.error(error);
+    avisar(cfg.t('cambios.sin_subir', { motivo: error.message }), { error: true, duracion: 0 });
+  }
+  app.paneles.refrescar();
+  abrirAjustes(true);
+}
+
+/** Descarga (o comparte, ver exportar.js) todos los cambios en un archivo: una copia, o para subirlos desde otro dispositivo. */
+async function descargarCambios() {
+  const { cfg } = app;
+  try {
+    const paquete = await empaquetar(app.fuenteDatos, app.cambios.lista, {
+      idiomas: idiomasDe(cfg), idioma: cfg.idioma, descripcion: titulos => cfg.t('cambios.paquete', { titulos: titulos.join(', ') }), conCambios: { app: VERSION, fuente: claveFuente() },
+    });
+    if (!paquete) { avisar(cfg.t('cambios.ya_subidos')); return; }
+    const resultado = await compartirODescargar(paquete.nombre, await escribirZip(paquete.archivos), cfg.t('cambios.copia_titulo'));
+    if (resultado === 'cancelado') return;
+    await app.cambios.anotarExportados(paquete.ids);
+    avisar(cfg.t('cambios.copia_hecha'), { duracion: 12000 });
+  } catch (error) {
+    console.error(error);
+    avisar(cfg.t('exportar.error', { detalle: error.message }), { error: true, duracion: 10000 });
+  }
+}
+
+/**
+ * Se ha abierto una copia de los cambios de otro dispositivo: se guardan aquí,
+ * se suben al repositorio o solo se ven. Devuelve 'ver' en este último caso.
+ */
+async function recibirCambios(cambios) {
+  const { cfg } = app;
+  const titulos = cambios.map(c => cfg.comillas(cfg.campo(c.ahora.fila, 'titulo') || c.id)).join(', ');
+  const eleccion = await elegir({
+    titulo: cfg.t('cambios.recibir', { n: cambios.length }), texto: titulos,
+    opciones: [
+      ...(puedeSubir() !== false ? [{ id: 'subir', texto: cfg.t('guardar.subir'), ayuda: cfg.t('guardar.subir_ayuda') }] : []),
+      { id: 'aqui', texto: cfg.t('guardar.aqui'), ayuda: cfg.t('cambios.recibir_aqui') },
+      { id: 'ver', texto: cfg.t('cambios.recibir_ver'), ayuda: cfg.t('cambios.recibir_ver_ayuda') },
+    ],
+    cancelar: cfg.t('editor.cancelar'),
+  });
+  if (!eleccion || eleccion === 'ver') return eleccion;
+  if (app.vistaPrevia) await salirDeVistaPrevia();
+  requestPersistence();
+  const puestos = await app.cambios.anadir(cambios, elementoVisible, preguntarChoques);
+  await recargarDatos();
+  const primero = puestos.find(id => app.modelo.elementos.has(id));
+  if (primero) abrirElemento(primero, { saltar: true });
+  if (eleccion === 'subir') await subirCambios(puestos);
+  else avisar(cfg.t('cambios.recibidos', { n: puestos.length }), { duracion: 8000 });
+  return eleccion;
 }
 
 /** Lo que sale al pulsar con el botón derecho (o mantener pulsado) en el mapa. */
@@ -491,6 +724,19 @@ async function exportarZonaDelMapa() {
   }
 }
 
+/** Un elemento que se dejó a medias en el editor de antes de la 0.18, que lo guardaba de otra forma: pasa a este. */
+async function traerBorradorAntiguo() {
+  const antiguo = localStorage.getItem('mapa-historico.borrador');
+  if (!antiguo) return;
+  try {
+    const borrador = await borradorAntiguo(JSON.parse(antiguo), elementoVisible);
+    if (borrador) { await almacenBorradores.guardar(claveFuente(), borrador); apuntarBorrador(borrador); }
+    localStorage.removeItem('mapa-historico.borrador');
+  } catch (error) {
+    console.warn('No se puede leer el borrador de una versión anterior', error);
+  }
+}
+
 /** Mientras el editor espera un lugar: un aviso arriba, con un botón para cancelar. */
 function elegirLugar() {
   const promesa = app.mapa.elegirLugar();
@@ -498,25 +744,14 @@ function elegirLugar() {
   return promesa.finally(() => { $('#aviso').hidden = true; });
 }
 
-async function verPaqueteDelEditor(paquete, borrador) {
-  const blob = await escribirZip(paquete.archivos);
-  await verPaquete(new File([blob], paquete.nombre, { type: 'application/zip' }), { borrador });
-}
-
 /**
- * Sube el paquete a paquetes/entrada/ (o lo descarga, con `descargar` o sin
- * conexión con GitHub). Lanza un Error con un mensaje para el editor si falla.
- * `baja`: el paquete borra un elemento (`titulo`), y el aviso de cuando se
- * aplica lo dice.
+ * Sube un paquete a paquetes/entrada/ y apunta que hay que esperar a la GitHub
+ * Action. Lanza un Error con un mensaje para enseñar si falla.
+ * @param {object} espera  qué es: {titulo, baja: true, id} si borra un elemento; {titulo, cambios: ids} si son cambios
  */
-async function guardarPaquete(paquete, borrador, { descargar: soloDescargar = false, baja = false, titulo = '', id = '' } = {}) {
+async function subirPaquete(paquete, espera) {
   const { cfg } = app;
   const blob = await escribirZip(paquete.archivos);
-  if (soloDescargar || app.modo !== 'github') {
-    descargar(paquete.nombre, blob);
-    avisar(cfg.t('editor.descargado'), { duracion: 12000 });
-    return;
-  }
   try {
     await repoDesdeConexion(leerConexion()).subirArchivo(`paquetes/entrada/${paquete.nombre}`, blob, paquete.descripcion);
     guardarEscritura(true);
@@ -527,26 +762,31 @@ async function guardarPaquete(paquete, borrador, { descargar: soloDescargar = fa
     }
     throw new Error(mensajeError(error, cfg));
   }
-  const pendientes = leerPendientes();
-  pendientes.push({ nombre: paquete.nombre, titulo: titulo || borrador?.datos?.titulo || paquete.descripcion, borrador, baja, id, subido: Date.now() });
-  guardarPendientes(pendientes);
-  avisar(cfg.t(baja ? 'borrar.subido' : 'editor.subido'), { duracion: 10000 });
+  guardarPendientes([...leerPendientes(), { nombre: paquete.nombre, ...espera, subido: Date.now() }]);
   vigilarPendientes();
+}
+
+/** Descarga un paquete, para subirlo a mano en github.com. */
+async function descargarPaquete(paquete) {
+  descargar(paquete.nombre, await escribirZip(paquete.archivos));
+  avisar(app.cfg.t('editor.descargado'), { duracion: 12000 });
 }
 
 /**
  * «Borrar» en el panel de un elemento de tus datos: pregunta qué hacer, con
  * las salidas que permite el token de este dispositivo. Con uno que puede
  * escribir (o si aún no se sabe), borrarlo del repositorio (sube el paquete que
- * lo borra con todo lo suyo, como el editor con los hechos a mano) u ocultarlo
- * aquí. Con uno de solo lectura, ocultarlo aquí, descargar ese paquete para
- * subirlo en github.com o exportar el índice para que lo haga Claude.
+ * lo borra con todo lo suyo) u ocultarlo aquí. Con uno de solo lectura,
+ * ocultarlo aquí, descargar ese paquete para subirlo en github.com o exportar
+ * el índice para que lo haga Claude. Uno nuevo que aún no se ha subido solo
+ * está en este dispositivo: se quita y ya está.
  */
 async function borrarElemento(id) {
   // Del modelo completo: el borrado en el repositorio necesita sus relaciones con los ocultos también.
   const elemento = app.modeloCompleto.elementos.get(id);
   if (!elemento) return;
   const { cfg } = app;
+  if (estadoDeCambio(id) === 'nuevo') { await deshacerCambio(id); return; }
   const titulo = cfg.campo(elemento.fila, 'titulo') || id;
   // Ya se pidió (y la Action aún no lo ha aplicado): un segundo paquete se rechazaría porque el elemento ya no existiría.
   if (leerPendientes().some(p => p.baja && p.id === id)) {
@@ -571,14 +811,18 @@ async function borrarElemento(id) {
   if (!eleccion) return;
   if (eleccion === 'ocultar') { ocultarElemento(id); return; }
   if (eleccion === 'indice') { exportarIndiceDeDatos(); return; }
-  const paquete = paqueteBaja(elemento, { idioma: cfg.idioma, descripcion: t => cfg.t('borrar.paquete', { titulo: t }) });
-  if (eleccion === 'descargar') { guardarPaquete(paquete, null, { descargar: true }); return; }
+  const paquete = paqueteBaja(id, { idioma: cfg.idioma, descripcion: cfg.t('borrar.paquete', { titulo }) });
+  if (eleccion === 'descargar') { descargarPaquete(paquete); return; }
   try {
-    await guardarPaquete(paquete, null, { baja: true, titulo, id });
+    await subirPaquete(paquete, { baja: true, titulo, id });
+    avisar(cfg.t('borrar.subido'), { duracion: 10000 });
+    // Lo que se hubiera cambiado aquí se va con él.
+    await almacenBorradores.quitar(claveFuente(), id);
+    if (app.cambios.deId(id)) { await app.cambios.quitar(id); await recargarDatos(); }
   } catch (error) {
     avisar(error.message, {
       error: true, duracion: 0,
-      accion: { texto: cfg.t('borrar.descargar'), alPulsar: () => { $('#aviso').hidden = true; guardarPaquete(paquete, null, { descargar: true }); } },
+      accion: { texto: cfg.t('borrar.descargar'), alPulsar: () => { $('#aviso').hidden = true; descargarPaquete(paquete); } },
     });
   }
 }
@@ -643,7 +887,8 @@ async function comprobarEscritura(repo = repoDesdeConexion(leerConexion())) {
 async function exportarIndiceDeDatos() {
   const { cfg } = app;
   try {
-    const { nombre, blob } = await exportarIndice({ modelo: app.modeloCompleto, fuente: app.fuente, cfg, version: VERSION });
+    const sinSubir = new Map(app.cambios.lista.filter(c => !c.enviado).map(c => [c.id, c.base ? 'cambiado' : 'nuevo']));
+    const { nombre, blob } = await exportarIndice({ modelo: app.modeloCompleto, fuente: app.fuente, cfg, version: VERSION, sinSubir });
     const resultado = await compartirODescargar(nombre, blob, cfg.t('indice.titulo'));
     if (resultado !== 'cancelado') avisar(cfg.t('indice.hecho'), { duracion: 10000 });
   } catch (error) {
@@ -678,7 +923,7 @@ const VIGILAR_HASTA_MS = 20 * 60000; // después, se deja de mirar (el informe e
 /**
  * Mira si la GitHub Action ya aplicó (o rechazó) los paquetes subidos: su
  * informe aparece en paquetes/aplicados/ o paquetes/rechazados/. Si alguno se
- * aplicó, sincroniza; si se rechazó, lo dice y ofrece volver al editor.
+ * aplicó, sincroniza; si se rechazó, lo dice: los cambios siguen aquí.
  */
 function vigilarPendientes() {
   if (app.vigilando || app.modo !== 'github' || !leerPendientes().length) return;
@@ -702,16 +947,20 @@ function vigilarPendientes() {
         if (informe !== null) {
           const motivo = (informe.split('\n').find(l => l.startsWith('- ')) || '').slice(2);
           if (app.vistaPrevia?.subido === p.nombre) { app.vistaPrevia.subido = ''; mostrarBarraVistaPrevia(); }
+          await app.cambios.olvidarEnviados(nombre => nombre === p.nombre);
+          const [id] = p.cambios?.length === 1 ? p.cambios : [];
           avisar(cfg.t('editor.rechazado', { titulo: p.titulo, motivo }), {
             error: true, duracion: 0,
-            accion: p.borrador ? { texto: cfg.t('editor.reabrir'), alPulsar: () => { $('#aviso').hidden = true; app.editor.abrir({ borrador: p.borrador }); } } : null,
+            accion: id ? { texto: cfg.t('editor.reabrir'), alPulsar: () => { $('#aviso').hidden = true; abrirEditor({ id }); } } : null,
           });
+          app.paneles.refrescar();
           continue;
         }
       } catch (error) {
         console.warn('No se pudo mirar el informe de', p.nombre, error);
       }
       if (Date.now() - p.subido < VIGILAR_HASTA_MS) quedan.push(p);
+      else await app.cambios.olvidarEnviados(nombre => nombre === p.nombre); // no se sabe qué fue de él: se podrán volver a subir
     }
     guardarPendientes(quedan);
     if (aplicados) {
@@ -723,21 +972,31 @@ function vigilarPendientes() {
   }, VIGILAR_CADA_MS);
 }
 
-/** «Exportar para Claude»: el elemento en un .zip, compartido (en el móvil) o descargado. */
-async function exportar(id) {
-  // Para Claude, el elemento como está en tus datos: con sus relaciones con los ocultos en este dispositivo.
-  const elemento = app.modeloCompleto.elementos.get(id);
-  if (!elemento) return;
+/**
+ * «Exportar para Claude»: uno o varios elementos en un .zip, compartido o
+ * descargado, tal como se ven aquí. Si tienen cambios sin subir, van también
+ * aparte, para que Claude los meta en su paquete.
+ */
+async function exportar(ids) {
+  // Para Claude, con sus relaciones con los elementos ocultos en este dispositivo.
+  const elementos = ids.map(id => app.modeloCompleto.elementos.get(id)).filter(Boolean);
+  if (!elementos.length) return;
   const { cfg } = app;
   try {
-    const { nombre, blob } = await exportarElemento(elemento, { modelo: app.modeloCompleto, fuente: app.fuente, cfg, version: VERSION });
-    const resultado = await compartirODescargar(nombre, blob, cfg.campo(elemento.fila, 'titulo'));
-    if (resultado !== 'cancelado') avisar(cfg.t('exportar.hecho'), { duracion: 10000 });
+    const suyos = app.cambios.lista.filter(c => ids.includes(c.id)).map(c => c.id);
+    const sinSubir = suyos.length && !app.vistaPrevia
+      ? await empaquetar(app.fuenteDatos, app.cambios.lista, { ids: suyos, idiomas: idiomasDe(cfg), idioma: cfg.idioma, descripcion: t => cfg.t('cambios.paquete', { titulos: t.join(', ') }) }) : null;
+    const { nombre, blob } = await exportarElementos(elementos, { modelo: app.modeloCompleto, fuente: app.fuente, datos: await fuenteConLoEnviado(app.fuenteDatos, app.cambios.lista, idiomasDe(cfg)), cfg, version: VERSION, sinSubir });
+    const resultado = await compartirODescargar(nombre, blob, elementos.length > 1 ? cfg.t('traducir.titulo') : cfg.campo(elementos[0].fila, 'titulo'));
+    if (resultado !== 'cancelado') avisar(cfg.t(elementos.length > 1 ? 'traducir.hecho' : 'exportar.hecho'), { duracion: 10000 });
   } catch (error) {
     console.error(error);
     avisar(cfg.t('exportar.error', { detalle: error.message }), { error: true, duracion: 10000 });
   }
 }
+
+/** Los elementos con algo por traducir: marcado al cambiarlo en la app, o escrito en un solo idioma. */
+const porTraducir = () => [...app.modeloCompleto.elementos.values()].filter(el => tienePorTraducir(el, idiomasDe(app.cfg))).map(el => el.id);
 
 // ── Conexión con GitHub ───────────────────────────────────────────────────
 
@@ -763,7 +1022,10 @@ async function abrirAjustes(soloRefrescar = false) {
     texturas: app.mapa.texturas,
     ahorro: app.mapa.ahorro,
     densidad: window.devicePixelRatio || 1,
-    borrador: Boolean(leerBorrador() && !leerBorrador().id), // un elemento nuevo a medias (los cambios a medias se retoman desde su panel)
+    borradores: app.borradores.map(b => ({ id: b.inicio ? b.id : '', titulo: app.cfg.campo(b.ahora.fila, 'titulo') })),
+    cambios: app.cambios.lista.map(c => ({ id: c.id, titulo: tituloDe(c.id), estado: estadoDeCambio(c.id) })),
+    porTraducir: porTraducir().length,
+    puedeSubir: puedeSubir(),
     escritura: app.modo === 'github' ? leerEscritura() : undefined,
     ocultos: [...leerOcultos(claveFuente())].map(id => {
       const elemento = app.modeloCompleto.elementos.get(id);
@@ -844,15 +1106,15 @@ async function sincronizar(manual) {
     const resultado = await syncRepo(repoDesdeConexion(conexion), progreso => {
       if (manual && progreso.fase === 'descargando') avisar(cfg.t('carga.descargando', { n: progreso.hechos, total: progreso.total }), { duracion: 0 });
     });
-    if (app.vistaPrevia && (resultado.cambios || app.modo !== 'github')) {
+    if (resultado.cambios || app.modo !== 'github') {
+      app.fuenteDatos = new CacheSource();
+      app.modo = 'github';
       // Durante una vista previa no se recarga: los datos nuevos se ven al salir de ella.
-      app.vistaPrevia.fuenteReal = new CacheSource();
-      app.modo = 'github';
-    } else if (resultado.cambios || app.modo !== 'github') {
-      app.fuente = new CacheSource();
-      app.modo = 'github';
-      await recargarDatos();
-      avisar(cfg.t('aviso.datos_actualizados'));
+      if (!app.vistaPrevia) {
+        await recargarDatos();
+        avisar(cfg.t('aviso.datos_actualizados'));
+        avisarChoques();
+      }
     } else if (manual) {
       avisar(cfg.t('aviso.sin_cambios'));
     }
@@ -865,11 +1127,17 @@ async function sincronizar(manual) {
   abrirAjustes(true);
 }
 
+/** Si tus datos han cambiado en lo mismo que se había cambiado aquí, lo dice (una vez, con el primero; los demás, en los ajustes). */
+function avisarChoques() {
+  const [id] = [...app.cambios.estados].find(([, e]) => e.choques.length) || [];
+  if (id) avisar(app.cfg.t('choque.aviso', { titulo: tituloDe(id) }), { duracion: 0, accion: { texto: app.cfg.t('choque.elegir'), alPulsar: () => { $('#aviso').hidden = true; decidirChoques(id); } } });
+}
+
 async function desconectar() {
   guardarEscritura(null);
   guardarConexion({ modo: 'ejemplo' });
   await store.clear();
-  app.fuente = new HttpSource('ejemplo/');
+  app.fuenteDatos = new HttpSource('ejemplo/');
   app.modo = 'ejemplo';
   await recargarDatos();
   abrirAjustes(true);
@@ -960,7 +1228,7 @@ async function iniciar() {
     if (progreso.fase === 'descargando') mostrarCarga(cfgCarga.t('carga.descargando', { n: progreso.hechos, total: progreso.total }), progreso.total ? progreso.hechos / progreso.total : 0);
     else mostrarCarga(cfgCarga.t('carga.comprobando'));
   });
-  app.fuente = apertura.fuente;
+  app.fuenteDatos = apertura.fuente;
   app.modo = apertura.modo;
 
   const { cfg, modelo, modeloCompleto, simbolos } = await cargarTodo();
@@ -987,12 +1255,15 @@ async function iniciar() {
     onResaltarForma: id => app.mapa.resaltarForma(id),
     onIrAForma: irAForma,
     onCerrar: () => app.mapa.seleccionar(''),
-    onExportar: exportar,
+    onExportar: id => exportar([id]),
     onEditar: id => abrirEditor({ id }),
-    editable: elemento => esAMano(elemento, app.cfg),
-    // Borrar solo los elementos de tus datos (no los de ejemplo), y no en la vista previa de un paquete.
+    editable: () => !app.vistaPrevia,
+    aMedias: id => app.borradores.some(b => b.id === id),
+    // Borrar solo los elementos de tus datos (no los de ejemplo) y los nuevos de aquí, y no en una vista previa.
     onBorrar: borrarElemento,
-    borrable: () => app.modo === 'github' && !app.vistaPrevia,
+    borrable: elemento => !app.vistaPrevia && (app.modo === 'github' || estadoDeCambio(elemento.id) === 'nuevo'),
+    cambio: estadoDeCambio,
+    onCambio: abrirCambio,
     onVerImagen: (contenedor, nodo) => app.visor.abrirDesde(contenedor, nodo),
     sustituidas: elemento => app.mapa.sustituidasPor(elemento),
     soloSeleccion: elemento => soloSeleccionDe(elemento),
@@ -1014,13 +1285,18 @@ async function iniciar() {
   app.mapa.onLeyenda = recolocarLoDeAbajo;
   recolocarLoDeAbajo();
 
-  app.ajustes = new Ajustes($('#ajustes'), { onIdioma: cambiarIdioma, onFronteras: cambiarFronteras, onPaisaje: cambiarPaisaje, onRelieve: cambiarRelieve, onTexturas: cambiarTexturas, onAhorro: cambiarAhorro, onConectar: conectar, onSincronizar: () => sincronizar(true), onDesconectar: desconectar, onPaquete: archivo => verPaquete(archivo), onAnadir: () => abrirEditor(), onIndice: exportarIndiceDeDatos, onMedir: medirRendimiento,
+  app.ajustes = new Ajustes($('#ajustes'), { onIdioma: cambiarIdioma, onFronteras: cambiarFronteras, onPaisaje: cambiarPaisaje, onRelieve: cambiarRelieve, onTexturas: cambiarTexturas, onAhorro: cambiarAhorro, onConectar: conectar, onSincronizar: () => sincronizar(true), onDesconectar: desconectar, onPaquete: archivo => verPaquete(archivo), onEditar: id => abrirEditor({ id }), onIndice: exportarIndiceDeDatos, onMedir: medirRendimiento,
+    onCambio: abrirCambio, onSubirCambios: () => subirCambios(), onDescargarCambios: descargarCambios, onPorTraducir: () => exportar(porTraducir()),
     onComprobarToken: () => comprobarEscritura(), onMostrar: ids => mostrarOcultos(ids) });
   app.editor = new Editor($('#editor'), {
-    onGuardar: guardarPaquete,
-    onVer: verPaqueteDelEditor,
+    contexto: () => ({ cfg: app.cfg, modelo: app.modeloCompleto, fuente: app.fuente, puedeSubir: puedeSubir() }),
+    onBorrador: borrador => { apuntarBorrador(borrador); almacenBorradores.guardar(claveFuente(), borrador).catch(error => console.warn('Borrador sin guardar', error)); },
+    onOlvidar: borrador => { apuntarBorrador(borrador, false); almacenBorradores.quitar(claveFuente(), borrador.id).catch(error => console.warn(error)); },
+    onGuardar: guardarDelEditor,
+    onVer: verBorrador,
     onElegirLugar: elegirLugar,
-    contexto: () => ({ cfg: app.cfg, modelo: app.modelo, fuente: app.fuente, puedeSubir: app.modo === 'github' }),
+    usosDeImagen,
+    onCerrar: avisarBorrador,
   });
   // Un paquete .zip arrastrado sobre la app se abre en vista previa.
   window.addEventListener('dragover', e => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); });
@@ -1042,6 +1318,10 @@ async function iniciar() {
   window.addEventListener('online', () => { if (app.modo === 'github') sincronizar(false); });
 
   ocultarCarga();
+  // Lo que se subió y ya no se está esperando (se dejó de mirar): se podrá volver a subir.
+  const esperados = new Set(leerPendientes().map(x => x.nombre));
+  await app.cambios.olvidarEnviados(nombre => !esperados.has(nombre));
+  await traerBorradorAntiguo();
   if (apertura.pendienteSincronizar) sincronizar(false);
   vigilarPendientes(); // paquetes subidos antes de cerrar la app, cuyo informe aún no se había visto
   // Un token conectado con una versión anterior de la app: se comprueba ahora si puede escribir (sin escribir nada).

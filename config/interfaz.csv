@@ -107,10 +107,10 @@ ajustes.paisaje_ninguno,Ninguno,None,Keine
 ajustes.paisaje_biomas,Biomas (vegetación natural simulada),Biomes (simulated natural vegetation),Biome (simulierte natürliche Vegetation)
 ajustes.texturas,"Texturas de los biomas al acercarse (árboles, dunas, parcelas)","Biome textures when zoomed in (trees, dunes, fields)","Biom-Texturen beim Heranzoomen (Bäume, Dünen, Felder)"
 ajustes.relieve,Relieve sombreado,Shaded relief,Reliefschattierung
-ajustes.ahorro,"Menos resolución (más rápido)","Lower resolution (faster)","Geringere Auflösung (schneller)"
+ajustes.ahorro,Menos resolución (más rápido),Lower resolution (faster),Geringere Auflösung (schneller)
 paisaje.leyenda,Biomas,Biomes,Biome
 paisaje.nota,"Vegetación natural según un modelo del clima, sin la acción humana (Beyer y otros, 2020).","Natural vegetation according to a climate model, without human impact (Beyer et al., 2020).","Natürliche Vegetation nach einem Klimamodell, ohne menschlichen Einfluss (Beyer u. a., 2020)."
-paisaje.nota_propias,"Encima, las áreas de tus datos.","On top, the areas in your data.","Darüber die Flächen aus deinen Daten."
+paisaje.nota_propias,"Encima, las áreas de tus datos.","On top, the areas in your data.",Darüber die Flächen aus deinen Daten.
 paisaje.modelo,Modelo para hace {anios} años,Model for {anios} years ago,Modell für vor {anios} Jahren
 paisaje.preindustrial,Modelo para la época preindustrial,Model for pre-industrial times,Modell für die vorindustrielle Zeit
 paisaje.error,No se pudieron cargar los biomas,Could not load the biomes,Die Biome konnten nicht geladen werden
@@ -170,7 +170,7 @@ zona.hecho,"Zona exportada ({anios}), con una franja alrededor. Dásela a Claude
 zona.titulo,Zona del mapa para Claude,Map area for Claude,Kartenbereich für Claude
 panel.editar,Cambiar,Edit,Bearbeiten
 panel.exportar,Exportar para Claude,Export for Claude,Für Claude exportieren
-panel.exportar_ayuda,"Descarga este elemento para dárselo a Claude, que puede cambiarlo, añadirle paneles o traducirlo.","Downloads this item to give to Claude, who can change it, add panels to it or translate it.","Lädt dieses Element herunter, damit Claude es ändern, um Seiten ergänzen oder übersetzen kann."
+panel.exportar_ayuda,"Descarga este elemento para dárselo a Claude, que puede cambiarlo, añadirle páginas o traducirlo.","Downloads this item to give to Claude, who can change it, add pages to it or translate it.","Lädt dieses Element herunter, damit Claude es ändern, um Seiten ergänzen oder übersetzen kann."
 exportar.hecho,Elemento exportado: dáselo a Claude junto con lo que quieras cambiar o añadir.,Item exported: give it to Claude together with what you want to change or add.,"Element exportiert: Gib es Claude zusammen mit dem, was du ändern oder ergänzen möchtest."
 exportar.error,No se ha podido exportar: {detalle},Could not export: {detalle},Export nicht möglich: {detalle}
 vista.volver_editor,Volver al editor,Back to the editor,Zurück zum Editor
@@ -178,20 +178,16 @@ vista.subir,Subir al repositorio,Upload to the repository,Ins Repository hochlad
 vista.subido,"Subido: se verá en tus datos cuando la GitHub Action lo aplique, en uno o dos minutos.","Uploaded: it will show up in your data once the GitHub Action applies it, in a minute or two.","Hochgeladen: Es erscheint in deinen Daten, sobald die GitHub Action es anwendet, in ein bis zwei Minuten."
 vista.subir_con_problemas,La vista previa ve {n} problemas: la GitHub Action probablemente rechazará el paquete. ¿Subirlo igualmente?,The preview found {n} problems: the GitHub Action will probably reject the package. Upload it anyway?,Die Vorschau hat {n} Probleme gefunden: Die GitHub Action wird das Paket wahrscheinlich ablehnen. Trotzdem hochladen?
 ajustes.a_mano,Tus elementos,Your items,Deine Elemente
-ajustes.a_mano_ayuda,"Puedes añadir tú elementos sencillos, en el idioma de la app: un punto en el mapa, fechas, un texto y fuentes (también con el botón derecho o manteniendo pulsado el mapa). Para subirlos desde aquí, el token de este dispositivo necesita el permiso Contents: Read and write (ponlo solo en un dispositivo); si no, se descargan como paquete.","You can add simple items yourself, in the app's language: a point on the map, dates, a text and sources (also with a right-click or a long press on the map). To upload them from here, the token on this device needs the Contents: Read and write permission (use it on one device only); otherwise they are downloaded as a package.","Du kannst selbst einfache Elemente hinzufügen, in der Sprache der App: einen Punkt auf der Karte, Daten, einen Text und Quellen (auch per Rechtsklick oder langem Drücken auf die Karte). Um sie von hier hochzuladen, braucht das Token auf diesem Gerät die Berechtigung Contents: Read and write (nur auf einem Gerät); sonst werden sie als Paket heruntergeladen."
-ajustes.a_mano_ayuda_sin_github,"Puedes añadir tú elementos sencillos, en el idioma de la app: un punto en el mapa, fechas, un texto y fuentes. Sin tu repositorio de datos conectado, se descargan como paquete para subirlo en github.com.","You can add simple items yourself, in the app's language: a point on the map, dates, a text and sources. Without your data repository connected, they are downloaded as a package to upload on github.com.","Du kannst selbst einfache Elemente hinzufügen, in der Sprache der App: einen Punkt auf der Karte, Daten, einen Text und Quellen. Ohne verbundenes Datenrepository werden sie als Paket heruntergeladen, das du auf github.com hochlädst."
+ajustes.a_mano_ayuda,"Añade elementos tuyos aquí, o con el botón derecho (en el móvil, manteniendo pulsado) en el mapa. Los que ya están se cambian con «Cambiar», en su panel.","Add your own items here, or by right-clicking (on a phone, long-pressing) the map. Existing ones are changed with “Edit” in their panel.",Füge hier eigene Elemente hinzu oder per Rechtsklick (auf dem Handy: gedrückt halten) auf der Karte. Vorhandene änderst du mit „Bearbeiten“ in ihrem Fenster.
 ajustes.a_mano_boton,Añadir un elemento,Add an item,Element hinzufügen
-ajustes.a_mano_borrador,Seguir con el elemento a medias,Continue the unfinished item,Angefangenes Element fortsetzen
 error.escritura,"El token de este dispositivo no puede escribir en el repositorio. Descarga el paquete y súbelo en github.com, o pon en este dispositivo un token con el permiso Contents: Read and write.","The token on this device cannot write to the repository. Download the package and upload it on github.com, or use a token with the Contents: Read and write permission on this device.","Das Token auf diesem Gerät darf nicht in das Repository schreiben. Lade das Paket herunter und lade es auf github.com hoch, oder verwende auf diesem Gerät ein Token mit der Berechtigung Contents: Read and write."
 editor.nuevo,Nuevo elemento,New item,Neues Element
-editor.cambiar,Cambiar «{titulo}»,Edit “{titulo}”,„{titulo}“ bearbeiten
-editor.idioma,"Se guarda en {idioma}. En los otros idiomas se verá en {idioma}, con un aviso; para traducirlo, «Exportar para Claude» en su panel.","It is saved in {idioma}. In the other languages it will be shown in {idioma}, with a note; to translate it, use “Export for Claude” in its panel.","Es wird auf {idioma} gespeichert. In den anderen Sprachen erscheint es auf {idioma}, mit einem Hinweis; zum Übersetzen „Für Claude exportieren“ in seinem Fenster."
 editor.tipo,Tipo,Type,Typ
 editor.categoria,Categoría,Category,Kategorie
 editor.titulo,Título,Title,Titel
-editor.resumen,"Resumen (una frase, para el aviso del mapa)","Summary (one sentence, for the map tooltip)","Kurzbeschreibung (ein Satz, für den Hinweis auf der Karte)"
-editor.inicio,"Inicio (en una persona, el nacimiento)","Start (for a person, birth)",Beginn (bei einer Person die Geburt)
-editor.fin,"Fin (vacío si es un solo momento; en una persona, la muerte)","End (empty for a single moment; for a person, death)",Ende (leer bei einem einzelnen Zeitpunkt; bei einer Person der Tod)
+editor.resumen,"Resumen, para el aviso del mapa","Summary, for the map tooltip",Kurzbeschreibung für den Hinweis auf der Karte
+editor.inicio,Inicio,Start,Beginn
+editor.fin,Fin (vacío si es un solo momento),End (empty for a single moment),Ende (leer bei einem einzelnen Zeitpunkt)
 editor.fecha_ejemplo,1618-05-23 · 23/5/1618 · 1618 · 44 a. C.,1618-05-23 · 23/5/1618 · 1618 · 44 BCE,1618-05-23 · 23.5.1618 · 1618 · 44 v. Chr.
 editor.precision,Precisión,Precision,Genauigkeit
 editor.precision_exacta,Tal cual,As written,Wie angegeben
@@ -207,25 +203,18 @@ editor.impacto_2,Regional,Regional,Regional
 editor.impacto_3,Nacional,National,National
 editor.impacto_4,Continental,Continental,Kontinental
 editor.impacto_5,Mundial,Global,Weltweit
-editor.lugar,Lugar:,Place:,Ort:
+editor.lugar,"Lugar (latitud, longitud)","Place (latitude, longitude)","Ort (Breite, Länge)"
 editor.lugar_elegir,Elegir en el mapa,Choose on the map,Auf der Karte wählen
 editor.lugar_aviso,Toca el mapa donde va el elemento.,Tap the map where the item goes.,"Tippe auf die Karte, wo das Element hingehört."
 editor.cancelar,Cancelar,Cancel,Abbrechen
 editor.texto,Texto,Text,Text
-editor.texto_ayuda,"Markdown: **negrita**, *cursiva*, ## Apartado, [enlace](https://…). Sin texto, el panel muestra el resumen.","Markdown: **bold**, *italics*, ## Section, [link](https://…). Without a text, the panel shows the summary.","Markdown: **fett**, *kursiv*, ## Abschnitt, [Link](https://…). Ohne Text zeigt das Fenster die Kurzbeschreibung."
-editor.fuentes,"Fuentes (una por línea, con su dirección web si la tiene)","Sources (one per line, with its web address if it has one)","Quellen (eine pro Zeile, mit Webadresse, falls vorhanden)"
+editor.texto_ayuda,Se escribe en Markdown; los botones lo hacen por ti.,It is written in Markdown; the buttons do it for you.,Geschrieben wird in Markdown; die Knöpfe nehmen dir das ab.
 editor.mas,Más opciones,More options,Weitere Optionen
 editor.gestacion,Años antes del inicio en que el icono va apareciendo,Years before the start during which the icon fades in,"Jahre vor dem Beginn, in denen das Symbol eingeblendet wird"
 editor.repercusion,Años después del fin en que se va desvaneciendo,Years after the end during which it fades out,"Jahre nach dem Ende, in denen es ausgeblendet wird"
-editor.etiquetas,Etiquetas (separadas por |),Tags (separated by |),Schlagwörter (mit | getrennt)
-editor.subir,Guardar y subir,Save and upload,Speichern und hochladen
-editor.descargar,Descargar el paquete,Download the package,Paket herunterladen
-editor.ver,Ver en el mapa,See it on the map,Auf der Karte ansehen
+editor.etiquetas,"Etiquetas, separadas por comas","Tags, separated by commas","Schlagwörter, durch Kommas getrennt"
+editor.ver,Ver en el mapa,See it on the map,Kartenvorschau
 editor.descartar,Descartar,Discard,Verwerfen
-editor.descartar_cambios,Descartar los cambios,Discard the changes,Änderungen verwerfen
-editor.borrar,Borrar el elemento,Delete the item,Element löschen
-editor.borrar_seguro,"¿Borrar «{titulo}» de tus datos, con todo lo suyo?","Delete “{titulo}” from your data, with everything that belongs to it?","„{titulo}“ mit allem, was dazugehört, aus deinen Daten löschen?"
-editor.falta,Falta: {campos}.,Missing: {campos}.,Es fehlt: {campos}.
 editor.sin_cambios,No has cambiado nada.,You have not changed anything.,Du hast nichts geändert.
 editor.subiendo,Subiendo…,Uploading…,Wird hochgeladen…
 editor.subido,Subido. La GitHub Action lo aplicará en uno o dos minutos y la app lo descargará entonces.,"Uploaded. The GitHub Action will apply it in a minute or two, and the app will then download it.","Hochgeladen. Die GitHub Action wendet es in ein bis zwei Minuten an, dann lädt die App es herunter."
@@ -233,9 +222,6 @@ editor.descargado,Paquete descargado: súbelo a la carpeta paquetes/entrada/ de 
 editor.aplicado,«{titulo}» ya está en tus datos.,“{titulo}” is now in your data.,„{titulo}“ ist jetzt in deinen Daten.
 editor.rechazado,La GitHub Action ha rechazado «{titulo}»: {motivo},The GitHub Action rejected “{titulo}”: {motivo},Die GitHub Action hat „{titulo}“ abgelehnt: {motivo}
 editor.reabrir,Abrir el editor,Open the editor,Editor öffnen
-editor.paquete_alta,Elemento a mano: {titulo},Hand-made item: {titulo},Selbst erstelltes Element: {titulo}
-editor.paquete_cambio,Cambio a mano: {titulo},Hand-made change: {titulo},Selbst vorgenommene Änderung: {titulo}
-editor.paquete_baja,Baja a mano: {titulo},Hand-made deletion: {titulo},Selbst vorgenommene Löschung: {titulo}
 idioma.es,español,Spanish,Spanisch
 idioma.en,inglés,English,Englisch
 idioma.de,alemán,German,Deutsch
@@ -248,7 +234,7 @@ panel.sustituye,"Mientras se ve su mancha, el mapa político no dibuja: {formas}
 borrar.paquete,Baja desde la app: {titulo},Deleted in the app: {titulo},In der App gelöscht: {titulo}
 borrar.subido,Borrado pedido. La GitHub Action lo aplicará en uno o dos minutos y la app se pondrá al día entonces.,"Deletion requested. The GitHub Action will apply it in a minute or two, and the app will then update.","Löschen beantragt. Die GitHub Action wendet es in ein bis zwei Minuten an, dann aktualisiert sich die App."
 borrar.aplicado,«{titulo}» se ha borrado de tus datos.,“{titulo}” has been deleted from your data.,„{titulo}“ wurde aus deinen Daten gelöscht.
-borrar.ya_pedido,Ya pediste borrar «{titulo}»: desaparecerá cuando la GitHub Action aplique el paquete.,"You already asked to delete “{titulo}”: it will disappear once the GitHub Action applies the package.","Du hast „{titulo}“ schon zum Löschen angemeldet: Es verschwindet, sobald die GitHub Action das Paket anwendet."
+borrar.ya_pedido,Ya pediste borrar «{titulo}»: desaparecerá cuando la GitHub Action aplique el paquete.,You already asked to delete “{titulo}”: it will disappear once the GitHub Action applies the package.,"Du hast „{titulo}“ schon zum Löschen angemeldet: Es verschwindet, sobald die GitHub Action das Paket anwendet."
 borrar.titulo,¿Borrar u ocultar «{titulo}»?,Delete or hide “{titulo}”?,„{titulo}“ löschen oder ausblenden?
 borrar.contenido,Paneles (con sus textos): {paneles} · Formas del mapa: {formas} · Elementos relacionados: {relaciones},Panels (with their texts): {paneles} · Map shapes: {formas} · Related items: {relaciones},Seiten (mit ihren Texten): {paneles} · Kartenformen: {formas} · Verbundene Elemente: {relaciones}
 borrar.solo_lectura,El token de este dispositivo solo puede leer: desde aquí no se puede borrar en el repositorio.,The token on this device can only read: it cannot delete in the repository from here.,Das Token auf diesem Gerät kann nur lesen: Von hier aus lässt sich im Repository nichts löschen.
@@ -310,3 +296,219 @@ medir.copiar,Copiar,Copy,Kopieren
 medir.copiado,Copiado,Copied,Kopiert
 medir.sin_tarjeta,"Este navegador está dibujando el mapa sin la tarjeta gráfica, y eso lo hace muchísimo más lento. Activa la aceleración gráfica (o «por hardware») en los ajustes del navegador y reinícialo.","This browser is drawing the map without the graphics card, which makes it very much slower. Turn on graphics (or “hardware”) acceleration in the browser settings and restart it.","Dieser Browser zeichnet die Karte ohne die Grafikkarte, und das macht sie sehr viel langsamer. Schalte in den Browsereinstellungen die Grafikbeschleunigung (oder „Hardwarebeschleunigung“) ein und starte ihn neu."
 medir.error,No se pudo medir: {detalle},Could not measure: {detalle},Messung nicht möglich: {detalle}
+panel.editar_ayuda,"Cambiar sus datos, textos, relaciones, fuentes e imágenes.","Edit its details, texts, connections, sources and images.","Angaben, Texte, Verbindungen, Quellen und Bilder bearbeiten."
+panel.seguir,Seguir editando,Continue editing,Weiter bearbeiten
+panel.por_traducir,Título y resumen por traducir,Title and summary to be translated,Titel und Kurzbeschreibung noch zu übersetzen
+panel.titulo_pendiente,Han cambiado en {idioma}: «{titulo}».,They have changed in {idioma}: “{titulo}”.,Sie wurden auf {idioma} geändert: „{titulo}“.
+panel.traduccion_pendiente,Esta traducción no está al día: el texto ha cambiado en {idioma}.,This translation is out of date: the text has changed in {idioma}.,Diese Übersetzung ist nicht aktuell: Der Text wurde auf {idioma} geändert.
+panel.traduccion_varias,Este texto no está al día: en cada idioma ha cambiado algo distinto.,This text is out of date: something different has changed in each language.,Dieser Text ist nicht aktuell: In jeder Sprache wurde etwas anderes geändert.
+panel.version_al_dia,"El texto en {idioma}, que es el que está al día.","The text in {idioma}, which is the up-to-date one.","Der Text auf {idioma}, die aktuelle Fassung."
+panel.ver_en,Ver en {idioma},Show in {idioma},Auf {idioma} anzeigen
+origen.retocado,"Redactado por Claude, con cambios tuyos","Written by Claude, with your changes","Von Claude verfasst, von dir geändert"
+vista.sin_guardar,Aún no está guardado.,Not saved yet.,Noch nicht gespeichert.
+ajustes.a_medias,A medias en el editor,Unfinished in the editor,Angefangen im Editor
+editor.idioma_textos,Idioma de los textos,Language of the texts,Sprache der Texte
+editor.idioma_falta,{idioma} (aún sin escribir),{idioma} (not written yet),{idioma} (noch nicht geschrieben)
+editor.idioma_pendiente,{idioma} (por traducir),{idioma} (to be translated),{idioma} (noch zu übersetzen)
+editor.pestana_datos,Datos,Details,Angaben
+editor.pestana_textos,Textos,Texts,Texte
+editor.pestana_relaciones,Relaciones,Connections,Verbindungen
+editor.pestana_fuentes,Fuentes,Sources,Quellen
+editor.pestana_imagenes,Imágenes,Images,Bilder
+editor.guardar,Guardar…,Save…,Speichern …
+editor.volver,Seguir editando,Keep editing,Weiter bearbeiten
+editor.seguir,Seguir,Continue,Fortsetzen
+editor.a_medias,"Lo escrito se queda a medias: «Seguir editando», en su panel o en los ajustes, lo retoma.","What you wrote is kept: “Continue editing”, in its panel or in the settings, picks it up again.",Das Geschriebene bleibt erhalten: „Weiter bearbeiten“ im Fenster des Elements oder in den Einstellungen macht damit weiter.
+editor.otro_idioma,"Este elemento aún no está en {idioma} (está en {otros}). Si empiezas a escribirlo, lo que dejes en blanco quedará por traducir.","This item is not in {idioma} yet (it is in {otros}). If you start writing it, whatever you leave blank will be marked as to be translated.","Dieses Element gibt es noch nicht auf {idioma} (nur auf {otros}). Wenn du damit anfängst, gilt alles, was du leer lässt, als noch zu übersetzen."
+editor.nacimiento,Nacimiento,Birth,Geburt
+editor.muerte,Muerte,Death,Tod
+editor.calendario,Calendario de la época,Calendar of the time,Damaliger Kalender
+editor.calendario_ninguno,Ninguno,None,Keiner
+editor.fecha_epoca,Fecha de la época,Date as given at the time,Damalige Datumsangabe
+editor.calendario_ayuda,"Opcional: la fecha en el calendario de entonces, debajo de la principal. Los calendarios conocidos se calculan solos; la fecha escrita sustituye a la calculada.","Optional: the date in the calendar used at the time, below the main one. Known calendars are worked out automatically; a date you type replaces the calculated one.","Optional: das Datum im damaligen Kalender, unter dem eigentlichen Datum. Bekannte Kalender werden berechnet; ein eingegebenes Datum ersetzt das berechnete."
+editor.lugar_mal,"No entiendo el lugar: latitud y longitud, como 25.7402, 32.6014, o elígelo en el mapa.","I cannot read the place: latitude and longitude, like 25.7402, 32.6014, or choose it on the map.","Den Ort verstehe ich nicht: Breite und Länge, etwa 25.7402, 32.6014, oder wähle ihn auf der Karte."
+editor.revisado,Revisado (quita el «sin revisar» del panel),Reviewed (removes “not reviewed” from the panel),Geprüft (entfernt „nicht geprüft“ im Fenster)
+editor.numero_mal,"Tiene que ser un número de años, sin signo.","It must be a number of years, without a sign.","Hier gehört eine Anzahl von Jahren hin, ohne Vorzeichen."
+editor.pagina_n,Página {n},Page {n},Seite {n}
+editor.pagina_anadir,Página,Page,Seite
+editor.pagina_otra,Añadir otra página o fase,Add another page or phase,Weitere Seite oder Phase hinzufügen
+editor.pagina_titulo,Título de la página,Page title,Titel der Seite
+editor.pagina_fechas,Fechas de la página:,Dates of the page:,Zeitraum der Seite:
+editor.sin_fechas,ninguna,none,keiner
+editor.pagina_fechas_ayuda,"Con fechas, la página es una fase: al abrir el elemento o mover el deslizador se ve la del año que toca. Sin ellas, vale para todo el elemento.","With dates, the page is a phase: opening the item or moving the slider shows the one for that year. Without them, it applies to the whole item.",Mit Daten ist die Seite eine Phase: Beim Öffnen des Elements oder beim Bewegen der Zeitleiste erscheint die passende. Ohne Daten gilt sie für das ganze Element.
+editor.desde,Desde,From,Von
+editor.hasta,Hasta,Until,Bis
+editor.pagina_antes,Antes,Earlier,Nach vorn
+editor.pagina_despues,Después,Later,Nach hinten
+editor.pagina_quitar,Quitar la página,Remove the page,Seite entfernen
+editor.pagina_quitar_titulo,¿Quitar la página «{titulo}»?,Remove the page “{titulo}”?,Seite „{titulo}“ entfernen?
+editor.pagina_quitar_texto,"Se quita con su texto, en todos los idiomas.","It is removed with its text, in every language.",Sie wird mit ihrem Text in allen Sprachen entfernt.
+editor.texto_ayuda_una,"Se escribe en Markdown; los botones lo hacen por ti. Sin texto, el panel muestra el resumen.","It is written in Markdown; the buttons do it for you. Without a text, the panel shows the summary.",Geschrieben wird in Markdown; die Knöpfe nehmen dir das ab. Ohne Text zeigt das Fenster die Kurzbeschreibung.
+editor.texto_falta,Esta página aún no tiene texto en {idioma}.,This page has no text in {idioma} yet.,Diese Seite hat noch keinen Text auf {idioma}.
+editor.texto_pendiente,"El texto en {idioma} no está al día: ha cambiado en otro idioma. Si lo cambias aquí, dejará de estar por traducir.","The text in {idioma} is out of date: it has changed in another language. If you edit it here, it will no longer be marked as to be translated.","Der Text auf {idioma} ist nicht aktuell: Er wurde in einer anderen Sprache geändert. Wenn du ihn hier änderst, gilt er nicht mehr als noch zu übersetzen."
+editor.texto_vacio,Un texto que ya estaba no se puede dejar vacío: escríbelo o quita la página.,A text that was already there cannot be left empty: write it or remove the page.,Ein vorhandener Text darf nicht leer bleiben: Schreib ihn oder entferne die Seite.
+editor.otro_texto,El texto en,The text in,Der Text auf
+editor.relaciones_ayuda,Se ven en el panel de los dos elementos.,They show up in the panels of both items.,Sie erscheinen in den Fenstern beider Elemente.
+editor.relacion_anadir,Añadir una relación,Add a connection,Verbindung hinzufügen
+editor.relacion_tipo,Tipo de relación,Type of connection,Art der Verbindung
+editor.relacion_repetida,Esa relación ya está.,That connection is already there.,Diese Verbindung gibt es schon.
+editor.nota_opcional,"Nota, opcional","Note, optional","Anmerkung, optional"
+editor.quitar,Quitar,Remove,Entfernen
+editor.subir_puesto,Subir,Move up,Nach oben
+editor.bajar_puesto,Bajar,Move down,Nach unten
+editor.fuentes_ayuda,De dónde sale lo que cuenta el elemento.,Where the information in the item comes from.,Woher die Informationen des Elements stammen.
+editor.fuente_anadir,Añadir una fuente,Add a source,Quelle hinzufügen
+editor.fuente_tipo,Tipo de fuente,Type of source,Art der Quelle
+editor.referencia,"Referencia (autor, título, año, páginas)","Reference (author, title, year, pages)","Angabe (Autor, Titel, Jahr, Seiten)"
+editor.url,Dirección web,Web address,Webadresse
+editor.nota_fuente,"Para qué se usó, opcional","What it was used for, optional","Wofür sie verwendet wurde, optional"
+editor.url_mal,Una dirección web empieza por http:// o https://.,A web address starts with http:// or https://.,Eine Webadresse beginnt mit http:// oder https://.
+editor.mal_falta,Falta: {campo}.,Missing: {campo}.,Es fehlt: {campo}.
+editor.mal_mas,(Y {n} más.),(And {n} more.),(Und {n} weitere.)
+editor.bloque_mal,Hay una nota (:::) o un esquema (```) sin cerrar.,There is an unclosed note (:::) or diagram (```).,Eine Notiz (:::) oder ein Schema (```) ist nicht geschlossen.
+editor.imagen_externa,Una imagen de internet no se puede enlazar: guárdala y añádela con el botón de la imagen.,An image from the internet cannot be linked: save it and add it with the image button.,Ein Bild aus dem Internet lässt sich nicht verlinken: Speichere es und füge es mit dem Bildknopf hinzu.
+editor.imagen_falta,El texto usa una imagen que no está en Imágenes: {ruta},The text uses an image that is not under Images: {ruta},"Der Text verwendet ein Bild, das nicht unter Bilder steht: {ruta}"
+editor.descartar_titulo,¿Descartar lo que has escrito?,Discard what you have written?,Das Geschriebene verwerfen?
+editor.descartar_texto,Se pierde lo de esta vez en el editor. Lo que ya habías guardado se queda como está.,What you did this time in the editor is lost. Anything you had already saved stays as it is.,"Was du diesmal im Editor gemacht hast, geht verloren. Was schon gespeichert war, bleibt unverändert."
+fuente.libro,Libro,Book,Buch
+fuente.articulo,Artículo,Article,Artikel
+fuente.web,Página web,Website,Webseite
+fuente.usuario,Notas tuyas,Your notes,Deine Notizen
+fuente.otro,Otra,Other,Andere
+imagenes.ayuda,"Una foto se reduce al añadirla y pierde los datos que lleva dentro, como el sitio donde se hizo.","Photos are scaled down when added and lose the data stored inside them, such as where they were taken.","Fotos werden beim Hinzufügen verkleinert und verlieren die enthaltenen Daten, etwa den Aufnahmeort."
+imagenes.anadir,Añadir una imagen,Add an image,Bild hinzufügen
+imagenes.autor,Autor,Author,Urheber
+imagenes.licencia,Licencia,Licence,Lizenz
+imagenes.licencia_mia,foto propia,own photo,eigenes Foto
+imagenes.pagina,"Página de donde sale, opcional","Page it comes from, optional","Herkunftsseite, optional"
+imagenes.usada,En el texto de {paginas}.,In the text of {paginas}.,Im Text von {paginas}.
+imagenes.sin_usar,No está en ningún texto.,Not in any text.,In keinem Text.
+imagenes.poner,Ponerla en el texto,Put it in the text,In den Text einfügen
+imagenes.preparando,Preparando la imagen…,Preparing the image…,Bild wird vorbereitet …
+imagenes.anadida,Imagen añadida: pon su autor y su licencia en Imágenes.,Image added: fill in its author and licence under Images.,Bild hinzugefügt: Trage Urheber und Lizenz unter Bilder ein.
+imagenes.error,No se puede leer «{nombre}» como imagen.,“{nombre}” cannot be read as an image.,„{nombre}“ lässt sich nicht als Bild lesen.
+imagenes.ajena,También la usa {titulos}: quítala antes de su texto.,It is also used by {titulos}: remove it from that text first.,Es wird auch von {titulos} verwendet: Entferne es zuerst dort aus dem Text.
+imagenes.quitar,Quitar la imagen,Remove the image,Bild entfernen
+imagenes.quitar_titulo,¿Quitar «{nombre}»?,Remove “{nombre}”?,„{nombre}“ entfernen?
+imagenes.quitar_texto,"Se quita también de los textos, en todos los idiomas.","It is also removed from the texts, in every language.","Es wird auch aus den Texten entfernt, in allen Sprachen."
+texto.barra,Formato del texto,Text formatting,Textformatierung
+texto.negrita,Negrita (Ctrl+B),Bold (Ctrl+B),Fett (Strg+B)
+texto.cursiva,Cursiva (Ctrl+I),Italics (Ctrl+I),Kursiv (Strg+I)
+texto.apartado,Título de un apartado,Section heading,Zwischenüberschrift
+texto.lista,Lista,List,Liste
+texto.enlace,Enlace a una página web (Ctrl+K),Link to a web page (Ctrl+K),Link auf eine Webseite (Strg+K)
+texto.elemento,Enlace a otro elemento,Link to another item,Link auf ein anderes Element
+texto.forma,Enlace a una forma del mapa,Link to a shape on the map,Link auf eine Form der Karte
+texto.nota,Nota tuya (con fondo amarillo),Your own note (on a yellow background),Eigene Notiz (gelb hinterlegt)
+texto.imagen,Imagen,Image,Bild
+texto.ver,Vista,Preview,Vorschau
+texto.escribir,Escribir,Write,Schreiben
+texto.nota_ejemplo,Tu nota,Your note,Deine Notiz
+texto.direccion,Dirección web,Web address,Webadresse
+texto.poner,Poner,Insert,Einfügen
+texto.buscar_elemento,Buscar un elemento…,Search for an item…,Element suchen …
+texto.buscar_forma,Buscar una forma del mapa…,Search for a shape on the map…,Form der Karte suchen …
+texto.sin_resultados,Nada con ese nombre.,Nothing with that name.,Nichts mit diesem Namen.
+texto.pie,Pie de foto,Caption,Bildunterschrift
+texto.vacio,Aún no hay nada escrito.,Nothing written yet.,Noch nichts geschrieben.
+guardar.titulo,Guardar los cambios de «{titulo}»,Save the changes to “{titulo}”,Änderungen an „{titulo}“ speichern
+guardar.titulo_nuevo,Guardar «{titulo}»,Save “{titulo}”,„{titulo}“ speichern
+guardar.por_traducir,Quedan por traducir,Still to be translated,Noch zu übersetzen
+guardar.por_traducir_ayuda,"Has cambiado el texto en otro idioma. Si solo has corregido una errata, desmárcalos.","You changed the text in another language. If you only fixed a typo, uncheck them.","Du hast den Text in einer anderen Sprache geändert. Wenn du nur einen Tippfehler korrigiert hast, nimm die Haken weg."
+guardar.sin_texto,"En {idiomas} faltan textos: se verán en el idioma en que están, y quedan por traducir.","Some texts are missing in {idiomas}: they will be shown in the language they are in, and marked as to be translated.","Auf {idiomas} fehlen Texte: Sie erscheinen in der Sprache, in der es sie gibt, und gelten als noch zu übersetzen."
+guardar.subir,Subir al repositorio,Upload to the repository,Ins Repository hochladen
+guardar.subir_ayuda,En uno o dos minutos estará en todos tus dispositivos.,It will be on all your devices in a minute or two.,In ein bis zwei Minuten ist es auf allen deinen Geräten.
+guardar.aqui,Guardar solo en este dispositivo,Save on this device only,Nur auf diesem Gerät speichern
+guardar.aqui_ayuda,Se ve aquí enseguida. Podrás subirlo cuando quieras.,It shows here right away. You can upload it whenever you like.,Es ist hier sofort zu sehen. Hochladen kannst du es jederzeit.
+guardar.aqui_solo,Se ve aquí enseguida. Para llevarlo a tus datos: ajustes → Tus elementos.,It shows here right away. To take it to your data: settings → Your items.,Es ist hier sofort zu sehen. Um es in deine Daten zu bringen: Einstellungen → Deine Elemente.
+cambios.nuevo,"Nuevo, solo en este dispositivo","New, on this device only","Neu, nur auf diesem Gerät"
+cambios.nuevo_ayuda,Aún no está en tu repositorio. Pulsa para subirlo o quitarlo.,It is not in your repository yet. Click to upload or remove it.,"Noch nicht in deinem Repository. Klicken, um es hochzuladen oder zu entfernen."
+cambios.cambiado,Cambiado en este dispositivo,Changed on this device,Auf diesem Gerät geändert
+cambios.cambiado_ayuda,"Pulsa para ver qué has cambiado, subirlo o deshacerlo.","Click to see what you changed, upload it or undo it.","Klicken, um deine Änderungen zu sehen, hochzuladen oder rückgängig zu machen."
+cambios.enviado,"Subido, esperando a GitHub","Uploaded, waiting for GitHub","Hochgeladen, wartet auf GitHub"
+cambios.enviado_ayuda,La GitHub Action lo aplicará en uno o dos minutos. Pulsa para ver qué has cambiado.,The GitHub Action will apply it in a minute or two. Click to see what you changed.,"Die GitHub Action wendet es in ein bis zwei Minuten an. Klicken, um deine Änderungen zu sehen."
+cambios.choque,Hay que elegir versión,Choose a version,Fassung wählen
+cambios.choque_ayuda,Lo has cambiado aquí y también ha cambiado en tus datos. Pulsa para elegir con qué te quedas.,You changed it here and it has also changed in your data. Click to choose what to keep.,"Du hast es hier geändert, und auch in deinen Daten hat es sich geändert. Klicken, um zu wählen, was bleibt."
+cambios.ver,Ver,View,Ansehen
+cambios.titulo,Cambios en este dispositivo ({n}),Changes on this device ({n}),Änderungen auf diesem Gerät ({n})
+cambios.ayuda,"Hasta que los subas, solo están aquí. Una copia los guarda en un archivo y sirve para seguir con ellos en otro dispositivo.","Until you upload them, they are only here. A copy keeps them in a file and lets you carry on with them on another device.","Bis du sie hochlädst, gibt es sie nur hier. Eine Kopie sichert sie in einer Datei, mit der du auf einem anderen Gerät weitermachen kannst."
+cambios.ayuda_solo_lee,"Solo están aquí: el token de este dispositivo no puede escribir. Descarga una copia y ábrela en el que sí puede, o súbela a paquetes/entrada/ en github.com.","They are only here: the token on this device cannot write. Download a copy and open it on the one that can, or upload it to paquetes/entrada/ on github.com.","Sie sind nur hier: Das Token dieses Geräts darf nicht schreiben. Lade eine Kopie herunter und öffne sie auf dem Gerät, das es darf, oder lade sie auf github.com nach paquetes/entrada/ hoch."
+cambios.ayuda_sin_github,"Solo están aquí, sobre los datos de ejemplo. Una copia los guarda en un archivo.","They are only here, on top of the example data. A copy keeps them in a file.","Sie sind nur hier, über den Beispieldaten. Eine Kopie sichert sie in einer Datei."
+cambios.subir_todos,Subirlos al repositorio,Upload them to the repository,Ins Repository hochladen
+cambios.copia,Descargar una copia,Download a copy,Kopie herunterladen
+cambios.copia_titulo,Cambios del mapa histórico,Historical map changes,Änderungen an der historischen Karte
+cambios.copia_hecha,"Copia hecha. Para seguir en otro dispositivo, ábrela allí: ajustes → Tus elementos → Abrir una copia.","Copy made. To carry on with another device, open it there: settings → Your items → Open a copy.","Kopie erstellt. Um auf einem anderen Gerät weiterzumachen, öffne sie dort: Einstellungen → Deine Elemente → Kopie öffnen."
+cambios.abrir_copia,Abrir una copia…,Open a copy…,Kopie öffnen …
+cambios.recibir,Cambios de otro dispositivo: {n},Changes from another device: {n},Änderungen von einem anderen Gerät: {n}
+cambios.recibir_aqui,Se juntan con los datos de aquí. Podrás subirlos cuando quieras.,They are combined with the data here. You can upload them whenever you like.,Sie werden mit den Daten hier zusammengeführt. Hochladen kannst du sie jederzeit.
+cambios.recibir_ver,Solo verlos,Just look at them,Nur ansehen
+cambios.recibir_ver_ayuda,"En una vista previa, sin guardar nada.","In a preview, without saving anything.","In einer Vorschau, ohne etwas zu speichern."
+cambios.recibidos,Elementos guardados en este dispositivo: {n}.,Items saved on this device: {n}.,Auf diesem Gerät gespeicherte Elemente: {n}.
+cambios.guardado,Guardado en este dispositivo.,Saved on this device.,Auf diesem Gerät gespeichert.
+cambios.deshacer,Deshacer mis cambios,Undo my changes,Meine Änderungen rückgängig machen
+cambios.quitar,Quitarlo de este dispositivo,Remove it from this device,Von diesem Gerät entfernen
+cambios.deshecho,«{titulo}» vuelve a estar como en tus datos.,“{titulo}” is back to how it is in your data.,„{titulo}“ ist wieder so wie in deinen Daten.
+cambios.quitado,«{titulo}» se ha quitado de este dispositivo.,“{titulo}” has been removed from this device.,„{titulo}“ wurde von diesem Gerät entfernt.
+cambios.recuperar,Recuperar,Restore,Wiederherstellen
+cambios.paquete,Cambios desde la app: {titulos},Changes made in the app: {titulos},Änderungen in der App: {titulos}
+cambios.ya_subidos,No queda nada por subir.,There is nothing left to upload.,Es gibt nichts mehr hochzuladen.
+cambios.sin_subir,"Guardado en este dispositivo, pero no se ha podido subir. {motivo}","Saved on this device, but it could not be uploaded. {motivo}","Auf diesem Gerät gespeichert, aber das Hochladen hat nicht geklappt. {motivo}"
+cambios.esquema,"Guardado en este dispositivo. Para subirlo, tu repositorio de datos necesita el esquema {necesitas} y tiene el {tienes}: ponlo al día con el bundle de datos de esta versión.","Saved on this device. To upload it, your data repository needs schema {necesitas} and has {tienes}: update it with the data bundle of this version.","Auf diesem Gerät gespeichert. Zum Hochladen braucht dein Datenrepository das Schema {necesitas}, es hat aber {tienes}: Bring es mit dem Daten-Bundle dieser Version auf den neuesten Stand."
+cambio.titulo_dialogo,Cambios en «{titulo}»,Changes to “{titulo}”,Änderungen an „{titulo}“
+cambio.elemento_nuevo,Es un elemento nuevo.,It is a new item.,Es ist ein neues Element.
+cambio.nada,No hay diferencias que enseñar.,There are no differences to show.,Es gibt keine Unterschiede zu zeigen.
+cambio.titulo,Título,Title,Titel
+cambio.resumen,Resumen,Summary,Kurzbeschreibung
+cambio.fecha_epoca,Fecha de la época,Date as given at the time,Damalige Datumsangabe
+cambio.nota,Nota,Note,Anmerkung
+cambio.texto,Texto,Text,Text
+cambio.tipo,Tipo,Type,Typ
+cambio.categoria,Categoría,Category,Kategorie
+cambio.inicio,Inicio,Start,Beginn
+cambio.fin,Fin,End,Ende
+cambio.desde,Desde,From,Von
+cambio.hasta,Hasta,Until,Bis
+cambio.lugar,Lugar,Place,Ort
+cambio.impacto,Importancia,Importance,Bedeutung
+cambio.gestacion,Años en que va apareciendo,Years fading in,Jahre des Einblendens
+cambio.repercusion,Años en que se va desvaneciendo,Years fading out,Jahre des Ausblendens
+cambio.etiquetas,Etiquetas,Tags,Schlagwörter
+cambio.calendario_epoca,Calendario de la época,Calendar of the time,Damaliger Kalender
+cambio.revisado,Revisado,Reviewed,Geprüft
+cambio.resaltar,Formas que resalta,Shapes it highlights,Hervorgehobene Formen
+cambio.si,sí,yes,ja
+cambio.no,no,no,nein
+cambio.orden,Orden de las páginas,Order of the pages,Reihenfolge der Seiten
+cambio.pagina_nueva,Página nueva: «{titulo}»,New page: “{titulo}”,Neue Seite: „{titulo}“
+cambio.pagina_quitada,Página quitada: «{titulo}»,Page removed: “{titulo}”,Seite entfernt: „{titulo}“
+cambio.relacion,Relación,Connection,Verbindung
+cambio.relacion_nueva,Relación nueva,New connection,Neue Verbindung
+cambio.relacion_quitada,Relación quitada,Connection removed,Verbindung entfernt
+cambio.fuente,Fuente,Source,Quelle
+cambio.fuente_nueva,Fuente nueva,New source,Neue Quelle
+cambio.fuente_quitada,Fuente quitada,Source removed,Quelle entfernt
+cambio.imagen,Créditos de la imagen,Image credits,Bildnachweis
+cambio.imagen_nueva,Imagen nueva,New image,Neues Bild
+cambio.imagen_quitada,Imagen quitada,Image removed,Bild entfernt
+choque.titulo,«{titulo}» ha cambiado en dos sitios,“{titulo}” has changed in two places,„{titulo}“ wurde an zwei Stellen geändert
+choque.texto,"Lo demás ya se ha juntado. En esto, elige con qué te quedas; luego puedes retocarlo en el editor.","Everything else has been combined already. Here, choose what to keep; you can touch it up in the editor afterwards.","Alles andere ist schon zusammengeführt. Wähle hier, was bleibt; danach kannst du es im Editor anpassen."
+choque.mio,Lo de este dispositivo,From this device,Von diesem Gerät
+choque.suyo,Lo de tus datos,From your data,Aus deinen Daten
+choque.elemento,El elemento,The item,Das Element
+choque.elemento_mio,"Volver a añadirlo con mis cambios, sin sus formas del mapa ni las imágenes que tenía","Add it again with my changes, without its map shapes or the images it had","Mit meinen Änderungen wieder hinzufügen, ohne seine Kartenformen und die bisherigen Bilder"
+choque.elemento_suyo,Se ha borrado: quitarlo también aquí,It has been deleted: remove it here too,Es wurde gelöscht: auch hier entfernen
+choque.pagina,La página «{titulo}»,The page “{titulo}”,Die Seite „{titulo}“
+choque.pagina_cambiada,"Dejarla, con los cambios que tiene aquí","Keep it, with the changes it has here","Behalten, mit den Änderungen von hier"
+choque.pagina_quitada,Quitarla,Remove it,Entfernen
+choque.vacio,(vacío),(empty),(leer)
+choque.despues,Decidir después,Decide later,Später entscheiden
+choque.guardar,Guardar lo elegido,Save my choice,Auswahl speichern
+choque.elegir,Elegir,Choose,Wählen
+choque.aviso,«{titulo}» ha cambiado en tus datos y también en este dispositivo.,“{titulo}” has changed in your data and also on this device.,„{titulo}“ wurde in deinen Daten und auch auf diesem Gerät geändert.
+traducir.titulo,Por traducir en el mapa histórico,To be translated in the historical map,Noch zu übersetzen auf der historischen Karte
+traducir.ayuda,Hay elementos con textos que faltan en algún idioma o que has cambiado en otro ({n}). Dáselos a Claude y prepara el paquete con las traducciones.,"Some items have texts that are missing in a language or that you changed in another one ({n}). Give them to Claude, who prepares the package with the translations.","Bei einigen Elementen fehlen Texte in einer Sprache, oder du hast sie in einer anderen geändert ({n}). Gib sie Claude, dann bekommst du ein Paket mit den Übersetzungen."
+traducir.boton,Exportar lo que falta por traducir,Export what needs translating,"Exportieren, was noch zu übersetzen ist"
+traducir.hecho,Exportado: dáselo a Claude y pídele las traducciones.,Exported: give it to Claude and ask for the translations.,Exportiert: Gib es Claude und bitte um die Übersetzungen.
+comillas,«{texto}»,“{texto}”,„{texto}“
+vista.choques,"También has cambiado aquí {titulos}: donde chocan, se ve lo tuyo. Al aplicar el paquete podrás elegir.","You have also changed {titulos} here: where they clash, yours is shown. Once the package is applied you can choose.","Du hast hier auch {titulos} geändert: Wo es sich widerspricht, siehst du deine Fassung. Nach dem Anwenden des Pakets kannst du wählen."
+imagenes.licencia_publica,dominio público,public domain,gemeinfrei

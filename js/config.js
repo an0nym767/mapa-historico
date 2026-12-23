@@ -115,6 +115,11 @@ export class Configuracion {
     return plantilla.replace(/\{(\w+)\}/g, (todo, nombre) => (nombre in variables ? String(variables[nombre]) : todo));
   }
 
+  /** Un título entre las comillas de cada idioma: «así», “like this”, „so“. */
+  comillas(texto) {
+    return this.t('comillas', { texto });
+  }
+
   ajuste(clave, porDefecto = '') {
     return this.ajustes.has(clave) ? this.ajustes.get(clave) : porDefecto;
   }

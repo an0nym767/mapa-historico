@@ -10,13 +10,16 @@
  * fuentes, relaciones e imágenes. Lo que no cuadra se anota como problema y la
  * vista previa sigue con el resto; la comprobación completa la hace el script
  * al aplicar el paquete.
+ *
+ * El mismo motor (Aplicacion) pone por encima de los datos los cambios hechos
+ * en este dispositivo (js/cambios.js): así se ven tal como quedarán al subirlos.
  */
 
 import { csvToObjects, filasACsv, parseCsv } from './csv.js';
 import { tipoPorExtension } from './datos.js';
 import { leerZip, sinCarpetaRaiz } from './zip.js';
 
-const TABLAS = {
+export const TABLAS = {
   elementos: { ruta: 'contenido/elementos.csv', clave: ['id'] },
   paneles: { ruta: 'contenido/paneles.csv', clave: ['elemento_id', 'panel_id'] },
   relaciones: { ruta: 'contenido/relaciones.csv', clave: ['origen', 'destino', 'tipo'] },
@@ -57,6 +60,9 @@ export class FuenteSuperpuesta {
   }
 }
 
+/** Los archivos de un paquete (.zip), por su ruta dentro de él. */
+export const archivosDePaquete = async archivo => sinCarpetaRaiz(await leerZip(await archivo.arrayBuffer()));
+
 /**
  * Abre un paquete y lo aplica sobre `fuenteBase`.
  * @param {File|Blob} archivo  el .zip
@@ -64,7 +70,7 @@ export class FuenteSuperpuesta {
  *   `tocados`: elementos (y paneles) que el paquete añade o cambia, en orden, para enseñarlos.
  */
 export async function abrirPaquete(archivo, fuenteBase) {
-  const archivos = sinCarpetaRaiz(await leerZip(await archivo.arrayBuffer()));
+  const archivos = await archivosDePaquete(archivo);
   const texto = ruta => (archivos.has(ruta) ? new TextDecoder().decode(archivos.get(ruta)).replace(/^﻿/, '') : null);
   const cabeceraTexto = texto('paquete.csv');
   if (cabeceraTexto === null) throw new Error('falta paquete.csv: no parece un paquete del mapa');
@@ -99,7 +105,8 @@ export async function abrirPaquete(archivo, fuenteBase) {
   };
 }
 
-class Aplicacion {
+/** Las tablas y los GeoJSON de una fuente, en memoria, con las altas, los cambios y las bajas que se les van aplicando. */
+export class Aplicacion {
   constructor(base) {
     this.base = base;
     this.tablas = new Map(); // nombre → {cabecera, filas}
@@ -134,16 +141,25 @@ class Aplicacion {
     return this.features.get(nombre);
   }
 
+  /** El texto de un archivo tal como está ahora: el ya cambiado, nada si se borró o el de la fuente. */
+  async leer(ruta) {
+    return new FuenteSuperpuesta(this.base, this.archivos, this.borrados).text(ruta);
+  }
+
+  /** Aplica una tabla de un paquete (el texto del .csv, con su columna «accion»). */
   async tabla(nombre, texto) {
+    const [cabecera = []] = parseCsv(texto);
+    return this.filas(nombre, cabecera.map(c => c.trim()).filter(c => c !== 'accion'), csvToObjects(texto));
+  }
+
+  /** Aplica unas filas, cada una con su «accion». `columnas`: las que traen, por si alguna es nueva en la tabla. */
+  async filas(nombre, columnas, filas) {
     const { clave } = TABLAS[nombre];
     const actual = await this.cargarTabla(nombre);
-    const [cabeceraPaquete = []] = parseCsv(texto);
-    for (const columna of cabeceraPaquete.map(c => c.trim())) {
-      if (columna !== 'accion' && !actual.cabecera.includes(columna)) actual.cabecera.push(columna);
-    }
-    for (const fila of csvToObjects(texto)) {
+    for (const columna of columnas) if (!actual.cabecera.includes(columna)) actual.cabecera.push(columna);
+    for (const fila of filas) {
       const id = clave.map(c => fila[c] || '').join(' / ');
-      const donde = `${nombre}.csv, fila ${fila._fila} (${id})`;
+      const donde = `${nombre}.csv, fila ${fila._fila ?? '?'} (${id})`;
       const accion = fila.accion;
       if (!ACCIONES.includes(accion)) { this.problemas.push(`${donde}: acción «${accion}» no válida`); continue; }
       const existente = actual.filas.find(f => clave.every(c => (f[c] || '') === (fila[c] || '')));

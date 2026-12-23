@@ -27,7 +27,7 @@ En este modo la app lee los archivos tal cual están en la carpeta, sin token ni
 
 Abre la app con `?api=http://localhost:8766` y conecta en los ajustes el repositorio `prueba/datos` con el token `prueba`. Cada commit en el repositorio local es una actualización.
 
-Para los elementos a mano y los paquetes subidos desde la vista previa, el servidor acepta también subidas (`PUT /contents/…`, cada una un commit), lecturas de un archivo y listas de una carpeta (`GET /contents/…`). Con `--aplicar ../mapa-historico-datos/herramientas/aplicar_paquete.py`, después de cada subida a `paquetes/entrada/` hace lo que haría la GitHub Action (aplicar los paquetes y hacer el commit), a los `--retraso` segundos (2 por defecto); con `--token-lectura OTRO`, ese token puede leer pero no escribir, como uno de solo lectura. El repositorio local tiene que estar en el esquema de la app (11 desde la 0.17.4).
+Para lo que se sube desde el editor y los paquetes subidos desde la vista previa, el servidor acepta también subidas (`PUT /contents/…`, cada una un commit), lecturas de un archivo y listas de una carpeta (`GET /contents/…`). Con `--aplicar ../mapa-historico-datos/herramientas/aplicar_paquete.py`, después de cada subida a `paquetes/entrada/` hace lo que haría la GitHub Action (aplicar los paquetes y hacer el commit), a los `--retraso` segundos (2 por defecto); con `--token-lectura OTRO`, ese token puede leer pero no escribir, como uno de solo lectura. El repositorio local tiene que estar en el esquema de la app (12 desde la 0.18).
 
 ### El service worker
 
@@ -81,7 +81,7 @@ Los archivos de la lista `ESENCIALES` de `sw.js` se sirven desde la caché, así
 | `herramientas/rios_nombres.csv` | Nombres de los ríos en los tres idiomas, por el nombre que les da Natural Earth |
 | `herramientas/lagos_nombres.csv` | Nombres completos de los lagos principales en los tres idiomas y, en los embalses y lagos modernos, desde cuándo existen |
 | `herramientas/comprobar_sw.py` | Comprueba que la lista de archivos de `sw.js` (lo que se guarda para funcionar sin conexión) coincide con lo que hay: que están todos los módulos de `js/` y que existe todo lo que nombra, y que la versión es la misma en `sw.js` y en `js/app.js` |
-| `herramientas/servidor_prueba_github.py` | API de GitHub de mentira para probar la sincronización y las subidas de los elementos a mano y de las bajas (con una GitHub Action de mentira); `--token-lectura` da un token que solo puede leer |
+| `herramientas/servidor_prueba_github.py` | API de GitHub de mentira para probar la sincronización y las subidas de los cambios y de las bajas (con una GitHub Action de mentira); `--token-lectura` da un token que solo puede leer |
 
 El validador de datos y el script que aplica los paquetes no están aquí sino en el repositorio de datos (`herramientas/validar.py` y `herramientas/aplicar_paquete.py`), junto a los datos que comprueban. `js/paquete.js` sigue sus mismas reglas para la vista previa: si cambian allí, hay que cambiarlo aquí.
 

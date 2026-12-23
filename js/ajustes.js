@@ -1,8 +1,9 @@
 /**
  * Diálogo de ajustes: idioma, estilo de las fronteras, paisaje de fondo,
- * conexión con el repositorio de datos (y si su token puede escribir),
- * elementos a mano, el índice de tus datos para Claude, los elementos ocultos
- * en este dispositivo, vista previa de paquetes, medir el rendimiento y avisos.
+ * conexión con el repositorio de datos (y si su token puede escribir), tus
+ * elementos (añadir uno, lo que está a medias y los cambios de este
+ * dispositivo), lo que se exporta para Claude, los elementos ocultos en este
+ * dispositivo, vista previa de paquetes, medir el rendimiento y avisos.
  *
  * La conexión (repositorio y token) se guarda solo en este dispositivo. El
  * token nunca se muestra después de guardarlo.
@@ -21,8 +22,12 @@ export class Ajustes {
    * @param {(repo: string, token: string) => Promise<void>} acciones.onConectar  lanza un Error con mensaje si falla
    * @param {() => Promise<void>} acciones.onSincronizar
    * @param {() => Promise<void>} acciones.onDesconectar
-   * @param {() => void} acciones.onAnadir  abre el editor de un elemento nuevo
+   * @param {(id: string|null) => void} acciones.onEditar  abre el editor de un elemento (null: uno nuevo)
+   * @param {(id: string) => void} acciones.onCambio  enseña lo cambiado en este dispositivo en un elemento
+   * @param {() => void} acciones.onSubirCambios      sube todos los cambios al repositorio
+   * @param {() => void} acciones.onDescargarCambios  los descarga en un archivo
    * @param {() => void} acciones.onIndice  exporta el índice de tus datos para Claude
+   * @param {() => void} acciones.onPorTraducir  exporta para Claude los elementos con algo por traducir
    * @param {() => void} acciones.onMedir  mide lo fluido que va el mapa en este dispositivo
    * @param {() => Promise<boolean|null>} acciones.onComprobarToken  pregunta a GitHub si el token puede escribir
    * @param {(ids: string[]|null) => void} acciones.onMostrar  vuelve a mostrar elementos ocultos (null: todos)
@@ -130,10 +135,24 @@ export class Ajustes {
 
         <fieldset class="ajustes-datos">
           <legend>${escapar(cfg.t('ajustes.a_mano'))}</legend>
-          <p class="ajustes-ayuda">${escapar(cfg.t(conectado ? 'ajustes.a_mano_ayuda' : 'ajustes.a_mano_ayuda_sin_github'))}</p>
+          <p class="ajustes-ayuda">${escapar(cfg.t('ajustes.a_mano_ayuda'))}</p>
           <div class="ajustes-botones">
-            <button type="button" data-accion="anadir">${escapar(cfg.t(estado.borrador ? 'ajustes.a_mano_borrador' : 'ajustes.a_mano_boton'))}</button>
+            ${estado.borradores?.some(b => !b.id) ? '' : `<button type="button" data-accion="editar" data-id="">${escapar(cfg.t('ajustes.a_mano_boton'))}</button>`}
+            <button type="button" data-accion="paquete">${escapar(cfg.t('cambios.abrir_copia'))}</button>
           </div>
+          ${estado.borradores?.length ? `
+          <h3>${escapar(cfg.t('ajustes.a_medias'))}</h3>
+          <ul class="ajustes-lista">${estado.borradores.map(b => `<li><span>${escapar(b.titulo || cfg.t('editor.nuevo'))}</span>
+            <button type="button" data-accion="editar" data-id="${escapar(b.id)}">${escapar(cfg.t('panel.seguir'))}</button></li>`).join('')}</ul>` : ''}
+          ${estado.cambios?.length ? `
+          <h3>${escapar(cfg.t('cambios.titulo', { n: estado.cambios.length }))}</h3>
+          <ul class="ajustes-lista ajustes-cambios">${estado.cambios.map(c => `<li><span>${escapar(c.titulo)} <small class="marca-${c.estado}">${escapar(cfg.t(`cambios.${c.estado}`))}</small></span>
+            <button type="button" data-accion="cambio" data-id="${escapar(c.id)}">${escapar(cfg.t(c.estado === 'choque' ? 'choque.elegir' : 'cambios.ver'))}</button></li>`).join('')}</ul>
+          <p class="ajustes-ayuda">${escapar(cfg.t(estado.puedeSubir === false ? (conectado ? 'cambios.ayuda_solo_lee' : 'cambios.ayuda_sin_github') : 'cambios.ayuda'))}</p>
+          <div class="ajustes-botones">
+            ${estado.puedeSubir === false || estado.cambios.every(c => c.estado === 'enviado') ? '' : `<button type="button" data-accion="subir-cambios" class="principal">${escapar(cfg.t('cambios.subir_todos'))}</button>`}
+            <button type="button" data-accion="descargar-cambios">${escapar(cfg.t('cambios.copia'))}</button>
+          </div>` : ''}
         </fieldset>
 
         <fieldset class="ajustes-datos">
@@ -142,12 +161,14 @@ export class Ajustes {
           <div class="ajustes-botones">
             <button type="button" data-accion="indice">${escapar(cfg.t('ajustes.indice_boton'))}</button>
           </div>
+          ${estado.porTraducir ? `<p class="ajustes-ayuda">${escapar(cfg.t('traducir.ayuda', { n: estado.porTraducir }))}</p>
+          <div class="ajustes-botones"><button type="button" data-accion="por-traducir">${escapar(cfg.t('traducir.boton', { n: estado.porTraducir }))}</button></div>` : ''}
         </fieldset>
 
         <fieldset class="ajustes-datos ajustes-ocultos" ${estado.ocultos?.length ? '' : 'hidden'}>
           <legend>${escapar(cfg.t('ajustes.ocultos'))}</legend>
           <p class="ajustes-ayuda">${escapar(cfg.t('ajustes.ocultos_ayuda'))}</p>
-          <ul>${(estado.ocultos || []).map(o => `<li><span>${escapar(o.titulo)}</span>
+          <ul class="ajustes-lista">${(estado.ocultos || []).map(o => `<li><span>${escapar(o.titulo)}</span>
             <button type="button" data-accion="mostrar" data-id="${escapar(o.id)}">${escapar(cfg.t('ajustes.mostrar'))}</button></li>`).join('')}</ul>
           ${estado.ocultos?.length > 1 ? `<div class="ajustes-botones"><button type="button" data-accion="mostrar-todos">${escapar(cfg.t('ajustes.mostrar_todos'))}</button></div>` : ''}
         </fieldset>
@@ -221,12 +242,22 @@ export class Ajustes {
         await this.acciones.onDesconectar();
       } else if (accion === 'paquete') {
         form.paquete.click();
-      } else if (accion === 'anadir') {
+      } else if (accion === 'editar') {
         this.dialogo.close();
-        this.acciones.onAnadir?.();
+        this.acciones.onEditar?.(boton.dataset.id || null);
+      } else if (accion === 'cambio') {
+        this.acciones.onCambio?.(boton.dataset.id);
+      } else if (accion === 'subir-cambios') {
+        this.dialogo.close();
+        this.acciones.onSubirCambios?.();
+      } else if (accion === 'descargar-cambios') {
+        await this.acciones.onDescargarCambios?.();
       } else if (accion === 'indice') {
         this.dialogo.close();
         this.acciones.onIndice?.();
+      } else if (accion === 'por-traducir') {
+        this.dialogo.close();
+        this.acciones.onPorTraducir?.();
       } else if (accion === 'medir') {
         this.dialogo.close();
         this.acciones.onMedir?.();
