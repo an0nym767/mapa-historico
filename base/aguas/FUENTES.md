@@ -3,7 +3,7 @@
 Generado por `herramientas/importar_aguas.py` el 2026-12-18. No se edita a mano.
 
 - `lagos.geojson`: los lagos con los años en que se ven (`desde` y `hasta`, años astronómicos; sin ellos, siempre). Un lago que se ve en varios tramos de años sale una vez por tramo.
-- `rios.geojson`: los ríos de Natural Earth (`../fisica/rios.geojson`) y los tramos que seguían por la plataforma que estaba al aire en la prehistoria (con `prehistoria` = 1 y `hasta` = -5300, el año desde el que valen las costas de hoy).
+- `rios.geojson`: los ríos de Natural Earth (`../fisica/rios.geojson`) y los tramos que seguían por la plataforma que estaba al aire en la prehistoria (con `prehistoria` = 1 y `hasta` = -5300, el año desde el que valen las costas de hoy). La app los dibuja como una curva suave que pasa por esos puntos (`js/curvas.js`), para que no se vean esquinas; el archivo conserva los de Natural Earth.
 
 ## Lagos
 

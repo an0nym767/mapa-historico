@@ -1,5 +1,18 @@
 # Cambios
 
+## 0.17.4 · 23 de diciembre de 2026
+
+- **El mapa va bastante más fluido.** En una máquina de pruebas sin tarjeta gráfica, alrededor del doble de fotogramas por segundo al mover el mapa y al acercarse, y de dos a tres veces y media más al mover el tiempo; las pausas que se notaban como tirones casi han desaparecido. Se ve igual que antes. Lo que ha cambiado por dentro:
+  - los árboles, las matas y los juncos se calculan una sola vez por cada trozo del mapa, en otro hilo, y los pinta la tarjeta gráfica; antes se rehacían todos cuatro veces por segundo mientras se movía el mapa;
+  - al mover el deslizador solo se rehace lo que empieza o acaba en ese año; antes, buena parte del mapa en cada paso;
+  - las capas vacías (la mayoría, en cada sitio y cada año) ya no cuestan nada;
+  - el relieve detallado, las costas de la prehistoria, las manchas y los bordes suaves se preparan en otros hilos, y las manchas ocupan mucha menos memoria en la tarjeta gráfica;
+  - el globo pasa a mapa plano entre los zooms 5 y 6, donde no se nota (el zoom se puede cambiar en `config/ajustes.csv`, `mapa.zoom_plano`).
+- **Medir rendimiento** (⚙ → *Rendimiento*). Durante unos 25 segundos mueve el mapa y el tiempo en el sitio en el que estás y mide lo que cuesta cada cosa en ese dispositivo. Sale un texto para copiar y pasárselo a Claude; no se envía nada. Si el navegador está dibujando sin la tarjeta gráfica, lo avisa.
+- **Ríos sin esquinas.** Todos los ríos y los uadis se dibujan como una curva suave que pasa por los puntos que hay en los datos. No añade detalle, solo quita los picos; los archivos y lo que se exporta para Claude no cambian.
+- **Manchas, áreas, líneas y rutas de otro color que el símbolo** (esquema 11). Por defecto siguen siendo del color de la categoría, pero una forma puede llevar el suyo (`color`), para cuando el de la categoría no se distingue del bioma que tiene debajo. El símbolo no cambia. El skill sabe medir si una mancha se distinguirá, y proponer otro color.
+- Arreglado: en el móvil, al volver a la app después de usar otras, a veces faltaban los elementos, las parcelas y los juncos hasta mover el deslizador.
+
 ## 0.17.3 · 23 de diciembre de 2026
 
 - **Las parcelas más pequeñas de los cultivos, otras cuatro veces más grandes:** en Egipto, de cuatro a seis hectáreas (unos 140 × 370 metros); hacia el norte, algo menos. Se parten al acercarse hasta el zoom 11.

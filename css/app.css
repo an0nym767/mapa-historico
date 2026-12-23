@@ -236,8 +236,15 @@ dialog.pregunta::backdrop { background: rgba(40, 30, 20, 0.35); }
 .pregunta-nombre { font-weight: 600; font-size: 15px; }
 .pregunta-ayuda { font-size: 13px; color: var(--tinta-suave); }
 .pregunta-opcion.peligro .pregunta-nombre { color: #9a2f1c; }
-.pregunta-pie { display: flex; justify-content: flex-end; margin-top: 12px; }
+.pregunta-pie { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .pregunta-cancelar { padding: 8px 16px; border: 1px solid var(--borde); border-radius: 8px; background: var(--papel-oscuro); color: var(--tinta); font: inherit; cursor: pointer; }
+.pregunta-cancelar.principal { background: var(--tinta); color: var(--papel); border-color: var(--tinta); }
+/* «Medir rendimiento» (js/medir.js): mientras mide, un cartel arriba, con el mapa a la vista */
+dialog.midiendo { margin-top: 12px; }
+dialog.midiendo::backdrop { background: transparent; }
+.medir progress { width: 100%; accent-color: var(--tinta); }
+.medir textarea { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid var(--borde); border-radius: 8px; background: #fffdf7; color: var(--tinta); font: 12px/1.45 ui-monospace, monospace; resize: vertical; }
+.medir-aviso { padding: 8px 12px; border-radius: 8px; background: #f6ddd2; color: #6d2415; }
 
 /* Editor de elementos a mano */
 .editor .ajustes-campo textarea { font: 15px var(--letra-ui); font-weight: 400; padding: 8px 10px; border: 1px solid var(--borde); border-radius: 8px; background: #fffdf7; color: var(--tinta); resize: vertical; }

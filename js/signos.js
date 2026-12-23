@@ -1,90 +1,64 @@
 /**
  * Los signos pequeños del mapa, como los de los atlas antiguos: árboles, matas,
- * dunas, juncos… Dónde caen, cómo van apareciendo al acercarse y cómo se
- * dibujan. Los usan las texturas de los biomas (texturas.js) y los pantanos
- * (pantanos.js).
+ * dunas, juncos… Dónde caen, a qué zooms aparecen y cómo se dibujan. Los usan
+ * las texturas de los biomas (texturas.js) y los pantanos (pantanos.js).
  *
- * Son puntos de una capa de símbolos de MapLibre, no imágenes: se ven nítidos
- * a cualquier zoom y siempre del mismo tamaño en la pantalla. Cada punto está
- * fijo en el mundo, en una rejilla en niveles: el nivel n parte el mundo (en la
- * proyección de Mercator) en 2ⁿ × 2ⁿ cuadros con un punto cada uno, en un sitio
- * al azar (pero siempre el mismo) dentro del cuadro; uno de los cuatro cuadros
- * de cada cuadro del nivel anterior hereda su punto. Así, al acercarse, los
- * puntos que ya se veían se quedan y entre ellos aparecen otros, poco a poco, y
- * en la pantalla siempre hay más o menos los mismos.
+ * Cada signo está fijo en el mundo, en una rejilla en niveles: el nivel n parte
+ * el mundo (en la proyección de Mercator) en 2ⁿ × 2ⁿ cuadros con un punto cada
+ * uno, en un sitio al azar (pero siempre el mismo) dentro del cuadro; uno de
+ * los cuatro cuadros de cada cuadro del nivel anterior hereda su punto. Así, al
+ * acercarse, los puntos que ya se veían se quedan y entre ellos aparecen
+ * otros, poco a poco, y en la pantalla siempre hay más o menos los mismos.
+ *
+ * Qué signo lleva cada punto se calcula por teselas, en otro hilo
+ * (signos-teselas.js), y se pintan en una capa propia de la tarjeta gráfica
+ * (signos-capa.js), siempre del mismo tamaño en la pantalla.
  */
 
-import { azar, mercX, mercY } from './rejilla.js';
-
-/** Margen alrededor de la vista en el que también se ponen puntos (en partes del ancho y del alto). */
-const MARGEN = 0.25;
-/** El nivel n se ve entero desde el zoom n - nivelEntero(separación). */
-const nivelEntero = separacion => Math.log2(512 / separacion);
+import { azar } from './rejilla.js';
 
 /**
- * Los puntos de la rejilla que caen en la vista del mapa, con un margen.
- * @param {number} separacion  la que tienen en la pantalla, en píxeles, cuando un nivel acaba de aparecer entero;
- *   mientras aparece el siguiente, baja hasta la mitad
- * @param {(p: {n, i, j, x, y}, vuelta: number) => void} cada  recibe cada punto: el nivel en que aparece, su cuadro
- *   (para sus números al azar) y su sitio en Mercator (de 0 a 1); `vuelta`, cuántas vueltas al mundo hay que sumarle a x
+ * Las dos clases de signos. `separacion`: la que tienen en la pantalla, en
+ * píxeles, cuando un nivel acaba de aparecer entero (mientras aparece el
+ * siguiente, baja hasta la mitad); van apareciendo entre los zooms `desde` y
+ * `hasta`, con esa `opacidad`; `sitio`: píxeles libres que piden a los lados
+ * dentro de su área; `tamanos`: su tamaño según el zoom ([zoom, tamaño], 1: 20 × 16 píxeles).
  */
-export function puntosEnVista(map, separacion, cada) {
-  const zoom = map.getZoom(), limites = map.getBounds();
-  let [x0, x1] = [mercX(limites.getWest()), mercX(limites.getEast())];
-  let [y0, y1] = [mercY(limites.getNorth()), mercY(limites.getSouth())];
-  if (x1 < x0) x1 += 1;
-  const [mx, my] = [(x1 - x0) * MARGEN, (y1 - y0) * MARGEN];
-  x0 -= mx; x1 += mx; y0 = Math.max(0, y0 - my); y1 = Math.min(1, y1 + my);
-  if (x1 - x0 > 1) { x0 = 0; x1 = 1; }
+export const CLASES = {
+  texturas: { separacion: 34, desde: 4.4, hasta: 5.8, opacidad: 0.75, sitio: 6, tamanos: [[5, 0.9], [9, 1.1], [13, 1.25]] },
+  marismas: { separacion: 28, desde: 5.2, hasta: 6.4, opacidad: 0.85, sitio: 7, tamanos: [[5, 0.8], [9, 1], [13, 1.2]] },
+};
 
-  // El nivel más fino que se ve (el que va apareciendo) y sus cuadros en la caja.
-  const nivel = Math.min(24, Math.floor(zoom + nivelEntero(separacion)) + 1);
-  const N = 2 ** nivel;
-  const memoria = new Map();
-  const puntoDe = (n, i, j) => {
-    const clave = n * 1e14 + i * 1e7 + j;
-    let p = memoria.get(clave);
-    if (p) return p;
-    const lado = 2 ** n;
-    if (n === 0) p = { n, i, j, x: 0.15 + 0.7 * azar(0, 0, 0, 1), y: 0.15 + 0.7 * azar(0, 0, 0, 2) };
-    else {
-      const padre = puntoDe(n - 1, i >> 1, j >> 1);
-      const dentro = padre.x >= i / lado && padre.x < (i + 1) / lado && padre.y >= j / lado && padre.y < (j + 1) / lado;
-      p = dentro ? padre : { n, i, j, x: (i + 0.15 + 0.7 * azar(n, i, j, 1)) / lado, y: (j + 0.15 + 0.7 * azar(n, i, j, 2)) / lado };
+/** El nivel n se ve entero desde el zoom n - nivelEntero(separación), y empieza a aparecer un zoom antes. */
+export const nivelEntero = separacion => Math.log2(512 / separacion);
+const NIVEL_MAXIMO = 24;
+
+/** El punto propio de un cuadro: el nivel en que aparece, su cuadro (para sus números al azar) y su sitio en Mercator (de 0 a 1). */
+const puntoDe = (n, i, j) => ({ n, i, j, x: (i + 0.15 + 0.7 * azar(n, i, j, 1)) / 2 ** n, y: (j + 0.15 + 0.7 * azar(n, i, j, 2)) / 2 ** n });
+
+/**
+ * Los puntos de la rejilla que caen en una tesela, hasta el nivel más fino que
+ * se llega a ver con ella (de su zoom al siguiente).
+ * @param {number[]} [caja]  [x0, y0, x1, y1] en Mercator: solo los que pueden caer en ella
+ * @param {(p: {n, i, j, x, y}) => void} cada
+ */
+export function puntosDeTesela(z, x, y, separacion, caja, cada) {
+  const fino = Math.min(NIVEL_MAXIMO, z + 2 + Math.floor(nivelEntero(separacion)));
+  const lado = 2 ** z;
+  const [x0, y0, x1, y1] = [Math.max(x / lado, caja?.[0] ?? 0), Math.max(y / lado, caja?.[1] ?? 0), Math.min((x + 1) / lado, caja?.[2] ?? 1), Math.min((y + 1) / lado, caja?.[3] ?? 1)];
+  if (x0 >= x1 || y0 >= y1) return;
+  const bajar = (n, i, j, p) => {
+    if (n === fino) { cada(p); return; }
+    const cuadros = 2 ** (n + 1);
+    for (let k = 0; k < 4; k++) {
+      const a = 2 * i + (k & 1), b = 2 * j + (k >> 1);
+      const [ax, ay, bx, by] = [a / cuadros, b / cuadros, (a + 1) / cuadros, (b + 1) / cuadros];
+      if (bx <= x0 || ax >= x1 || by <= y0 || ay >= y1) continue;
+      const hereda = p.x >= ax && p.x < bx && p.y >= ay && p.y < by;
+      bajar(n + 1, a, b, hereda ? p : puntoDe(n + 1, a, b));
     }
-    memoria.set(clave, p);
-    return p;
   };
-  const [i0, i1] = [Math.floor(x0 * N), Math.ceil(x1 * N)];
-  const [j0, j1] = [Math.max(0, Math.floor(y0 * N)), Math.min(N, Math.ceil(y1 * N))];
-  for (let j = j0; j < j1; j++) {
-    for (let ii = i0; ii < i1; ii++) {
-      const vuelta = Math.floor(ii / N);
-      const i = ii - vuelta * N;
-      const p = puntoDe(nivel, i, j);
-      // Cada punto sale una vez: en el cuadro del nivel fino que lo contiene.
-      if (Math.floor(p.x * N) === i && Math.floor(p.y * N) === j) cada(p, vuelta);
-    }
-  }
-}
-
-/**
- * La opacidad de los signos, como expresión de MapLibre: van apareciendo entre
- * los zooms `desde` y `hasta`, cada nivel (la propiedad n) entre el zoom en que
- * empieza a verse y el siguiente, y cada uno solo en sus años (d, h) según el
- * año del deslizador.
- */
-export function opacidadDeSignos(separacion, desde, hasta, opacidad) {
-  const C = nivelEntero(separacion);
-  const enSusAnios = ['case', ['all', ['>=', ['global-state', 'anio'], ['get', 'd']], ['<', ['global-state', 'anio'], ['get', 'h']]], 1, 0];
-  const tramos = [];
-  for (let m = 0; m <= 26; m++) {
-    const z = m - C;
-    if (z < 0 || z > 24) continue;
-    const fundido = Math.max(0, Math.min(1, (z - desde) / (hasta - desde)));
-    tramos.push(z, fundido === 0 ? 0 : ['*', opacidad * fundido, ['case', ['<=', ['get', 'n'], m], 1, 0], enSusAnios]);
-  }
-  return ['interpolate', ['linear'], ['zoom'], ...tramos];
+  bajar(0, 0, 0, puntoDe(0, 0, 0));
 }
 
 /** Mezcla de dos colores #rrggbb: `a` del primero. */

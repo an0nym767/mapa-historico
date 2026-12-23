@@ -10,7 +10,8 @@ CARPETA suele ser skill/referencias/ del repositorio de datos. Escribe:
   existen, los lagos bajo el hielo de la prehistoria no, el mar de Aral de
   1960…), para dar nombres por época a ríos y lagos;
 - rios.geojson: las líneas de los ríos de la app (con su id; sin los tramos
-  de la prehistoria por las plataformas, que no tienen nombre), para dibujar
+  de la prehistoria por las plataformas, que no tienen nombre), en curva,
+  como los dibuja (js/curvas.js; simplificadas a unos 150 m), para dibujar
   áreas que sigan un río (el valle del Nilo) y comprobar que lo cubren;
 - fronteras.csv: cada forma con nombre de las fronteras históricas, con su
   id, de dónde sale (el año del mapa de historical-basemaps, «relleno»,
@@ -22,12 +23,14 @@ CARPETA suele ser skill/referencias/ del repositorio de datos. Escribe:
 
 Hay que volver a generarlas cada vez que cambie la capa base (después de
 importar_natural_earth.py, importar_aguas.py, importar_ohm.py,
-importar_cliopatria.py o importar_fronteras.py).
+importar_cliopatria.py o importar_fronteras.py). Necesita node (para la curva
+de los ríos) y shapely (pip install shapely).
 """
 
 import csv
 import json
 import math
+import subprocess
 import sys
 from pathlib import Path
 
@@ -180,16 +183,31 @@ def escribir(ruta, columnas, filas):
         w.writerows(filas)
 
 
+def rios(destino):
+    """Los ríos como los dibuja la app: con la misma función (js/curvas.js), y con menos puntos."""
+    from shapely.geometry import LineString
+    coleccion = json.loads((RAIZ / 'base' / 'aguas' / 'rios.geojson').read_text(encoding='utf-8'))
+    codigo = f"""import {{ enCurva }} from {json.dumps((RAIZ / 'js' / 'curvas.js').as_uri())};
+let texto = ''; for await (const trozo of process.stdin) texto += trozo; process.stdout.write(JSON.stringify(enCurva(JSON.parse(texto))));"""
+    curvas = json.loads(subprocess.run(['node', '--input-type=module', '-e', codigo], input=json.dumps(coleccion), capture_output=True,
+                                       text=True, encoding='utf-8', check=True).stdout)
+    def simple(linea):
+        return [[round(x, 4), round(y, 4)] for x, y in LineString(linea).simplify(0.0015).coords] if len(linea) > 1 else linea
+    curvas['features'] = [f for f in curvas['features'] if not f['properties'].get('prehistoria')]
+    for f in curvas['features']:
+        g = f['geometry']
+        g['coordinates'] = simple(g['coordinates']) if g['type'] == 'LineString' else [simple(linea) for linea in g['coordinates']]
+    (destino / 'rios.geojson').write_text(json.dumps(curvas, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    return len(curvas['features'])
+
+
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     destino = Path(sys.argv[1])
     destino.mkdir(parents=True, exist_ok=True)
     print(f'rios_lagos.csv: {rios_lagos(destino)} ríos y lagos')
-    rios = json.loads((RAIZ / 'base' / 'aguas' / 'rios.geojson').read_text(encoding='utf-8'))
-    rios['features'] = [f for f in rios['features'] if not f['properties'].get('prehistoria')]
-    (destino / 'rios.geojson').write_text(json.dumps(rios, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
-    print(f"rios.geojson: {len(rios['features'])} ríos")
+    print(f"rios.geojson: {rios(destino)} tramos")
     print(f'fronteras.csv: {fronteras(destino)} formas con nombre')
 
 

@@ -10,7 +10,7 @@
  */
 
 import { formatearRango, fechaEnCalendario } from './fechas.js';
-import { panelEn } from './modelo.js';
+import { colorDeForma, panelEn } from './modelo.js';
 import { markdownAHtml, cargarImagenes, dibujarEsquemas, extraerNotas } from './markdown.js';
 import { simboloComoUrl } from './iconos.js';
 
@@ -83,15 +83,14 @@ export class Paneles {
   }
 
   /**
-   * Un enlace a una forma del mapa se escribe del color de esa forma (el de la
-   * categoría de su elemento); al pasar por encima la resalta en el mapa, y al
-   * pulsarlo la muestra.
+   * Un enlace a una forma del mapa se escribe del color de esa forma; al pasar
+   * por encima la resalta en el mapa, y al pulsarlo la muestra.
    */
   prepararEnlaceForma(enlace) {
     const id = enlace.dataset.forma;
     const entrada = this.modelo.formas?.get(id);
     if (!entrada) { enlace.classList.add('enlace-roto'); return; }
-    enlace.style.setProperty('--color-forma', this.cfg.categorias.get(entrada.elemento.categoria)?.color || '#7a6a58');
+    enlace.style.setProperty('--color-forma', colorDeForma(this.cfg, entrada.elemento, entrada.forma));
     for (const [evento, valor] of [['mouseenter', id], ['focus', id], ['mouseleave', ''], ['blur', '']]) {
       enlace.addEventListener(evento, () => this.onResaltarForma(valor));
     }

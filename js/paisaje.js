@@ -56,9 +56,12 @@ export class Paisaje {
    * @param {string} base  URL de la app (donde está base/biomas/)
    * @param {string} antesDe  capa debajo de la que van las imágenes
    * @param {string} colorTierra  color de la tierra del mapa, para mezclar los de los biomas
+   * @param signos  los signos del mapa (signos-capa.js), para las texturas
+   * @param relojes  los del mapa (relojes.js), para las áreas de bioma
    */
-  constructor(maplibregl, map, base, antesDe, colorTierra) {
+  constructor(maplibregl, map, base, antesDe, colorTierra, signos, relojes) {
     this.map = map;
+    this.signos = signos;
     this.base = base;
     this.antesDe = antesDe;
     this.colorTierra = colorTierra;
@@ -68,7 +71,7 @@ export class Paisaje {
     this.par = null;           // [paso de abajo, paso de encima] que se ven
     this.anio = null;          // el último año pedido (también mientras se descargan los datos)
     this.grupos = [];          // los biomas: los del modelo y, detrás, los de config/biomas.csv ({id, color, nombre, textura})
-    this.areas = new AreasBioma(maplibregl, map, antesDe);
+    this.areas = new AreasBioma(maplibregl, map, antesDe, relojes);
     this.deLosDatos = { areas: [], biomas: [] };
     this.imagenesUltimo = new Ultimo(() => this.ponerImagenes(), 'biomas'); // pinta y pone el último par pedido
   }
@@ -180,7 +183,7 @@ export class Paisaje {
     // Las áreas de bioma de los datos y las texturas de cerca (texturas.js), encima de los colores.
     this.areas.setParcelas(this.conTexturas);
     this.areas.poner(true);
-    this.texturas ??= new Texturas(this.map, this, this.antesDe);
+    this.texturas ??= new Texturas(this.signos, this, this.antesDe);
     this.texturas.poner(this.conTexturas);
     this.par = null;
     this.actualizar(this.anio); // el de ahora: puede haber cambiado mientras se descargaban
@@ -203,14 +206,7 @@ export class Paisaje {
     this.deLosDatos = { areas, biomas };
     if (!this.datos) return;
     this.prepararAreas();
-    if (this.texturas) { this.texturas.ponerImagenes(); this.texturas.puntos.pedir(); }
-  }
-
-  /** Las áreas donde los biomas no ponen sus signos, porque llevan otros (los pantanos, Area de area.js). */
-  tapar(areas) {
-    if (!areas.length && !this.areas.tapan.length) return;
-    this.areas.tapan = areas;
-    if (this.activo) this.texturas?.puntos.pedir();
+    this.texturas?.ponerDatos();
   }
 
   prepararAreas() {
@@ -230,7 +226,7 @@ export class Paisaje {
     if (k < 0) k = 0;
     else if (k < anios.length - 1) f = (t - anios[k]) / (anios[k + 1] - anios[k]);
     const siguiente = Math.min(k + 1, anios.length - 1);
-    this.map.setPaintProperty('paisaje-b', 'raster-opacity', siguiente === k ? 0 : Math.max(0, Math.min(1, f)));
+    this.map.setPaintProperty('paisaje-b', 'raster-opacity', siguiente === k ? 0 : Math.round(Math.max(0, Math.min(1, f)) * 200) / 200);
     this.areas.actualizar(t);
     this.texturas?.actualizar([k, siguiente]);
     if (this.par && this.par[0] === k && this.par[1] === siguiente) return;
@@ -286,10 +282,10 @@ export class Paisaje {
     return new Promise((resolve, reject) => canvas.toBlob(b => (b ? resolve(b) : reject(new Error('toBlob'))), 'image/png'));
   }
 
-  /** Las celdas preparadas (prepararCeldas) del mapa número `paso`, para las texturas. */
-  celdasDe(paso) {
+  /** Los códigos del mapa número `paso` (una copia), para las texturas. */
+  codigosDe(paso) {
     const { filas, columnas } = this.indice.rejilla;
-    return prepararCeldas(this.datos.subarray(paso * filas * columnas, (paso + 1) * filas * columnas), this.indice.rejilla, this.grupoDe, this.grupoHielo);
+    return this.datos.slice(paso * filas * columnas, (paso + 1) * filas * columnas);
   }
 
   /** Nombre del bioma en un punto y el año t (o null si ahí no hay datos), en el idioma pedido. */

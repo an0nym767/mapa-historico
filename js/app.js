@@ -22,7 +22,7 @@ import { HttpSource, CacheSource, abrirFuenteDatos, leerConexion, guardarConexio
 import { GitHubRepo, GitHubError, syncRepo } from './github.js';
 import { store, requestPersistence } from './almacen.js';
 import { cargarConfiguracion } from './config.js';
-import { cargarModelo } from './modelo.js';
+import { cargarModelo, colorDeElemento } from './modelo.js';
 import { crearSimbolos } from './iconos.js';
 import { Mapa } from './mapa.js';
 import { Deslizador } from './deslizador.js';
@@ -39,7 +39,7 @@ import { elegir } from './pregunta.js';
 import { leerOcultos, guardarOcultos, soloVisibles } from './ocultos.js';
 import { leerSoloSeleccion, ponerSoloSeleccion } from './solo-seleccion.js';
 
-export const VERSION = '0.17.3';
+export const VERSION = '0.17.4';
 
 const CLAVE_VISTA = 'mapa-historico.vista';
 const CLAVE_IDIOMA = 'mapa-historico.idioma';
@@ -155,7 +155,7 @@ async function recargarDatos() {
 
 function marcasDeslizador() {
   return [...app.modelo.elementos.values()].map(el => ({
-    inicio: el.span.nInicio, fin: el.span.nFin, color: app.cfg.categorias.get(el.categoria)?.color || '#7a6a58',
+    inicio: el.span.nInicio, fin: el.span.nFin, color: colorDeElemento(app.cfg, el),
   }));
 }
 
@@ -652,6 +652,17 @@ async function exportarIndiceDeDatos() {
   }
 }
 
+/** «Medir rendimiento» (en los ajustes): el código de medir se carga solo entonces. */
+async function medirRendimiento() {
+  try {
+    const { medirRendimiento: medir } = await import('./medir.js');
+    await medir({ app, version: VERSION });
+  } catch (error) {
+    console.error(error);
+    avisar(app.cfg.t('medir.error', { detalle: error.message }), { error: true, duracion: 10000 });
+  }
+}
+
 function leerPendientes() {
   try { return JSON.parse(localStorage.getItem(CLAVE_PENDIENTES)) || []; } catch { return []; }
 }
@@ -1003,7 +1014,7 @@ async function iniciar() {
   app.mapa.onLeyenda = recolocarLoDeAbajo;
   recolocarLoDeAbajo();
 
-  app.ajustes = new Ajustes($('#ajustes'), { onIdioma: cambiarIdioma, onFronteras: cambiarFronteras, onPaisaje: cambiarPaisaje, onRelieve: cambiarRelieve, onTexturas: cambiarTexturas, onAhorro: cambiarAhorro, onConectar: conectar, onSincronizar: () => sincronizar(true), onDesconectar: desconectar, onPaquete: archivo => verPaquete(archivo), onAnadir: () => abrirEditor(), onIndice: exportarIndiceDeDatos,
+  app.ajustes = new Ajustes($('#ajustes'), { onIdioma: cambiarIdioma, onFronteras: cambiarFronteras, onPaisaje: cambiarPaisaje, onRelieve: cambiarRelieve, onTexturas: cambiarTexturas, onAhorro: cambiarAhorro, onConectar: conectar, onSincronizar: () => sincronizar(true), onDesconectar: desconectar, onPaquete: archivo => verPaquete(archivo), onAnadir: () => abrirEditor(), onIndice: exportarIndiceDeDatos, onMedir: medirRendimiento,
     onComprobarToken: () => comprobarEscritura(), onMostrar: ids => mostrarOcultos(ids) });
   app.editor = new Editor($('#editor'), {
     onGuardar: guardarPaquete,

@@ -70,10 +70,14 @@ export class Escala {
     this.contenedor.hidden = !valida;
     if (!valida) return;
     const total = redondo(porPixel * anchoMaximo());
+    // Mientras se mueve el mapa, casi siempre queda igual: entonces no se toca la página (medir los textos obliga a recolocarla).
+    const ancha = Math.round(total / porPixel), puesta = [total, ancha, this.idioma()].join();
+    if (puesta === this.puesta) return;
+    this.puesta = this.contenedor.isConnected ? puesta : ''; // antes de estar en la página, los textos no se pueden medir
     const enKm = total >= 1000;
     const unidad = enKm ? 'km' : 'm';
     const valor = v => (enKm ? v / 1000 : v).toLocaleString(this.idioma(), { maximumFractionDigits: 2 });
-    this.contenedor.querySelector('.escala-barra').style.width = `${Math.round(total / porPixel)}px`;
+    this.contenedor.querySelector('.escala-barra').style.width = `${ancha}px`;
     const textos = this.contenedor.querySelector('.escala-textos');
     textos.innerHTML = [0, total / 2, total]
       .map((v, i) => `<span style="left: ${i * 50}%">${valor(v)}${i === 2 ? ` ${unidad}` : ''}</span>`).join('');

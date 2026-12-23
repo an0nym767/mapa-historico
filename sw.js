@@ -19,11 +19,11 @@
  * a ESENCIALES y subir VERSION.
  */
 
-const VERSION = '0.17.3';
+const VERSION = '0.17.4';
 const CACHE = `mapa-historico-${VERSION}`;
 const PREFIJO = 'mapa-historico-';
 
-const MODULOS = ['a-mano', 'ajustes', 'almacen', 'app', 'area', 'areas-bioma', 'cercanos', 'config', 'costas', 'csv', 'datos', 'deslizador', 'escala', 'exportar', 'fechas', 'fronteras', 'fronteras-cliente', 'fronteras-hilo', 'github', 'hielo', 'iconos', 'manchas', 'mapa', 'markdown', 'modelo', 'ocultos', 'ocupado', 'paisaje', 'paisaje-celdas', 'paisaje-pintor', 'paneles', 'pantanos', 'paquete', 'parcelas', 'parcelas-hilo', 'precision', 'pregunta', 'recorte', 'rejilla', 'relieve-propio', 'signos', 'solo-seleccion', 'suaves', 'tesela-vectorial', 'texturas', 'tiempo', 'ultimo', 'visor', 'zip', 'zonas', 'zonas-geografia', 'zonas-hilo'];
+const MODULOS = ['a-mano', 'ajustes', 'almacen', 'app', 'area', 'areas-bioma', 'cercanos', 'config', 'costas', 'costas-armar', 'costas-hilo', 'csv', 'curvas', 'datos', 'deslizador', 'escala', 'exportar', 'fechas', 'fronteras', 'fronteras-cliente', 'fronteras-hilo', 'github', 'hielo', 'hilo', 'iconos', 'manchas', 'mapa', 'markdown', 'mascaras', 'medir', 'modelo', 'ocultos', 'ocupado', 'paisaje', 'paisaje-celdas', 'paisaje-pintor', 'paneles', 'pantanos', 'paquete', 'parcelas', 'parcelas-hilo', 'precision', 'pregunta', 'recorte', 'rejilla', 'relieve-alturas', 'relieve-hilo', 'relieve-propio', 'relojes', 'signos', 'signos-capa', 'signos-hilo', 'signos-teselas', 'siluetas', 'siluetas-hilo', 'solo-seleccion', 'suaves', 'tesela-vectorial', 'texturas', 'tiempo', 'ultimo', 'visor', 'zip', 'zonas', 'zonas-geografia', 'zonas-hilo'];
 const RANGOS_GLIFOS = ['0-255', '256-511', '512-767', '768-1023', '1024-1279', '7680-7935', '8192-8447', '8448-8703', '8704-8959'];
 const ICONOS_CATEGORIAS = ['campfire', 'coins', 'compass', 'crown', 'flask', 'palette', 'pray', 'swords', 'users-group'];
 
@@ -33,6 +33,7 @@ const ESENCIALES = [
   'manifest.webmanifest',
   'css/app.css',
   ...MODULOS.map(m => `js/${m}.js`),
+  'js/maplibre-hilo.mjs',
   'vendor/maplibre-gl/maplibre-gl.mjs',
   'vendor/maplibre-gl/maplibre-gl-worker.mjs',
   'vendor/maplibre-gl/maplibre-gl.css',

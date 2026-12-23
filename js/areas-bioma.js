@@ -26,8 +26,11 @@
  */
 
 import { Area } from './area.js';
-import { PASOS, TONOS, avanceEn, deId, idDe, teselaDeParcelas } from './parcelas.js';
-import { Suaves, kmDeBorde, sePuede } from './suaves.js';
+import { Hilo } from './hilo.js';
+import { PASOS, TONOS, atender, avanceEn, deId, idDe } from './parcelas.js';
+import { sePuede } from './siluetas.js';
+import { Suaves, kmDeBorde } from './suaves.js';
+import { filtroBase, opacidadDelRasgo } from './tiempo.js';
 
 const PROTOCOLO = 'parcelas';
 /** Zooms entre los que aparecen las parcelas (antes, el valle de un río es más estrecho que una de ellas). */
@@ -47,35 +50,30 @@ const mezclar = (color, otro, a) => {
   return `#${x.map((v, i) => Math.round(v * a + y[i] * (1 - a)).toString(16).padStart(2, '0')).join('')}`;
 };
 
-/** La parte de su forma que ocupa un área en el año del deslizador, como expresión de MapLibre (de 0 a 1). */
-const PARTE = (() => {
-  const t = ['global-state', 'anio'], p = c => ['get', c];
-  return ['case',
-    ['any', ['<', t, p('d')], ['>=', t, p('h')]], 0,
-    ['<', t, p('pd')], ['/', ['-', t, p('d')], ['-', p('pd'), p('d')]],
-    ['>', t, p('ph')], ['/', ['-', p('h'), t], ['-', p('h'), p('ph')]],
-    1];
-})();
-
-/** La opacidad del relleno: la parte que ocupa; de cerca, solo si no hay otra cosa en su lugar (las parcelas o la imagen de borde suave). */
-const OPACIDAD_RELLENO = ['interpolate', ['linear'], ['zoom'], DESDE, PARTE, HASTA, ['case', ['==', ['get', 'cerca'], 1], PARTE, 0]];
+/**
+ * La opacidad del relleno: la parte de su forma que ocupa el área en el año del deslizador (en el estado de su rasgo); de
+ * cerca, solo si no hay otra cosa en su lugar (las parcelas o la imagen de borde suave).
+ */
+const OPACIDAD_RELLENO = ['interpolate', ['linear'], ['zoom'], DESDE, opacidadDelRasgo, HASTA, ['case', ['==', ['get', 'cerca'], 1], opacidadDelRasgo, 0]];
 
 export class AreasBioma {
   /**
    * @param maplibregl  la biblioteca (para su protocolo)
    * @param map  el mapa de MapLibre
    * @param {string} antesDe  capa debajo de la que van
+   * @param relojes  los del mapa (relojes.js)
    */
-  constructor(maplibregl, map, antesDe) {
+  constructor(maplibregl, map, antesDe, relojes) {
     this.map = map;
+    this.relojes = relojes;
     this.antesDe = antesDe;
     this.activo = false;
     this.conParcelas = true;
     this.areas = [];
-    this.tapan = [];             // otras áreas que tapan los signos de los biomas (los pantanos)
     this.version = 0;
     this.suaves = new Suaves(map, 'bioma-suave', 'areas-bioma', () => this.ponerRelleno());
     this.encendidas = new Set(); // ids de los rasgos de las parcelas que se ven este año
+    this.llegadas = '';          // a cuántos pasos de la expansión ha llegado cada área este año
     this.cola = [];              // las teselas pedidas que esperan al hilo
     maplibregl.addProtocol(PROTOCOLO, ({ url }, control) => {
       const [version, z, x, y] = url.split('/').slice(-4).map(Number);
@@ -129,7 +127,7 @@ export class AreasBioma {
     const conParcelas = this.conParcelas && this.areas.some(a => a.parcelas);
     if (this.activo && this.areas.length && !map.getSource('areas-bioma')) {
       map.addSource('areas-bioma', { type: 'geojson', data: VACIO });
-      map.addLayer({ id: 'areas-bioma', type: 'fill', source: 'areas-bioma', layout: { 'fill-sort-key': ['get', 'orden'] },
+      map.addLayer({ id: 'areas-bioma', type: 'fill', source: 'areas-bioma', filter: filtroBase('biomas'), layout: { 'fill-sort-key': ['get', 'orden'] },
                      paint: { 'fill-color': ['get', 'color'], 'fill-opacity': OPACIDAD_RELLENO } }, map.getLayer('texturas') ? 'texturas' : this.antesDe);
     }
     if (this.activo && conParcelas && !map.getSource('parcelas')) {
@@ -155,6 +153,7 @@ export class AreasBioma {
       this.prepararHilo();
       map.removeFeatureState({ source: 'parcelas', sourceLayer: 'parcelas' });
       this.encendidas.clear();
+      this.llegadas = '';
       map.getSource('parcelas').setTiles([this.direccion()]);
     }
     this.actualizar(this.anio);
@@ -169,9 +168,10 @@ export class AreasBioma {
     const clave = `${this.version}|${cerca.join('')}`;
     if (clave === this.relleno) return;
     this.relleno = clave;
+    this.relojes.conRasgos('areas-bioma', this.areas.map((a, id) => ({ id, visible: t => a.desde <= t && t < a.hasta, cuanto: t => a.parte(t) })));
+    this.relojes.conFechas('biomas', this.areas.flatMap(a => [a.desde, a.hasta]));
     this.map.getSource('areas-bioma').setData({ type: 'FeatureCollection', features: this.areas.map((a, orden) => ({
-      type: 'Feature', geometry: a.geometria,
-      properties: { orden, color: a.color, cerca: cerca[orden], d: a.desde, pd: a.pleno_desde, ph: a.pleno_hasta, h: a.hasta },
+      type: 'Feature', id: orden, geometry: a.geometria, properties: { orden, color: a.color, cerca: cerca[orden], desde: a.desde, hasta: a.hasta },
     })) });
   }
 
@@ -182,20 +182,26 @@ export class AreasBioma {
     this.anio = t;
     this.suaves.actualizar(t);
     if (t === undefined || !this.map.getSource('parcelas')) return;
+    // Los pasos de la expansión llegan por orden (y se van al revés): basta con saber cuántos se ven de cada área.
+    const pasos = this.deParcelas().map(area => { let n = 0; while (n < (area.cambia ? PASOS : 1) && area.seVe(n, t)) n++; return n; });
+    if (pasos.join() === this.llegadas) return;
+    this.llegadas = pasos.join();
     const ahora = new Set();
-    this.deParcelas().forEach((area, k) => {
-      for (let paso = 0; paso < (area.cambia ? PASOS : 1); paso++) if (area.seVe(paso, t)) for (let tono = 0; tono < TONOS; tono++) ahora.add(idDe(k, paso, tono));
-    });
+    pasos.forEach((n, k) => { for (let paso = 0; paso < n; paso++) for (let tono = 0; tono < TONOS; tono++) ahora.add(idDe(k, paso, tono)); });
     const poner = (id, ve) => this.map.setFeatureState({ source: 'parcelas', sourceLayer: 'parcelas', id }, { ve });
     for (const id of ahora) if (!this.encendidas.has(id)) poner(id, true);
     for (const id of this.encendidas) if (!ahora.has(id)) poner(id, false);
     this.encendidas = ahora;
   }
 
-  deParcelas() { return this.areas.filter(a => a.parcelas); }
+  /** Las parcelas encendidas, otra vez (ver Mapa.reponer). */
+  reponer() {
+    this.encendidas.clear();
+    this.llegadas = '';
+    this.actualizar(this.anio);
+  }
 
-  /** Las áreas (y lo que tapa sus signos) cuya caja está a menos de `m` de un punto, en Mercator. */
-  cerca(x, y, m) { return [...this.areas, ...this.tapan].filter(a => a.cerca(x, y, m)); }
+  deParcelas() { return this.areas.filter(a => a.parcelas); }
 
   /**
    * El área que se ve en un punto (x, y, en Mercator; `punto`, en píxeles) en
@@ -219,53 +225,26 @@ export class AreasBioma {
 
   // ── Las teselas de las parcelas ──
 
-  /** El hilo que las calcula, con las áreas de ahora (si el navegador no puede, se calculan en este). */
+  /** El hilo que las calcula, con las áreas de ahora. */
   prepararHilo() {
-    this.paraTeselas = this.deParcelas().map(({ poligonos, caja, cambia, color }) => {
+    this.hilo ??= new Hilo(new URL('./parcelas-hilo.js', import.meta.url), atender, 'Parcelas');
+    this.hilo.mandar({ areas: this.deParcelas().map(({ poligonos, caja, cambia, color }) => {
       const colores = COLORES.map(([c, a]) => mezclar(c, color, a));
       return { poligonos, caja, cambia, colores, bordes: colores.map(c => mezclar(BORDE[0], c, BORDE[1])) };
-    });
-    if (this.hilo === undefined) {
-      try {
-        this.hilo = new Worker(new URL('./parcelas-hilo.js', import.meta.url), { type: 'module' });
-        this.hilo.onmessage = ({ data }) => this.teselaHecha(data);
-        this.hilo.onerror = error => {
-          console.warn('Parcelas: el otro hilo falló; se calculan en el principal', error);
-          this.hilo = null;
-          const pedida = this.enMarcha;
-          this.enMarcha = null;
-          if (pedida) this.cola.unshift(pedida);
-          this.siguienteTesela();
-        };
-      } catch (error) {
-        console.warn('Parcelas: sin otro hilo', error);
-        this.hilo = null;
-      }
-    }
-    this.hilo?.postMessage({ areas: this.paraTeselas });
+    }) });
   }
 
-  /** Pide la siguiente tesela que aún haga falta: de una en una, para que las que MapLibre ya no quiere no se hagan. */
-  siguienteTesela() {
-    while (!this.enMarcha && this.cola.length) {
-      const pedida = this.cola.shift();
-      if (pedida.control?.signal?.aborted || pedida.version !== this.version || !this.paraTeselas) { pedida.reject(new DOMException('ya no hace falta', 'AbortError')); continue; }
-      this.enMarcha = pedida;
-      const { z, x, y } = pedida;
-      if (this.hilo) { this.hilo.postMessage({ z, x, y }); return; }
+  /** Pide las teselas de la cola que aún hacen falta, de una en una: las que MapLibre ya no quiere no se hacen. */
+  async siguienteTesela() {
+    while (this.cola.length && !this.hilo?.ocupado) {
+      const { version, z, x, y, control, resolve, reject } = this.cola.shift();
+      if (control?.signal?.aborted || version !== this.version || !this.hilo) { reject(new DOMException('ya no hace falta', 'AbortError')); continue; }
       try {
-        this.teselaHecha({ tesela: teselaDeParcelas(this.paraTeselas, z, x, y).buffer });
+        const { tesela } = await this.hilo.hacer({ z, x, y });
+        resolve({ data: tesela });
       } catch (error) {
-        this.teselaHecha({ error: String(error?.message || error) });
+        reject(error);
       }
     }
-  }
-
-  teselaHecha({ tesela, error }) {
-    const pedida = this.enMarcha;
-    this.enMarcha = null;
-    if (error) pedida?.reject(new Error(error));
-    else pedida?.resolve({ data: tesela });
-    this.siguienteTesela();
   }
 }

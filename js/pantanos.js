@@ -3,7 +3,7 @@
  * verde con el borde difuminado (suaves.js), porque una marisma no acaba en una
  * línea, y encima matas de juncos con un poco de agua (signos.js), siempre
  * enteras. Se ven con cualquier fondo, también sin los biomas; donde están, los
- * biomas no ponen sus signos (texturas.js).
+ * biomas no ponen sus signos (signos-teselas.js).
  *
  * Van debajo de los ríos, los lagos y el mar de la capa base, que así los
  * recortan: una marisma llega justo hasta la costa de cada época y los ríos
@@ -17,36 +17,32 @@
 
 import { Area } from './area.js';
 import { poligonoEnCaja, poligonosDe } from './recorte.js';
-import { azar, latDe, lonDe } from './rejilla.js';
-import { dibujarSigno, opacidadDeSignos, puntosEnVista } from './signos.js';
-import { Suaves, kmDeBorde, sePuede } from './suaves.js';
-import { Ultimo } from './ultimo.js';
+import { latDe, lonDe } from './rejilla.js';
+import { dibujarSigno } from './signos.js';
+import { sePuede } from './siluetas.js';
+import { Suaves, kmDeBorde } from './suaves.js';
+import { filtroBase } from './tiempo.js';
 
 /** Los dos sitios en los que puede ir un pantano: el final de las ids de sus capas y la capa debajo de la que van. */
 const SITIOS = [{ encima: false, final: '', antesDe: 'lagos' }, { encima: true, final: '-encima', antesDe: 'geografia-lago' }];
 const OPACIDAD = 0.88;
 /** Cuánto se difumina el borde, en partes de la anchura media (si no lo dice «difusa»; ver kmDeBorde). */
 const DIFUMINADO = 0.1;
-/** Los signos: su separación en la pantalla (píxeles; ver puntosEnVista), entre qué zooms aparecen, su opacidad y el sitio que piden a los lados. */
-const SEPARACION = 28, DESDE = 5.2, HASTA = 6.4, OPACIDAD_SIGNOS = 0.85, SITIO = 7;
-const VARIANTES = 4, TINTA = 0.42; // cuánto se ve en ellos el color del pantano (lo demás, tinta)
-const CADA = 250; // cada cuánto, como mucho, se rehacen los signos mientras el mapa se mueve (ms)
+/** Los signos: cuántos distintos y cuánto se ve en ellos el color del pantano (lo demás, tinta). */
+const VARIANTES = 4, TINTA = 0.42;
 const VACIO = { type: 'FeatureCollection', features: [] };
 
 export class Pantanos {
   /**
    * @param map  el mapa de MapLibre
    * @param {string} base  URL de la app
+   * @param signos  los del mapa (signos-capa.js)
+   * @param relojes  los del mapa (relojes.js)
    */
-  constructor(map, base) {
-    Object.assign(this, { map, base });
+  constructor(map, base, signos, relojes) {
+    Object.assign(this, { map, base, signos, relojes });
     this.areas = [];
     this.enTierra = new WeakMap(); // geometría → si está más en la tierra de hoy que en el mar
-    this.puntos = new Ultimo(() => this.ponerSignos(), '');
-    const pedir = () => { if (this.areas.length) this.puntos.pedir(); };
-    let ultimaVez = 0;
-    map.on('move', () => { const ahora = performance.now(); if (ahora - ultimaVez > CADA) { ultimaVez = ahora; pedir(); } });
-    map.on('moveend', pedir);
   }
 
   /**
@@ -67,15 +63,16 @@ export class Pantanos {
     if (this.areas !== areas) return; // entre tanto han cambiado los datos
     this.crearCapas();
     if (color !== this.color) this.pintarDe(color);
+    this.relojes.conFechas('pantanos', areas.flatMap(a => [a.desde, a.hasta]));
     for (const { encima, final } of SITIOS) {
       const suyas = areas.filter(a => a.encima === encima);
       this.suaves[final].poner(suyas.filter(a => a.km).map(a => ({ geometria: a.geometria, color, km: a.km, zmin: a.zmin, presencia: t => a.parte(t) * OPACIDAD })));
       // Los que no tienen imagen («difusa = no», o que cruzan el antimeridiano), con un borde nítido.
       this.map.getSource(`pantanos${final}`).setData({ type: 'FeatureCollection', features: suyas.filter(a => !a.km)
-        .map(a => ({ type: 'Feature', geometry: a.geometria, properties: { d: a.desde, h: a.hasta, zmin: a.zmin } })) });
+        .map(a => ({ type: 'Feature', geometry: a.geometria, properties: { desde: a.desde, hasta: a.hasta, zmin: a.zmin } })) });
     }
+    this.signos.poner('pantanos', () => areas.map(({ geometria, desde, hasta, zmin, encima }) => ({ geometria, desde, hasta, zmin, encima, dibujo: this.dibujo, variantes: VARIANTES })));
     this.actualizar(this.anio);
-    this.puntos.pedir();
   }
 
   /** ¿Va encima del mar y de los ríos? (Ver arriba.) */
@@ -99,18 +96,11 @@ export class Pantanos {
     if (this.suaves) return;
     const { map } = this;
     this.suaves = {};
-    map.addSource('pantanos-signos', { type: 'geojson', data: VACIO, buffer: 32 });
-    const visible = ['>=', ['zoom'], ['get', 'zmin']];
-    for (const { encima, final, antesDe } of SITIOS) {
+    for (const { final, antesDe } of SITIOS) {
       map.addSource(`pantanos${final}`, { type: 'geojson', data: VACIO });
       map.addLayer({ id: `pantanos${final}`, type: 'fill', source: `pantanos${final}`, paint: { 'fill-opacity': OPACIDAD },
-                     filter: ['all', ['<=', ['get', 'd'], ['global-state', 'anio']], ['<', ['global-state', 'anio'], ['get', 'h']], visible] }, antesDe);
-      map.addLayer({
-        id: `pantanos-signos${final}`, type: 'symbol', source: 'pantanos-signos', minzoom: DESDE - 0.2, filter: ['all', ['==', ['get', 'encima'], encima], visible],
-        layout: { 'icon-image': ['concat', 'pantano-', ['to-string', ['get', 'v']]], 'icon-allow-overlap': true, 'icon-ignore-placement': true,
-                  'icon-size': ['interpolate', ['linear'], ['zoom'], 5, 0.8, 9, 1, 13, 1.2] },
-        paint: { 'icon-opacity': opacidadDeSignos(SEPARACION, DESDE, HASTA, OPACIDAD_SIGNOS) },
-      }, antesDe);
+                     filter: ['all', filtroBase('pantanos'), ['>=', ['zoom'], ['get', 'zmin']]] }, antesDe);
+      this.signos.capa(`pantanos-signos${final}`, 'marismas', `marismas${final}`, antesDe);
       this.suaves[final] = new Suaves(map, `pantano-suave${final}`, `pantanos${final}`);
     }
   }
@@ -118,34 +108,12 @@ export class Pantanos {
   pintarDe(color) {
     this.color = color;
     for (const { final } of SITIOS) this.map.setPaintProperty(`pantanos${final}`, 'fill-color', color);
-    for (let v = 0; v < VARIANTES; v++) {
-      const signo = dibujarSigno('marisma', v, color, TINTA);
-      if (this.map.hasImage(`pantano-${v}`)) this.map.updateImage(`pantano-${v}`, signo);
-      else this.map.addImage(`pantano-${v}`, signo, { pixelRatio: 2 });
-    }
+    this.dibujo = this.signos.ponerDibujos('marismas', Array.from({ length: VARIANTES }, (_, v) => dibujarSigno('marisma', v, color, TINTA)));
   }
 
-  /** El año del deslizador. (Los signos y los de borde nítido lo leen ellos, del estado del mapa.) */
+  /** El año del deslizador. (Los signos y los de borde nítido lo llevan ellos.) */
   actualizar(t) {
     this.anio = t;
     for (const suaves of Object.values(this.suaves || {})) suaves.actualizar(t);
-  }
-
-  /** Los signos de la vista: en cada punto que cae dentro de un pantano, con sitio a los lados. */
-  ponerSignos() {
-    const zoom = this.map.getZoom(), fuente = this.map.getSource('pantanos-signos');
-    if (!fuente) return;
-    const rasgos = [];
-    if (zoom >= DESDE - 0.2) {
-      const sitio = SITIO / (512 * 2 ** zoom);
-      puntosEnVista(this.map, SEPARACION, (p, vuelta) => {
-        for (const area of this.areas) {
-          if (![[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]].every(([dx, dy]) => area.contiene(p.x + dx * sitio, p.y + dy * sitio))) continue;
-          rasgos.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [lonDe(p.x + vuelta), latDe(p.y)] },
-                        properties: { n: p.n, d: area.desde, h: area.hasta, zmin: area.zmin, encima: area.encima, v: Math.floor(azar(p.n, p.i, p.j, 8) * VARIANTES) } });
-        }
-      });
-    }
-    fuente.setData({ type: 'FeatureCollection', features: rasgos });
   }
 }

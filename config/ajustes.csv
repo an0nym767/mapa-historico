@@ -1,5 +1,5 @@
 clave,valor,nota
-esquema.version,10,Versión del esquema de datos (docs/esquema.md del repositorio de datos)
+esquema.version,11,Versión del esquema de datos (docs/esquema.md del repositorio de datos)
 tiempo.inicio,-100000,Primer año del deslizador
 tiempo.fin,hoy,Último año del deslizador; hoy = el año actual
 tiempo.inicial,1500,Año en que se abre la app la primera vez
@@ -7,6 +7,7 @@ deslizador.factor_fino,0.1,Velocidad del modo fino respecto al dedo o al ratón
 deslizador.pulsacion_ms,500,Milisegundos de pulsación que activan el modo directo
 deslizador.zoom_min_dias,4,Ventana mínima del zoom en días
 mapa.proyeccion,globo,globo o mercator
+mapa.zoom_plano,6,"con el globo, zoom desde el que se dibuja ya como mapa plano (se va aplanando en el zoom anterior): de cerca no se nota y la tarjeta gráfica trabaja bastante menos; un número entero de 1 a 12"
 mapa.fronteras,auto,"estilo de las fronteras por defecto: auto (colores; líneas si el paisaje son los biomas), colores, lineas u ocultas; cada dispositivo puede cambiarlo en los ajustes"
 mapa.paisaje,ninguno,"paisaje de fondo por defecto: ninguno o biomas (vegetación natural simulada); cada dispositivo puede cambiarlo en los ajustes"
 mapa.relieve,si,"relieve sombreado por defecto: si o no; cada dispositivo puede cambiarlo en los ajustes"

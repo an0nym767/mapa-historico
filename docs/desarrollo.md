@@ -27,11 +27,11 @@ En este modo la app lee los archivos tal cual están en la carpeta, sin token ni
 
 Abre la app con `?api=http://localhost:8766` y conecta en los ajustes el repositorio `prueba/datos` con el token `prueba`. Cada commit en el repositorio local es una actualización.
 
-Para los elementos a mano y los paquetes subidos desde la vista previa, el servidor acepta también subidas (`PUT /contents/…`, cada una un commit), lecturas de un archivo y listas de una carpeta (`GET /contents/…`). Con `--aplicar ../mapa-historico-datos/herramientas/aplicar_paquete.py`, después de cada subida a `paquetes/entrada/` hace lo que haría la GitHub Action (aplicar los paquetes y hacer el commit), a los `--retraso` segundos (2 por defecto); con `--token-lectura OTRO`, ese token puede leer pero no escribir, como uno de solo lectura. El repositorio local tiene que estar en el esquema de la app (10 desde la 0.17.1).
+Para los elementos a mano y los paquetes subidos desde la vista previa, el servidor acepta también subidas (`PUT /contents/…`, cada una un commit), lecturas de un archivo y listas de una carpeta (`GET /contents/…`). Con `--aplicar ../mapa-historico-datos/herramientas/aplicar_paquete.py`, después de cada subida a `paquetes/entrada/` hace lo que haría la GitHub Action (aplicar los paquetes y hacer el commit), a los `--retraso` segundos (2 por defecto); con `--token-lectura OTRO`, ese token puede leer pero no escribir, como uno de solo lectura. El repositorio local tiene que estar en el esquema de la app (11 desde la 0.17.4).
 
 ### El service worker
 
-Los archivos de la lista `ESENCIALES` de `sw.js` se sirven desde la caché, así que un cambio en ellos no se ve al recargar. Mientras desarrollas, en las herramientas del navegador (F12 → Application → Service workers) marca *Update on reload*. Al publicar una versión, sube `VERSION` en `sw.js` y en `js/app.js`, y añade a `ESENCIALES` cualquier archivo nuevo que la app necesite para arrancar.
+Los archivos de la lista `ESENCIALES` de `sw.js` se sirven desde la caché, así que un cambio en ellos no se ve al recargar. Mientras desarrollas, en las herramientas del navegador (F12 → Application → Service workers) marca *Update on reload*. Al publicar una versión, sube `VERSION` en `sw.js` y en `js/app.js`, y añade a `ESENCIALES` cualquier archivo nuevo que la app necesite para arrancar (los módulos de `js/`, a `MODULOS`; `herramientas/comprobar_sw.py` dice si falta o sobra alguno).
 
 ## Convenciones del código
 
@@ -80,6 +80,7 @@ Los archivos de la lista `ESENCIALES` de `sw.js` se sirven desde la caché, así
 | `herramientas/referencias_skill.py` | Genera las listas de la capa base que usa el skill de Claude (`rios_lagos.csv`, `rios.geojson` y `fronteras.csv`): `python3 herramientas/referencias_skill.py ../mapa-historico-datos/skill/referencias`. Hay que repetirlo después de cada importación |
 | `herramientas/rios_nombres.csv` | Nombres de los ríos en los tres idiomas, por el nombre que les da Natural Earth |
 | `herramientas/lagos_nombres.csv` | Nombres completos de los lagos principales en los tres idiomas y, en los embalses y lagos modernos, desde cuándo existen |
+| `herramientas/comprobar_sw.py` | Comprueba que la lista de archivos de `sw.js` (lo que se guarda para funcionar sin conexión) coincide con lo que hay: que están todos los módulos de `js/` y que existe todo lo que nombra, y que la versión es la misma en `sw.js` y en `js/app.js` |
 | `herramientas/servidor_prueba_github.py` | API de GitHub de mentira para probar la sincronización y las subidas de los elementos a mano y de las bajas (con una GitHub Action de mentira); `--token-lectura` da un token que solo puede leer |
 
 El validador de datos y el script que aplica los paquetes no están aquí sino en el repositorio de datos (`herramientas/validar.py` y `herramientas/aplicar_paquete.py`), junto a los datos que comprueban. `js/paquete.js` sigue sus mismas reglas para la vista previa: si cambian allí, hay que cambiarlo aquí.

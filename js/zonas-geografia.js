@@ -13,7 +13,10 @@
  *   costas.js) y el de las costas locales se quedan sin lo que cae dentro, y
  *   también su línea de costa; dentro, la tierra se pinta debajo de todo (la
  *   capa 'tierra-zonas'), y el mar y la costa de la zona son los suyos;
- * - los ríos: los de la capa base pierden lo que cae dentro (y sus nombres);
+ * - los ríos: los de la capa base pierden lo que cae dentro (y sus nombres).
+ *   Los que quedan se dibujan en curva, como siempre (curvas.js): primero se
+ *   corta y después se curva, para que lleguen al borde donde los datos dicen,
+ *   que es donde empiezan los de la zona;
  * - los lagos: igual.
  *
  * Restar las zonas al mar del mundo es caro (zonas.js): se hace en otro hilo
@@ -23,6 +26,7 @@
  */
 
 import { Ultimo } from './ultimo.js';
+import { enCurva } from './curvas.js';
 import { prepararZonas, restarColeccion } from './zonas.js';
 
 const VACIO = { type: 'FeatureCollection', features: [] };
@@ -33,11 +37,13 @@ export class ZonasGeografia {
   /**
    * @param map  el mapa de MapLibre (con las fuentes 'oceano', 'costa', 'rios', 'lagos', 'costas-locales' y 'zonas-geografia')
    * @param {string} base  URL de la app
+   * @param {Promise} hilos  se cumple cuando los hilos de MapLibre saben poner los ríos en curva (maplibre-hilo.mjs)
    * @param {(rios, lagos) => void} alCambiarAguas  los ríos y los lagos que se ven ahora (GeoJSON, o null si son los de siempre), para sus nombres
    */
-  constructor(map, base, alCambiarAguas) {
+  constructor(map, base, hilos, alCambiarAguas) {
     this.map = map;
     this.base = base;
+    this.hilos = hilos;
     this.alCambiarAguas = alCambiarAguas;
     this.zonas = [];
     this.activas = [];
@@ -48,7 +54,8 @@ export class ZonasGeografia {
     this.originales = { rios: url('base/aguas/rios.geojson'), lagos: url('base/aguas/lagos.geojson'), 'costas-locales': url('base/aguas/costas.geojson') };
     this.mar = { clave: 'hoy', oceano: url('base/fisica/oceano.geojson'), costa: url('base/fisica/costa.geojson') };
     // Fuente → clave de lo que tiene puesto. Al empezar, lo que trae el estilo del mapa (sin zonas): no se vuelve a poner.
-    this.puesto = { oceano: 'oceano#hoy#', costa: 'costa#hoy#', 'costas-locales': 'costas-locales#base#', rios: 'rios#base#', lagos: 'lagos#base#',
+    // Los ríos no vienen en el estilo: se ponen aquí, en curva.
+    this.puesto = { oceano: 'oceano#hoy#', costa: 'costa#hoy#', 'costas-locales': 'costas-locales#base#', lagos: 'lagos#base#',
                     'zonas-geografia': '', aguas: 'null#null' };
     this.recortadas = new Map();  // clave → {texto, url} (las últimas)
     this.trabajo = new Ultimo(() => this.aplicar(), 'costa');
@@ -85,12 +92,18 @@ export class ZonasGeografia {
   sinUrls() {
     if (!this.urls) return;
     this.urls = false;
+    this.reponer();
+  }
+
+  /** Todo otra vez en el mapa (ver Mapa.reponer). */
+  reponer() {
     this.puesto = {};
     this.trabajo.pedir();
   }
 
   /** Pone en cada fuente lo que toca con el mar y las zonas de ahora (lo que ya está puesto, no se toca). */
   async aplicar() {
+    await this.hilos;
     const { activas, mar } = this;
     const de = clase => activas.filter(z => z.sustituye.has(clase));
     const [costa, rios, lagos] = CLASES_ZONA.map(de);
@@ -108,7 +121,8 @@ export class ZonasGeografia {
       const clave = `${fuente}#${origen}#${ids(zonas)}`;
       if (fuente === 'rios' || fuente === 'lagos') aguas[fuente] = zonas.length ? clave : null;
       if (this.puesto[fuente] === clave) continue;
-      nuevas.push([fuente, clave, zonas.length ? await this.recortada(clave, datos, zonas) : datos]);
+      const enteros = fuente === 'rios' ? 'curvas://base/aguas/rios.geojson' : datos;
+      nuevas.push([fuente, clave, zonas.length ? await this.recortada(clave, datos, zonas, fuente === 'rios') : enteros]);
       if (this.mar !== mar || this.activas !== activas) return; // ya toca otra cosa: la vuelta siguiente lo pone todo
     }
     // Todas a la vez, cuando están listas: a medias se vería el mar recortado sin su tierra.
@@ -133,11 +147,11 @@ export class ZonasGeografia {
     }
   }
 
-  /** Una capa sin lo que cae dentro de las zonas (del hilo, o de los guardados): su blob o su GeoJSON. */
-  async recortada(clave, datos, zonas) {
+  /** Una capa sin lo que cae dentro de las zonas (del hilo, o de los guardados): su blob o su GeoJSON. Con `curvas`, después en curva. */
+  async recortada(clave, datos, zonas, curvas) {
     let hecha = this.recortadas.get(clave);
     if (!hecha) {
-      const texto = await this.recortar(datos, zonas.map(z => z.geometria));
+      const texto = await this.recortar(datos, zonas.map(z => z.geometria), curvas);
       hecha = { texto, url: this.urls ? URL.createObjectURL(new Blob([texto], { type: 'application/json' })) : null };
       this.recortadas.set(clave, hecha);
       // Las más viejas se sueltan, salvo las que están puestas (MapLibre puede estar leyéndolas).
@@ -155,7 +169,7 @@ export class ZonasGeografia {
   }
 
   /** El texto del GeoJSON de `datos` (una dirección o un GeoJSON) sin las zonas: en el otro hilo o, si no hay, aquí. */
-  async recortar(datos, geometrias) {
+  async recortar(datos, geometrias, curvas) {
     if (this.hilo === undefined) {
       try {
         this.hilo = new Worker(new URL('./zonas-hilo.js', import.meta.url), { type: 'module' });
@@ -181,13 +195,14 @@ export class ZonasGeografia {
         const id = this.siguiente++;
         return await new Promise((resolve, reject) => {
           this.esperando.set(id, { resolve, reject });
-          this.hilo.postMessage({ id, zonas: geometrias, capas: { capa: datos } });
+          this.hilo.postMessage({ id, zonas: geometrias, capas: { capa: datos }, curvas });
         });
       } catch (error) {
         if (this.hilo) throw error; // un error de las cuentas, no del hilo
       }
     }
     const geojson = typeof datos === 'string' ? await fetch(datos).then(r => r.json()) : datos;
-    return JSON.stringify(restarColeccion(geojson, prepararZonas(geometrias)));
+    const resto = restarColeccion(geojson, prepararZonas(geometrias));
+    return JSON.stringify(curvas ? enCurva(resto) : resto);
   }
 }

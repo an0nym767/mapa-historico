@@ -14,6 +14,8 @@
  */
 
 export const OPACIDAD_HIELO = 0.9;
+const PARTES = ['comun', 'viejo', 'nuevo', 'bordeA', 'bordeB'];
+const PASOS = 50; // en cuántos escalones se funde un mapa con el siguiente (no se distinguen)
 
 /** Las formas (polígonos y líneas) de un TopoJSON cuantizado (con sus arcos en diferencias), como GeoJSON. */
 export function decodificarTopojson(topo) {
@@ -53,6 +55,7 @@ export class Hielo {
     this.pasos = null;
     this.formas = null;
     this.par = null; // [i, j] de los mapas que se ven
+    this.turno = 0;  // 0 o 1: los rasgos de dos pares seguidos llevan ids distintas, y los de antes no cambian mientras llegan los otros
   }
 
   async cargar() {
@@ -79,24 +82,34 @@ export class Hielo {
 
   /** Pone el hielo del año t (astronómico). */
   actualizar(t) {
+    this.anio = t;
     if (!this.pasos) return;
-    const [i, j, f] = this.entre(t);
-    if (!this.par || this.par[0] !== i || this.par[1] !== j) {
-      this.par = [i, j];
-      const feature = (clave, parte) => {
-        const geometry = this.formas.get(clave);
-        return geometry ? { type: 'Feature', properties: { parte }, geometry } : null;
-      };
-      const features = i === j
-        ? [feature(`paso-${i}`, 'comun'), feature(`paso-${i}`, 'bordeA')]
-        : [feature(`comun-${i}`, 'comun'), feature(`viejo-${i}`, 'viejo'), feature(`nuevo-${i}`, 'nuevo'),
-           feature(`paso-${i}`, 'bordeA'), feature(`paso-${j}`, 'bordeB')];
-      this.map.getSource('hielo').setData({ type: 'FeatureCollection', features: features.filter(Boolean) });
-    }
-    const g = i === j ? 0 : f;
-    this.map.setPaintProperty('hielo', 'fill-opacity',
-      ['match', ['get', 'parte'], 'comun', OPACIDAD_HIELO, 'viejo', OPACIDAD_HIELO * (1 - g), 'nuevo', OPACIDAD_HIELO * g, 0]);
-    this.map.setPaintProperty('hielo-borde', 'line-opacity', ['match', ['get', 'parte'], 'bordeA', 1 - g, 'bordeB', g, 0]);
+    const [i, j, f] = this.entre(t), g = i === j ? 0 : Math.round(f * PASOS) / PASOS;
+    const otro = !this.par || this.par[0] !== i || this.par[1] !== j;
+    if (!otro && g === this.fundido) return;
+    this.fundido = g;
+    if (otro) this.turno = 1 - this.turno;
+    const id = parte => 1 + PARTES.indexOf(parte) + this.turno * PARTES.length;
+    const opacidades = { comun: OPACIDAD_HIELO, viejo: OPACIDAD_HIELO * (1 - g), nuevo: OPACIDAD_HIELO * g, bordeA: 1 - g, bordeB: g };
+    for (const parte of PARTES) this.map.setFeatureState({ source: 'hielo', id: id(parte) }, { opacidad: opacidades[parte] });
+    if (!otro) return;
+    this.par = [i, j];
+    const feature = (clave, parte) => {
+      const geometry = this.formas.get(clave);
+      return geometry ? { type: 'Feature', id: id(parte), properties: { parte }, geometry } : null;
+    };
+    const features = i === j
+      ? [feature(`paso-${i}`, 'comun'), feature(`paso-${i}`, 'bordeA')]
+      : [feature(`comun-${i}`, 'comun'), feature(`viejo-${i}`, 'viejo'), feature(`nuevo-${i}`, 'nuevo'),
+         feature(`paso-${i}`, 'bordeA'), feature(`paso-${j}`, 'bordeB')];
+    this.map.getSource('hielo').setData({ type: 'FeatureCollection', features: features.filter(Boolean) });
+  }
+
+  /** Otra vez, también los datos (ver Mapa.reponer). */
+  reponer() {
+    const { anio } = this;
+    this.par = null;
+    if (anio !== undefined) this.actualizar(anio);
   }
 
   /** Nivel del mar aproximado (m respecto al actual) en el año t, según ICE-6G_C (null fuera de sus 26 000 años). */

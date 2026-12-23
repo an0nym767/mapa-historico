@@ -8,9 +8,10 @@
  * Cada costa (costa-<n>.json) es el mar de esa época en piezas: tramos de los
  * anillos del mar de hoy ([anillo, primer vértice, ±cuántos], con el signo
  * según el sentido) y tramos nuevos ([-1, x, y, dx, dy, …], en milésimas de
- * grado y en diferencias). Aquí se arman los polígonos con el mar de hoy, que
- * ya está en la app, y se cambian los datos de las fuentes 'oceano' (el mar
- * de encima, que recorta los colores por la costa) y 'costa'. Mientras se ve
+ * grado y en diferencias). Los polígonos se arman en otro hilo
+ * (costas-armar.js) con el mar de hoy, que ya está en la app, y aquí se cambian
+ * los datos de las fuentes 'oceano' (el mar de encima, que recorta los colores
+ * por la costa) y 'costa'. Mientras se ve
  * una costa antigua, el fondo del mapa es del color de la tierra: así lo que
  * estaba al aire se ve como tierra sin más capas. Cada costa se descarga la
  * primera vez que hace falta.
@@ -22,14 +23,14 @@
  *
  * Al mover el deslizador por la prehistoria, manda lo último (ver ultimo.js):
  * no se descargan ni se arman las costas de las épocas por las que solo se
- * pasa. Cada costa armada se guarda también como blob, para que MapLibre la
- * lea en su hilo (pasarle el GeoJSON desde aquí lo copiaría cada vez).
+ * pasa. Cada costa armada es un blob que MapLibre lee en su hilo
+ * (maplibre-hilo.mjs): por el principal no pasa nada de eso.
  */
 
+import { atender } from './costas-armar.js';
+import { Hilo } from './hilo.js';
 import { Ultimo } from './ultimo.js';
 
-const VACIO = { type: 'FeatureCollection', features: [] };
-const ESCALA = 1000;
 const GUARDADAS = 4; // costas armadas que se guardan (para ir y volver sin rehacerlas)
 
 export class Costas {
@@ -43,8 +44,7 @@ export class Costas {
     this.base = base;
     this.colores = colores;
     this.indice = null;
-    this.anillos = null;     // los anillos del mar de hoy, como los lee el importador
-    this.armadas = new Map(); // número de costa → {mar, costa} (GeoJSON)
+    this.armadas = new Map(); // número de costa → {mar, costa}
     this.actual = -1;         // la época que se ve (-1: la de hoy)
     this.pedido = null;       // el último año pedido
     this.urls = typeof Blob !== 'undefined'; // pasar las costas a MapLibre como blobs (hasta que no pueda leerlos)
@@ -92,8 +92,8 @@ export class Costas {
       const desde = k === 0 ? -Infinity : (pasos[k - 1].anio + pasos[k].anio) / 2;
       const hasta = k === pasos.length - 1 ? this.indice.hasta : (pasos[k].anio + pasos[k + 1].anio) / 2;
       if (hasta <= antes || desde >= despues) continue;
-      const armada = await this.armar(pasos[k].forma);
-      salida.push({ anio: pasos[k].anio, desde, hasta, nivel: pasos[k].nivel ?? null, fuente: pasos[k].f, mar: armada.mar });
+      const { mar } = await this.pedir(pasos[k].forma, true);
+      salida.push({ anio: pasos[k].anio, desde, hasta, nivel: pasos[k].nivel ?? null, fuente: pasos[k].f, mar });
     }
     return salida;
   }
@@ -117,7 +117,7 @@ export class Costas {
   /** Pone el mar y la costa del año t (astronómico), cuando le toque (ver ultimo.js). */
   actualizar(t) {
     this.pedido = t;
-    if (this.indice) this.ultimo.pedir();
+    if (this.indice && (this.ultimo.enMarcha || this.pasoEn(t) !== this.actual)) this.ultimo.pedir();
   }
 
   async ponerPedido() {
@@ -135,81 +135,39 @@ export class Costas {
   sinUrls() {
     if (!this.urls) return;
     this.urls = false;
-    const k = this.actual;
+    this.armadas.clear();
     this.actual = -2;
-    if (k >= 0) this.poner(k, this.armadas.get(this.formaDe(k)));
+    this.ultimo.pedir();
   }
 
-  /** Los anillos del mar de hoy, en el mismo orden que el importador (rasgo, polígono, anillo), sin el punto repetido. */
-  async cargarAnillos() {
-    if (this.anillos) return;
-    const r = await fetch(new URL('base/fisica/oceano.geojson', this.base));
-    if (!r.ok) throw new Error(`base/fisica/oceano.geojson: ${r.status}`);
-    const anillos = [];
-    for (const f of (await r.json()).features) {
-      const g = f.geometry;
-      for (const p of g.type === 'Polygon' ? [g.coordinates] : g.coordinates) {
-        for (const anillo of p) anillos.push(anillo.slice(0, -1));
-      }
-    }
-    this.anillos = anillos;
-  }
-
+  /** El mar y la costa número n: {mar, costa}, las direcciones de sus blobs (o el GeoJSON, si MapLibre no puede leerlos). Se guardan las últimas. */
   async armar(n) {
     if (this.armadas.has(n)) return this.armadas.get(n);
-    const [, datos] = await Promise.all([this.cargarAnillos(), fetch(new URL(`base/costas/costa-${n}.json`, this.base)).then(r => {
-      if (!r.ok) throw new Error(`base/costas/costa-${n}.json: ${r.status}`);
-      return r.json();
-    })]);
-    const poligonos = datos.mar.map(p => p.map(piezas => this.anillo(piezas)));
-    const armada = {
-      mar: { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: poligonos } }] },
-      costa: { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: lineasDeCosta(poligonos) } }] },
-    };
-    if (this.urls) {
-      armada.urlMar = URL.createObjectURL(new Blob([JSON.stringify(armada.mar)], { type: 'application/json' }));
-      armada.urlCosta = URL.createObjectURL(new Blob([JSON.stringify(armada.costa)], { type: 'application/json' }));
-    }
+    const { urls } = this;
+    const { mar, costa } = await this.pedir(n, !urls);
+    const armada = urls ? { mar: URL.createObjectURL(mar), costa: URL.createObjectURL(costa), urls } : { mar, costa };
     this.armadas.set(n, armada);
-    if (this.armadas.size > GUARDADAS) {
-      const [vieja, otra] = this.armadas.entries().next().value;
-      // La que se ve no se suelta (MapLibre puede estar leyéndola).
-      if (this.actual < 0 || this.formaDe(this.actual) !== vieja) {
-        if (otra.urlMar) URL.revokeObjectURL(otra.urlMar);
-        if (otra.urlCosta) URL.revokeObjectURL(otra.urlCosta);
-        this.armadas.delete(vieja);
-      }
+    for (const [vieja, otra] of this.armadas) {
+      if (this.armadas.size <= GUARDADAS) break;
+      if (this.actual >= 0 && this.formaDe(this.actual) === vieja) continue; // la que se ve no se suelta: MapLibre puede estar leyéndola
+      if (otra.urls) [otra.mar, otra.costa].forEach(url => URL.revokeObjectURL(url));
+      this.armadas.delete(vieja);
     }
     return armada;
   }
 
-  /** Un anillo a partir de sus piezas (cerrado, como pide GeoJSON). */
-  anillo(piezas) {
-    const puntos = [];
-    for (const pieza of piezas) {
-      if (pieza[0] >= 0) {
-        const [r, i, n] = pieza;
-        const anillo = this.anillos[r], m = anillo.length, paso = n > 0 ? 1 : -1;
-        for (let k = 0; k < Math.abs(n); k++) puntos.push(anillo[((i + paso * k) % m + m) % m]);
-      } else {
-        let x = 0, y = 0;
-        for (let k = 1; k < pieza.length; k += 2) {
-          x += pieza[k];
-          y += pieza[k + 1];
-          puntos.push([x / ESCALA, y / ESCALA]);
-        }
-      }
-    }
-    if (puntos.length) puntos.push(puntos[0]);
-    return puntos;
+  /** Lo mismo, del hilo que las arma: como blobs o como GeoJSON. */
+  pedir(n, geojson) {
+    this.hilo ??= new Hilo(new URL('./costas-hilo.js', import.meta.url), atender, 'Costas');
+    return this.hilo.encolar({ n, base: new URL('.', this.base).href, geojson });
   }
 
   poner(k, armada) {
     const [mar, costa] = k < 0
       ? [new URL('base/fisica/oceano.geojson', this.base).href, new URL('base/fisica/costa.geojson', this.base).href]
-      : [this.urls && armada.urlMar ? armada.urlMar : armada.mar, this.urls && armada.urlCosta ? armada.urlCosta : armada.costa];
+      : [armada.mar, armada.costa];
     // Con zonas de geografía (zonas-geografia.js), el mar y la costa pasan antes por ellas, que los ponen.
-    if (this.salida) this.salida(k < 0 ? 'hoy' : `epoca-${k}${this.urls ? '' : '-sin-blobs'}`, mar, costa);
+    if (this.salida) this.salida(k < 0 ? 'hoy' : `epoca-${k}${armada.urls ? '' : '-sin-blobs'}`, mar, costa);
     else {
       this.map.getSource('oceano')?.setData(mar);
       this.map.getSource('costa')?.setData(costa);
@@ -219,24 +177,4 @@ export class Costas {
     if (this.map.getLayer('mar')) this.map.setPaintProperty('mar', 'background-color', k < 0 ? this.colores.mar : this.colores.tierra);
     this.actual = k;
   }
-}
-
-/** La costa de un mar: el borde de sus polígonos, sin los tramos que van por el borde del mundo (el antimeridiano y los polos). */
-function lineasDeCosta(poligonos) {
-  const borde = ([x, y]) => Math.abs(x) >= 179.9999 || Math.abs(y) >= 89.9999;
-  const lineas = [];
-  for (const poligono of poligonos) {
-    for (const anillo of poligono) {
-      let linea = [];
-      for (let k = 0; k < anillo.length; k++) {
-        const p = anillo[k];
-        if (linea.length && borde(p) && borde(linea[linea.length - 1])) {
-          if (linea.length > 1) lineas.push(linea);
-          linea = [p];
-        } else linea.push(p);
-      }
-      if (linea.length > 1) lineas.push(linea);
-    }
-  }
-  return lineas;
 }

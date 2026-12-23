@@ -11,9 +11,11 @@
  * píxeles de la regla): sin él, un suceso de un día sería invisible al mirar
  * siglos, porque el deslizador casi nunca caería justo en ese día.
  *
- * El cálculo se hace en la tarjeta gráfica mediante expresiones de MapLibre
- * que leen el año y el margen del "estado global" del mapa; así mover el
- * deslizador no obliga a reconstruir los datos del mapa.
+ * Lo que se ve en cada año lo deciden los filtros de las capas de MapLibre, las
+ * expresiones de abajo: las del final de este archivo leen el año (y el margen)
+ * del reloj de su fuente, que solo avanza cuando algo cambia en ella (ver
+ * relojes.js); así mover el deslizador no obliga a rehacer todo el mapa. La
+ * opacidad se calcula aquí y va en el estado de cada rasgo.
  */
 
 import { periodo } from './fechas.js';
@@ -29,52 +31,59 @@ export function calcularSpan(inicio, fin, gestacion = 0, repercusion = 0) {
   return { vDesde: nInicio - gestacion, nInicio, nFin, vHasta: nFin + repercusion };
 }
 
-/** Opacidad de un elemento en el año t (la misma fórmula que las expresiones de abajo). */
+/** ¿Se ve un elemento en el año t? (Lo mismo que filtroVisible, abajo.) */
+export const seVe = (t, span, margen = 0) => t >= span.vDesde - margen && t <= span.vHasta + margen;
+
+/** Opacidad de un elemento en el año t: sube en la gestación, es 1 en el núcleo y baja en la repercusión. */
 export function opacidadEn(t, span, margen = 0) {
-  if (t < span.vDesde - margen || t > span.vHasta + margen) return 0;
+  if (!seVe(t, span, margen)) return 0;
   if (t < span.nInicio - margen) return Math.min(1, (t - (span.vDesde - margen)) / Math.max(1e-9, span.nInicio - span.vDesde));
   if (t > span.nFin + margen) return Math.max(0, 1 - (t - (span.nFin + margen)) / Math.max(1e-9, span.vHasta - span.nFin));
   return 1;
 }
 
+/**
+ * Una geometría puede tener además sus propias fechas (gDesde, gHasta), con un
+ * fundido centrado en cada una, de duración gFundido: así, cuando un área
+ * fechada da paso a la siguiente, una se apaga mientras la otra se enciende.
+ * Cuánto se ve por ellas en el año t (de 0 a 1), y si se ve algo.
+ */
+export function factorEn(t, { gDesde, gHasta, gFundido }) {
+  const limitar = x => Math.max(0, Math.min(1, x)), fundido = Math.max(1e-9, gFundido);
+  return limitar((t - (gDesde - gFundido / 2)) / fundido) * limitar((gHasta + gFundido / 2 - t) / fundido);
+}
+export const seVeForma = (t, { gDesde, gHasta, gFundido }) => t >= gDesde - gFundido / 2 && t <= gHasta + gFundido / 2;
+
 // ── Expresiones de MapLibre ───────────────────────────────────────────────
 
-const T = ['global-state', 'anio'];
-const MARGEN = ['global-state', 'margen'];
+/** Los relojes: uno por cada fuente (o par de ellas) que cambia con los años. Los que llevan también el margen del deslizador, aparte. */
+const CON_FECHAS = ['rios', 'lagos', 'costas', 'geografia', 'aguas', 'lugares', 'fronteras', 'pantanos', 'biomas'];
+const CON_MARGEN = ['elementos', 'geometrias'];
+
+/** El estado del mapa con todos los relojes en un año, para empezar. */
+export const estadoInicial = anio => Object.fromEntries([...CON_FECHAS.map(r => [r, anio]), ...CON_MARGEN.map(r => [r, [anio, 0]])]
+  .map(([reloj, valor]) => [`reloj-${reloj}`, { default: valor }]));
+
 const p = nombre => ['get', nombre];
-const limitar = expr => ['max', 0, ['min', 1, expr]];
+const deReloj = (reloj, k) => ['at', k, ['array', 'number', 2, ['global-state', `reloj-${reloj}`]]];
+
+/** Filtro: dentro de sus años, sin fundidos (los ríos, los nombres, las fronteras propias…). `desde` y `hasta` pueden faltar: siempre. */
+export function filtroBase(reloj) {
+  const t = ['global-state', `reloj-${reloj}`];
+  return ['all', ['<=', ['coalesce', p('desde'), SIEMPRE_ANTES], t], ['<', t, ['coalesce', p('hasta'), SIEMPRE_DESPUES]]];
+}
 
 /** Filtro: el elemento está dentro de su ventana visible (con el margen). */
-export const filtroVisible = ['all',
-  ['>=', T, ['-', p('vDesde'), MARGEN]],
-  ['<=', T, ['+', p('vHasta'), MARGEN]],
-];
+export function filtroVisible(reloj) {
+  const [t, margen] = [deReloj(reloj, 0), deReloj(reloj, 1)];
+  return ['all', ['>=', t, ['-', p('vDesde'), margen]], ['<=', t, ['+', p('vHasta'), margen]]];
+}
 
-/** Opacidad: sube en la gestación, es 1 en el núcleo y baja en la repercusión. */
-export const opacidadVisible = ['case',
-  ['<', T, ['-', p('nInicio'), MARGEN]],
-  limitar(['/', ['-', T, ['-', p('vDesde'), MARGEN]], ['max', 1e-9, ['-', p('nInicio'), p('vDesde')]]]),
-  ['>', T, ['+', p('nFin'), MARGEN]],
-  limitar(['-', 1, ['/', ['-', T, ['+', p('nFin'), MARGEN]], ['max', 1e-9, ['-', p('vHasta'), p('nFin')]]]]),
-  1,
-];
+/** Filtro de una geometría: la ventana de su elemento y la suya (ver factorEn). */
+export function filtroGeometria(reloj) {
+  const t = deReloj(reloj, 0);
+  return ['all', filtroVisible(reloj), ['>=', t, ['-', p('gDesde'), ['/', p('gFundido'), 2]]], ['<=', t, ['+', p('gHasta'), ['/', p('gFundido'), 2]]]];
+}
 
-/**
- * Para geometrías con fechas propias (gDesde, gHasta): además de la ventana
- * del elemento, la suya, con un fundido centrado en cada límite de duración
- * gFundido. Así, cuando un área fechada da paso a la siguiente, una se apaga
- * mientras la otra se enciende.
- */
-export const filtroGeometria = ['all',
-  filtroVisible,
-  ['>=', T, ['-', p('gDesde'), ['/', p('gFundido'), 2]]],
-  ['<=', T, ['+', p('gHasta'), ['/', p('gFundido'), 2]]],
-];
-
-export const factorGeometria = ['*',
-  limitar(['/', ['-', T, ['-', p('gDesde'), ['/', p('gFundido'), 2]]], ['max', 1e-9, p('gFundido')]]),
-  limitar(['/', ['-', ['+', p('gHasta'), ['/', p('gFundido'), 2]], T], ['max', 1e-9, p('gFundido')]]),
-];
-
-/** Filtro de la capa base (nombres y lugares): visibles entre desde y hasta, sin fundidos. */
-export const filtroBase = ['all', ['>=', T, p('desde')], ['<', T, p('hasta')]];
+/** La opacidad de un rasgo, la que le ha puesto relojes.js. */
+export const opacidadDelRasgo = ['number', ['feature-state', 'opacidad'], 0];

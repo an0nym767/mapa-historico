@@ -274,3 +274,11 @@ export function teselaDeParcelas(areas, z, x, y) {
   });
   return escribirTesela('parcelas', [...rasgos.values()]);
 }
+
+let areasDeTeselas = [];
+
+/** Lo que hace el hilo con cada mensaje (ver hilo.js): {areas}, las de los datos, cada vez que cambian; {z, x, y}, las parcelas de esa tesela. */
+export function atender({ areas, z, x, y }) {
+  if (areas) { areasDeTeselas = areas; return undefined; }
+  return { tesela: teselaDeParcelas(areasDeTeselas, z, x, y).buffer };
+}

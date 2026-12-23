@@ -67,7 +67,7 @@ export function calcularCercanos(map, modelo, anio, margen) {
     features: lista.filter(d => d.n).map(d => ({
       type: 'Feature',
       // Las posiciones de los escondidos, como texto (MapLibre no guarda listas en las propiedades de las teselas).
-      properties: { id: d.el.id, n: d.n, impacto: d.el.impacto, dmin: Math.max(1, d.dmin), otros: JSON.stringify(d.otros) },
+      properties: { id: d.el.id, n: d.n, impacto: d.el.impacto, dmin: Math.max(1, Math.round(d.dmin * 10) / 10), otros: JSON.stringify(d.otros) },
       geometry: { type: 'Point', coordinates: [d.el.lon, d.el.lat] },
     })),
   };

@@ -119,7 +119,7 @@ export async function exportarIndice({ modelo, fuente, cfg, version }) {
     formas: el.geometrias.map(g => g.id).join('|'),
   }))));
 
-  const cabFormas = ['id', 'elemento_id', 'forma', ...deIdiomas('etiqueta'), 'desde', 'hasta', 'sustituye'];
+  const cabFormas = ['id', 'elemento_id', 'forma', ...deIdiomas('etiqueta'), 'desde', 'hasta', 'sustituye', 'color'];
   archivos.set('geometrias.csv', filasACsv(cabFormas, elementos.flatMap(el => el.geometrias.map(g => {
     const p = g.feature.properties || {};
     return {

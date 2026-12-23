@@ -187,8 +187,8 @@ export function pintarMapa(celdas, rejilla, posiciones, colorDe) {
 /**
  * El grupo que pintarMapa() pinta en un punto cualquiera (lon, lat) de un mapa
  * ya preparado (prepararCeldas): el mismo voto, con la misma campana, que se
- * hace para cada píxel. Para poner encima algo que case con la imagen (las
- * texturas de texturas.js). SIN_GRUPO si ahí no hay nada.
+ * hace para cada píxel. Para poner encima algo que case con la imagen (los
+ * signos de signos-teselas.js). SIN_GRUPO si ahí no hay nada.
  */
 export function grupoEn(celdas, rejilla, lon, lat) {
   const { filas, columnas, norte, oeste, paso } = rejilla;
@@ -216,6 +216,22 @@ export function grupoEn(celdas, rejilla, lon, lat) {
   return mejor;
 }
 const pesosPunto = new Float64Array(SIN_GRUPO + 1), tocados = []; // de grupoEn(), para no crearlos en cada punto
+
+/**
+ * El grupo que grupoEn() da en toda una caja ([oeste, norte, este, sur]) si en
+ * ella, y en las celdas de alrededor que votan, solo hay uno (o ninguno:
+ * SIN_GRUPO); undefined si hay varios.
+ */
+export function grupoComun(celdas, rejilla, [oeste, norte, este, sur]) {
+  const { filas, columnas, paso } = rejilla;
+  const columna = lon => Math.floor((lon - rejilla.oeste) / paso - 0.5), fila = lat => Math.floor((rejilla.norte - lat) / paso - 0.5);
+  const medio = Math.max(2, Math.ceil(2.5 * Math.max(sigmaColumnas(norte), sigmaColumnas(sur)) + 0.1));
+  const [i0, i1, j0, j1] = [columna(oeste) - medio + 1, columna(este) + medio, fila(norte) - 1, fila(sur) + 2];
+  if (j0 < 0 || j1 >= filas) return undefined;
+  const g = celdas[j0 * columnas + ((i0 % columnas) + columnas) % columnas];
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (celdas[j * columnas + ((i % columnas) + columnas) % columnas] !== g) return undefined;
+  return g;
+}
 
 const PESOS_DESENFOQUE = [1, 4, 6, 4, 1]; // una campana de un píxel (binomial: suman 16)
 

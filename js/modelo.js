@@ -10,7 +10,7 @@
 
 import { csvToObjects } from './csv.js';
 import { leerFecha, periodo } from './fechas.js';
-import { calcularSpan, SIEMPRE_ANTES, SIEMPRE_DESPUES } from './tiempo.js';
+import { calcularSpan, opacidadEn, seVe, SIEMPRE_ANTES, SIEMPRE_DESPUES } from './tiempo.js';
 import { puntoParaNombre } from './fronteras.js';
 import { kmDifusa } from './manchas.js';
 
@@ -185,8 +185,11 @@ export async function cargarModelo(fuente, fuenteApp, cfg) {
       // Un área que solo se ve con su elemento seleccionado (cada dispositivo puede cambiarlo: solo-seleccion.js).
       const soloSeleccion = !esLinea && props.solo_seleccion === 'si';
       if (esLinea && props.solo_seleccion === 'si') avisos.push(`geometrias.geojson, «${props.id}»: «solo_seleccion» solo vale en un área`);
+      // Su color, si no es el de la categoría de su elemento.
+      const colorDado = String(props.color ?? '').trim(), color = /^#[0-9a-f]{6}$/i.test(colorDado) ? colorDado : '';
+      if (colorDado && !color) avisos.push(`geometrias.geojson, «${props.id}»: «color» tiene que ser como #b23a3a; se dibuja con el de su categoría`);
       // Las áreas se recortan por la costa, salvo las que son también de mar (una zona naval, un mar interior).
-      elemento.geometrias.push({ id: props.id, forma, desde, hasta, tiempos, feature, mar: props.mar === 'si', difusa, sustituye, soloSeleccion });
+      elemento.geometrias.push({ id: props.id, forma, desde, hasta, tiempos, feature, mar: props.mar === 'si', difusa, sustituye, soloSeleccion, color });
     } catch (error) {
       avisos.push(`geometrias.geojson, «${props.id}»: ${error.message}`);
     }
@@ -340,6 +343,11 @@ export function panelEn(elemento, t) {
 
 // ── GeoJSON para el mapa ──────────────────────────────────────────────────
 
+/** El color de un elemento (su símbolo, su barra en el deslizador): el de su categoría. */
+export const colorDeElemento = (cfg, elemento) => cfg.categorias.get(elemento.categoria)?.color || '#7a6a58';
+/** El de una de sus formas (área, mancha, línea o ruta): el suyo propio, si lo tiene, o el de su elemento. */
+export const colorDeForma = (cfg, elemento, forma) => forma.color || colorDeElemento(cfg, elemento);
+
 const momentos = span => ({ vDesde: span.vDesde, nInicio: span.nInicio, nFin: span.nFin, vHasta: span.vHasta });
 
 /** Un punto por elemento, con lo que necesitan el filtro, la opacidad y la etiqueta. */
@@ -362,14 +370,13 @@ export function geojsonElementos(modelo, cfg) {
 export function geojsonGeometrias(modelo, cfg, soloSeleccion = new Map()) {
   const features = [];
   for (const el of modelo.elementos.values()) {
-    const color = cfg.categorias.get(el.categoria)?.color || '#7a6a58';
     // Lo que se eligió en este dispositivo para el elemento manda sobre lo que digan sus áreas.
     const elegido = soloSeleccion.get(el.id);
     for (const g of el.geometrias) {
       if (g.forma === 'ruta') continue;
       const duracion = g.hasta - g.desde;
       const properties = {
-        id: g.id, elemento: el.id, forma: g.forma, color, mar: g.mar, difusa: g.difusa, ...momentos(el.span),
+        id: g.id, elemento: el.id, forma: g.forma, color: colorDeForma(cfg, el, g), mar: g.mar, difusa: g.difusa, ...momentos(el.span),
         soloSel: g.forma !== 'linea' && (elegido ?? g.soloSeleccion),
         gDesde: g.desde, gHasta: g.hasta,
         // Fundido entre áreas fechadas: una quinta parte de su duración, como mucho 10 años.
@@ -422,8 +429,7 @@ export function suavizar(geometria, pasadas = 3) {
 export function geojsonRutas(modelo, cfg, t, margen) {
   const features = [];
   for (const el of modelo.elementos.values()) {
-    if (t < el.span.vDesde - margen || t > el.span.vHasta + margen) continue;
-    const color = cfg.categorias.get(el.categoria)?.color || '#7a6a58';
+    if (!seVe(t, el.span, margen)) continue;
     for (const g of el.geometrias) {
       // Una ruta puede tener además sus propias fechas (desde/hasta), como cualquier geometría.
       if (g.forma !== 'ruta' || t < g.desde - margen || t > g.hasta + margen) continue;
@@ -440,7 +446,7 @@ export function geojsonRutas(modelo, cfg, t, margen) {
         }
         break;
       }
-      const props = { id: g.id, elemento: el.id, color, ...momentos(el.span) };
+      const props = { id: g.id, elemento: el.id, color: colorDeForma(cfg, el, g), opacidad: Math.round(opacidadEn(t, el.span, margen) * 50) / 50 };
       if (recorrido.length >= 2) features.push({ type: 'Feature', properties: { ...props, parte: 'tramo' }, geometry: { type: 'LineString', coordinates: recorrido } });
       if (actual) features.push({ type: 'Feature', properties: { ...props, parte: 'posicion' }, geometry: { type: 'Point', coordinates: actual } });
     }
