@@ -59,14 +59,6 @@ export class Area {
     return dentro;
   }
 
-  /** Unos cuantos puntos de dentro, en una cuadrícula de n × n en su caja: para saber encima de qué está. */
-  muestra(n = 14) {
-    const [x0, y0, x1, y1] = this.caja;
-    const puntos = Array.from({ length: n * n }, (_, k) => [x0 + (k % n + 0.5) / n * (x1 - x0), y0 + (Math.floor(k / n) + 0.5) / n * (y1 - y0)]);
-    const dentro = puntos.filter(([x, y]) => this.contiene(x, y));
-    return dentro.length ? dentro : [this.poligonos[0][0][0]]; // una muy delgada: una esquina
-  }
-
   /** Los años [d, h) en que ocupa el sitio al que llega en el momento `u` de su expansión (de 0 a 1; los últimos en llegar, los primeros en irse). */
   anios(u) {
     return [this.pleno_desde > this.desde ? this.desde + u * (this.pleno_desde - this.desde) : this.desde,

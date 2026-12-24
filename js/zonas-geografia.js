@@ -14,20 +14,23 @@
  *   también su línea de costa; dentro, la tierra se pinta debajo de todo (la
  *   capa 'tierra-zonas'), y el mar y la costa de la zona son los suyos;
  * - los ríos: los de la capa base pierden lo que cae dentro (y sus nombres).
- *   Los que quedan se dibujan en curva, como siempre (curvas.js): primero se
- *   corta y después se curva, para que lleguen al borde donde los datos dicen,
- *   que es donde empiezan los de la zona;
+ *   Primero se cortan y después se ponen en curva, para que lleguen al borde
+ *   donde los datos dicen, que es donde empiezan los de la zona;
  * - los lagos: igual.
  *
- * Restar las zonas al mar del mundo es caro (zonas.js): se hace en otro hilo
- * (zonas-hilo.js), una vez por cada mar y cada juego de zonas (se guardan los
- * últimos), y manda lo último (ultimo.js), como las costas al mover el
- * deslizador. Sin zonas, las fuentes son las de siempre, sin pasar por aquí.
+ * Una `tierra` de los datos (una isla que el mar se comió) es también una zona,
+ * que solo sustituye la costa: el mar pierde ese sitio en sus años.
+ *
+ * Restar las zonas al mar del mundo es caro: se hace en otro hilo (aguas.js),
+ * una vez por cada mar y cada juego de zonas (se guardan los últimos), y manda
+ * lo último (ultimo.js), como las costas al mover el deslizador. Lo que ninguna
+ * zona corta va tal cual, menos los ríos, que siempre pasan por él: los pone en
+ * curva y los afina. Con lo que se ve, rios.js pone las desembocaduras y los
+ * nombres.
  */
 
+import { hiloDeAguas } from './aguas.js';
 import { Ultimo } from './ultimo.js';
-import { enCurva } from './curvas.js';
-import { prepararZonas, restarColeccion } from './zonas.js';
 
 const VACIO = { type: 'FeatureCollection', features: [] };
 const GUARDADOS = 12; // capas ya recortadas que se guardan (para ir y volver por los años sin rehacerlas)
@@ -37,15 +40,15 @@ export class ZonasGeografia {
   /**
    * @param map  el mapa de MapLibre (con las fuentes 'oceano', 'costa', 'rios', 'lagos', 'costas-locales' y 'zonas-geografia')
    * @param {string} base  URL de la app
-   * @param {Promise} hilos  se cumple cuando los hilos de MapLibre saben poner los ríos en curva (maplibre-hilo.mjs)
-   * @param {(rios, lagos) => void} alCambiarAguas  los ríos y los lagos que se ven ahora (GeoJSON, o null si son los de siempre), para sus nombres
+   * @param {Promise} hilos  se cumple cuando los hilos de MapLibre saben leer blobs (maplibre-hilo.mjs)
+   * @param {(capas) => void} alPoner  lo que se ve ahora de la capa base, cuando ya está en el mapa: primero {rios, lagos}
+   *   y después, con el mar, {rios, lagos, oceano, locales} (cada una como las pide aguas.js)
+   * @param {() => Promise} marListo  se cumple cuando el mar de la época (ponerMar) es el del año en que se está
    */
-  constructor(map, base, hilos, alCambiarAguas) {
-    this.map = map;
-    this.base = base;
-    this.hilos = hilos;
-    this.alCambiarAguas = alCambiarAguas;
+  constructor(map, base, hilos, { alPoner, marListo }) {
+    Object.assign(this, { map, base, hilos, alPoner, marListo });
     this.zonas = [];
+    this.versiones = new Map(); // id de una zona → {forma, n}: cuántas veces ha cambiado
     this.activas = [];
     this.claveActivas = '';
     this.anio = 0;
@@ -54,19 +57,24 @@ export class ZonasGeografia {
     this.originales = { rios: url('base/aguas/rios.geojson'), lagos: url('base/aguas/lagos.geojson'), 'costas-locales': url('base/aguas/costas.geojson') };
     this.mar = { clave: 'hoy', oceano: url('base/fisica/oceano.geojson'), costa: url('base/fisica/costa.geojson') };
     // Fuente → clave de lo que tiene puesto. Al empezar, lo que trae el estilo del mapa (sin zonas): no se vuelve a poner.
-    // Los ríos no vienen en el estilo: se ponen aquí, en curva.
+    // Los ríos no vienen en el estilo.
     this.puesto = { oceano: 'oceano#hoy#', costa: 'costa#hoy#', 'costas-locales': 'costas-locales#base#', lagos: 'lagos#base#',
-                    'zonas-geografia': '', aguas: 'null#null' };
-    this.recortadas = new Map();  // clave → {texto, url} (las últimas)
+                    'zonas-geografia': '' };
+    this.recortadas = new Map();  // clave → {blob, url} (las últimas)
     this.trabajo = new Ultimo(() => this.aplicar(), 'costa');
-    this.hilo = undefined;
-    this.esperando = new Map();
-    this.siguiente = 1;
+    // Lo que el otro hilo va a necesitar siempre, mientras llegan los datos.
+    hiloDeAguas().encolar({ hacer: 'preparar' }).catch(error => console.warn('Ríos y costas: no se pudieron leer', error));
   }
 
   /** Las zonas de los datos: [{id, desde, hasta, sustituye: Set, geometria}] (modelo.zonasGeografia). */
   setZonas(zonas) {
-    this.zonas = zonas || [];
+    // La clave de cada una cambia si cambia su forma (al corregirla, con la misma id): lo ya recortado no vale.
+    this.zonas = (zonas || []).map(zona => {
+      const forma = JSON.stringify(zona.geometria), antes = this.versiones.get(zona.id);
+      const version = antes?.forma === forma ? antes : { forma, n: (antes?.n || 0) + 1 };
+      this.versiones.set(zona.id, version);
+      return { ...zona, clave: `${zona.id}@${version.n}` };
+    });
     this.claveActivas = null;
     this.actualizar(this.anio);
   }
@@ -75,7 +83,7 @@ export class ZonasGeografia {
   actualizar(t) {
     this.anio = t;
     const activas = this.zonas.filter(z => z.desde <= t && t < z.hasta);
-    const clave = activas.map(z => z.id).join('|');
+    const clave = activas.map(z => z.clave).join('|');
     if (clave === this.claveActivas) return;
     this.claveActivas = clave;
     this.activas = activas;
@@ -104,105 +112,71 @@ export class ZonasGeografia {
   /** Pone en cada fuente lo que toca con el mar y las zonas de ahora (lo que ya está puesto, no se toca). */
   async aplicar() {
     await this.hilos;
-    const { activas, mar } = this;
-    const de = clase => activas.filter(z => z.sustituye.has(clase));
-    const [costa, rios, lagos] = CLASES_ZONA.map(de);
-    const ids = zonas => zonas.map(z => z.id).join('|');
-    const pedidos = [
-      ['oceano', mar.clave, mar.oceano, costa],
-      ['costa', mar.clave, mar.costa, costa],
-      ['costas-locales', 'base', this.originales['costas-locales'], costa],
-      ['rios', 'base', this.originales.rios, rios],
-      ['lagos', 'base', this.originales.lagos, lagos],
-    ];
-    const aguas = {};
-    const nuevas = [];
-    for (const [fuente, origen, datos, zonas] of pedidos) {
-      const clave = `${fuente}#${origen}#${ids(zonas)}`;
-      if (fuente === 'rios' || fuente === 'lagos') aguas[fuente] = zonas.length ? clave : null;
-      if (this.puesto[fuente] === clave) continue;
-      const enteros = fuente === 'rios' ? 'curvas://base/aguas/rios.geojson' : datos;
-      nuevas.push([fuente, clave, zonas.length ? await this.recortada(clave, datos, zonas, fuente === 'rios') : enteros]);
-      if (this.mar !== mar || this.activas !== activas) return; // ya toca otra cosa: la vuelta siguiente lo pone todo
-    }
-    // Todas a la vez, cuando están listas: a medias se vería el mar recortado sin su tierra.
-    for (const [fuente, clave, nuevo] of nuevas) {
-      this.map.getSource(fuente)?.setData(nuevo);
-      this.puesto[fuente] = clave;
-    }
+    const { activas, mar } = this, haCambiado = () => this.mar !== mar || this.activas !== activas;
+    const [costa, rios, lagos] = CLASES_ZONA.map(clase => activas.filter(z => z.sustituye.has(clase)));
+    const claves = zonas => zonas.map(z => z.clave).join('|');
+    const capa = (fuente, origen, datos, zonas) => ({ fuente, clave: `${fuente}#${origen}#${claves(zonas)}`, datos, zonas: zonas.map(z => z.geometria) });
+    const capas = {
+      oceano: capa('oceano', mar.clave, mar.oceano, costa),
+      costa: capa('costa', mar.clave, mar.costa, costa),
+      locales: capa('costas-locales', 'base', this.originales['costas-locales'], costa),
+      rios: capa('rios', 'base', this.originales.rios, rios),
+      lagos: capa('lagos', 'base', this.originales.lagos, lagos),
+    };
+    // Los ríos y los lagos, en cuanto están; el mar, que tarda más, a la vez que su costa y la tierra de las zonas: a
+    // medias se vería recortado y sin nada debajo.
+    if (!await this.ponerJuntas([capas.rios], haCambiado) || !await this.ponerJuntas([capas.lagos], haCambiado)) return;
+    this.alPoner?.({ rios: capas.rios, lagos: capas.lagos });
+    if (costa.length) await this.marListo?.(); // si el de la época está al llegar, recortar el de antes sería perder el tiempo
+    if (haCambiado() || !await this.ponerJuntas([capas.oceano, capas.costa, capas.locales], haCambiado)) return;
     // Dentro de las zonas que cambian la costa, la tierra va debajo de todo: lo que era mar en la capa base ya no lo es.
-    const claveTierra = ids(costa);
+    const claveTierra = claves(costa);
     if (this.puesto['zonas-geografia'] !== claveTierra) {
       this.map.getSource('zonas-geografia')?.setData(costa.length
         ? { type: 'FeatureCollection', features: costa.map(z => ({ type: 'Feature', properties: { id: z.id }, geometry: z.geometria })) }
         : VACIO);
       this.puesto['zonas-geografia'] = claveTierra;
     }
-    // Los nombres de los ríos y los lagos, con lo que se ve.
-    const claveAguas = `${aguas.rios}#${aguas.lagos}`;
-    if (this.puesto.aguas !== claveAguas) {
-      this.puesto.aguas = claveAguas;
-      const leer = clave => (clave ? JSON.parse(this.recortadas.get(clave).texto) : null);
-      this.alCambiarAguas?.(leer(aguas.rios), leer(aguas.lagos));
-    }
+    this.alPoner?.({ rios: capas.rios, lagos: capas.lagos, oceano: capas.oceano, locales: capas.locales });
   }
 
-  /** Una capa sin lo que cae dentro de las zonas (del hilo, o de los guardados): su blob o su GeoJSON. Con `curvas`, después en curva. */
-  async recortada(clave, datos, zonas, curvas) {
+  /** Prepara unas capas y, cuando están todas, las pone. Devuelve false si entre tanto toca otra cosa (la vuelta siguiente lo pone todo). */
+  async ponerJuntas(capas, haCambiado) {
+    const nuevas = [];
+    for (const { fuente, ...pedida } of capas) {
+      if (this.puesto[fuente] === pedida.clave) continue;
+      try {
+        nuevas.push([fuente, pedida.clave, fuente === 'rios' || pedida.zonas.length ? await this.recortada(fuente, pedida) : pedida.datos]);
+      } catch (error) {
+        console.warn(`Zonas de geografía: no se pudo preparar «${fuente}»; se queda como estaba`, error); // y las demás, como toca
+      }
+      if (haCambiado()) return false;
+    }
+    for (const [fuente, clave, nuevo] of nuevas) {
+      this.map.getSource(fuente)?.setData(nuevo);
+      this.puesto[fuente] = clave;
+    }
+    return true;
+  }
+
+  /** Una capa sin lo que cae dentro de las zonas (del hilo, o de las guardadas): la dirección de su blob o su GeoJSON. */
+  async recortada(fuente, { clave, datos, zonas }) {
     let hecha = this.recortadas.get(clave);
-    if (!hecha) {
-      const texto = await this.recortar(datos, zonas.map(z => z.geometria), curvas);
-      hecha = { texto, url: this.urls ? URL.createObjectURL(new Blob([texto], { type: 'application/json' })) : null };
+    if (hecha) {
+      this.recortadas.delete(clave);
+      this.recortadas.set(clave, hecha); // la más reciente, al final
+    } else {
+      hecha = await hiloDeAguas().encolar({ hacer: fuente === 'rios' ? 'rios' : 'capa', clave, datos, zonas });
       this.recortadas.set(clave, hecha);
       // Las más viejas se sueltan, salvo las que están puestas (MapLibre puede estar leyéndolas).
       for (const [vieja, otra] of this.recortadas) {
         if (this.recortadas.size <= GUARDADOS) break;
-        if (Object.values(this.puesto).includes(vieja)) continue;
+        if (Object.values(this.puesto).includes(vieja) || vieja === clave) continue;
         if (otra.url) URL.revokeObjectURL(otra.url);
         this.recortadas.delete(vieja);
       }
-    } else {
-      this.recortadas.delete(clave);
-      this.recortadas.set(clave, hecha); // la más reciente, al final
     }
-    return this.urls && hecha.url ? hecha.url : JSON.parse(hecha.texto);
-  }
-
-  /** El texto del GeoJSON de `datos` (una dirección o un GeoJSON) sin las zonas: en el otro hilo o, si no hay, aquí. */
-  async recortar(datos, geometrias, curvas) {
-    if (this.hilo === undefined) {
-      try {
-        this.hilo = new Worker(new URL('./zonas-hilo.js', import.meta.url), { type: 'module' });
-        this.hilo.onmessage = ({ data }) => {
-          const espera = this.esperando.get(data.id);
-          this.esperando.delete(data.id);
-          if (data.error) espera?.reject(new Error(data.error));
-          else espera?.resolve(data.capas.capa);
-        };
-        this.hilo.onerror = evento => {
-          console.warn('Zonas de geografía: el otro hilo ha fallado; se recorta en el principal', evento.message);
-          for (const { reject } of this.esperando.values()) reject(new Error('hilo'));
-          this.esperando.clear();
-          this.hilo = null;
-        };
-      } catch (error) {
-        console.warn('Zonas de geografía: sin otro hilo', error);
-        this.hilo = null;
-      }
-    }
-    if (this.hilo) {
-      try {
-        const id = this.siguiente++;
-        return await new Promise((resolve, reject) => {
-          this.esperando.set(id, { resolve, reject });
-          this.hilo.postMessage({ id, zonas: geometrias, capas: { capa: datos }, curvas });
-        });
-      } catch (error) {
-        if (this.hilo) throw error; // un error de las cuentas, no del hilo
-      }
-    }
-    const geojson = typeof datos === 'string' ? await fetch(datos).then(r => r.json()) : datos;
-    const resto = restarColeccion(geojson, prepararZonas(geometrias));
-    return JSON.stringify(curvas ? enCurva(resto) : resto);
+    if (!this.urls) return JSON.parse(await hecha.blob.text());
+    return (hecha.url ??= URL.createObjectURL(hecha.blob));
   }
 }

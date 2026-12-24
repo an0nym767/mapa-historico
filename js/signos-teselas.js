@@ -23,7 +23,7 @@ const LADO = 8192;            // lo que mide una tesela en las coordenadas de Ma
 const MAPAS_GUARDADOS = 6;    // mapas del modelo ya preparados que se guardan
 export const CAMPOS = 8;      // números por signo: x, y, nivel, dibujo, giro (radianes), zoom mínimo, y los años desde y hasta
 /** Las tandas de una tesela, cada una de una capa del mapa. */
-export const TANDAS = ['texturas', 'marismas', 'marismas-encima'];
+export const TANDAS = ['texturas', 'marismas'];
 
 const cruza = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
 
@@ -42,7 +42,7 @@ export class Sembrador {
    *   con su primer dibujo, sus `variantes`, su `densidad` (de 0 a 1), su `giro` máximo (grados) y, si fuera de los
    *   trópicos la primera variante es otra, cuál (`fuera`); null si no lleva signos.
    * - `mapas`: los dos mapas del modelo entre los que está el año ({paso, anio, codigos})
-   * - `pantanos`: ({geometria, desde, hasta, zmin, encima, dibujo, variantes})
+   * - `pantanos`: ({geometria, desde, hasta, zmin, dibujo, variantes})
    */
   poner({ texturas, mapas, pantanos }) {
     if (texturas !== undefined) {
@@ -132,7 +132,7 @@ export class Sembrador {
       puntosDeTesela(z, x, y, separacion, area.caja, p => {
         const m = sitioDe(p, z, sitio, separacion);
         if (![[0, 0], [-m, 0], [m, 0], [0, -m], [0, m]].every(([dx, dy]) => area.contiene(p.x + dx, p.y + dy))) return;
-        poner(area.encima ? 'marismas-encima' : 'marismas', p, area.dibujo + Math.floor(azar(p.n, p.i, p.j, 8) * area.variantes), 0, area.zmin || 0, area.desde, area.hasta);
+        poner('marismas', p, area.dibujo + Math.floor(azar(p.n, p.i, p.j, 8) * area.variantes), 0, area.zmin || 0, area.desde, area.hasta);
       });
     }
   }

@@ -1,10 +1,10 @@
 /**
  * Los ríos, en curva: los de la capa base y los de los datos. En la capa base,
  * un río es una línea con un punto cada varios kilómetros; dibujada tal cual, de
- * cerca se ven sus esquinas. Aquí esa
- * línea se convierte en una curva suave que pasa por los mismos puntos: no
- * añade ningún detalle (los meandros de verdad no están en los datos), solo
- * quita los picos. Los datos no cambian, tampoco al exportarlos.
+ * cerca se ven sus esquinas. Aquí esa línea se convierte en una curva suave que
+ * pasa por los mismos puntos: no añade ningún detalle (los meandros de verdad no
+ * están en los datos), solo quita los picos. Los datos no cambian, tampoco al
+ * exportarlos.
  *
  * La curva es un spline de Catmull y Rom en su versión centrípeta, que no hace
  * bucles aunque los puntos estén repartidos de cualquier manera. Se cambia por
@@ -18,8 +18,8 @@
  * - un afluente acaba en su río: si en los datos llega a él entre dos puntos,
  *   su final se lleva a la curva.
  *
- * Los de la capa base se hacen en los hilos de MapLibre (maplibre-hilo.mjs) o,
- * si se quita lo que cae en una zona de geografía, después, en zonas-hilo.js.
+ * Las cuentas las pide aguas.js, en otro hilo, que después les pone los remates
+ * (remates.js).
  */
 
 const TOLERANCIA = 0.04;    // km
@@ -29,7 +29,8 @@ const CASI_RECTO = 0.5;     // coseno del giro (60°) hasta el que un río sigue
 const GRADO = 111.32;       // km de un grado de latitud
 const RAD = Math.PI / 180;
 
-const claveDe = p => Math.round((p[0] + 180) * 1e5) * 2e7 + Math.round((p[1] + 90) * 1e5); // un número por sitio (a un metro)
+/** Un número por sitio (a un metro). */
+export const claveDe = p => Math.round((p[0] + 180) * 1e5) * 2e7 + Math.round((p[1] + 90) * 1e5);
 /** De a hasta b, en km (este, norte), con la escala de esa latitud. */
 const vector = (a, b) => [(b[0] - a[0]) * GRADO * Math.cos((a[1] + b[1]) / 2 * RAD), (b[1] - a[1]) * GRADO];
 const redondear = q => Math.round(q * 1e5) / 1e5; // a un metro
@@ -87,6 +88,8 @@ function unir(lineas) {
       if (a.linea[a.cual] || b.linea[b.cual]) continue; // ya sigue en otro
       a.linea[a.cual] = b.vecino;
       b.linea[b.cual] = a.vecino;
+      a.linea.sigue[a.cual] = b;
+      b.linea.sigue[b.cual] = a;
     }
   }
   return nudos;
@@ -110,7 +113,12 @@ function masCerca(p, puntos, maximo = Infinity) {
   return mejor;
 }
 
-/** Los finales sueltos que quedan junto a otro río se llevan a su curva: son afluentes que llegaban a él entre dos puntos. */
+/**
+ * Los finales sueltos que quedan junto a otro río se llevan a su curva: son
+ * afluentes que llegaban a él entre dos puntos. Apunta en `atado` los que
+ * llegan así a la mitad de otro río, y en `suelto` los que se quedan solos: las
+ * fuentes, las desembocaduras y los cortes de una zona.
+ */
 function arrimarAfluentes(lineas, nudos) {
   const interiores = new Set();
   for (const { puntos } of lineas) for (let i = 1; i + 1 < puntos.length; i++) interiores.add(claveDe(puntos[i]));
@@ -119,9 +127,13 @@ function arrimarAfluentes(lineas, nudos) {
     for (const [x, y] of puntos) { caja[0] = Math.min(caja[0], x); caja[1] = Math.min(caja[1], y); caja[2] = Math.max(caja[2], x); caja[3] = Math.max(caja[3], y); }
     return caja;
   });
-  for (const [clave, [extremo, ...otros]] of nudos) {
-    if (otros.length || interiores.has(clave)) continue;
-    const { linea, cual } = extremo, k = cual === 'antes' ? 0 : linea.puntos.length - 1, p = linea.puntos[k];
+  for (const [clave, extremos] of nudos) {
+    if (interiores.has(clave)) { for (const { linea, cual } of extremos) linea.atado[cual] = true; continue; }
+    const [{ linea, cual, hacia }, ...otros] = extremos;
+    // El mismo río varias veces (entero, y otra vez por anchuras), que empieza o acaba ahí.
+    if (otros.length && otros.every(o => o.hacia[0] * hacia[0] + o.hacia[1] * hacia[1] > 0.9)) for (const o of extremos) o.linea.suelto[o.cual] = true;
+    if (otros.length) continue;
+    const k = cual === 'antes' ? 0 : linea.puntos.length - 1, p = linea.puntos[k];
     const my = AL_LADO[0] / GRADO, mx = my / Math.max(0.05, Math.cos(p[1] * RAD));
     let mejor = { km: AL_LADO[0] };
     lineas.forEach((otra, j) => {
@@ -130,48 +142,49 @@ function arrimarAfluentes(lineas, nudos) {
       const { km, i } = masCerca(p, otra.puntos, mejor.km);
       if (i !== undefined && km < AL_LADO[1] * Math.hypot(...vector(otra.puntos[i], otra.puntos[i + 1]))) mejor = { km, otra, i };
     });
-    if (!mejor.otra) continue;
+    if (!mejor.otra) { linea.suelto[cual] = true; continue; }
     // El sitio, en la curva del otro río entre esos dos puntos (o en los segmentos de al lado, si es más cerca).
     const { otra, i } = mejor, trozos = otra.curva ??= curva(otra);
     const cerca = [otra.puntos[Math.max(0, i - 1)], ...trozos.slice(Math.max(0, i - 1), i + 2).flat()];
     linea.puntos = [...linea.puntos];
     linea.puntos[k] = masCerca(p, cerca).punto;
     linea.curva = null;
+    linea.atado[cual] = true;
   }
 }
 
 /**
- * Una colección con sus ríos (LineString o MultiLineString, con la `id` del río
- * en sus propiedades) en curva. Con `cuales`, solo esos rasgos.
+ * Los ríos de una colección (LineString o MultiLineString, con la `id` del río
+ * en sus propiedades), en curva. Con `cuales`, solo esos rasgos.
+ * @returns {object[][]}  por cada rasgo, sus líneas: {rasgo, puntos, trazo (la curva), sigue: {antes, despues} (con qué
+ *   extremo de otra línea sigue), suelto: {antes, despues} (si ahí no hay nadie), atado: {antes, despues} (si llega a la
+ *   mitad de otra)}; undefined en los que no son ríos
  */
-export function enCurva(coleccion, cuales = () => true) {
+export function lineasEnCurva(coleccion, cuales = () => true) {
   const lineas = [];
-  const partes = coleccion.features.map(f => {
-    const { geometry: g, properties } = f;
-    const listas = !cuales(f) ? null : g?.type === 'LineString' ? [g.coordinates] : g?.type === 'MultiLineString' ? g.coordinates : null;
+  const partes = coleccion.features.map(rasgo => {
+    const { geometry: g, properties } = rasgo;
+    const listas = !cuales(rasgo) ? null : g?.type === 'LineString' ? [g.coordinates] : g?.type === 'MultiLineString' ? g.coordinates : null;
     return listas?.map(lista => {
       const puntos = lista.filter((p, i) => !i || p[0] !== lista[i - 1][0] || p[1] !== lista[i - 1][1]);
-      const linea = { id: properties?.id || '', puntos, antes: null, despues: null, curva: null };
+      const linea = { rasgo, id: properties?.id || '', puntos, antes: null, despues: null, curva: null, sigue: {}, suelto: {}, atado: {} };
       if (puntos.length > 1) lineas.push(linea);
       return linea;
     });
   });
   arrimarAfluentes(lineas, unir(lineas));
-  const hecha = linea => {
-    if (linea.puntos.length < 2) return linea.puntos;
-    const salida = [linea.puntos[0]];
-    for (const puntos of linea.curva || curva(linea)) for (const p of puntos) salida.push(p);
-    return salida;
-  };
-  return { ...coleccion, features: coleccion.features.map((f, i) => (partes[i]
-    ? { ...f, geometry: { ...f.geometry, coordinates: f.geometry.type === 'LineString' ? hecha(partes[i][0]) : partes[i].map(hecha) } }
-    : f)) };
+  for (const linea of partes.flat()) {
+    if (!linea) continue;
+    linea.trazo = [linea.puntos[0]];
+    if (linea.puntos.length > 1) for (const puntos of linea.curva || curva(linea)) for (const p of puntos) linea.trazo.push(p);
+  }
+  return partes;
 }
 
-/** Lee unos ríos con la dirección «curvas://ruta» (la ruta, desde la app) y los pone en curva. */
-export async function leerEnCurva(direccion, signal) {
-  const ruta = direccion.replace('curvas://', '');
-  const respuesta = await fetch(new URL(`../${ruta}`, import.meta.url), { signal });
-  if (!respuesta.ok) throw new Error(`${ruta}: ${respuesta.status}`);
-  return enCurva(await respuesta.json());
+/** La misma colección con sus ríos en curva. */
+export function enCurva(coleccion, cuales) {
+  const partes = lineasEnCurva(coleccion, cuales);
+  return { ...coleccion, features: coleccion.features.map((f, i) => (partes[i]
+    ? { ...f, geometry: { ...f.geometry, coordinates: f.geometry.type === 'LineString' ? partes[i][0].trazo : partes[i].map(l => l.trazo) } }
+    : f)) };
 }

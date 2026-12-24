@@ -48,7 +48,7 @@ import { elegir } from './pregunta.js';
 import { leerOcultos, guardarOcultos, soloVisibles } from './ocultos.js';
 import { leerSoloSeleccion, ponerSoloSeleccion } from './solo-seleccion.js';
 
-export const VERSION = '0.18.0';
+export const VERSION = '0.18.1';
 
 const CLAVE_VISTA = 'mapa-historico.vista';
 const CLAVE_IDIOMA = 'mapa-historico.idioma';
@@ -117,12 +117,15 @@ function mensajeError(error, cfg) {
 
 // ── Carga de datos ────────────────────────────────────────────────────────
 
+/** El idioma elegido en este dispositivo o, si no se ha elegido, el de los ajustes o el del navegador. */
+const ponerIdioma = cfg => cfg.setIdioma(localStorage.getItem(CLAVE_IDIOMA) || cfg.ajuste('idioma.defecto', '') || navigator.language?.slice(0, 2));
+
 async function cargarTodo() {
   const vista = app.vistaPrevia;
   const datos = vista?.fuente || app.fuenteDatos; // en la vista previa de un paquete, los datos con él aplicado
   // Los datos de ejemplo usan la configuración de la app; tus datos pueden traer la suya.
   const cfg = await cargarConfiguracion(app.modo === 'ejemplo' ? fuenteApp : datos, fuenteApp);
-  cfg.setIdioma(localStorage.getItem(CLAVE_IDIOMA) || cfg.ajuste('idioma.defecto', '') || navigator.language?.slice(0, 2));
+  ponerIdioma(cfg);
   // Los cambios de este dispositivo, por encima. Con los datos de verdad, los que ya están en ellos se quitan.
   await app.cambios.abrir(claveFuente());
   app.fuente = await app.cambios.poner(datos, idiomasDe(cfg), vista?.cambio);
@@ -160,9 +163,25 @@ function claveFuente() {
   return app.modo === 'github' ? `github:${leerConexion().repo || ''}` : app.modo;
 }
 
-/** Vuelve a leer configuración y contenido (tras sincronizar o cambiar de fuente) sin reiniciar la app. */
-async function recargarDatos() {
+let recarga = null, siguienteRecarga = null; // la que está en marcha (o la última) y la que espera a que acabe
+
+/**
+ * Vuelve a leer configuración y contenido (tras sincronizar o cambiar de fuente) sin reiniciar la app. De una en una: si
+ * se pide con otra en marcha, se hace otra al acabar esa (una sola, aunque se pida varias veces). Así, la que empezó
+ * antes, con los datos de entonces, no puede ser la última en ponerlos.
+ */
+function recargarDatos() {
+  siguienteRecarga ??= (async () => {
+    await recarga?.catch(() => {}); // si ha fallado, ya lo sabe quien la pidió
+    [recarga, siguienteRecarga] = [siguienteRecarga, null];
+    await ponerDatos();
+  })();
+  return siguienteRecarga;
+}
+
+async function ponerDatos() {
   const { cfg, modelo, modeloCompleto, simbolos } = await cargarTodo();
+  ponerIdioma(cfg); // otra vez: se puede haber cambiado mientras se leían
   Object.assign(app, { cfg, modelo, modeloCompleto, simbolos });
   app.mapa.cfg = cfg;
   app.mapa.soloSeleccion = leerSoloSeleccion(claveFuente());

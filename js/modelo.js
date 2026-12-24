@@ -13,6 +13,7 @@ import { leerFecha, periodo } from './fechas.js';
 import { calcularSpan, opacidadEn, seVe, SIEMPRE_ANTES, SIEMPRE_DESPUES } from './tiempo.js';
 import { puntoParaNombre } from './fronteras.js';
 import { kmDifusa } from './manchas.js';
+import { prepararZonas, restarGeometria } from './zonas.js';
 
 const TIPOS = ['evento', 'desarrollo', 'persona', 'periodo'];
 export const TIPOS_RELACION = ['parte_de', 'causa_de', 'influye_en', 'participa_en', 'relacionado_con'];
@@ -369,14 +370,17 @@ export function geojsonElementos(modelo, cfg) {
 /**
  * Dónde se escribe el nombre de un área. Buscarlo cuesta (décimas de segundo
  * en unas cuantas áreas detalladas) y los datos se recargan enteros cada vez
- * que se guarda algo en la app: se recuerdan los de las últimas áreas.
+ * que se guarda algo en la app: se recuerdan los de las últimas áreas. Con
+ * `aguas` (las geometrías que la tapan), en lo que asoma de ella.
  */
 const nombresDeAreas = new Map(), MAX_NOMBRES = 400;
-function puntoDelNombre(geometria) {
-  const clave = JSON.stringify(geometria);
+function puntoDelNombre(geometria, aguas = []) {
+  const clave = JSON.stringify([geometria, ...aguas]);
   if (!nombresDeAreas.has(clave)) {
     if (nombresDeAreas.size >= MAX_NOMBRES) nombresDeAreas.delete(nombresDeAreas.keys().next().value);
-    nombresDeAreas.set(clave, puntoParaNombre(geometria));
+    let asoma = null;
+    try { asoma = aguas.length ? restarGeometria(geometria, prepararZonas(aguas)) : null; } catch { /* una forma con la que no puede la resta: entera */ }
+    nombresDeAreas.set(clave, puntoParaNombre(asoma || geometria));
   }
   return nombresDeAreas.get(clave);
 }
@@ -469,13 +473,16 @@ export function geojsonRutas(modelo, cfg, t, margen) {
   return { type: 'FeatureCollection', features };
 }
 
+/** Las áreas que van debajo del agua: el mar y los lagos de los datos tapan lo que se mete en ellos (ver mapa.js). */
+const BAJO_EL_AGUA = ['pantano', 'oasis', 'depresion'];
+
 /**
  * La geografía de detalle para el mapa: cada forma con su tipo, sus años y su
  * zoom, y un punto para el nombre de las áreas y las cataratas (los ríos,
  * canales y uadis lo llevan a lo largo).
  */
 export function geojsonGeografia(modelo, cfg) {
-  const features = [];
+  const features = [], aguas = (modelo.geografia || []).filter(g => g.tipo === 'mar' || g.tipo === 'lago');
   for (const g of modelo.geografia || []) {
     const p = g.feature.properties || {};
     const properties = {
@@ -488,7 +495,7 @@ export function geojsonGeografia(modelo, cfg) {
     const definicion = TIPOS_GEOGRAFIA[g.tipo];
     if (!cfg.idiomas.some(i => properties[`nombre_${i.codigo}`])) continue;
     if (definicion.geometria === 'area') {
-      const punto = puntoDelNombre(g.feature.geometry);
+      const punto = puntoDelNombre(g.feature.geometry, BAJO_EL_AGUA.includes(g.tipo) ? aguas.filter(a => a.desde < g.hasta && g.desde < a.hasta).map(a => a.feature.geometry) : []);
       if (punto) features.push({ type: 'Feature', properties: { ...properties, etiqueta: true }, geometry: { type: 'Point', coordinates: punto.coordenadas } });
     } else if (g.tipo === 'catarata') {
       const punto = puntoMedio(g.feature.geometry);

@@ -57,7 +57,7 @@ export const seVeForma = (t, { gDesde, gHasta, gFundido }) => t >= gDesde - gFun
 // ── Expresiones de MapLibre ───────────────────────────────────────────────
 
 /** Los relojes: uno por cada fuente (o par de ellas) que cambia con los años. Los que llevan también el margen del deslizador, aparte. */
-const CON_FECHAS = ['rios', 'lagos', 'costas', 'geografia', 'aguas', 'lugares', 'fronteras', 'pantanos', 'biomas'];
+const CON_FECHAS = ['rios', 'lagos', 'costas', 'geografia', 'geografia-nombres', 'aguas', 'lugares', 'fronteras', 'pantanos', 'biomas'];
 const CON_MARGEN = ['elementos', 'geometrias'];
 
 /** El estado del mapa con todos los relojes en un año, para empezar. */

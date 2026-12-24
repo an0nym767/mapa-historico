@@ -26,11 +26,15 @@ export class Ultimo {
     this.valor = undefined;
   }
 
-  /** Pide hacer el trabajo con `valor` (cuando le toque: ahora o al acabar el que está en marcha). */
+  /**
+   * Pide hacer el trabajo con `valor` (cuando le toque: ahora o al acabar el que está en marcha).
+   * @returns {Promise}  se cumple cuando ya no queda nada pedido
+   */
   pedir(valor) {
     this.valor = valor;
     this.hayPedido = true;
-    if (!this.enMarcha) this.seguir();
+    if (!this.enMarcha) this.marcha = this.seguir();
+    return this.marcha;
   }
 
   async seguir() {

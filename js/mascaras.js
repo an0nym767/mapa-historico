@@ -10,8 +10,9 @@
  * de cada cuatro órdenes de dibujo eran máscaras.
  *
  * Aquí, la máscara que pide una capa se queda apuntada, y se dibuja cuando la
- * primera de sus teselas la va a usar; si no pinta nada, nunca. Lo que se ve es
- * lo mismo. Sin tocar la copia de MapLibre de vendor/ (como precision.js): se
+ * primera de sus teselas la va a usar; si no pinta nada, nunca. Y si las que
+ * hay, de otra fuente, son de las mismas teselas (casi siempre: la rejilla de
+ * todas es igual), sirven también para esta. Lo que se ve es lo mismo. Sin tocar la copia de MapLibre de vendor/ (como precision.js): se
  * cambian dos funciones de la clase que lleva el estado de cada fotograma, al
  * pintar el primero. Si una versión nueva las cambia, esto deja de aplicarse,
  * se avisa en la consola y el mapa va como iba (lo detecta la prueba de la
@@ -30,11 +31,19 @@ function aplazar(clase) {
     return;
   }
   clase.renderTileClippingMasks = function (capa, teselas) { this.mascaraPedida = [capa, teselas]; };
+  const iguales = (a, b) => a.length === b.length && a.every((t, i) => t.key === b[i].key);
   clase.stencilModeForClipping = function (tesela) {
-    const pedida = this.mascaraPedida;
-    if (pedida) {
+    if (this.mascaraPedida) {
+      const [capa, teselas] = this.mascaraPedida;
       this.mascaraPedida = null;
-      dibujar.apply(this, pedida); // si ya están puestas las de su fuente, no hace nada
+      // currentStencilSource: de qué fuente son las que hay; MapLibre lo borra si usa el «stencil» para otra cosa.
+      if (this.currentStencilSource && capa.isTileClipped() && teselas?.length && this.mascaraDe && iguales(this.mascaraDe, teselas)) {
+        this.currentStencilSource = capa.source;
+      } else {
+        const antes = this.tileClippingMaskIDs;
+        dibujar.call(this, capa, teselas); // si ya están puestas las de su fuente, no hace nada
+        if (this.tileClippingMaskIDs !== antes) this.mascaraDe = teselas;
+      }
     }
     return usar.call(this, tesela);
   };

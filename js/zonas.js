@@ -3,8 +3,8 @@
  * capa base lo que cae dentro de unas zonas. Las áreas (el mar, los lagos,
  * el mar y la tierra de las costas locales) pierden esa parte con una resta
  * de polígonos (polygon-clipping); las líneas (la costa, los ríos), los trozos
- * que caen dentro (recorte.js). Lo que no toca las zonas no se toca. Sirven en
- * el otro hilo (zonas-hilo.js) y, si no lo hay, en el principal.
+ * que caen dentro (recorte.js). Lo que no toca las zonas no se toca. Las piden los
+ * trabajos de aguas.js, en otro hilo.
  *
  * Coordenadas [lon, lat] en grados, sin proyectar, como en recorte.js.
  */

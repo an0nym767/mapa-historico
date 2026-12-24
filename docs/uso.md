@@ -107,16 +107,17 @@ Mientras algo se está preparando (las fronteras, los biomas, la costa de la pre
 
 - **En curva:** los ríos se dibujan como una curva suave que pasa por los puntos que hay en los datos (en la capa base, uno cada varios kilómetros), para que de cerca no se vean esquinas. No añade detalle: los meandros de verdad solo salen donde una zona los trae.
 - **Anchura:** de cerca, un río se dibuja con su anchura (el Amazonas, de lado a lado, unos 3 km; el Nilo, unos 400 m) cuando es mayor que la raya de siempre. Es una estimación tosca y no cambia con los años.
+- **La fuente y la desembocadura:** un río nace fino y se va ensanchando, y se abre un poco donde llega al mar que se ve en ese año (el de hoy, el de la época o el de una zona de geografía). Es solo el dibujo: no dice cómo es de verdad la boca de cada río.
 
 ## Zonas de geografía
 
-De cerca, la costa, los ríos y los lagos de la capa base son toscos, y a veces no son los de la época. Una zona de geografía los cambia en una región y en unos años (o siempre) por los de tus datos. Para hacer una: pon el deslizador en el año, la región en pantalla, botón derecho (o mantener pulsado) → *Exportar esta zona para Claude*, y dale el .zip al skill diciendo qué quieres redibujar. Fuera de la zona, y fuera de sus años, todo sigue igual. El detalle depende de la fuente: sin un mapa o un dato tuyo, la costa que dibuja Claude es aproximada. Para la prehistoria sirve un recorte de GEBCO.
+De cerca, la costa, los ríos y los lagos de la capa base son toscos, y a veces no son los de la época. Una zona de geografía los cambia en una región y en unos años (o siempre) por los de tus datos. Para hacer una: pon el deslizador en el año, la región en pantalla, botón derecho (o mantener pulsado) → *Exportar esta zona para Claude*, y dale el .zip al skill diciendo qué quieres redibujar. Fuera de la zona, y fuera de sus años, todo sigue igual. Lo que Claude dibuja para ella (la costa, los ríos, los lagos, las marismas) aparece y desaparece con ella, salvo que le pidas que algo se vea más tiempo. El detalle depende de la fuente: sin un mapa o un dato tuyo, la costa que dibuja Claude es aproximada. Para la prehistoria sirve un recorte de GEBCO.
 
 ## La geografía de detalle
 
 Lo que no hace falta en todo el mundo pero sí en la región que estudias: la cuenca del Fayum y su lago en cada época, los oasis, las cataratas del Nilo, un uadi, un canal, un pozo, un monte… Está en tus datos (`base/propio/geografia.geojson`) y la dibuja Claude con el skill del mapa histórico, en los mismos paquetes que los elementos (o sola). Cada cosa tiene su tipo (lago, pantano, oasis, depresión, mar, tierra, río, canal, uadi, catarata, pozo o monte), su nombre en los tres idiomas, sus años si no ha existido siempre y su fuente.
 
-- Se ve a partir de un zoom (los lagos y los ríos, antes; los pozos y los montes, de cerca) y solo en sus años. Los lagos y los ríos se dibujan como los demás; los oasis, en verde; los pantanos y las marismas, en un verde más oscuro, con matas de juncos y el borde difuminado (su color se cambia en `config/ajustes.csv` de tus datos, `geografia.color_pantano`); las depresiones, con un borde discontinuo; las cataratas, como una raya que cruza el río.
+- Se ve a partir de un zoom (los lagos y los ríos, antes; los pozos y los montes, de cerca) y solo en sus años. Los lagos y los ríos se dibujan como los demás; los oasis, en verde; los pantanos y las marismas, en un verde más oscuro, con matas de juncos y el borde difuminado, hasta donde empieza el agua (su color se cambia en `config/ajustes.csv` de tus datos, `geografia.color_pantano`); las depresiones, con un borde discontinuo; las cataratas, como una raya que cruza el río.
 - Un clic (o un toque) dice qué es, sus años, su nota y de dónde sale la forma, con un botón para abrir el elemento al que pertenece, si lo tiene.
 
 ## Los paneles

@@ -161,6 +161,7 @@ carga.indicador,Cargando: {que},Loading: {que},Lädt: {que}
 carga.fronteras,fronteras,borders,Grenzen
 carga.biomas,biomas,biomes,Biome
 carga.costa,costa,coastline,Küste
+carga.rios,ríos,rivers,Flüsse
 carga.mapa,mapa,map,Karte
 mapa.anadir_aqui,Añadir un elemento aquí,Add an item here,Hier ein Element hinzufügen
 mapa.exportar_zona,Exportar esta zona para Claude,Export this area for Claude,Diesen Bereich für Claude exportieren

@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.18.1 · 24 de diciembre de 2026
+
+- **Los ríos desembocan y nacen como deben.** Donde un río llega al mar se abre un poco; la línea de la costa ya no lo cruza, ni su orilla se pinta sobre el agua. Hacia su fuente se estrecha poco a poco hasta desaparecer, en lugar de acabar en redondo. Vale para los de la capa base y para los de tus datos, y con la costa que se ve en cada año: la de hoy, la de cada época, las locales (el golfo Pérsico de hace 5000 años) y las que dibuja una zona de geografía. Un río que se queda a menos de 4 km del mar llega solo hasta él.
+- **Los pantanos van debajo de cualquier mar**, también del que dibuja una zona de geografía, y de los lagos y los ríos; los oasis y las depresiones, igual. El nombre se escribe en la parte que asoma. Una `tierra` de tus datos se le quita al mar en vez de pintarse encima: se ve como la de al lado (con sus biomas y sus fronteras) y puede tener pantanos.
+- **Los ríos de la capa base y las zonas de geografía.** Los de dentro y los de fuera de los años de una zona se preparan ahora de la misma manera. Si una capa falla, las demás se ponen igual, y una zona corregida se vuelve a recortar sin recargar la app.
+- Los nombres de los ríos siguen su curva, y no se escriben sobre el mar que había entonces.
+- Si los datos se leen dos veces a la vez (se abre un paquete mientras se sincroniza, por ejemplo), se queda siempre lo último que se ha pedido; y cambiar de idioma mientras se leen ya no se pierde.
+- **Menos trabajo para la tarjeta gráfica:** en cada fotograma, un tercio menos de órdenes de dibujo (en el delta del Nilo, de 397 a 252, aun con las capas nuevas), sin cambiar nada de lo que se ve. Al abrir la app con una zona de geografía, los ríos salen antes.
+
 ## 0.18.0 · 23 de diciembre de 2026
 
 - **Cambiar cualquier elemento en la app**, también los que hizo Claude: *Cambiar*, en su panel, abre un editor nuevo con sus datos, sus páginas o fases (añadir, quitar y ordenar), sus textos, sus relaciones, sus fuentes y sus imágenes. Es el mismo con el que se añaden los tuyos. Las formas del mapa, en la 0.19.

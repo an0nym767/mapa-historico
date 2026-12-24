@@ -52,10 +52,18 @@ export class Costas {
     this.salida = null;       // (clave, mar, costa) => void: quien pone el mar y la costa en el mapa, si no son estas
   }
 
-  async cargarIndice() {
-    const r = await fetch(new URL('base/costas/indice.json', this.base));
-    if (!r.ok) throw new Error(`base/costas/indice.json: ${r.status}`);
-    this.indice = await r.json();
+  cargarIndice() {
+    this.cargando = fetch(new URL('base/costas/indice.json', this.base)).then(async r => {
+      if (!r.ok) throw new Error(`base/costas/indice.json: ${r.status}`);
+      this.indice = await r.json();
+    });
+    return this.cargando;
+  }
+
+  /** Se cumple cuando el mar del último año pedido está puesto (o no se ha podido). */
+  async listo() {
+    await this.cargando?.catch(() => {});
+    await this.ultimo.marcha;
   }
 
   /**

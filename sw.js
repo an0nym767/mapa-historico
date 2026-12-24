@@ -19,11 +19,11 @@
  * a ESENCIALES y subir VERSION.
  */
 
-const VERSION = '0.18.0';
+const VERSION = '0.18.1';
 const CACHE = `mapa-historico-${VERSION}`;
 const PREFIJO = 'mapa-historico-';
 
-const MODULOS = ['ajustes', 'almacen', 'app', 'area', 'areas-bioma', 'cambios', 'cambios-almacen', 'cercanos', 'comparar', 'config', 'costas', 'costas-armar', 'costas-hilo', 'csv', 'curvas', 'datos', 'deslizador', 'diferencias', 'editor', 'editor-datos', 'editor-imagenes', 'editor-texto', 'escala', 'exportar', 'fechas', 'fronteras', 'fronteras-cliente', 'fronteras-hilo', 'github', 'hielo', 'hilo', 'iconos', 'manchas', 'mapa', 'markdown', 'mascaras', 'medir', 'mis-cambios', 'modelo', 'ocultos', 'ocupado', 'paisaje', 'paisaje-celdas', 'paisaje-pintor', 'paneles', 'pantanos', 'paquete', 'parcelas', 'parcelas-hilo', 'precision', 'pregunta', 'recorte', 'rejilla', 'relieve-alturas', 'relieve-hilo', 'relieve-propio', 'relojes', 'signos', 'signos-capa', 'signos-hilo', 'signos-teselas', 'siluetas', 'siluetas-hilo', 'solo-seleccion', 'suaves', 'tesela-vectorial', 'texturas', 'tiempo', 'ultimo', 'visor', 'zip', 'zonas', 'zonas-geografia', 'zonas-hilo'];
+const MODULOS = ['aguas', 'aguas-hilo', 'ajustes', 'almacen', 'app', 'area', 'areas-bioma', 'cambios', 'cambios-almacen', 'cercanos', 'comparar', 'config', 'costas', 'costas-armar', 'costas-hilo', 'csv', 'curvas', 'datos', 'deslizador', 'diferencias', 'editor', 'editor-datos', 'editor-imagenes', 'editor-texto', 'escala', 'exportar', 'fechas', 'fronteras', 'fronteras-cliente', 'fronteras-hilo', 'github', 'hielo', 'hilo', 'iconos', 'manchas', 'mapa', 'markdown', 'mascaras', 'medir', 'mis-cambios', 'modelo', 'ocultos', 'ocupado', 'paisaje', 'paisaje-celdas', 'paisaje-pintor', 'paneles', 'pantanos', 'paquete', 'parcelas', 'parcelas-hilo', 'precision', 'pregunta', 'recorte', 'rejilla', 'relieve-alturas', 'relieve-hilo', 'relieve-propio', 'relojes', 'remates', 'rios', 'signos', 'signos-capa', 'signos-hilo', 'signos-teselas', 'siluetas', 'siluetas-hilo', 'solo-seleccion', 'suaves', 'tesela-vectorial', 'texturas', 'tiempo', 'ultimo', 'visor', 'zip', 'zonas', 'zonas-geografia'];
 const RANGOS_GLIFOS = ['0-255', '256-511', '512-767', '768-1023', '1024-1279', '7680-7935', '8192-8447', '8448-8703', '8704-8959'];
 const ICONOS_CATEGORIAS = ['campfire', 'coins', 'compass', 'crown', 'flask', 'palette', 'pray', 'swords', 'users-group'];
 
