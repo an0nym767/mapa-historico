@@ -32,14 +32,18 @@ import { Mapa } from './mapa.js';
 import { Deslizador } from './deslizador.js';
 import { Paneles } from './paneles.js';
 import { Ajustes } from './ajustes.js';
-import { formatearRango, leerFecha, astro, historico } from './fechas.js';
+import { formatearRango, leerFecha, astro, historico, periodo } from './fechas.js';
 import { opacidadEn } from './tiempo.js';
 import { Aplicacion, abrirPaquete, archivosDePaquete } from './paquete.js';
-import { empaquetar, fuenteConLoEnviado, iguales, instantanea, leerCambios, paqueteBaja } from './cambios.js';
+import { conFormas, copia, empaquetar, fuenteConLoEnviado, iguales, instantanea, leerCambios, paqueteBaja } from './cambios.js';
 import { almacenBorradores } from './cambios-almacen.js';
 import { MisCambios } from './mis-cambios.js';
 import { Editor, borradorAntiguo, borradorDe } from './editor.js';
-import { SIN_ID, elementoNuevo, idiomasDeFila, imagenesDe, ponerIds, tienePorTraducir } from './editor-datos.js';
+import { SIN_ID, elementoNuevo, fechaDe, idiomasDeFila, imagenesDe, ponerIds, tienePorTraducir } from './editor-datos.js';
+import { colorDeFila } from './editor-formas.js';
+import { geometriaDe, sustituyeDe, tiemposDe } from './formas.js';
+import { kmDifusa } from './manchas.js';
+import { Dibujo } from './dibujo.js';
 import { elegirVersiones, verCambios } from './comparar.js';
 import { exportarElementos, exportarIndice, exportarZona, compartirODescargar, descargar } from './exportar.js';
 import { escribirZip } from './zip.js';
@@ -48,7 +52,7 @@ import { elegir } from './pregunta.js';
 import { leerOcultos, guardarOcultos, soloVisibles } from './ocultos.js';
 import { leerSoloSeleccion, ponerSoloSeleccion } from './solo-seleccion.js';
 
-export const VERSION = '0.18.1';
+export const VERSION = '0.19.0';
 
 const CLAVE_VISTA = 'mapa-historico.vista';
 const CLAVE_IDIOMA = 'mapa-historico.idioma';
@@ -498,6 +502,11 @@ async function abrirEditor({ lugar = null, id = null } = {}) {
   const { cfg } = app;
   const aMedias = await almacenBorradores.leer(claveFuente(), id || SIN_ID).catch(() => null);
   if (aMedias) {
+    // Los de antes de la 0.19 no llevan las formas del elemento: las que hay.
+    if (!aMedias.ahora.formas) {
+      const formas = (id && (await elementoVisible(id))?.formas) || [];
+      for (const cual of ['inicio', 'partida', 'ahora']) aMedias[cual] = copia(conFormas(aMedias[cual], formas));
+    }
     if (lugar) Object.assign(aMedias.ahora.fila, { lat: lugar.lat.toFixed(4), lon: lugar.lng.toFixed(4) });
     app.editor.abrir(aMedias);
     return;
@@ -508,7 +517,11 @@ async function abrirEditor({ lugar = null, id = null } = {}) {
     app.editor.abrir(borradorDe({ ahora: elementoNuevo({ idioma: cfg.idioma, categoria, lugar: lugar || centro.wrap() }), idioma: cfg.idioma }));
     return;
   }
-  const inicio = await elementoVisible(id);
+  const inicio = await elementoVisible(id).catch(error => {
+    // Con los datos de ejemplo, que no se descargan enteros, sin conexión puede faltar algún texto.
+    console.warn('Editor', error);
+    avisar(cfg.t('error.otro', { detalle: error.message }), { error: true });
+  });
   if (!inicio) return;
   // En el idioma en que se está leyendo (si está en él) y en la página que se está leyendo.
   const suyos = idiomasDeFila(inicio.fila, idiomasDe(cfg));
@@ -518,9 +531,10 @@ async function abrirEditor({ lugar = null, id = null } = {}) {
 
 /** Pone sus ids a lo que se ha añadido en el editor. Devuelve la del elemento, sus imágenes nuevas y la página que se editaba. */
 async function conIds(borrador, ahora) {
-  const existentes = new Set((await new Aplicacion(app.fuente).cargarTabla('elementos')).filas.map(f => f.id));
+  const datos = new Aplicacion(app.fuente), existentes = new Set((await datos.cargarTabla('elementos')).filas.map(f => f.id));
+  const formas = new Set((await datos.cargarFeatures('geometrias')).map(f => f.properties?.id));
   const pagina = borrador.ahora.paneles.findIndex(p => p.panel_id === borrador.panel);
-  const rutas = ponerIds(ahora, { existentes, idiomas: [borrador.idioma, ...idiomasDe(app.cfg)] });
+  const rutas = ponerIds(ahora, { existentes, formas, idiomas: [borrador.idioma, ...idiomasDe(app.cfg)] });
   const archivos = Object.fromEntries(Object.entries(borrador.archivos).map(([ruta, blob]) => [rutas.get(ruta) || ruta, blob]));
   return { id: ahora.fila.id, archivos, panel: ahora.paneles[pagina]?.panel_id };
 }
@@ -756,10 +770,54 @@ async function traerBorradorAntiguo() {
   }
 }
 
+// ── Las formas del mapa, desde el editor ──────────────────────────────────
+
+/** Desde cuándo y hasta cuándo (años decimales) según dos columnas de una fila; vacías o sin entender, siempre. */
+function aniosDe(fila, [desde, hasta] = ['desde', 'hasta']) {
+  const limite = (columna, k) => { const fecha = fechaDe(fila, columna); return fecha && !(fecha instanceof Error) ? periodo(fecha)[k] : [-Infinity, Infinity][k]; };
+  return [limite(desde, 0), limite(hasta, 1)];
+}
+
+/** Lleva el deslizador a un año en que se ve una forma de un elemento (su fila, ver formas.js), si no está en uno. */
+function irASusAnios(forma, fila) {
+  const suyos = [aniosDe(forma), aniosDe(fila, ['inicio', fila.fin ? 'fin' : 'inicio'])], [desde, hasta] = [Math.max(...suyos.map(a => a[0])), Math.min(...suyos.map(a => a[1]))];
+  const t = app.deslizador.anio, dentro = Math.min(0.5, (hasta - desde) / 2);
+  if (t < desde) app.deslizador.irA(desde + dentro); else if (t >= hasta && desde < hasta) app.deslizador.irA(hasta - dentro);
+}
+
+/**
+ * «Dibujar», en el editor: una forma del borrador, en el mapa (dibujo.js), con las demás suyas a la vista. Devuelve cómo
+ * queda, o null si se cancela.
+ */
+function dibujarForma(borrador, forma, clase, { extremos, alPaso }) {
+  const { cfg, mapa } = app, { fila, formas } = borrador.ahora, geometria = geometriaDe(forma);
+  irASusAnios(forma, fila);
+  $('#aviso').hidden = true;
+  const dibujo = new Dibujo({
+    mapa, cfg, clase, elemento: borrador.id, geometria, tiempos: tiemposDe(forma), sustituye: sustituyeDe(forma), extremos, alPaso,
+    titulo: forma[`etiqueta_${borrador.idioma}`] || cfg.campo(forma, 'etiqueta') || fila[`titulo_${borrador.idioma}`] || cfg.campo(fila, 'titulo') || cfg.t('editor.nuevo'),
+    color: colorDeFila(cfg, borrador.ahora, forma), km: clase !== 'area' ? 0 : geometria ? kmDifusa(forma.difusa) : null, mar: forma.mar === 'si',
+    otras: formas.filter(f => f !== forma && f.geometria).map(f => { const [desde, hasta] = aniosDe(f); return { geometria: geometriaDe(f), color: colorDeFila(cfg, borrador.ahora, f), desde, hasta }; }),
+  });
+  const hecho = dibujo.abrir();
+  // Encuadrada en el hueco que dejan la barra de herramientas y el deslizador.
+  const hueco = { top: Math.max(0, dibujo.barra.nodo.getBoundingClientRect().bottom - 50), bottom: $('#deslizador').offsetHeight + 12 };
+  if (geometria) mapa.encuadrar(geometria, hueco, true);
+  else if (fila.lat && fila.lon) mapa.mostrarPunto(Number(fila.lon), Number(fila.lat), hueco);
+  return hecho;
+}
+
+/** Un estado del mapa político, tocándolo, para que no se dibuje mientras se ve una forma: null si ahí no hay, undefined si se cancela. */
+async function elegirEstado(borrador, forma) {
+  irASusAnios(forma, borrador.ahora.fila);
+  const lugar = await elegirLugar('formas.sustituye_aviso');
+  return lugar ? app.mapa.cliente?.estadoEn([((lugar.lng + 540) % 360) - 180, lugar.lat], app.mapa.anio) ?? null : undefined;
+}
+
 /** Mientras el editor espera un lugar: un aviso arriba, con un botón para cancelar. */
-function elegirLugar() {
+function elegirLugar(clave = 'editor.lugar_aviso') {
   const promesa = app.mapa.elegirLugar();
-  avisar(app.cfg.t('editor.lugar_aviso'), { duracion: 0, accion: { texto: app.cfg.t('editor.cancelar'), alPulsar: () => app.mapa.cancelarElegir() } });
+  avisar(app.cfg.t(clave), { duracion: 0, accion: { texto: app.cfg.t('editor.cancelar'), alPulsar: () => app.mapa.cancelarElegir() } });
   return promesa.finally(() => { $('#aviso').hidden = true; });
 }
 
@@ -1273,6 +1331,7 @@ async function iniciar() {
     onIrAAnio: anio => app.deslizador.irA(anio),
     onResaltarForma: id => app.mapa.resaltarForma(id),
     onIrAForma: irAForma,
+    onMarcarFormas: ids => app.mapa.marcarFormas(ids),
     onCerrar: () => app.mapa.seleccionar(''),
     onExportar: id => exportar([id]),
     onEditar: id => abrirEditor({ id }),
@@ -1313,7 +1372,10 @@ async function iniciar() {
     onOlvidar: borrador => { apuntarBorrador(borrador, false); almacenBorradores.quitar(claveFuente(), borrador.id).catch(error => console.warn(error)); },
     onGuardar: guardarDelEditor,
     onVer: verBorrador,
-    onElegirLugar: elegirLugar,
+    onElegirLugar: () => elegirLugar(),
+    onDibujar: dibujarForma,
+    onElegirEstado: elegirEstado,
+    nombresDeEstados: patrones => app.mapa.cliente?.nombresDePatrones(patrones).catch(() => null) ?? null,
     usosDeImagen,
     onCerrar: avisarBorrador,
   });

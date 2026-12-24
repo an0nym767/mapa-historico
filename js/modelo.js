@@ -10,6 +10,7 @@
 
 import { csvToObjects } from './csv.js';
 import { leerFecha, periodo } from './fechas.js';
+import { momentosDeRuta } from './formas.js';
 import { calcularSpan, opacidadEn, seVe, SIEMPRE_ANTES, SIEMPRE_DESPUES } from './tiempo.js';
 import { puntoParaNombre } from './fronteras.js';
 import { kmDifusa } from './manchas.js';
@@ -170,13 +171,8 @@ export async function cargarModelo(fuente, fuenteApp, cfg) {
       if (!esLinea && !tipoGeo.endsWith('Polygon')) throw new Error(`geometría no prevista: ${tipoGeo}`);
       const desde = props.desde ? periodo(leerFecha(String(props.desde)))[0] : SIEMPRE_ANTES;
       const hasta = props.hasta ? periodo(leerFecha(String(props.hasta)))[1] : SIEMPRE_DESPUES;
-      let tiempos = null;
-      if (Array.isArray(props.tiempos)) {
-        if (tipoGeo !== 'LineString' || props.tiempos.length !== feature.geometry.coordinates.length) {
-          throw new Error('«tiempos» necesita una línea simple con una fecha por vértice');
-        }
-        tiempos = props.tiempos.map(f => periodo(leerFecha(String(f)))[0]);
-      }
+      // Cuándo pasa una ruta por cada punto: por los que no traen fecha, según el camino que llevan entre los que sí.
+      const tiempos = Array.isArray(props.tiempos) ? momentosDeRuta(tipoGeo === 'LineString' ? feature.geometry.coordinates : [], props.tiempos) : null;
       const difusa = esLinea ? 0 : kmDifusa(props.difusa); // km de difuminado («si»: el medio)
       const forma = tiempos ? 'ruta' : esLinea ? 'linea' : difusa ? 'difusa' : 'area';
       // Formas del mapa político que esta área representa (y que no se dibujan mientras se ve): ids o principios de
@@ -314,13 +310,15 @@ function leerGeografia(features, avisos, zonas = [], biomas = []) {
  * hacen: los de su elemento en plena opacidad (de nInicio a nFin, sin la
  * gestación ni la repercusión) y los suyos propios. Mientras la mancha aparece
  * o se desvanece, la forma del mapa político sigue: no hay un momento en que no
- * se vea ninguna de las dos.
+ * se vea ninguna de las dos. Por lo mismo, la de una mancha que solo se ve con
+ * su elemento seleccionado (`soloSeleccion`: lo elegido en este dispositivo,
+ * como en geojsonGeometrias) solo falta mientras lo está.
  */
-export function sustitucionesDe(modelo) {
+export function sustitucionesDe(modelo, soloSeleccion = new Map(), seleccionado = '') {
   const salida = [];
   for (const el of modelo.elementos.values()) {
     for (const g of el.geometrias) {
-      if (!g.sustituye?.length) continue;
+      if (!g.sustituye?.length || ((soloSeleccion.get(el.id) ?? g.soloSeleccion) && el.id !== seleccionado)) continue;
       const desde = Math.max(el.span.nInicio, g.desde), hasta = Math.min(el.span.nFin, g.hasta);
       if (desde < hasta) salida.push({ patrones: g.sustituye, desde, hasta, forma: g.id });
     }

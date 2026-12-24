@@ -115,7 +115,8 @@ export class Manchas {
     });
     this.manchas = []; // {capa, fuente, props, geometria, estado, halo, franja, cerca: [z1, z2], caja}
     this.mandadas = 0; // la versión de las que tiene el otro hilo
-    this.resaltadas = { elemento: '', forma: '' }; // elemento seleccionado y forma resaltada desde un enlace
+    this.resaltadas = { elemento: '', forma: '', marcadas: [] }; // elemento seleccionado, forma resaltada desde un enlace y las que marca la página que se lee
+    this.apartado = ''; // el elemento cuyas formas se están dibujando: aquí no se ven (ver Mapa.empezarDibujo)
     map.on('zoomend', () => this.ponerFranjas());
     map.on('moveend', () => this.ponerFranjas());
   }
@@ -176,17 +177,25 @@ export class Manchas {
 
   /**
    * Marca las manchas del elemento seleccionado (tipo 'elemento') o la forma
-   * resaltada desde un enlace (tipo 'forma'); '' no marca ninguna.
+   * resaltada desde un enlace (tipo 'forma'); '' no marca ninguna. Con el tipo
+   * 'marcadas', una lista: del elemento seleccionado, solo esas.
    */
-  resaltar(tipo, id) {
-    this.resaltadas[tipo] = id || '';
+  resaltar(tipo, valor) {
+    this.resaltadas[tipo] = valor;
     this.ponerHalos();
   }
 
-  /** ¿Es del elemento seleccionado, o la forma resaltada desde un enlace? Entonces se ve entera, también de cerca. */
-  marcada(mancha) {
-    const p = mancha.props;
-    return Boolean((this.resaltadas.elemento && p.elemento === this.resaltadas.elemento) || (this.resaltadas.forma && p.id === this.resaltadas.forma));
+  /** Quita de la vista las manchas de un elemento ('' las devuelve). */
+  apartar(id) {
+    this.apartado = id;
+    for (const mancha of this.manchas) mancha.estado = '';
+    if (this.ultimo) this.actualizar(...this.ultimo);
+  }
+
+  /** ¿Es del elemento seleccionado (o de las que marca su página), o la forma resaltada desde un enlace? Entonces se ve entera, también de cerca. */
+  marcada({ props: p }) {
+    const { elemento, forma, marcadas } = this.resaltadas;
+    return Boolean((forma && p.id === forma) || (marcadas.length ? marcadas.includes(p.id) : elemento && p.elemento === elemento));
   }
 
   /** ¿Se marca esta mancha con el halo? Solo las muy difusas. */
@@ -269,7 +278,7 @@ export class Manchas {
       const p = mancha.props;
       const marcada = this.marcada(mancha);
       let presencia = opacidadEn(t, p, margen) * factorEn(t, p);
-      if (p.soloSel && !marcada) presencia = 0;
+      if ((p.soloSel && !marcada && p.elemento !== this.resaltadas.elemento) || (this.apartado && p.elemento === this.apartado)) presencia = 0;
       presencia = Math.round(presencia * 50) / 50; // en escalones que no se distinguen, como las demás áreas (relojes.js)
       const opacidad = mancha.halo ? Math.min(OPACIDAD_MAXIMA, OPACIDAD * REFUERZO) * presencia : OPACIDAD * presencia;
       const estado = `${opacidad.toFixed(3)}|${marcada}|${Boolean(mancha.franja)}`;

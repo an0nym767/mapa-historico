@@ -1,5 +1,22 @@
 # Cambios
 
+## 0.19.0 · 24 de diciembre de 2026
+
+- **Dibujar en el mapa.** El editor de cualquier elemento tiene una pestaña nueva, *Formas*, con sus manchas, áreas, líneas y rutas. *Dibujar* lleva al mapa, con el ratón o con el dedo:
+  - **Manchas y áreas:** se pintan y se borran con un pincel, se rodean con un contorno (de una vez o punto a punto) o se les mueven los puntos. Se ven como van a quedar, con su borde difuminado y recortadas por la costa.
+  - **Copiar un estado** del mapa político: se toca y su forma pasa a la tuya, y el mapa político deja de dibujarlo mientras la tuya se ve (si quieres).
+  - **Líneas y rutas:** a mano alzada, punto a punto o **siguiendo un río** entre dos puntos, con sus curvas y pasando de un afluente a otro.
+  - **Rutas con fecha solo donde la sabes** (esquema 13): cuándo se pasa por los demás puntos lo calcula la app, y lo dice al tocarlos.
+  - Se puede deshacer y rehacer; lo que llevas dibujado se guarda en cada paso, y se sube con lo demás del elemento.
+- **Una forma que cambia con el tiempo:** *Cambia con el tiempo…* la sigue con otra desde el año que digas, que empieza igual y se dibuja encima.
+- Cada forma lleva su nombre en los tres idiomas, sus años, su color, lo difuminado que está su borde, si va también encima del mar y si solo se ve con su elemento.
+- **Cada página puede marcar sus formas.** Mientras se lee, en el mapa se señalan solo las que elijas en *Textos*, y no todas las del elemento. (La columna `resaltar` ya estaba en los datos, pero la app no la usaba.)
+- *Ver qué has cambiado* y la pregunta de *Hay que elegir versión* enseñan los dibujos, el de antes y el de ahora.
+- Las formas pueden cruzar el meridiano 180.
+- Arreglado: si una mancha que solo se ve con su elemento seleccionado quitaba un estado del mapa político, el estado faltaba también cuando la mancha no se veía, y quedaba un hueco.
+- Arreglado: no se podía guardar en la app un elemento con un texto que usa la imagen de otro.
+- Un enlace a una forma muy pequeña (el plano de una tumba) acerca el mapa hasta que se ve.
+
 ## 0.18.1 · 24 de diciembre de 2026
 
 - **Los ríos desembocan y nacen como deben.** Donde un río llega al mar se abre un poco; la línea de la costa ya no lo cruza, ni su orilla se pinta sobre el agua. Hacia su fuente se estrecha poco a poco hasta desaparecer, en lugar de acabar en redondo. Vale para los de la capa base y para los de tus datos, y con la costa que se ve en cada año: la de hoy, la de cada época, las locales (el golfo Pérsico de hace 5000 años) y las que dibuja una zona de geografía. Un río que se queda a menos de 4 km del mar llega solo hasta él.

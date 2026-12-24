@@ -1,8 +1,8 @@
 /**
  * El editor de elementos: los que haces tú y los que ya están en tus datos,
- * también los de Claude. Cinco pestañas (datos, textos, relaciones, fuentes e
- * imágenes), en el idioma que se elija arriba; las formas del mapa no se
- * cambian aquí.
+ * también los de Claude. Seis pestañas (datos, textos, formas del mapa,
+ * relaciones, fuentes e imágenes), en el idioma que se elija arriba. La de las
+ * formas está en editor-formas.js.
  *
  * Trabaja sobre un borrador ({inicio, ahora, archivos…}, instantáneas de
  * cambios.js) que se guarda solo mientras se escribe. Al guardar, editor-datos.js
@@ -15,7 +15,8 @@ import { describir } from './comparar.js';
 import { CampoTexto, buscador, buscarElementos, buscarFormas } from './editor-texto.js';
 import { prepararImagen, rutaDeImagen } from './editor-imagenes.js';
 import { DEFECTOS, PRECISIONES, TIPOS_FUENTE, anadirPanel, elementoNuevo, fechaDe, idiomasDeFila, imagenesDe, leerCoordenadas, moverPanel,
-  normalizarFecha, numeroComoTexto, pendientesDe, porTraducirDe, preparar, quitarPanel } from './editor-datos.js';
+  normalizarFecha, numeroComoTexto, pendientesDe, porTraducirDe, preparar, quitarPanel, resaltarEnPagina } from './editor-datos.js';
+import { PestanaFormas, conFormasDelBorrador, nombreDeForma } from './editor-formas.js';
 import { formatearRango } from './fechas.js';
 import { TIPOS_RELACION } from './modelo.js';
 import { elegir } from './pregunta.js';
@@ -23,7 +24,7 @@ import { elegir } from './pregunta.js';
 const escapar = texto => String(texto ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const icono = trazos => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${trazos}"/></svg>`;
 const CRUZ = icono('M6 6l12 12M18 6L6 18'), ARRIBA = icono('M6 15l6-6 6 6'), ABAJO = icono('M6 9l6 6 6-6'), IZQUIERDA = icono('M15 5l-7 7 7 7'), DERECHA = icono('M9 5l7 7-7 7');
-const PESTANAS = ['datos', 'textos', 'relaciones', 'fuentes', 'imagenes'];
+const PESTANAS = ['datos', 'textos', 'formas', 'relaciones', 'fuentes', 'imagenes'];
 const LICENCIAS_CC = ['CC0', 'CC BY 4.0', 'CC BY-SA 4.0']; // se llaman igual en todos los idiomas
 const ESPERA_BORRADOR = 400; // ms sin escribir antes de guardar el borrador
 
@@ -68,6 +69,11 @@ export class Editor {
    *   lanza un Error con un mensaje si falla
    * @param {(borrador, instantanea) => void} acciones.onVer      lo enseña en el mapa, sin guardarlo
    * @param {() => Promise<{lng, lat}|null>} acciones.onElegirLugar
+   * @param {(borrador, forma, clase, {extremos, alPaso}) => Promise<object|null>} acciones.onDibujar  dibuja una de sus
+   *   formas en el mapa (ver Dibujo.abrir, en dibujo.js)
+   * @param {(borrador, forma) => Promise<object|null|undefined>} acciones.onElegirEstado  un estado del mapa político (ver
+   *   Fronteras.estadoEn); null si donde se ha tocado no hay ninguno, undefined si se cancela
+   * @param {(patrones: string[]) => Promise<object|null>} acciones.nombresDeEstados  (ver Fronteras.nombresDePatrones)
    * @param {(archivo: string) => Promise<string[]>} acciones.usosDeImagen  títulos de los otros elementos que la usan
    * @param {(borrador) => void} acciones.onCerrar  se ha cerrado con cambios a medias
    */
@@ -75,6 +81,7 @@ export class Editor {
     this.dialogo = dialogo;
     this.acciones = acciones;
     this.urls = new Map(); // ruta de una imagen → dirección temporal
+    this.formas = new PestanaFormas(this);
     dialogo.addEventListener('cancel', e => { if (this.hoja) { e.preventDefault(); this.editar(); } }); // Esc vuelve primero de «Guardar»
     dialogo.addEventListener('close', () => this.alCerrar());
     dialogo.addEventListener('keydown', e => {
@@ -103,6 +110,12 @@ export class Editor {
     this.ajustarAlto();
     this.dibujar();
     if (!this.dialogo.open) this.dialogo.showModal();
+  }
+
+  /** Se cierra un momento para ver el mapa (elegir un sitio, dibujar): no es dejarlo a medias. Se vuelve con abrir(). */
+  apartar() {
+    this.eligiendo = true;
+    this.dialogo.close();
   }
 
   /** Cierra sin guardar: lo escrito se queda en el borrador. */
@@ -197,7 +210,7 @@ export class Editor {
         return `<button type="button" data-idioma="${codigo}" aria-pressed="${codigo === b.idioma}" class="${suyos.length && !suyos.includes(codigo) ? 'falta' : pendientes.has(codigo) ? 'pendiente' : ''}" title="${ayuda}" aria-label="${ayuda}">${escapar(codigo.toUpperCase())}</button>`;
       }).join('');
     }
-    const cuantos = { textos: b.ahora.paneles.length > 1 ? b.ahora.paneles.length : 0, relaciones: b.ahora.relaciones.length, fuentes: b.ahora.fuentes.length, imagenes: b.ahora.imagenes.length };
+    const cuantos = { textos: b.ahora.paneles.length > 1 ? b.ahora.paneles.length : 0, formas: b.ahora.formas.length, relaciones: b.ahora.relaciones.length, fuentes: b.ahora.fuentes.length, imagenes: b.ahora.imagenes.length };
     this.dialogo.querySelector('.editor-pestanas').innerHTML = PESTANAS.map(p =>
       `<button type="button" role="tab" data-pestana="${p}" aria-selected="${p === b.pestana && !hoja}">${t(`editor.pestana_${p}`)}${cuantos[p] ? ` <span>${cuantos[p]}</span>` : ''}</button>`).join('');
     // En un móvil las pestañas no caben todas: que se vea la elegida.
@@ -220,31 +233,34 @@ export class Editor {
     this.campoTexto?.liberar();
     this.campoTexto = null;
     const { pestana } = this.borrador;
-    this.cuerpo.innerHTML = { datos: () => this.htmlDatos(), textos: () => this.htmlTextos(), relaciones: () => this.htmlRelaciones(), fuentes: () => this.htmlFuentes(), imagenes: () => this.htmlImagenes() }[pestana]();
+    this.cuerpo.innerHTML = { datos: () => this.htmlDatos(), textos: () => this.htmlTextos(), formas: () => this.formas.html(), relaciones: () => this.htmlRelaciones(), fuentes: () => this.htmlFuentes(), imagenes: () => this.htmlImagenes() }[pestana]();
     this.cuerpo.scrollTop = 0;
     if (pestana === 'datos') { this.ponerCategorias(); this.verFechas(); }
     if (pestana === 'textos') this.montarTexto();
+    if (pestana === 'formas') this.formas.montar();
     if (pestana === 'relaciones') this.montarRelaciones();
     if (pestana === 'imagenes') this.montarImagenes();
   }
 
   // ── Campos: cada uno dice qué celda de qué fila es (data-celda, data-fila) ──
 
-  /** La fila a la que pertenece un campo: el elemento, una página, una relación, una fuente o una imagen. */
+  /** La fila a la que pertenece un campo: el elemento, una página, una relación, una fuente, una imagen o una forma. */
   filaDe(nodo) {
     const [clase, resto] = (nodo.closest('[data-fila]')?.dataset.fila || 'elemento:').split(':');
     const { ahora } = this.borrador;
     if (clase === 'panel') return ahora.paneles.find(p => p.panel_id === resto);
     if (clase === 'elemento') return ahora.fila;
-    return { relacion: ahora.relaciones, fuente: ahora.fuentes, imagen: ahora.imagenes }[clase][Number(resto)];
+    return { relacion: ahora.relaciones, fuente: ahora.fuentes, imagen: ahora.imagenes, forma: ahora.formas }[clase][Number(resto)];
   }
 
   /** Lo escrito en un campo pasa al borrador. */
   leer(campo) {
     const { celda } = campo.dataset;
-    if (!celda) return;
+    if (!celda || !this.borrador) return; // al cerrarse, el campo en el que se estaba avisa de que ha cambiado
     const fila = this.filaDe(campo);
-    if (campo.type === 'checkbox') fila[celda] = campo.checked ? 'si' : campo.dataset.no; // «no» o vacío, lo que hubiera
+    if (this.borrador.pestana === 'formas' && this.formas.leer(celda, campo, fila)) return;
+    if (celda === 'resaltar') resaltarEnPagina(this.borrador.ahora, fila, campo.value, campo.checked);
+    else if (campo.type === 'checkbox') fila[celda] = campo.checked ? 'si' : campo.dataset.no; // «no» o vacío, lo que hubiera
     else if (/^(inicio|fin|desde|hasta)$/.test(celda)) fila[celda] = normalizarFecha(campo.value);
     else if (celda === 'lugar') {
       const lugar = leerCoordenadas(campo.value);
@@ -387,8 +403,7 @@ export class Editor {
   }
 
   async elegirLugar() {
-    this.eligiendo = true; // se cierra un momento para ver el mapa: no es dejarlo a medias
-    this.dialogo.close();
+    this.apartar();
     const lugar = await this.acciones.onElegirLugar();
     if (!this.borrador) return;
     if (lugar) {
@@ -443,6 +458,7 @@ export class Editor {
         ${pendiente || falta ? `<p class="editor-aviso">${t(falta ? 'editor.texto_falta' : 'editor.texto_pendiente', { idioma: cfg.nombreIdioma(i) })}</p>` : ''}
         <div class="editor-texto" data-campo="texto"></div>
         <p class="ajustes-ayuda">${t(varias ? 'editor.texto_ayuda' : 'editor.texto_ayuda_una')}</p>
+        ${varias ? this.htmlResaltar(panel) : ''}
         ${otros.length ? `<details class="editor-mas editor-otro" ${falta || pendiente ? 'open' : ''}><summary>${t('editor.otro_texto')}
           <select aria-label="${t('editor.otro_texto')}">${otros.map(x => `<option value="${x}">${escapar(cfg.nombreIdioma(x))}</option>`).join('')}</select></summary>
           <div class="editor-otro-texto" tabindex="0"></div></details>` : ''}
@@ -456,9 +472,22 @@ export class Editor {
       </div>`;
   }
 
+  /** Qué formas del elemento se marcan en el mapa mientras se lee una página: con ninguna elegida, todas. */
+  htmlResaltar(panel) {
+    const { cfg } = this.acciones.contexto();
+    const { ahora: { formas }, idioma } = this.borrador;
+    const elegidas = new Set((panel.resaltar || '').split('|').filter(Boolean));
+    if (!formas.length) return '';
+    return `<details class="editor-mas" ${elegidas.size ? 'open' : ''}><summary>${escapar(cfg.t('formas.resaltar'))}</summary>
+      <p class="ajustes-ayuda">${escapar(cfg.t('formas.resaltar_ayuda'))}</p>
+      <div class="editor-resaltar">${formas.map(f => `<label class="ajustes-casilla"><input type="checkbox" data-celda="resaltar" value="${escapar(f.id)}" ${elegidas.has(f.id) ? 'checked' : ''}>
+        <span>${escapar(nombreDeForma(cfg, f, idioma))} <small>${escapar(this.formas.resumen(f))}</small></span></label>`).join('')}</div></details>`;
+  }
+
   montarTexto() {
-    const { cfg, modelo, fuente } = this.acciones.contexto();
+    const { cfg, modelo: guardado, fuente } = this.acciones.contexto();
     const { borrador: b } = this;
+    const modelo = conFormasDelBorrador(guardado, b); // se pueden enlazar las que se acaban de dibujar
     this.verFechas();
     const clave = `${b.panel}.${b.idioma}`;
     this.campoTexto = new CampoTexto(this.cuerpo.querySelector('.editor-texto'), {
@@ -697,6 +726,7 @@ export class Editor {
     const { borrador: b } = this;
     const k = Number(boton.closest('[data-fila]')?.dataset.fila.split(':')[1]);
     const hecho = () => { this.tocado(); this.editar(); };
+    if (accion.startsWith('forma-')) { await this.formas.ejecutar(accion, k, boton); return; }
     switch (accion) {
       case 'cerrar': this.cerrar(); break;
       case 'lugar': this.elegirLugar(); break;
@@ -757,11 +787,11 @@ export class Editor {
 
   /** Lo escrito, listo para guardar; o null si falta algo o no ha cambiado nada (y entonces lo dice). */
   revisado() {
-    const { cfg } = this.acciones.contexto();
+    const { cfg, modelo } = this.acciones.contexto();
     const { borrador: b } = this;
     const fuentes = b.ahora.fuentes.filter(f => [f.referencia, f.url, f.nota].some(v => v?.trim())); // sin las que se quedaron en blanco
     if (fuentes.length < b.ahora.fuentes.length) { b.ahora.fuentes = fuentes; this.editar(); }
-    const { ahora, problemas } = preparar(b.inicio, b.ahora, { idiomas: cfg.idiomas.map(i => i.codigo), idioma: b.idioma, categorias: cfg.categorias, sinMarcar: this.sinMarcar });
+    const { ahora, problemas } = preparar(b.inicio, b.ahora, { idiomas: cfg.idiomas.map(i => i.codigo), idioma: b.idioma, categorias: cfg.categorias, imagenes: modelo.imagenes.keys(), sinMarcar: this.sinMarcar });
     if (problemas.length) { this.ensenar(problemas); return null; }
     if (b.inicio && iguales(ahora, b.inicio)) { this.mensaje(cfg.t('editor.sin_cambios'), true); return null; }
     return ahora;
@@ -789,10 +819,9 @@ export class Editor {
   ver() {
     const instantanea = this.revisado();
     if (!instantanea) return;
-    this.eligiendo = true; // se cierra para ver el mapa; se vuelve desde la vista previa
     clearTimeout(this.temporizador);
     this.acciones.onBorrador(this.borrador);
-    this.dialogo.close();
+    this.apartar(); // se vuelve desde la vista previa
     this.acciones.onVer(this.borrador, instantanea);
   }
 

@@ -122,6 +122,18 @@ export class ClienteFronteras {
     return (await this.pedir({ tipo: 'zona', caja, desde, hasta })).formas;
   }
 
+  /** El estado que se ve en un punto [lon, lat] en el año t (ver Fronteras.estadoEn), o null. */
+  async estadoEn(punto, t) {
+    if (this.local) return this.local.estadoEn(punto, t);
+    return (await this.pedir({ tipo: 'estado', punto, t })).estado;
+  }
+
+  /** Los nombres de las formas de cada patrón de `sustituye`. */
+  async nombresDePatrones(patrones) {
+    if (this.local) return this.local.nombresDePatrones(patrones);
+    return (await this.pedir({ tipo: 'nombres', patrones })).nombres;
+  }
+
   /** MapLibre no ha podido leer un blob: desde ahora, el GeoJSON tal cual. */
   sinUrls() {
     this.urls = false;

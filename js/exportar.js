@@ -41,7 +41,7 @@ export async function exportarElementos(elementos, { modelo, fuente, datos, cfg,
   const ids = elementos.map(el => el.id);
 
   // Unos elementos en las tablas de siempre, cada una con la cabecera que tiene en los datos (para que las columnas
-  // salgan en su orden), y sus textos.
+  // salgan en su orden), sus textos y sus formas.
   const ponerElementos = async (de, cuales, carpeta = '') => {
     const aplicacion = new Aplicacion(de);
     const vistas = (await Promise.all(cuales.map(id => instantanea(aplicacion, id, idiomas)))).filter(Boolean);
@@ -57,10 +57,11 @@ export async function exportarElementos(elementos, { modelo, fuente, datos, cfg,
       archivos.set(`${carpeta}${nombre}.csv`, filasACsv([...new Set([...cabecera, ...filas.flatMap(f => Object.keys(f))])], filas));
     }
     for (const v of vistas) for (const [clave, texto] of Object.entries(v.textos)) archivos.set(`${carpeta}textos/${v.fila.id}/${clave}.md`, `${texto}\n`);
+    const features = (await aplicacion.cargarFeatures('geometrias')).filter(f => cuales.includes(f.properties?.elemento_id));
+    // Como estaban en el repositorio, aunque no hubiera ninguna: así se sabe que las que hay ahora son nuevas.
+    if (features.length || carpeta) archivos.set(`${carpeta}geometrias.geojson`, `${JSON.stringify({ type: 'FeatureCollection', features }, null, 1)}\n`);
   };
   await ponerElementos(fuente, ids);
-  const formas = elementos.flatMap(el => el.geometrias.map(g => g.feature));
-  if (formas.length) archivos.set('geometrias.geojson', `${JSON.stringify({ type: 'FeatureCollection', features: formas }, null, 1)}\n`);
   if (sinSubir) {
     // Lo que el usuario ha cambiado en la app y aún no está en su repositorio: como paquete, y los elementos sin ello.
     for (const [ruta, contenido] of sinSubir.archivos) archivos.set(`sin_subir/${ruta}`, contenido);
@@ -118,8 +119,8 @@ La app ${uno ? `lo ha exportado («Exportar para Claude») el ${fecha}: es el el
 Con el skill \`mapa-historico\`, úsalo como punto de partida del paquete que pida el usuario (cambiar algo, añadir páginas, traducir…):
 
 - Las tablas (\`elementos.csv\`, \`paneles.csv\`, \`relaciones.csv\`, \`fuentes.csv\`, \`imagenes.csv\`) tienen las filas de ahora, sin la columna \`accion\`. En el paquete, lo que cambia va con \`cambio\` (solo las celdas que cambian), lo nuevo con \`alta\` y lo que se quita con \`baja\`, con las mismas ids.
-- \`textos/\` tiene el texto de cada página en cada idioma; \`geometrias.geojson\`, sus líneas, áreas y rutas; \`relacionados.csv\`, los elementos con los que se relaciona${uno ? '' : 'n'} o que enlaza${uno ? '' : 'n'} sus textos (para enlazarlos, sin tener que pedir más datos); \`config/categorias.csv\`, las categorías del usuario.
-${sinSubir ? `- **Hay cambios del usuario que aún no están en su repositorio.** Las tablas y los textos de aquí ya los tienen, pero tu paquete se aplicará sobre \`en_el_repositorio/\` (los mismos elementos sin ellos). \`sin_subir/\` es un paquete con esos cambios: **mételos en el tuyo tal cual**, con \`p.incluir_sin_subir('${nombre}')\` (de \`scripts/paquete.py\`) nada más crear el \`Paquete\`, y haz lo tuyo encima. Díselo al usuario en la entrega: al aplicar el paquete, esos cambios dejan de estar pendientes en su app.
+- \`textos/\` tiene el texto de cada página en cada idioma; \`geometrias.geojson\`, sus líneas, áreas y rutas, tal como están ahora (el usuario también las dibuja en la app: si cambias una, parte de su dibujo); \`relacionados.csv\`, los elementos con los que se relaciona${uno ? '' : 'n'} o que enlaza${uno ? '' : 'n'} sus textos (para enlazarlos, sin tener que pedir más datos); \`config/categorias.csv\`, las categorías del usuario.
+${sinSubir ? `- **Hay cambios del usuario que aún no están en su repositorio.** Las tablas, los textos y las formas de aquí ya los tienen, pero tu paquete se aplicará sobre \`en_el_repositorio/\` (los mismos elementos sin ellos). \`sin_subir/\` es un paquete con esos cambios: **mételos en el tuyo tal cual**, con \`p.incluir_sin_subir('${nombre}')\` (de \`scripts/paquete.py\`) nada más crear el \`Paquete\`, y haz lo tuyo encima. Díselo al usuario en la entrega: al aplicar el paquete, esos cambios dejan de estar pendientes en su app.
 ` : ''}${pendiente ? `- \`por_traducir.csv\` dice qué textos faltan o no están al día, fila a fila (sin \`panel_id\`, el título y el resumen del elemento), y qué idiomas lo están (\`al_dia\`): el usuario los ha escrito o cambiado en la app en uno de esos. ${uno ? 'Si te pide la traducción, compara' : 'Compara'} cada texto por traducir con el que está al día y cambia solo lo que haga falta (lo demás ya estaba bien), sin tocar el que está al día. En la misma fila del paquete, quita la marca de los idiomas que pongas al día: \`por_traducir='-'\`, o con los que sigan pendientes.
 ` : ''}- ${uno ? `Idiomas del elemento: ${idiomas.map(i => nombres[i] || i).join(', ')}.` : 'Cada elemento puede estar en unos idiomas y no en otros.'}${unIdioma ? ` Lo escribió el usuario a mano en la app, solo en ${nombres[idiomas[0]] || idiomas[0]} (\`idioma_origen\`). Si lo traduces, rellena cada idioma nuevo entero: el título y el resumen del elemento, el título de cada página y el texto de cada página; su texto es suyo, así que tradúcelo con cuidado y sin cambiar lo que dice. Si no, lo que añadas va solo en ${nombres[idiomas[0]] || idiomas[0]} (\`Paquete(..., idiomas=['${idiomas[0]}'])\`).` : ''}
 - Una página con \`origen\` = \`usuario\` la escribió el usuario, y una con \`retocado\`, tú (Claude), pero la cambió él: no deshagas lo que cambió.

@@ -15,7 +15,9 @@
  *   de sus nombres (los datos llegan antes, en un mensaje sin respuesta,
  *   {propios});
  * - nombres: las líneas de los nombres de los ríos y los lagos de la capa base;
- * - bocas: las desembocaduras de todos ellos en un año, y entre qué años valen.
+ * - bocas: las desembocaduras de todos ellos en un año, y entre qué años valen;
+ * - curso: el camino por los ríos y los canales entre dos puntos, para dibujar
+ *   una ruta que los sigue (dibujo.js; su respuesta son los puntos, sin blob).
  *
  * Una capa se pide siempre con todo lo que hace falta para rehacerla, {clave,
  * datos, zonas}: la dirección de su GeoJSON (los de base/, o los blobs del mar de
@@ -26,8 +28,9 @@
 
 import { lineasEnCurva } from './curvas.js';
 import { Hilo } from './hilo.js';
-import { cajaDe, poligonosDe } from './recorte.js';
+import { cajaDe, cajasSeTocan, poligonosDe } from './recorte.js';
 import { Agua, Orilla, afinar, bocas, loQueQueda, porTierra } from './remates.js';
+import { Plano, caminoPorLineas } from './trazos.js';
 import { prepararZonas, restarColeccion } from './zonas.js';
 
 const LEIDAS = 6, CAPAS = 8, RIOS = 2; // cuántas cosas de cada clase se guardan
@@ -213,6 +216,24 @@ export class Aguas {
     // Hasta que otro río u otra costa empiece o acabe, son estas.
     const fechas = fechasDe([...todas.map(l => l.rasgo), ...costas, ...mares]);
     return { blob: comoBlob(coleccion(rasgos)), desde: Math.max(-Infinity, ...fechas.filter(f => f <= anio)), hasta: Math.min(Infinity, ...fechas.filter(f => f > anio)) };
+  }
+
+  /**
+   * El camino más corto entre `a` y `b` ([lon, lat]) por los ríos, los uadis y los canales que se ven en un año. Los dos
+   * tienen que caer a menos de `radio` píxeles de alguno, en el zoom que se da; con `solo`, basta con el sitio del río
+   * más cercano a `a`.
+   * @returns {{puntos: number[][]|null}}
+   */
+  async curso({ anio, rios, a, b, zoom, radio, solo = false }) {
+    const visibles = seVe(anio), propios = await this.riosPropios();
+    // Un río puede dar un buen rodeo entre dos puntos: se mira en una caja bastante mayor que la suya.
+    const lejos = solo ? 1 : Math.max(3, Math.hypot(a[0] - b[0], a[1] - b[1])), caja = cajaDe([[a, b]]).map((x, i) => x + (i < 2 ? -lejos : lejos));
+    const canales = (this.misDatos?.canales || []).flatMap(f => lineasDe(f.geometry).map(trazo => ({ rasgo: f, trazo })));
+    const lineas = [...(await this.riosBase(rios)).lineas, ...propios.lineas, ...canales]
+      .filter(({ rasgo, trazo }) => trazo.length > 1 && visibles(rasgo) && cajasSeTocan(cajaDe([trazo]), caja)).map(l => l.trazo);
+    // Los puntos, con más detalle del que se ve en este zoom: también se mirará más de cerca.
+    const detalle = Math.max(zoom + 2, 7), plano = new Plano(a, detalle), k = 2 ** (detalle - zoom);
+    return { puntos: caminoPorLineas(lineas, a, solo ? a : b, plano, radio * k, 2 * k) };
   }
 }
 

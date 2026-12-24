@@ -259,6 +259,7 @@ dialog.comparar { width: min(680px, 96vw); }
 .cambio-nombre, .choque-lista legend { font-weight: 600; font-size: 14px; }
 .cambio-valor, .choque-valor { font-size: 14px; overflow-wrap: anywhere; white-space: pre-line; }
 .cambio-valor { margin-top: 2px; }
+:is(.cambio-dibujo, .choque-valor) .miniatura { display: block; width: 200px; height: 130px; margin-top: 4px; border: 1px solid var(--borde); border-radius: 8px; background: #fffdf7; }
 .cambio-texto { font-family: var(--letra-texto); line-height: 1.5; }
 .cambio-texto p { margin: 4px 0; }
 .cambio-texto .cambio-salto { margin: 0; color: var(--tinta-suave); line-height: 1; }
@@ -377,6 +378,26 @@ dialog.midiendo::backdrop { background: transparent; }
 .editor-nueva .buscador { margin-top: 8px; }
 .editor-imagen { display: grid; grid-template-columns: 110px 1fr; gap: 12px; padding-top: 12px; }
 .editor-imagen > img { width: 110px; height: 110px; object-fit: contain; border-radius: 8px; background: #fff; border: 1px solid var(--borde); }
+/* Las formas del mapa (js/editor-formas.js): a la izquierda, su dibujo, que lleva a dibujarla */
+.editor-forma { display: grid; grid-template-columns: 120px 1fr; gap: 12px; padding-top: 12px; }
+.editor-miniatura { width: 120px; height: 92px; padding: 3px; border: 1px solid var(--borde); border-radius: 8px; background: #fffdf7; cursor: pointer; display: grid; place-items: center; }
+.editor-miniatura:hover { border-color: var(--tinta-suave); }
+.editor-miniatura > svg:not(.miniatura) { width: 26px; height: 26px; color: var(--tinta-suave); }
+.miniatura { width: 100%; height: 100%; stroke: none; }
+.editor-color { display: flex; align-items: center; gap: 10px; min-height: 38px; font-weight: 400; }
+.editor-color input { width: 46px !important; height: 32px; padding: 2px; flex: none; cursor: pointer; }
+.editor-color small { color: var(--tinta-suave); font-size: 13px; }
+.editor-color .ajustes-enlace { font-size: 13px; text-align: left; }
+.editor-forma .editor-mas .ajustes-casilla { margin: 8px 0; font-weight: 500; }
+.editor-paradas { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 12px; }
+.editor-sustituye { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 10px 0; font-size: 13.5px; }
+.editor-sustituye > span:first-child { color: var(--tinta-suave); }
+.editor-ficha { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 999px; background: var(--papel-oscuro); }
+.editor-ficha button { width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: transparent; display: grid; place-items: center; cursor: pointer; }
+.editor-ficha button:hover { background: var(--borde); }
+.editor-ficha svg { width: 11px; height: 11px; }
+.editor-resaltar .ajustes-casilla { margin: 6px 0; font-weight: 500; }
+.editor-resaltar small { color: var(--tinta-suave); font-weight: 400; }
 /* «Guardar…» */
 .editor-hoja-titulo { margin: 14px 0 6px; font: 600 18px var(--letra-texto); }
 .editor-resumen { margin: 6px 0 14px; padding-left: 20px; font-size: 14px; }
@@ -398,7 +419,10 @@ dialog.midiendo::backdrop { background: transparent; }
   #editor.con-teclado .editor-pie .ajustes-botones { display: none; }
   .editor-fecha { grid-template-columns: 1fr 1fr; }
   .editor-fecha .ajustes-campo:first-child { grid-column: 1 / -1; margin-bottom: 0; }
-  .editor-imagen { grid-template-columns: 72px 1fr; }
+  .editor-imagen, .editor-forma { grid-template-columns: 72px 1fr; }
+  .editor-miniatura { width: 72px; height: 60px; }
+  .editor-forma .editor-acciones { gap: 6px; }
+  .editor-forma .editor-acciones button { padding: 7px 9px; font-size: 13.5px; }
   .editor-imagen > img { width: 72px; height: 72px; }
   .texto-barra { padding: 3px 4px; }
   .texto-botones { flex: 1; flex-wrap: nowrap; }
@@ -440,6 +464,54 @@ svg.visor-imagen { width: 94vw; height: 84vh; height: 84dvh; padding: 12px; bord
 .visor-pie { position: absolute; z-index: 1; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); margin: 0; max-width: min(720px, 90vw); padding: 6px 12px; border-radius: 8px; background: rgba(28, 22, 16, 0.72); font: 14px/1.4 var(--letra-texto); text-align: center; }
 /* En una pantalla táctil se pasa de imagen deslizando: sin flechas encima de la foto */
 @media (pointer: coarse) { .visor-anterior, .visor-siguiente { display: none; } }
+
+/* ── Dibujar una forma en el mapa (js/dibujo.js) ──
+   La barra, arriba; el deslizador sigue abajo. El panel y la barra de la app se quitan de en medio. */
+.dibujando :is(#panel, .barra, .vista-previa, .leyenda-paisaje) { display: none !important; }
+.dibujando .maplibregl-canvas:focus-visible { outline: none; } /* lleva el foco para que las flechas muevan el mapa */
+.dibujo-lienzo { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
+.dibujo {
+  position: fixed; top: 10px; left: 0; right: 0; z-index: 6; width: min(800px, calc(100vw - 20px)); margin: 0 auto;
+  padding: 8px 12px 9px; border-radius: 14px; background: color-mix(in srgb, var(--papel) 96%, transparent); box-shadow: var(--sombra); user-select: none; -webkit-user-select: none;
+}
+.dibujo-cabecera { display: flex; align-items: center; gap: 8px; }
+.dibujo-cabecera strong { flex: 1; min-width: 0; font: 600 16px var(--letra-texto); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dibujo :is(.dibujo-cabecera, .dibujo-opciones) button { flex: none; padding: 6px 14px; border: 1px solid var(--borde); border-radius: 8px; background: var(--papel-oscuro); font-size: 14px; cursor: pointer; }
+.dibujo .principal { background: var(--tinta) !important; border-color: var(--tinta) !important; color: var(--papel); }
+.dibujo button:disabled { opacity: 0.4; cursor: default; }
+.dibujo-herramientas { display: flex; align-items: stretch; gap: 3px; margin-top: 7px; }
+.dibujo-herramientas button { display: flex; align-items: center; gap: 6px; padding: 6px 9px; border: 0; border-radius: 8px; background: transparent; font-size: 13.5px; cursor: pointer; white-space: nowrap; }
+/* Solo con ratón: en una pantalla táctil, el último botón tocado se queda como si tuviera el ratón encima. */
+@media (hover: hover) { .dibujo-herramientas button:not(:disabled):hover { background: var(--papel-oscuro); } }
+.dibujo-herramientas button[aria-pressed="true"]:not(:disabled) { background: var(--tinta); color: var(--papel); }
+.dibujo-herramientas svg { width: 20px; height: 20px; stroke-width: 1.8; flex: none; }
+.dibujo-hueco { flex: 1; min-width: 8px; }
+/* Lo de cada herramienta y, a su lado (o debajo, si no cabe), qué se puede hacer. */
+.dibujo-opciones { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-height: 36px; margin-top: 4px; font-size: 13.5px; }
+.dibujo-opciones label { display: inline-flex; align-items: center; gap: 8px; }
+.dibujo-grosor input { width: 140px; accent-color: var(--tinta); }
+.dibujo-punto { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.dibujo-punto input { width: 170px; padding: 5px 8px; border: 1px solid var(--borde); border-radius: 8px; background: #fffdf7; font: 14px var(--letra-ui); color: var(--tinta); user-select: text; -webkit-user-select: text; }
+.dibujo-punto input.mal { border-color: var(--acento); box-shadow: 0 0 0 1px var(--acento); }
+.dibujo-copia input { width: 17px; height: 17px; accent-color: var(--tinta); flex: none; }
+.dibujo-ayuda { flex: 1 1 320px; margin: 0; font-size: 13px; line-height: 1.35; color: var(--tinta-suave); }
+.dibujo-ayuda.mal { color: #9a2f1c; }
+@media (max-width: 1000px) { .dibujando .maplibregl-ctrl-top-right { display: none; } } /* la barra quedaría encima */
+@media (max-width: 860px) {
+  /* Sin sitio para los nombres: solo el de la herramienta elegida. */
+  .dibujo-herramientas button span { display: none; }
+  .dibujo-herramientas button[aria-pressed="true"] span { display: inline; }
+}
+@media (max-width: 600px) {
+  .dibujo { top: 6px; padding: 7px 9px 8px; width: calc(100vw - 12px); }
+  .dibujo-herramientas { gap: 0; }
+  .dibujo-herramientas button { flex: 1 1 0; justify-content: center; min-width: 0; min-height: 40px; padding: 6px 2px; }
+  .dibujo-herramientas button[aria-pressed="true"] span { display: none; }
+  .dibujo-hueco { display: none; }
+  .dibujo-grosor { flex: 1 1 100%; }
+  .dibujo-grosor input { flex: 1; }
+  .dibujo-ayuda { flex-basis: 100%; }
+}
 
 /* ── Pantalla de carga ── */
 .carga { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: var(--papel); }

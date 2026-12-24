@@ -127,6 +127,7 @@ export class Fronteras {
     this.sustituciones = []; // [{ids: Set, desde, hasta}]
     this.zonas = []; // [{id, desde, hasta, poligonos, lados, caja}] (ver recorte.js)
     this.nombresSustituidas = {}; // forma del elemento → nombres de lo que sustituye (para su panel)
+    this.nombresDePropias = new Map(); // id de una forma propia → sus nombres
     this.avisos = [];
   }
 
@@ -600,6 +601,60 @@ export class Fronteras {
     return { type: 'FeatureCollection', features };
   }
 
+  /**
+   * El estado que enseña el mapa político en un punto en el año t, para copiar
+   * su forma («Copiar un estado», en dibujo.js), o null si ahí no hay ninguno.
+   * @returns {{nombres: object, patron: string, geometria: object}|null}  `patron`: con qué lo sustituye una mancha
+   */
+  estadoEn([lon, lat], t) {
+    const enSusAnios = ({ desde, hasta }) => desde <= t && t < hasta, dentro = geometria => puntoEnPoligonos(lon, lat, poligonosDe(geometria));
+    // Las formas propias van encima de las de la capa base.
+    const propia = this.propias.findLast(f => enSusAnios(f.properties) && dentro(f.geometry));
+    if (propia) {
+      const { id, estado } = propia.properties, nombres = this.nombresDePropias.get(id) || {};
+      return { nombres: Object.keys(nombres).length ? nombres : { nombre_es: estado }, patron: id, geometria: propia.geometry };
+    }
+    if (this.zonas.some(z => enSusAnios(z) && puntoEnZona(lon, lat, z))) return null; // dentro de una zona redibujada no hay otras
+    const fuera = new Set([...this.ocultas, ...this.sustituciones.filter(enSusAnios).flatMap(s => [...s.ids])]);
+    const suyas = this.piezas.filter(p => p.n !== undefined && enSusAnios(p) && !fuera.has(p.id)).filter(p => {
+      const [x0, y0, x1, y1] = (p.caja ??= this.cajaDePieza(p));
+      return x0 <= lon && lon <= x1 && y0 <= lat && lat <= y1;
+    }).sort((a, b) => a.tam - b.tam); // si una cae dentro de otra, la menor se ve encima
+    for (const pieza of suyas) {
+      const geometria = this.geometria(pieza);
+      if (dentro(geometria)) return { nombres: { ...this.nombresDe(pieza.n), ...this.renombradas.get(pieza.id) }, patron: this.patronDe(pieza.id), geometria };
+    }
+    return null;
+  }
+
+  /**
+   * Cómo decir «este estado, en todos sus años» en `sustituye`: en Cliopatria
+   * tiene una fila por cada vez que cambia («clio-lydia-699ac»…) y todas
+   * empiezan igual («clio-lydia-*»). Si así empieza también otro estado
+   * («clio-qin-dynasty-…»), sus ids, una a una.
+   */
+  patronDe(id) {
+    const [, raiz] = /^(clio-.+-)\d+(?:ac)?$/.exec(id) || [];
+    if (!raiz) return id;
+    const [suyas, todas] = [/^\d+(ac)?$/, /^/].map(resto => [...this.piezasDeId.keys()].filter(x => x.startsWith(raiz) && resto.test(x.slice(raiz.length))));
+    return suyas.length === todas.length ? `${raiz}*` : suyas.join('|');
+  }
+
+  /** Los nombres de las formas de cada patrón de `sustituye`, para el editor: {patrón: [{nombre_es, nombre_en…}]} (vacío, si no hay ninguna). */
+  nombresDePatrones(patrones) {
+    const propias = this.nombresDePropias;
+    const deId = id => {
+      if (propias.has(id)) return Object.keys(propias.get(id)).length ? [propias.get(id)] : [];
+      const grupo = this.agrupacionDeId.get(id), ns = grupo ? [grupo.n] : (this.piezasDeId.get(id) || []).map(k => this.piezas[k].n).filter(n => n !== undefined);
+      return ns.map(n => ({ ...this.nombresDe(n), ...this.renombradas.get(id) }));
+    };
+    const todas = [...this.piezasDeId.keys(), ...this.agrupacionDeId.keys(), ...propias.keys()];
+    return Object.fromEntries(patrones.map(patron => {
+      const ids = patron.endsWith('*') ? todas.filter(id => id.startsWith(patron.slice(0, -1))) : [patron];
+      return [patron, [...new Map(ids.flatMap(deId).map(n => [JSON.stringify(n), n])).values()]];
+    }));
+  }
+
   /** La caja de una pieza, de los puntos de sus arcos (sin armar su forma). */
   cajaDePieza(pieza) {
     const { coords, inicio } = this.fuentes[pieza.fuente];
@@ -730,6 +785,7 @@ export class Fronteras {
       const nombres = Object.fromEntries(Object.entries(f.properties).filter(([c, v]) => c.startsWith('nombre_') && v));
       if (!propias.has(f.properties.id) || Object.keys(nombres).length) propias.set(f.properties.id, { ...f.properties, nombres });
     }
+    this.nombresDePropias = new Map([...propias].map(([id, p]) => [id, p.nombres]));
     const todas = [...new Set([...this.piezasDeId.keys(), ...this.agrupacionDeId.keys(), ...propias.keys()])];
     for (const s of this.sustitucionesCrudas || []) {
       const ids = new Set();

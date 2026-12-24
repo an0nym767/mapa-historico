@@ -4,7 +4,8 @@
  * almacenamiento, que están en editor.js y cambios-almacen.js).
  *
  * Todo gira alrededor de la instantánea de un elemento: lo que tiene, en
- * objetos sencillos ({fila, paneles, textos, relaciones, fuentes, imagenes}).
+ * objetos sencillos ({fila, paneles, textos, relaciones, fuentes, imagenes,
+ * formas}; las formas del mapa, como filas: ver formas.js).
  * Un cambio guarda dos: `base`, el elemento como estaba en los datos cuando se
  * editó (null si es nuevo), y `ahora`, como lo has dejado. Con las dos y con
  * los datos de hoy:
@@ -22,10 +23,14 @@
 
 import { filasACsv } from './csv.js';
 import { fusionarTextos } from './diferencias.js';
+import { comoGeoJson, esDeEsquema13, filaDeForma, rasgosEntre } from './formas.js';
 import { Aplicacion, FuenteSuperpuesta, TABLAS } from './paquete.js';
 
-/** La versión del esquema que pide un paquete: la 12 si marca textos por traducir (o usa algo de lo que llegó con ella). */
-const ESQUEMA_POR_TRADUCIR = '12', ESQUEMA_BASICO = '5';
+/**
+ * La versión del esquema que pide un paquete: la 13 si trae una ruta con puntos sin fecha o una forma que pasa de los
+ * 180°; la 12 si marca textos por traducir (o usa algo de lo que llegó con ella); la 11, con otras formas.
+ */
+const ESQUEMA_RUTAS = 13, ESQUEMA_POR_TRADUCIR = 12, ESQUEMA_FORMAS = 11, ESQUEMA_BASICO = 5;
 /** El archivo que llevan los paquetes descargados para poder seguir con los cambios en otro dispositivo. */
 const ARCHIVO_CAMBIOS = 'cambios.json';
 // Columnas que se deciden solas si chocan (gana lo de este dispositivo): no merece la pena preguntar por ellas.
@@ -59,8 +64,16 @@ export async function instantanea(datos, id, idiomas) {
     relaciones: await de('relaciones', f => f.origen === id || f.destino === id),
     fuentes: (await de('fuentes', suyo)).sort(porOrden).map(f => sinColumna('elemento_id', f)),
     imagenes: (await de('imagenes', suyo)).map(f => sinColumna('elemento_id', f)),
+    formas: (await datos.cargarFeatures('geometrias')).filter(f => f.properties?.elemento_id === id).map(filaDeForma),
   };
 }
+
+/**
+ * Una instantánea con sus formas. Las de antes de la 0.19 (un cambio guardado,
+ * un borrador, una copia de otro dispositivo) no las llevan: entonces no se
+ * podían tocar, así que son las que haya en los datos (`formas`).
+ */
+export const conFormas = (inst, formas) => (inst && !inst.formas ? { ...inst, formas: formas || [] } : inst);
 
 /** Lo que identifica una relación: de quién, a quién y qué. */
 export const claveRelacion = r => `${r.origen}|${r.destino}|${r.tipo}`;
@@ -72,9 +85,9 @@ function firma(x) {
   return JSON.stringify(x ?? null);
 }
 
-/** Si dos instantáneas dicen lo mismo (las relaciones y las imágenes, en cualquier orden). */
+/** Si dos instantáneas dicen lo mismo (las relaciones, las imágenes y las formas, en cualquier orden). */
 export function iguales(a, b) {
-  const ordenada = i => i && { ...i, relaciones: i.relaciones.map(firma).sort(), imagenes: i.imagenes.map(firma).sort() };
+  const ordenada = i => i && { ...i, ...Object.fromEntries(['relaciones', 'imagenes', 'formas'].map(t => [t, (i[t] || []).map(firma).sort()])) };
   return firma(ordenada(a)) === firma(ordenada(b));
 }
 
@@ -82,8 +95,8 @@ export const copia = x => (x == null ? x : JSON.parse(JSON.stringify(x)));
 
 // ── Fusión: lo tuyo y lo que haya cambiado en los datos ─────────────────────
 
-/** Las columnas que son una sola cosa se deciden juntas: el lugar (lat y lon), y una fecha con su precisión y su ≈. */
-export const unidadDe = columna => (columna === 'lat' || columna === 'lon' ? 'lugar' : columna.replace(/^(inicio|fin|desde|hasta)_(precision|aprox)$/, '$1'));
+/** Las columnas que son una sola cosa se deciden juntas: el lugar (lat y lon), una fecha con su precisión y su ≈, y el dibujo de una ruta con la fecha de cada punto. */
+export const unidadDe = columna => (columna === 'lat' || columna === 'lon' ? 'lugar' : columna === 'tiempos' ? 'geometria' : columna.replace(/^(inicio|fin|desde|hasta)_(precision|aprox)$/, '$1'));
 const esTexto = columna => /^(titulo|resumen|fecha_epoca|nota)_|^texto:/.test(columna);
 /** Los paneles de una instantánea por su id, cada uno con sus textos como si fueran celdas («texto:es»). */
 const panelesDe = i => new Map((i?.paneles || []).map(p => [p.panel_id, {
@@ -97,7 +110,7 @@ const panelesDe = i => new Map((i?.paneles || []).map(p => [p.panel_id, {
  * tradujo (un paquete que traía tu cambio con sus traducciones), y se va.
  */
 function fusionarMarcas(deVistas, mia, suya) {
-  const tuyos = Object.keys(mia).filter(c => esTexto(c) && (mia[c] || '') !== (deVistas[0]?.[c] || ''));
+  const tuyos = Object.keys(mia).filter(c => esTexto(c) && deVistas.some(f => (mia[c] || '') !== (f?.[c] || '')));
   const yaEstan = tuyos.length > 0 && tuyos.every(c => (suya[c] || '') === mia[c]);
   const [vistas, m, s] = [deVistas.map(f => lista(f?.por_traducir)), lista(mia.por_traducir), lista(suya.por_traducir)];
   // Primero los de los datos, en su orden: los mismos idiomas en otro orden no son un cambio.
@@ -110,11 +123,15 @@ function fusionarMarcas(deVistas, mia, suya) {
   }).join('|');
 }
 
-/** La fila de un elemento con las notas de sus relaciones, juntas por idiomas (nota_es, nota_en…). */
+/** La fila de un elemento con las notas de sus relaciones y los nombres de sus formas, juntos por idiomas (nota_es, nota_en…). */
 function filaConNotas(inst) {
   const fila = { ...inst?.fila };
-  for (const r of [...(inst?.relaciones || [])].sort((a, b) => (claveRelacion(a) < claveRelacion(b) ? -1 : 1))) {
-    for (const [c, nota] of Object.entries(r)) if (c.startsWith('nota_') && nota) fila[c] = `${fila[c] || ''}${claveRelacion(r)}: ${nota}\n`;
+  const sueltos = [...(inst?.relaciones || []).map(r => [claveRelacion(r), r, 'nota_']), ...(inst?.formas || []).map(f => [f.id, f, 'etiqueta_'])];
+  for (const [clave, celdas, prefijo] of sueltos.sort(([a], [b]) => (a < b ? -1 : 1))) {
+    for (const [c, texto] of Object.entries(celdas)) {
+      const nota = `nota_${c.slice(prefijo.length)}`;
+      if (c.startsWith(prefijo) && texto) fila[nota] = `${fila[nota] || ''}${clave}: ${texto}\n`;
+    }
   }
   return fila;
 }
@@ -136,7 +153,8 @@ function filaConNotas(inst) {
  *   las tres versiones son trozos de fila ({lat, lon}, {inicio, inicio_precision, inicio_aprox}…); en un texto, van en
  *   `trozos`, una terna por cada sitio en que chocan
  */
-export function fusionar({ base, ahora, conocidos = [], archivos = {} }, datos, elecciones = new Map()) {
+export function fusionar({ base: deBase, ahora: deAhora, conocidos = [], archivos = {} }, datos, elecciones = new Map()) {
+  const [base, ahora] = [deBase, deAhora].map(i => conFormas(i, datos?.formas));
   const choques = [];
   const elegir = (choque, mio, suyo) => {
     choques.push(choque);
@@ -148,7 +166,7 @@ export function fusionar({ base, ahora, conocidos = [], archivos = {} }, datos, 
     const resultado = base ? elegir({ id: 'elemento', clase: 'elemento', tabla: 'elementos', base: '', mio: '', suyo: '' }, soloImagenes(ahora, archivos), null) : ahora;
     return { resultado, choques, absorbido: resultado === null };
   }
-  const vistas = [base, ...conocidos.filter(Boolean)]; // lo que se sabe de este dispositivo; la primera, de donde salió el cambio
+  const vistas = [base, ...conocidos.filter(Boolean).map(i => conFormas(i, datos.formas))]; // lo que se sabe de este dispositivo; la primera, de donde salió el cambio
 
   /** Una fila (un objeto de celdas) que está en los dos sitios. `deVistas`: la misma fila en cada versión vista. */
   const fusionarFila = (tabla, clave, deVistas, mia, suya, callada) => {
@@ -214,6 +232,7 @@ export function fusionar({ base, ahora, conocidos = [], archivos = {} }, datos, 
   for (const [tabla, clave] of [['relaciones', claveRelacion], ['imagenes', f => f.archivo]]) {
     resultado[tabla] = [...fusionarTabla(tabla, vistas.map(v => porClave(clave, v?.[tabla])), porClave(clave, ahora[tabla]), porClave(clave, datos[tabla]), true).values()];
   }
+  resultado.formas = [...fusionarTabla('formas', vistas.map(v => porClave(f => f.id, v?.formas)), porClave(f => f.id, ahora.formas), porClave(f => f.id, datos.formas)).values()];
   resultado.fuentes = fusionarFuentes(vistas.map(v => v?.fuentes || []), ahora.fuentes, datos.fuentes);
   return { resultado, choques, absorbido: iguales(resultado, datos) };
 }
@@ -248,9 +267,9 @@ function fusionarFuentes(vistas, mias, suyas) {
 // ── De una instantánea a otra: las filas de un paquete ──────────────────────
 
 /**
- * Las filas (alta, cambio o baja), los textos y las imágenes nuevas que llevan
- * un elemento de `antes` (null si no está) a `ahora`.
- * @returns {{tablas: Map<string, object[]>, textos: Map<string, string>, imagenes: string[]}}
+ * Las filas (alta, cambio o baja), los textos, las imágenes nuevas y las
+ * formas que llevan un elemento de `antes` (null si no está) a `ahora`.
+ * @returns {{tablas: Map<string, object[]>, textos: Map<string, string>, imagenes: string[], formas: object[]}}
  */
 export function filasEntre(id, antes, ahora) {
   const tablas = new Map();
@@ -284,7 +303,7 @@ export function filasEntre(id, antes, ahora) {
     if (normal(texto) && normal(texto) !== normal(antes?.textos[clave])) textos.set(`textos/${id}/${clave}.md`, `${normal(texto)}\n`);
   }
   const imagenes = (tablas.get('imagenes') || []).filter(f => f.accion === 'alta').map(f => f.archivo);
-  return { tablas, textos, imagenes };
+  return { tablas, textos, imagenes, formas: rasgosEntre(id, antes?.formas, ahora.formas) };
 }
 
 /** Deja un elemento como en `ahora` en unos datos en memoria. Devuelve lo que ha hecho falta (como filasEntre). */
@@ -300,6 +319,7 @@ async function poner(datos, id, ahora, idiomas, archivos = {}) {
   for (const [tabla, filas] of partes.tablas) await datos.filas(tabla, columnasDe(filas), filas);
   for (const [ruta, texto] of partes.textos) datos.archivos.set(`contenido/${ruta}`, texto);
   for (const ruta of partes.imagenes) if (archivos[ruta]) datos.archivos.set(`contenido/${ruta}`, archivos[ruta]);
+  await datos.rasgos('geometrias', partes.formas);
   return partes;
 }
 
@@ -403,8 +423,9 @@ export async function empaquetar(fuente, cambios, { ids = null, idiomas, idioma,
   }
   const datos = await conLoEnviado(fuente, conCambios ? [] : cambios, idiomas);
 
-  const tablas = new Map(), archivos = new Map(), quedan = new Map(), titulos = [];
+  const tablas = new Map(), archivos = new Map(), quedan = new Map(), titulos = [], formas = [];
   let esquema = ESQUEMA_BASICO;
+  const pide = version => { esquema = Math.max(esquema, version); };
   for (const c of enOrden(cambios).filter(x => elegidos.has(x.id))) {
     const { resultado, absorbido } = fusionar(conSalidas(c), await instantanea(datos, c.id, idiomas));
     if (absorbido) continue;
@@ -412,17 +433,20 @@ export async function empaquetar(fuente, cambios, { ids = null, idiomas, idioma,
     for (const [tabla, filas] of partes.tablas) tablas.set(tabla, [...(tablas.get(tabla) || []), ...filas]);
     for (const [ruta, texto] of partes.textos) {
       archivos.set(ruta, texto);
-      if (/^:::nota[ \t]*$/m.test(texto) && !ruta.endsWith(`.${resultado.fila.idioma_origen}.md`)) esquema = ESQUEMA_POR_TRADUCIR; // antes, las notas solo iban en el idioma de origen
+      if (/^:::nota[ \t]*$/m.test(texto) && !ruta.endsWith(`.${resultado.fila.idioma_origen}.md`)) pide(ESQUEMA_POR_TRADUCIR); // antes, las notas solo iban en el idioma de origen
     }
+    formas.push(...partes.formas);
+    if (partes.formas.length) pide(resultado.formas.some(esDeEsquema13) ? ESQUEMA_RUTAS : ESQUEMA_FORMAS);
     for (const ruta of partes.imagenes) if (c.archivos?.[ruta]) archivos.set(ruta, new Uint8Array(await c.archivos[ruta].arrayBuffer()));
     quedan.set(c.id, resultado);
     titulos.push(resultado.fila[`titulo_${idioma}`] || tituloDe(resultado.fila, idiomas) || c.id);
   }
-  if (!tablas.size && !archivos.size) return null;
-  if ([...tablas.values()].flat().some(f => f.por_traducir || f.origen === 'retocado')) esquema = ESQUEMA_POR_TRADUCIR;
+  if (!tablas.size && !archivos.size && !formas.length) return null;
+  if ([...tablas.values()].flat().some(f => f.por_traducir || f.origen === 'retocado')) pide(ESQUEMA_POR_TRADUCIR);
   const texto = descripcion(titulos);
-  const salida = new Map([['paquete.csv', cabecera(texto, idioma, esquema, ahora)]]);
+  const salida = new Map([['paquete.csv', cabecera(texto, idioma, String(esquema), ahora)]]);
   for (const [tabla, filas] of tablas) salida.set(`${tabla}.csv`, filasACsv(['accion', ...columnasDe(filas)], filas));
+  if (formas.length) salida.set('geometrias.geojson', comoGeoJson(formas));
   for (const [ruta, contenido] of archivos) salida.set(ruta, contenido);
   if (conCambios) {
     salida.set(ARCHIVO_CAMBIOS, `${JSON.stringify({
@@ -438,7 +462,7 @@ const tituloDe = (fila, idiomas) => idiomas.map(i => fila[`titulo_${i}`]).find(B
 /** El paquete que borra un elemento de los datos (se lleva sus paneles, textos, formas, fuentes y lo demás). */
 export function paqueteBaja(id, { idioma, descripcion, ahora = new Date() }) {
   const archivos = new Map([
-    ['paquete.csv', cabecera(descripcion, idioma, ESQUEMA_BASICO, ahora)],
+    ['paquete.csv', cabecera(descripcion, idioma, String(ESQUEMA_BASICO), ahora)],
     ['elementos.csv', filasACsv(['accion', 'id'], [{ accion: 'baja', id }])],
   ]);
   return { id, nombre: nombrePaquete(id, ahora), descripcion, archivos };

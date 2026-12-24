@@ -216,6 +216,7 @@ export class Aplicacion {
     }
   }
 
+  /** Aplica un GeoJSON de un paquete (su texto), con la «accion» de cada rasgo entre sus propiedades. */
   async geojson(nombre, texto) {
     let nuevas;
     try {
@@ -224,6 +225,11 @@ export class Aplicacion {
       this.problemas.push(`${nombre}.geojson: no es un GeoJSON válido (${error.message})`);
       return;
     }
+    await this.rasgos(nombre, nuevas);
+  }
+
+  async rasgos(nombre, nuevas) {
+    if (!nuevas.length) return;
     const features = await this.cargarFeatures(nombre);
     for (const feature of nuevas) {
       const props = { ...(feature.properties || {}) };

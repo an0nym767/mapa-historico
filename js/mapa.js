@@ -31,6 +31,7 @@ import { Costas } from './costas.js';
 import { Escala } from './escala.js';
 import { usarHighpEnRaster } from './precision.js';
 import { aplazarMascaras } from './mascaras.js';
+import { mercX, mercY } from './rejilla.js';
 import { Rios } from './rios.js';
 
 // Fuentes del mapa con las fronteras de la capa base (las arma fronteras-cliente.js).
@@ -395,7 +396,15 @@ function filtroEtiqueta(cfg, tipo) {
  * geojsonGeometrias) se ve entonces, o resaltada desde un enlace; las demás,
  * siempre (en sus años).
  */
-const ALCANZABLE = ['any', ['!', ['to-boolean', ['get', 'soloSel']]], ['==', ['get', 'elemento'], ['global-state', 'seleccion']], ['==', ['get', 'id'], ['global-state', 'forma']]];
+const ALCANZABLE = ['any', ['!', ['to-boolean', ['get', 'soloSel']]], ['==', ['get', 'elemento'], ['global-state', 'seleccion']], ['==', ['get', 'id'], ['global-state', 'forma']],
+  ['in', ['concat', '|', ['get', 'id'], '|'], ['global-state', 'marcadas']]];
+
+/**
+ * Las formas que se señalan: todas las del elemento seleccionado o, si la página que se está leyendo dice cuáles
+ * (`resaltar`), solo esas («marcadas»: sus ids entre barras, «|una|otra|»).
+ */
+const MARCADA = ['in', ['concat', '|', ['get', 'id'], '|'], ['global-state', 'marcadas']];
+const SENALADA = ['case', ['==', ['global-state', 'marcadas'], ''], ['==', ['get', 'elemento'], ['global-state', 'seleccion']], MARCADA];
 
 /**
  * Capas de las áreas de los elementos (relleno, borde, manchas difusas,
@@ -426,7 +435,7 @@ function capasDeArea(mar, opacidadGeometria, esForma) {
         'line-blur': ['interpolate', ['exponential', 2], ['zoom'], 2, 6, 4.5, 10, 6, 24, 9, 190],
       },
     },
-    { id: `geo-resaltada${sufijo}`, type: 'line', source: 'geometrias', filter: ['all', area, conLinea, enSuSitio, ['==', ['get', 'elemento'], ['global-state', 'seleccion']], enSuFecha], paint: { 'line-color': COLOR.seleccion, 'line-width': 2, 'line-dasharray': [2, 1.5], 'line-opacity': opacidadGeometria(1) } },
+    { id: `geo-resaltada${sufijo}`, type: 'line', source: 'geometrias', filter: ['all', area, conLinea, enSuSitio, SENALADA, enSuFecha], paint: { 'line-color': COLOR.seleccion, 'line-width': 2, 'line-dasharray': [2, 1.5], 'line-opacity': opacidadGeometria(1) } },
     // Forma resaltada desde un enlace del texto de un panel: un halo de su color.
     { id: `geo-forma-relleno${sufijo}`, type: 'fill', source: 'geometrias', filter: ['all', area, conLinea, enSuSitio, ['==', ['get', 'id'], ['global-state', 'forma']], enSuFecha], paint: { 'fill-color': ['get', 'color'], 'fill-opacity': opacidadGeometria(0.3) } },
     { id: `geo-forma-halo${sufijo}`, type: 'line', source: 'geometrias', filter: ['all', area, conLinea, enSuSitio, ['==', ['get', 'id'], ['global-state', 'forma']], enSuFecha], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 9, 'line-blur': 3, 'line-opacity': opacidadGeometria(0.55) } },
@@ -456,8 +465,9 @@ function estilo(cfg, anio) {
     version: 8,
     glyphs: `${base}vendor/fuentes/{fontstack}/{range}.pbf`,
     projection: proyeccion(cfg),
-    // Estado global que leen los filtros: el reloj de cada fuente (relojes.js), el elemento seleccionado y la forma resaltada.
-    state: { ...estadoInicial(anio), seleccion: { default: '' }, forma: { default: '' } },
+    // Estado global que leen los filtros: el reloj de cada fuente (relojes.js), el elemento seleccionado, las formas que
+    // marca la página que se lee y la resaltada desde un enlace.
+    state: { ...estadoInicial(anio), seleccion: { default: '' }, marcadas: { default: '' }, forma: { default: '' } },
     sources: {
       tierra: { type: 'geojson', data: `${base}base/fisica/tierra.geojson` },
       // El mar de encima: el de hoy o, hace más de unos 7000 años, el de la época (js/costas.js).
@@ -587,9 +597,9 @@ function estilo(cfg, anio) {
 
       // Líneas y rutas de los elementos: pueden cruzar el mar.
       { id: 'geo-linea', type: 'line', source: 'geometrias', filter: ['all', esForma('linea'), enSuFecha], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 2.5, 'line-opacity': opacidadGeometria(0.9) } },
-      { id: 'geo-resaltada-linea', type: 'line', source: 'geometrias', filter: ['all', esForma('linea'), ['==', ['get', 'elemento'], ['global-state', 'seleccion']], enSuFecha], paint: { 'line-color': COLOR.seleccion, 'line-width': 2, 'line-dasharray': [2, 1.5], 'line-opacity': opacidadGeometria(1) } },
+      { id: 'geo-resaltada-linea', type: 'line', source: 'geometrias', filter: ['all', esForma('linea'), SENALADA, enSuFecha], paint: { 'line-color': COLOR.seleccion, 'line-width': 2, 'line-dasharray': [2, 1.5], 'line-opacity': opacidadGeometria(1) } },
       { id: 'geo-forma-halo-linea', type: 'line', source: 'geometrias', filter: ['all', esForma('linea'), ['==', ['get', 'id'], ['global-state', 'forma']], enSuFecha], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 9, 'line-blur': 3, 'line-opacity': opacidadGeometria(0.55) } },
-      { id: 'rutas-halo', type: 'line', source: 'rutas', filter: ['all', ['==', ['get', 'id'], ['global-state', 'forma']], ['==', ['get', 'parte'], 'tramo']], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 9, 'line-blur': 3, 'line-opacity': ['*', 0.55, ['get', 'opacidad']] } },
+      { id: 'rutas-halo', type: 'line', source: 'rutas', filter: ['all', ['any', ['==', ['get', 'id'], ['global-state', 'forma']], MARCADA], ['==', ['get', 'parte'], 'tramo']], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 9, 'line-blur': 3, 'line-opacity': ['*', 0.55, ['get', 'opacidad']] } },
       { id: 'rutas-tramo', type: 'line', source: 'rutas', filter: ['==', ['get', 'parte'], 'tramo'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 2.5, 'line-dasharray': [1.5, 1], 'line-opacity': ['*', 0.9, ['get', 'opacidad']] } },
       { id: 'rutas-posicion', type: 'circle', source: 'rutas', filter: ['==', ['get', 'parte'], 'posicion'], paint: { 'circle-radius': ['case', ['==', ['get', 'id'], ['global-state', 'forma']], 7, 4.5], 'circle-color': ['get', 'color'], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1.5, 'circle-opacity': ['get', 'opacidad'], 'circle-stroke-opacity': ['get', 'opacidad'] } },
 
@@ -706,6 +716,9 @@ export class Mapa {
     this.forzarFronteras = false;
     this.fronterasUltimo = new Ultimo(() => this.ponerFronteras(), 'fronteras');
     this.soloSeleccion = new Map(); // «Su área, solo al seleccionarlo» en este dispositivo (solo-seleccion.js)
+    this.trazando = null; // el dibujo que hay encima del mapa (dibujo.js), y el elemento cuyas formas se dibujan
+    this.apartado = '';
+    this.seleccionado = '';
   }
 
   /** Crea el mapa y espera a que cargue el estilo. */
@@ -838,8 +851,9 @@ export class Mapa {
     this.actualizarFronteras(true);
     this.cercanosPuestos = null;
     this.cercanosPendientes = true;
-    const { elemento, forma } = this.manchas.resaltadas;
+    const { elemento, forma, marcadas } = this.manchas.resaltadas;
     this.map.setGlobalStateProperty('seleccion', elemento);
+    this.map.setGlobalStateProperty('marcadas', comoEstado(marcadas));
     this.map.setGlobalStateProperty('forma', forma);
   }
 
@@ -860,12 +874,20 @@ export class Mapa {
    */
   async ponerFronterasPropias() {
     if (!this.cliente) return;
-    const { propias, nombresPropios, nombresSustituidas } = await this.cliente.ponerPropias(this.modelo?.fronteras || [], this.modelo ? sustitucionesDe(this.modelo) : []);
+    const sustituciones = this.modelo ? sustitucionesDe(this.modelo, this.soloSeleccion, this.seleccionado) : [];
+    this.sustituyen = sustituciones.map(s => s.forma).join();
+    const { propias, nombresPropios, nombresSustituidas } = await this.cliente.ponerPropias(this.modelo?.fronteras || [], sustituciones);
     this.nombresSustituidas = nombresSustituidas || {};
     this.relojes.conFechas('fronteras', fechasDe([...propias.features, ...nombresPropios.features]));
     this.map.getSource('fronteras-propias').setData(propias);
     this.map.getSource('fronteras-nombres-propios').setData(nombresPropios);
     this.onFronteras?.();
+  }
+
+  /** Si con otra selección son otras las manchas que se ven y sustituyen formas del mapa político, este se vuelve a armar. */
+  mirarSustituciones() {
+    if (!this.cliente || !this.modelo || sustitucionesDe(this.modelo, this.soloSeleccion, this.seleccionado).map(s => s.forma).join() === this.sustituyen) return;
+    this.ponerFronterasPropias().then(() => this.actualizarFronteras(true)).catch(error => console.warn('Fronteras propias', error));
   }
 
   /** Los nombres de las formas del mapa político que sustituye la mancha de un elemento (para su panel). */
@@ -1291,7 +1313,7 @@ export class Mapa {
     this.manchas.poner(geometrias.features, { tierra: 'geo-area', mar: 'geo-area-mar' });
     this.relojes.conRasgos('geometrias', geometrias.features.map(({ properties: p }) => (
       { id: p.id, visible: (t, margen) => seVe(t, p, margen) && seVeForma(t, p), cuanto: (t, margen) => opacidadEn(t, p, margen) * factorEn(t, p) })), 'geometrias');
-    this.map.getSource('geometrias').setData(geometrias);
+    this.map.getSource('geometrias').setData(this.sinApartadas(geometrias));
     this.manchas.actualizar(this.anio, this.margen);
     const lugares = geojsonLugares(modelo, this.cfg);
     this.relojes.conFechas('lugares', fechasDe(lugares.features));
@@ -1336,7 +1358,7 @@ export class Mapa {
   /** Resalta una forma (línea, área o ruta) por su id, o ninguna con ''. */
   resaltarForma(id) {
     this.map.setGlobalStateProperty('forma', id || '');
-    this.manchas.resaltar('forma', id);
+    this.manchas.resaltar('forma', id || '');
   }
 
   /**
@@ -1346,20 +1368,30 @@ export class Mapa {
    */
   mostrarForma(id, margen = {}) {
     const entrada = this.modelo?.formas.get(id);
-    if (!entrada) return;
-    let oeste = 180, sur = 90, este = -180, norte = -90;
+    if (entrada) this.encuadrar(entrada.forma.feature.geometry, margen);
+  }
+
+  /**
+   * Lo mismo con una geometría cualquiera. `cerca`: que llene el hueco, si hace falta acercarse (para dibujarla); si no,
+   * se queda en el zoom 6 mientras ahí se distinga, para ver también lo que tiene alrededor.
+   */
+  encuadrar(geometria, margen = {}, cerca = false) {
+    let oeste = 540, sur = 90, este = -540, norte = -90;
     const recorrer = c => {
       if (typeof c[0] === 'number') { oeste = Math.min(oeste, c[0]); este = Math.max(este, c[0]); sur = Math.min(sur, c[1]); norte = Math.max(norte, c[1]); }
       else c.forEach(recorrer);
     };
-    recorrer(entrada.forma.feature.geometry.coordinates);
+    recorrer(geometria.coordinates);
     const caja = [[oeste, sur], [este, norte]];
-    const relleno = rellenoDe(margen);
-    if (this.seVe(caja, relleno, 100)) return; // una forma de menos de 100 píxeles apenas se distingue: se acerca
+    const relleno = rellenoDe(margen), MINIMO = 100; // una forma de menos de 100 píxeles apenas se distingue: se acerca
+    if (this.seVe(caja, relleno, MINIMO)) return;
     // En una pantalla estrecha con el panel abierto puede no quedar hueco: entonces se usa todo el mapa.
     const { clientWidth: ancho, clientHeight: alto } = this.map.getCanvas();
     const cabe = relleno.left + relleno.right < ancho - 60 && relleno.top + relleno.bottom < alto - 60;
-    this.map.fitBounds(caja, { padding: cabe ? relleno : 20, maxZoom: 6, duration: 900 });
+    // Lo que mide en el zoom 0. Una muy pequeña (el plano de un edificio) se acerca hasta que se vea bien.
+    const lado = Math.max(1e-9, mercX(este) - mercX(oeste), mercY(sur) - mercY(norte)) * 512;
+    const maxZoom = cerca ? 20 : lado * 2 ** 6 >= MINIMO ? 6 : Math.log2(2.5 * MINIMO / lado);
+    this.map.fitBounds(caja, { padding: cabe ? relleno : 20, maxZoom: Math.min(20, maxZoom), duration: 900 });
   }
 
   /**
@@ -1393,10 +1425,54 @@ export class Mapa {
   /** Otra elección de «Su área, solo al seleccionarlo» (id del elemento → true o false; ver solo-seleccion.js). */
   setSoloSeleccion(eleccion) {
     this.soloSeleccion = eleccion;
+    this.reponerGeometrias();
+    this.mirarSustituciones();
+  }
+
+  /** Las áreas y las líneas otra vez en el mapa, sin rehacer las imágenes de las manchas. */
+  reponerGeometrias() {
     if (!this.modelo) return;
-    const geometrias = geojsonGeometrias(this.modelo, this.cfg, eleccion);
+    const geometrias = geojsonGeometrias(this.modelo, this.cfg, this.soloSeleccion);
     this.manchas.cambiarSoloSeleccion(geometrias.features);
-    this.map.getSource('geometrias').setData(geometrias);
+    this.map.getSource('geometrias').setData(this.sinApartadas(geometrias));
+  }
+
+  // ── Mientras se dibuja una forma (dibujo.js) ──
+
+  /**
+   * Prepara el mapa para dibujar una forma del elemento `id`: plano y con el
+   * norte arriba (en el globo, la misma pincelada cubriría más o menos terreno
+   * según dónde cayera), y sin las formas de ese elemento, que las enseña el
+   * dibujo como van quedando.
+   */
+  empezarDibujo(dibujo, id) {
+    this.quitarAviso();
+    this.trazando = dibujo; // para avisarle cuando se mueva el deslizador
+    this.map.setProjection({ type: 'mercator' });
+    this.map.jumpTo({ center: this.map.getCenter().wrap(), bearing: 0, pitch: 0 });
+    this.map.touchPitch.disable();
+    this.map.keyboard.disableRotation(); // Mayúsculas y una flecha
+    this.apartar(id);
+  }
+
+  acabarDibujo() {
+    this.trazando = null;
+    this.map.setProjection(proyeccion(this.cfg));
+    this.map.touchPitch.enable();
+    this.map.keyboard.enableRotation();
+    this.apartar('');
+  }
+
+  /** Quita del mapa las formas de un elemento ('' las devuelve). */
+  apartar(id) {
+    this.apartado = id;
+    this.manchas.apartar(id);
+    this.reponerGeometrias();
+    this.actualizarRutas();
+  }
+
+  sinApartadas({ type, features }) {
+    return { type, features: this.apartado ? features.filter(f => f.properties.elemento !== this.apartado) : features };
   }
 
   /** Los distintivos «+3» de la vista actual, si han cambiado (ver cercanos.js). */
@@ -1435,11 +1511,12 @@ export class Mapa {
     this.costas.actualizar(anio);
     this.zonasGeo.actualizar(anio);
     this.rios.actualizar(anio);
+    this.trazando?.alCambiarAnio(anio);
   }
 
   /** Las rutas, con el recorrido hecho hasta el año del deslizador. Casi siempre no hay ninguna a la vista, y no cambia nada. */
   actualizarRutas() {
-    const rutas = this.hayRutas && this.modelo ? geojsonRutas(this.modelo, this.cfg, this.anio, this.margen) : VACIO;
+    const rutas = this.hayRutas && this.modelo ? this.sinApartadas(geojsonRutas(this.modelo, this.cfg, this.anio, this.margen)) : VACIO;
     const texto = JSON.stringify(rutas);
     if (texto === (this.rutasPuestas ?? JSON.stringify(VACIO))) return;
     this.rutasPuestas = texto;
@@ -1462,8 +1539,17 @@ export class Mapa {
 
   /** Marca un elemento como seleccionado (o ninguno, con ''). */
   seleccionar(id) {
+    this.seleccionado = id || '';
     this.map.setGlobalStateProperty('seleccion', id || '');
-    this.manchas.resaltar('elemento', id);
+    this.manchas.resaltar('elemento', id || '');
+    this.mirarSustituciones();
+  }
+
+  /** Las formas que marca la página que se está leyendo (`resaltar`): mientras tanto, solo ellas. Sin ninguna, todas las del elemento. */
+  marcarFormas(ids) {
+    if (comoEstado(ids) === comoEstado(this.manchas.resaltadas.marcadas)) return;
+    this.map.setGlobalStateProperty('marcadas', comoEstado(ids));
+    this.manchas.resaltar('marcadas', ids);
   }
 
   /**
@@ -1508,6 +1594,9 @@ export class Mapa {
     return { centro: [c.lng, c.lat], zoom: this.map.getZoom() };
   }
 }
+
+/** Unas ids entre barras («|una|otra|»), para buscar una de ellas en una expresión del mapa; '' si no hay ninguna. */
+const comoEstado = ids => (ids.length ? `|${ids.join('|')}|` : '');
 
 /** Margen de seguridad alrededor del hueco libre (la barra de arriba ocupa unos 60 píxeles). */
 function rellenoDe(margen) {

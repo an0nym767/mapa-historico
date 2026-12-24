@@ -9,6 +9,8 @@
  * - {tipo: 'mapa', t, idiomas, urls} → {formas, lineas, nombres}: el GeoJSON del año t; con `urls`, como
  *   direcciones de blobs que MapLibre lee en su propio hilo (así no pasan por el principal).
  * - {tipo: 'zona', caja, desde, hasta} → {formas}: las formas de una caja en esos años, para exportarlas.
+ * - {tipo: 'estado', punto, t} → {estado}: el que se ve en un punto, para copiar su forma.
+ * - {tipo: 'nombres', patrones} → {nombres}: los de las formas de cada patrón de `sustituye`.
  * Si algo falla: {tipo: 'error', id, mensaje}.
  */
 
@@ -48,6 +50,10 @@ self.onmessage = async ({ data }) => {
       self.postMessage({ id, tipo, epoca: fronteras.epoca(data.t), datos: data.urls ? comoUrls(datos) : datos });
     } else if (tipo === 'zona') {
       self.postMessage({ id, tipo, formas: fronteras.zona(data.caja, data.desde, data.hasta) });
+    } else if (tipo === 'estado') {
+      self.postMessage({ id, tipo, estado: fronteras.estadoEn(data.punto, data.t) });
+    } else if (tipo === 'nombres') {
+      self.postMessage({ id, tipo, nombres: fronteras.nombresDePatrones(data.patrones) });
     }
   } catch (error) {
     self.postMessage({ id, tipo: 'error', mensaje: String(error?.stack || error) });

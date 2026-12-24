@@ -26,6 +26,7 @@ export class Paneles {
    * @param {(anio: number) => void} eventos.onIrAAnio     al cambiar de fase con las flechas
    * @param {(id: string) => void} eventos.onResaltarForma al pasar por un enlace «forma:» ('' al salir)
    * @param {(id: string) => void} eventos.onIrAForma      al pulsar un enlace «forma:»
+   * @param {(ids: string[]) => void} [eventos.onMarcarFormas]  las formas que marca la página que se lee (`resaltar`)
    * @param {() => void} eventos.onCerrar
    * @param {(id: string) => void} [eventos.onExportar]   «Exportar para Claude»
    * @param {(id: string) => void} [eventos.onEditar]     «Cambiar» (solo si `editable`)
@@ -40,12 +41,13 @@ export class Paneles {
    * @param {(elemento) => object[]} [eventos.sustituidas] los nombres de las formas del mapa político que
    *   sustituyen sus manchas
    */
-  constructor(contenedor, { onIrAElemento, onIrAAnio, onResaltarForma, onIrAForma, onCerrar, onExportar, onEditar, editable, aMedias, onBorrar, borrable, cambio, onCambio, onVerImagen, sustituidas, soloSeleccion, onSoloSeleccion }) {
+  constructor(contenedor, { onIrAElemento, onIrAAnio, onResaltarForma, onIrAForma, onMarcarFormas, onCerrar, onExportar, onEditar, editable, aMedias, onBorrar, borrable, cambio, onCambio, onVerImagen, sustituidas, soloSeleccion, onSoloSeleccion }) {
     this.contenedor = contenedor;
     this.onIrAElemento = onIrAElemento;
     this.onIrAAnio = onIrAAnio;
     this.onResaltarForma = onResaltarForma || (() => {});
     this.onIrAForma = onIrAForma || (() => {});
+    this.onMarcarFormas = onMarcarFormas || (() => {});
     this.onCerrar = onCerrar;
     this.onExportar = onExportar;
     this.onEditar = onEditar;
@@ -157,6 +159,7 @@ export class Paneles {
     this.contenedor.hidden = true;
     this.liberarImagenes();
     this.onResaltarForma('');
+    this.onMarcarFormas([]);
     this.onCerrar?.();
   }
 
@@ -324,6 +327,7 @@ export class Paneles {
     const { cfg, elemento: el, panel } = this;
     const turno = ++this.turno;
     const indice = el.paneles.indexOf(panel);
+    this.onMarcarFormas(panel?.resaltar || []);
     if (el.paneles.length > 1 && panel) {
       this.contenedor.querySelector('.fase-titulo').textContent = cfg.campo(panel.fila, 'titulo');
       const desde = panel.desde || el.inicio, hasta = panel.hasta || el.fin;

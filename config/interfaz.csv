@@ -496,7 +496,7 @@ choque.texto,"Lo demás ya se ha juntado. En esto, elige con qué te quedas; lue
 choque.mio,Lo de este dispositivo,From this device,Von diesem Gerät
 choque.suyo,Lo de tus datos,From your data,Aus deinen Daten
 choque.elemento,El elemento,The item,Das Element
-choque.elemento_mio,"Volver a añadirlo con mis cambios, sin sus formas del mapa ni las imágenes que tenía","Add it again with my changes, without its map shapes or the images it had","Mit meinen Änderungen wieder hinzufügen, ohne seine Kartenformen und die bisherigen Bilder"
+choque.elemento_mio,"Volver a añadirlo con mis cambios, sin las imágenes que tenía","Add it again with my changes, without the images it had","Mit meinen Änderungen wieder hinzufügen, ohne die bisherigen Bilder"
 choque.elemento_suyo,Se ha borrado: quitarlo también aquí,It has been deleted: remove it here too,Es wurde gelöscht: auch hier entfernen
 choque.pagina,La página «{titulo}»,The page “{titulo}”,Die Seite „{titulo}“
 choque.pagina_cambiada,"Dejarla, con los cambios que tiene aquí","Keep it, with the changes it has here","Behalten, mit den Änderungen von hier"
@@ -513,3 +513,111 @@ traducir.hecho,Exportado: dáselo a Claude y pídele las traducciones.,Exported:
 comillas,«{texto}»,“{texto}”,„{texto}“
 vista.choques,"También has cambiado aquí {titulos}: donde chocan, se ve lo tuyo. Al aplicar el paquete podrás elegir.","You have also changed {titulos} here: where they clash, yours is shown. Once the package is applied you can choose.","Du hast hier auch {titulos} geändert: Wo es sich widerspricht, siehst du deine Fassung. Nach dem Anwenden des Pakets kannst du wählen."
 imagenes.licencia_publica,dominio público,public domain,gemeinfrei
+dibujo.barra,Dibujar en el mapa,Draw on the map,Auf der Karte zeichnen
+dibujo.herramientas,Herramientas,Tools,Werkzeuge
+dibujo.listo,Listo,Done,Fertig
+dibujo.pincel,Pincel,Brush,Pinsel
+dibujo.goma,Goma,Eraser,Radierer
+dibujo.contorno,Contorno,Outline,Umriss
+dibujo.estado,Copiar un estado,Copy a state,Staat kopieren
+dibujo.puntos,Puntos,Points,Punkte
+dibujo.mover,Mover el mapa,Move the map,Karte bewegen
+dibujo.trazar,Trazar,Draw,Zeichnen
+dibujo.rio,Seguir un río,Follow a river,Fluss folgen
+dibujo.deshacer,Deshacer (Ctrl+Z),Undo (Ctrl+Z),Rückgängig (Strg+Z)
+dibujo.rehacer,Rehacer (Ctrl+Y),Redo (Ctrl+Y),Wiederholen (Strg+Y)
+dibujo.grosor,Grosor,Size,Größe
+dibujo.fecha,Fecha,Date,Datum
+dibujo.quitar_punto,Quitar el punto,Delete the point,Punkt löschen
+dibujo.cerrar_contorno,Cerrar el contorno,Close the outline,Umriss schließen
+dibujo.punto_n,Punto {n} de {total},Point {n} of {total},Punkt {n} von {total}
+dibujo.fecha_calculada,"Sin fecha: hacia {fecha} pasa por aquí, según calcula la app.","No date: around {fecha} it passes here, as worked out by the app.",Ohne Datum: Etwa {fecha} kommt die Route hier vorbei (von der App berechnet).
+dibujo.fecha_fecha,No entiendo la fecha del punto {n}.,I cannot read the date of point {n}.,Das Datum von Punkt {n} verstehe ich nicht.
+dibujo.fecha_falta,El punto {n} necesita una fecha: ahí empieza o acaba la ruta.,Point {n} needs a date: the route starts or ends there.,Punkt {n} braucht ein Datum: Dort beginnt oder endet die Route.
+dibujo.fecha_orden,La fecha del punto {n} es anterior a la de un punto de antes.,The date of point {n} is earlier than that of a previous point.,Das Datum von Punkt {n} liegt vor dem eines früheren Punktes.
+dibujo.sustituir,No dibujar {nombre} en el mapa político mientras se vea esta forma,Do not draw {nombre} on the political map while this shape is visible,"{nombre} auf der politischen Karte ausblenden, solange diese Form zu sehen ist"
+dibujo.buscando_estado,Copiando su forma…,Copying its shape…,Seine Form wird kopiert …
+dibujo.sin_estado,Ahí no hay ningún estado en el mapa político de este año.,There is no state there on the political map of this year.,Dort gibt es auf der politischen Karte dieses Jahres keinen Staat.
+dibujo.sin_fronteras,Las fronteras históricas aún se están cargando: prueba otra vez en un momento.,The historical borders are still loading: try again in a moment.,Die historischen Grenzen werden noch geladen: Versuch es gleich noch einmal.
+dibujo.buscando_rio,Siguiendo el río…,Following the river…,Dem Fluss wird gefolgt …
+dibujo.sin_rios,Los ríos aún se están cargando: prueba otra vez en un momento.,The rivers are still loading: try again in a moment.,Die Flüsse werden noch geladen: Versuch es gleich noch einmal.
+dibujo.sin_rio_cerca,Ahí no hay ningún río: toca encima de uno para empezar.,There is no river there: tap on one to start.,Dort ist kein Fluss: Tippe zum Beginnen auf einen.
+dibujo.sin_rio,Ningún río une esos dos puntos: van en línea recta.,No river joins those two points: they are joined by a straight line.,Kein Fluss verbindet diese beiden Punkte: Sie sind gerade verbunden.
+dibujo.no_ha_podido,"No ha salido bien, y se queda como estaba. Prueba otra vez.","That did not work, and it stays as it was. Try again.","Das hat nicht geklappt, es bleibt wie zuvor. Versuch es noch einmal."
+dibujo.descartar_titulo,¿Descartar lo dibujado?,Discard the drawing?,Zeichnung verwerfen?
+dibujo.descartar_texto,La forma se queda como estaba antes de empezar a dibujar.,The shape stays as it was before you started drawing.,"Die Form bleibt, wie sie vor dem Zeichnen war."
+dibujo.descartar,Descartar,Discard,Verwerfen
+dibujo.seguir,Seguir dibujando,Keep drawing,Weiterzeichnen
+dibujo.ayuda_pincel,Arrastra para pintar.,Drag to paint.,Zum Malen ziehen.
+dibujo.ayuda_goma,Arrastra para borrar.,Drag to erase.,Zum Radieren ziehen.
+dibujo.ayuda_contorno,"Rodea la zona de una vez, o toca punto a punto y acaba en el primero.","Go round the area in one stroke, or tap point by point and end on the first one.",Umfahre das Gebiet in einem Zug oder tippe Punkt für Punkt und ende beim ersten.
+dibujo.ayuda_estado,Toca un estado del mapa político para copiar su forma.,Tap a state on the political map to copy its shape.,"Tippe auf einen Staat der politischen Karte, um seine Form zu kopieren."
+dibujo.ayuda_puntos,Arrastra un punto para moverlo; el de en medio de un lado añade uno.,Drag a point to move it; the one in the middle of a side adds a new one.,"Ziehe einen Punkt, um ihn zu bewegen; der in der Mitte einer Seite fügt einen hinzu."
+dibujo.ayuda_mover,Arrastra el mapa para moverlo.,Drag the map to move it.,"Ziehe die Karte, um sie zu bewegen."
+dibujo.ayuda_trazar,"Arrastra para trazar a mano alzada, o toca punto a punto.","Drag to draw freehand, or tap point by point.","Ziehe, um frei zu zeichnen, oder tippe Punkt für Punkt."
+dibujo.ayuda_rio,Toca en un río dónde empieza y después hasta dónde lo sigue.,"Tap where it starts on a river, then how far it follows it.","Tippe auf einem Fluss auf den Anfang und dann darauf, wie weit es ihm folgt."
+dibujo.mover_raton,El mapa se mueve con el botón derecho.,Move the map with the right button.,Die Karte bewegst du mit der rechten Maustaste.
+dibujo.mover_dedo,El mapa se mueve con dos dedos.,Move the map with two fingers.,Die Karte bewegst du mit zwei Fingern.
+editor.pestana_formas,Formas,Shapes,Formen
+formas.ayuda,Lo que el elemento dibuja en el mapa además de su símbolo.,What the item draws on the map besides its symbol.,Was das Element neben seinem Symbol auf der Karte zeichnet.
+formas.area,Área,Area,Fläche
+formas.difusa,Mancha,Soft area,Weiche Fläche
+formas.linea,Línea,Line,Linie
+formas.ruta,Ruta,Route,Route
+formas.nueva_area,Mancha o área,Area,Fläche
+formas.nueva_linea,Línea,Line,Linie
+formas.nueva_ruta,Ruta con fechas,Route with dates,Route mit Daten
+formas.nombre,Nombre en el mapa,Name on the map,Name auf der Karte
+formas.sin_nombre,opcional,optional,optional
+formas.dibujar,Dibujar,Draw,Zeichnen
+formas.continuar,Cambia con el tiempo…,Changes over time…,Ändert sich mit der Zeit …
+formas.continuar_ayuda,"Desde la fecha que digas la sigue otra forma, que empieza igual y que dibujas ahora. La app pasa de una a otra.","From the date you give, another shape follows it: it starts out the same, and you draw it now. The app goes from one to the other.","Ab dem Datum, das du angibst, folgt eine andere Form: Sie beginnt gleich, und du zeichnest sie jetzt. Die App geht von der einen in die andere über."
+formas.continuar_desde,Desde cuándo es distinta,From when it is different,Ab wann sie anders ist
+formas.continuar_si,Dibujar la siguiente,Draw the next one,Die nächste zeichnen
+formas.continuar_fuera,Esa fecha no cae en los años en que se ve esta forma.,That date is outside the years in which this shape is visible.,"Dieses Datum liegt nicht in den Jahren, in denen diese Form zu sehen ist."
+formas.duplicar,Duplicar,Duplicate,Duplizieren
+formas.mas_area,"Años, color y borde","Years, colour and edge","Jahre, Farbe und Rand"
+formas.mas_linea,Años y color,Years and colour,Jahre und Farbe
+formas.desde,Se ve desde,Visible from,Sichtbar ab
+formas.hasta,Se ve hasta,Visible until,Sichtbar bis
+formas.siempre,como el elemento,like the item,wie das Element
+formas.color,Color,Colour,Farbe
+formas.color_categoria,Volver al de la categoría,Back to the category's,Zurück zur Farbe der Kategorie
+formas.color_de_categoria,el de la categoría,the category's,die der Kategorie
+formas.difuminado,"Difuminado del borde, en km (0: nítido)","Soft edge, in km (0: sharp)","Weicher Rand, in km (0: scharf)"
+formas.mar,También encima del mar,Also over the sea,Auch über dem Meer
+formas.solo_seleccion,Solo a la vista con el elemento seleccionado,Only visible with the item selected,"Nur sichtbar, wenn das Element ausgewählt ist"
+formas.con_fechas,Con fechas: se va recorriendo al pasar los años (una ruta),With dates: it is travelled as the years go by (a route),Mit Daten: Sie wird im Lauf der Jahre zurückgelegt (eine Route)
+formas.paradas,Fechas de la ruta,Dates of the route,Daten der Route
+formas.paradas_ayuda,"Por los demás puntos, la app calcula cuándo pasa. Para ponerle fecha a otro: Dibujar → Puntos, y tócalo.","For the other points, the app works out when it passes. To give another one a date: Draw → Points, and tap it.","Für die übrigen Punkte berechnet die App, wann die Route vorbeikommt. Um einem weiteren ein Datum zu geben: Zeichnen → Punkte, und tippe ihn an."
+formas.parada_primera,Sale (punto 1),Leaves (point 1),Aufbruch (Punkt 1)
+formas.parada_ultima,Llega (punto {n}),Arrives (point {n}),Ankunft (Punkt {n})
+formas.parada_n,Punto {n},Point {n},Punkt {n}
+formas.sustituye,"Mientras se ve, el mapa político no dibuja:","While it is visible, the political map leaves out:","Solange sie zu sehen ist, lässt die politische Karte weg:"
+formas.sustituye_nada,El mapa político se dibuja entero.,The political map is drawn in full.,Die politische Karte wird vollständig gezeichnet.
+formas.sustituye_elegir,Elegir en el mapa un estado que no se dibuje,Choose a state on the map to leave out,"Auf der Karte einen Staat wählen, der wegbleibt"
+formas.sustituye_aviso,Toca en el mapa político el estado que no se tiene que dibujar.,"On the political map, tap the state that should not be drawn.","Tippe auf der politischen Karte auf den Staat, der nicht gezeichnet werden soll."
+formas.quitar,Quitar la forma,Remove the shape,Form entfernen
+formas.quitar_titulo,¿Quitar «{nombre}»?,Remove “{nombre}”?,„{nombre}“ entfernen?
+formas.quitar_texto,Se quita del elemento con todo lo dibujado.,It is removed from the item with everything drawn.,Sie wird mit allem Gezeichneten aus dem Element entfernt.
+formas.quitar_enlaces,"En los textos que la enlazan se queda el texto, sin el enlace.","In the texts that link to it, the text stays, without the link.","In den Texten, die auf sie verlinken, bleibt der Text ohne den Link."
+formas.resaltar,Formas que se marcan mientras se lee,Shapes marked while reading,Beim Lesen hervorgehobene Formen
+formas.resaltar_ayuda,"Al llegar a esta página, en el mapa se marcan solo las elegidas. Sin elegir ninguna, todas las del elemento.","On reaching this page, only the chosen ones are marked on the map. If none is chosen, all of the item's shapes are.",Auf dieser Seite werden auf der Karte nur die gewählten hervorgehoben. Ohne Auswahl alle Formen des Elements.
+formas.mal_extremos,La ruta necesita la fecha en que sale y la fecha en que llega.,The route needs the date it leaves and the date it arrives.,Die Route braucht das Datum des Aufbruchs und das der Ankunft.
+formas.mal_orden,Las fechas de una ruta van en orden: esta es anterior a otra de antes.,The dates of a route go in order: this one is earlier than a previous one.,Die Daten einer Route sind geordnet: Dieses liegt vor einem früheren.
+formas.mal_vacia,Esta forma no tiene nada dibujado: dibújala o quítala.,Nothing is drawn in this shape: draw it or remove it.,In dieser Form ist nichts gezeichnet: Zeichne sie oder entferne sie.
+cambio.forma_nueva,Forma nueva: {nombre},New shape: {nombre},Neue Form: {nombre}
+cambio.forma_quitada,Forma quitada: {nombre},Shape removed: {nombre},Form entfernt: {nombre}
+cambio.geometria,Dibujo,Drawing,Zeichnung
+cambio.tiempos,Fechas de la ruta,Dates of the route,Daten der Route
+cambio.etiqueta,Nombre en el mapa,Name on the map,Name auf der Karte
+cambio.color,Color,Colour,Farbe
+cambio.color_categoria,el de la categoría,the category's,die der Kategorie
+cambio.difusa,Difuminado del borde,Soft edge,Weicher Rand
+cambio.difusa_nada,nítido,sharp,scharf
+cambio.mar,También encima del mar,Also over the sea,Auch über dem Meer
+cambio.solo_seleccion,Solo con el elemento seleccionado,Only with the item selected,Nur mit ausgewähltem Element
+cambio.sustituye,Lo que no dibuja el mapa político,What the political map leaves out,Was die politische Karte weglässt
+choque.forma,La forma {nombre},The shape {nombre},Die Form {nombre}
+choque.forma_cambiada,"Dejarla, con los cambios que tiene aquí","Keep it, with the changes it has here","Behalten, mit den Änderungen von hier"
+choque.forma_quitada,Quitarla,Remove it,Entfernen

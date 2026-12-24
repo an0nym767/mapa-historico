@@ -1,20 +1,25 @@
 /**
  * Enseñar las diferencias entre dos versiones de un elemento (instantáneas, ver
  * cambios.js): qué has cambiado en este dispositivo y, si algo ha cambiado
- * también en los datos, las dos versiones para elegir.
+ * también en los datos, las dos versiones para elegir. Los dibujos de sus
+ * formas, en miniatura, con la versión anterior a rayas.
  */
 
 import { diferencias } from './diferencias.js';
 import { claveRelacion, unidadDe } from './cambios.js';
 import { fechaDe } from './editor-datos.js';
-import { formatearRango } from './fechas.js';
+import { colorDeFila, comoMiniatura, nombreDeForma } from './editor-formas.js';
+import { formatearRango, leerFecha } from './fechas.js';
+import { geometriaDe, tiemposDe } from './formas.js';
+import { kmDifusa } from './manchas.js';
+import { miniatura } from './miniatura.js';
 
 const escapar = texto => String(texto ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const lista = texto => (texto ? String(texto).split('|').filter(Boolean) : []);
 
 // ── Con palabras ────────────────────────────────────────────────────────────
 
-const deIdioma = /^(titulo|resumen|fecha_epoca|nota)_(\w+)$/;
+const deIdioma = /^(titulo|resumen|fecha_epoca|nota|etiqueta)_(\w+)$/;
 /** Lo que no hace falta contar: lo pone la app sola. */
 const CALLADAS = new Set(['por_traducir', 'orden', 'origen', 'panel_id', 'id', 'idioma_origen']);
 
@@ -33,7 +38,11 @@ function valorDe(columna, fila, cfg) {
     return fecha && !(fecha instanceof Error) ? formatearRango(fecha, null, cfg) : fila[columna] || '';
   }
   const valor = fila[columna] || '';
+  if (columna === 'difusa') return kmDifusa(valor) ? `${kmDifusa(valor)} km` : cfg.t('cambio.difusa_nada');
+  if (columna === 'mar' || columna === 'solo_seleccion') return cfg.t(valor === 'si' ? 'cambio.si' : 'cambio.no');
+  if (columna === 'color') return valor || cfg.t('cambio.color_categoria');
   if (!valor) return '';
+  if (columna === 'sustituye') return lista(valor).join(' · ');
   if (columna === 'tipo') return cfg.t(`tipo.${valor}`);
   if (columna === 'categoria') return cfg.campo(cfg.categorias.get(valor) || {}, 'nombre') || valor;
   if (columna === 'calendario_epoca') return cfg.campo(cfg.calendarios.get(valor) || {}, 'nombre') || valor;
@@ -44,6 +53,15 @@ function valorDe(columna, fila, cfg) {
 }
 
 const tituloDe = (fila, cfg) => cfg.campo(fila, 'titulo');
+
+/** Las fechas de los puntos de una ruta que la tienen: «mayo de 1618 → 1620 → 1632». */
+const fechasDeRuta = (fila, cfg) => (tiemposDe(fila) || []).filter(Boolean).map(t => { try { return formatearRango(leerFecha(t), null, cfg); } catch { return t; } }).join(' → ');
+
+/** El dibujo de una forma y, si se da, el de antes debajo. */
+function dibujoDe(cfg, inst, forma, antes = null) {
+  const capa = (f, como) => (f?.geometria ? [{ geometria: geometriaDe(f), color: colorDeFila(cfg, inst, f), como }] : []);
+  return miniatura([...capa(forma, forma && comoMiniatura(forma)), ...capa(antes, 'antes')], { ancho: 200, alto: 130 });
+}
 
 /** «Forma parte de «Unificación»», vista desde el elemento `id`. */
 export function nombreRelacion(r, id, { cfg, modelo }) {
@@ -56,8 +74,8 @@ export function nombreRelacion(r, id, { cfg, modelo }) {
 /**
  * Qué cambia de una instantánea a otra, con las palabras de la app.
  * @param antes  null si el elemento es nuevo
- * @returns {{etiqueta: string, antes: string, ahora: string, texto?: boolean}[]}  `texto`: un texto largo, para enseñar
- *   solo los párrafos que cambian
+ * @returns {{etiqueta: string, antes: string, ahora: string, texto?: boolean, dibujo?: string}[]}  `texto`: un texto
+ *   largo, para enseñar solo los párrafos que cambian; `dibujo`: un SVG
  */
 export function describir(antes, ahora, contexto) {
   const { cfg } = contexto;
@@ -104,7 +122,24 @@ export function describir(antes, ahora, contexto) {
   comparar(antes?.relaciones || [], ahora.relaciones, claveRelacion, r => nombreRelacion(r, id, contexto), 'relacion');
   comparar(antes?.fuentes || [], ahora.fuentes, f => `${f.referencia}|${f.url || ''}`, f => [f.referencia, f.url].filter(Boolean).join(' '), 'fuente');
   comparar(antes?.imagenes || [], ahora.imagenes, f => f.archivo, f => f.archivo.split('/').pop(), 'imagen');
+  describirFormas(antes, ahora, { cfg, salida, celdas });
   return salida;
+}
+
+/** Las formas nuevas, las quitadas y lo que cambia en las demás: sus celdas, como las del elemento, y su dibujo. */
+function describirFormas(antes, ahora, { cfg, salida, celdas }) {
+  if (!antes) return;
+  const [viejas, nuevas] = [antes, ahora].map(inst => new Map((inst.formas || []).map(f => [f.id, f]))), llamar = f => cfg.comillas(nombreDeForma(cfg, f));
+  for (const [id, f] of nuevas) {
+    const vieja = viejas.get(id);
+    if (!vieja) { salida.push({ etiqueta: cfg.t('cambio.forma_nueva', { nombre: llamar(f) }), antes: '', ahora: fechasDeRuta(f, cfg), dibujo: dibujoDe(cfg, ahora, f) }); continue; }
+    const prefijo = `${llamar(f)}: `, sinDibujo = ({ geometria, tiempos, ...resto }) => resto; // eslint-disable-line no-unused-vars
+    celdas(sinDibujo(vieja), sinDibujo(f), prefijo);
+    if ((vieja.geometria || '') !== (f.geometria || '')) salida.push({ etiqueta: prefijo + cfg.t('cambio.geometria'), antes: '', ahora: '', dibujo: dibujoDe(cfg, ahora, f, vieja) });
+    const [a, b] = [vieja, f].map(x => fechasDeRuta(x, cfg));
+    if (a !== b) salida.push({ etiqueta: prefijo + cfg.t('cambio.tiempos'), antes: a, ahora: b });
+  }
+  for (const [id, f] of viejas) if (!nuevas.has(id)) salida.push({ etiqueta: cfg.t('cambio.forma_quitada', { nombre: llamar(f) }), antes: '', ahora: '', dibujo: dibujoDe(cfg, antes, null, f) });
 }
 
 // ── En pantalla ─────────────────────────────────────────────────────────────
@@ -136,7 +171,8 @@ function htmlDiferencias(antes, ahora, parrafos) {
   return partes.join('');
 }
 
-const htmlCambio = c => `<li><span class="cambio-nombre">${escapar(c.etiqueta)}</span><div class="cambio-valor${c.texto ? ' cambio-texto' : ''}">${htmlDiferencias(c.antes, c.ahora, c.texto)}</div></li>`;
+const htmlCambio = c => `<li><span class="cambio-nombre">${escapar(c.etiqueta)}</span>${c.dibujo ? `<div class="cambio-dibujo">${c.dibujo}</div>` : ''}
+  ${c.antes || c.ahora ? `<div class="cambio-valor${c.texto ? ' cambio-texto' : ''}">${htmlDiferencias(c.antes, c.ahora, c.texto)}</div>` : ''}</li>`;
 
 /** Un diálogo como los demás, que se quita solo al cerrarse. `alCerrar` recibe su returnValue. */
 function dialogo(html, clase, alCerrar = () => {}) {
@@ -168,8 +204,12 @@ export function verCambios({ titulo, antes, ahora, contexto, acciones = [] }) {
 }
 
 /** Cómo se llama lo que choca. */
-function nombreChoque(c, { cfg, panelesDe }) {
+function nombreChoque(c, { cfg, panelesDe, formasDe }) {
   if (c.clase === 'elemento') return cfg.t('choque.elemento');
+  if (c.tabla === 'formas') {
+    const nombre = cfg.comillas(nombreDeForma(cfg, formasDe(c.clave)));
+    return c.clase === 'fila' ? cfg.t('choque.forma', { nombre }) : `${nombre}: ${nombreDe(c.columna, cfg)}`;
+  }
   const pagina = c.tabla === 'paneles' ? panelesDe(c.clave) : '';
   if (c.clase === 'fila') return cfg.t('choque.pagina', { titulo: pagina });
   const nombre = c.clase === 'texto' ? `${cfg.t('cambio.texto')} (${cfg.nombreIdioma(c.columna.slice(6))})` : nombreDe(c.columna, cfg);
@@ -191,10 +231,13 @@ export function elegirVersiones({ titulo, choques, instantaneas, contexto }) {
     const p = vistas.flatMap(i => i.paneles).find(x => x.panel_id === id);
     return vistas.some(i => i.paneles.length > 1) ? (p && tituloDe(p, cfg)) || id : '';
   };
+  const formasDe = id => vistas.flatMap(i => i.formas || []).find(f => f.id === id) || { id };
   const version = (c, quien) => {
-    const valor = c[quien];
+    const valor = c[quien], forma = c.tabla === 'formas';
     if (c.clase === 'elemento') return escapar(cfg.t(`choque.elemento_${quien}`));
-    if (c.clase === 'fila') return escapar(cfg.t(valor ? 'choque.pagina_cambiada' : 'choque.pagina_quitada'));
+    if (c.clase === 'fila') return escapar(cfg.t(`choque.${forma ? 'forma' : 'pagina'}_${valor ? 'cambiada' : 'quitada'}`)) + (forma && valor ? dibujoDe(cfg, vistas[0], valor) : '');
+    // El dibujo de cada uno, con el de antes de los dos cambios debajo.
+    if (forma && c.columna === 'geometria') return dibujoDe(cfg, vistas[0], { ...formasDe(c.clave), ...valor }, { ...formasDe(c.clave), ...c.base }) + escapar(fechasDeRuta(valor, cfg));
     if (c.clase === 'texto') return c.trozos.map(t => htmlDiferencias(t.base, t[quien], true)).join('<p class="cambio-salto">⋯</p>');
     return escapar(valorDe(c.columna, valor, cfg) || cfg.t('choque.vacio'));
   };
@@ -205,7 +248,7 @@ export function elegirVersiones({ titulo, choques, instantaneas, contexto }) {
         <p class="pregunta-texto">${escapar(cfg.t('choque.texto'))}</p>
         <ol class="choque-lista">${choques.map((c, k) => `
           <li><fieldset>
-            <legend>${escapar(nombreChoque(c, { cfg, panelesDe }))}</legend>
+            <legend>${escapar(nombreChoque(c, { cfg, panelesDe, formasDe }))}</legend>
             ${['mio', 'suyo'].map(quien => `<label class="choque-version">
               <input type="radio" name="choque-${k}" value="${quien}" ${quien === 'mio' ? 'checked' : ''}>
               <span class="choque-quien">${escapar(cfg.t(`choque.${quien}`))}</span>

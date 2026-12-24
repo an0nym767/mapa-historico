@@ -65,7 +65,7 @@ Mientras algo se está preparando (las fronteras, los biomas, la costa de la pre
   - Desde 1800 vienen de [OpenHistoricalMap](https://www.openhistoricalmap.org), mucho más precisos y con las fechas de cada cambio.
   - Donde la fuente de cada época no tiene ningún estado (pueblos y culturas sin estado, regiones sin datos), se ven los de historical-basemaps. Si lo que historical-basemaps pone ahí es el mismo estado que la fuente principal dibuja al lado, más ancho, manda la principal: el Egipto de historical-basemaps del 3000 a. C., que llegaba al mar Rojo y a Libia, no se ve alrededor del Egipto del Nilo de Cliopatria. Si a la principal le falta tierra de ese estado, se une a él, con su color y sin frontera (la estepa kazaja, al Imperio ruso de OpenHistoricalMap).
 - Las fronteras fijadas son líneas nítidas; las aproximadas (en la Antigüedad y la Edad Media, casi todas), difuminadas. Donde un estado limita con tierra sin estado, su color se desvanece hacia ese borde (con solo líneas, el borde es discontinuo). El mismo estado conserva su color en todas las épocas, y las colonias llevan el de su imperio.
-- **Un área difusa de un elemento puede ocupar el lugar del mapa político** mientras se ve: el Imperio Antiguo de Egipto de los datos de ejemplo es una mancha a lo largo del Nilo, y las formas de Egipto de Cliopatria de esos años, con sus bordes, no se dibujan (los vecinos se desvanecen hacia ella como hacia tierra sin estado). El panel del elemento lo dice: «Mientras se ve su mancha, el mapa político no dibuja: …». Solo mientras el área se ve entera: fuera de sus años, y mientras aparece o se desvanece, el mapa político se ve como siempre. Claude solo lo pone si se lo pides, o te pregunta antes.
+- **Un área difusa de un elemento puede ocupar el lugar del mapa político** mientras se ve: el Imperio Antiguo de Egipto de los datos de ejemplo es una mancha a lo largo del Nilo, y las formas de Egipto de Cliopatria de esos años, con sus bordes, no se dibujan (los vecinos se desvanecen hacia ella como hacia tierra sin estado). El panel del elemento lo dice: «Mientras se ve su mancha, el mapa político no dibuja: …». Solo mientras el área se ve entera: fuera de sus años, mientras aparece o se desvanece, y cuando no se ve porque su elemento no está seleccionado, el mapa político se ve como siempre. Claude solo lo pone si se lo pides, o te pregunta antes; en el editor lo pones tú (ver *Las formas del mapa*).
 - Con solo líneas, cada estado queda rodeado por las suyas o por las de sus vecinos. Donde dos vecinos dibujaron cada uno su frontera, a pocos km la una de la otra, se ve una sola. Las fronteras por un lago no se dibujan: se ve el agua.
 - ⚙ → *Fronteras*: *Automático* (colores suaves; con los biomas de fondo, solo líneas), *Colores suaves*, *Solo líneas* (más marcadas, sin colores) u *Ocultas*. Lo que elijas se guarda en ese dispositivo.
 - Si una frontera o un nombre está mal, se corrige en el repositorio de datos (`base/propio/fronteras.geojson`): Claude puede preparar el paquete con la corrección. Si la app encuentra en ese archivo una id que parece de una frontera y no existe, lo dice en ⚙ → *Avisos de los datos*.
@@ -135,17 +135,43 @@ Lo que no hace falta en todo el mundo pero sí en la región que estudias: la cu
 
 ## Cambiar elementos y añadir los tuyos
 
-*Cambiar*, en el panel de cualquier elemento (también los que hizo Claude), abre el editor con lo que tiene. Para uno nuevo: ⚙ → *Tus elementos* → *Añadir un elemento*, o botón derecho (en el móvil, mantén pulsado) en el mapa → *Añadir un elemento aquí*. Las formas del mapa (manchas, líneas y rutas) todavía no se cambian en la app: para eso, Claude.
+*Cambiar*, en el panel de cualquier elemento (también los que hizo Claude), abre el editor con lo que tiene. Para uno nuevo: ⚙ → *Tus elementos* → *Añadir un elemento*, o botón derecho (en el móvil, mantén pulsado) en el mapa → *Añadir un elemento aquí*.
 
-El editor tiene cinco pestañas:
+El editor tiene seis pestañas:
 
 - **Datos:** el título y el resumen (la frase del aviso del mapa), el tipo (evento, desarrollo, persona o época), la categoría, las fechas, el lugar (*Elegir en el mapa*, o sus coordenadas) y la importancia (el tamaño del icono). Las fechas se pueden escribir como `1618-05-23`, `23/5/1618`, `1618` o `44 a. C.`: debajo pone cómo las ha entendido. En *Más opciones*: cuánto tarda el icono en aparecer y en irse, las etiquetas, la fecha en el calendario de la época y *Revisado*, que quita el «sin revisar» del panel.
-- **Textos:** el de cada página. *+ Página* (con una sola, *Añadir otra página o fase*, abajo) añade otra; con fechas, es una fase: al abrir el elemento o mover el deslizador se ve la del año que toca. Abajo, moverla de sitio o quitarla. Se escribe en Markdown, y los botones lo hacen por ti: negrita, cursiva, apartados, listas, enlaces a una página web, **a otro elemento** o **a una forma del mapa** (se buscan por su nombre), **notas tuyas** (las del fondo amarillo) e imágenes. *Vista* enseña cómo queda en el panel.
+- **Textos:** el de cada página. *+ Página* (con una sola, *Añadir otra página o fase*, abajo) añade otra; con fechas, es una fase: al abrir el elemento o mover el deslizador se ve la del año que toca. Abajo, moverla de sitio o quitarla. Se escribe en Markdown, y los botones lo hacen por ti: negrita, cursiva, apartados, listas, enlaces a una página web, **a otro elemento** o **a una forma del mapa** (se buscan por su nombre), **notas tuyas** (las del fondo amarillo) e imágenes. *Vista* enseña cómo queda en el panel. Debajo, en un elemento con varias páginas, *Formas que se marcan mientras se lee*: las que elijas son las que se señalan en el mapa al llegar a esa página (sin elegir ninguna, todas las del elemento).
+- **Formas:** las manchas, áreas, líneas y rutas del elemento (ver abajo).
 - **Relaciones:** elige el tipo y busca el otro elemento. Se ven en los paneles de los dos.
 - **Fuentes:** una tarjeta cada una, con su tipo, su referencia y su dirección web.
 - **Imágenes:** las del elemento, con su autor y su licencia (hacen falta los dos). *Añadir una imagen* (también se puede pegar o arrastrar una al texto) la reduce a 1600 píxeles de ancho y le quita los datos que lleva dentro, como el sitio donde se hizo la foto.
 
 Lo que escribes se guarda mientras escribes: si cierras el editor, *Seguir editando* lo retoma (en el panel del elemento, o en ⚙ → *Tus elementos*), también otro día. *Descartar* lo olvida. *Ver en el mapa* lo enseña sin guardarlo, con *Volver al editor*.
+
+### Las formas del mapa
+
+En *Formas* hay una tarjeta por cada una, con un dibujo pequeño. Ahí se le pone nombre (se escribe en el mapa, salvo el de una ruta) y, en *Años, color y borde*: cuándo se ve, si no es toda la vida del elemento; su color, si no es el de la categoría; cuántos kilómetros se difumina su borde (0, un borde nítido); si va también encima del mar, y si solo se ve con el elemento seleccionado. Un área nueva empieza difuminada y solo con su elemento seleccionado.
+
+*Dibujar* (o el dibujo pequeño) lleva al mapa, que mientras tanto se ve plano. *+ Mancha o área*, *+ Línea* y *+ Ruta con fechas* empiezan una nueva. Arriba quedan las herramientas, y abajo sigue el deslizador, para mirar otros años. Con el ratón se dibuja con el botón izquierdo y el mapa se mueve con el derecho (o con la barra espaciadora); en el móvil se dibuja con un dedo, y con dos se mueve y se acerca. Lo dibujado se guarda en cada paso; *Listo* vuelve al editor y *Cancelar* deja la forma como estaba.
+
+En un área:
+
+- **Pincel** y **Goma:** pintan y borran. El grosor se cambia con la barra o con las teclas `,` y `.`. No hace falta seguir la costa: el mar recorta lo que se sale.
+- **Contorno:** rodea una zona de una vez y se rellena, o toca punto a punto y acaba en el primero (o con Intro): así salen los lados rectos.
+- **Copiar un estado:** toca uno del mapa político, en el año del deslizador, y su forma se añade a la tuya. Una casilla dice si el mapa político deja de dibujarlo mientras tu forma se ve. (Para quitar un estado sin copiar su forma: *Elegir en el mapa un estado que no se dibuje*, en la tarjeta.)
+- **Puntos:** arrastra uno para moverlo; el pequeño de en medio de un lado añade otro; *Quitar el punto* (o Supr) quita el elegido. Donde no hay puntos, arrastrar mueve el mapa.
+
+En una línea o una ruta:
+
+- **Trazar:** arrastra para dibujar a mano alzada, o toca punto a punto. Sigue por el extremo marcado; para seguir por el otro, tócalo antes. Un trazo que sale de la línea y vuelve a ella cambia ese trozo.
+- **Seguir un río:** toca dónde empieza en un río y hasta dónde lo sigue. Vale pasar de un afluente a otro, y se puede seguir después con *Trazar*. Si ningún río une los dos puntos, van en línea recta.
+- **Puntos:** como en un área. En una ruta, el punto elegido puede llevar fecha. Solo hacen falta la primera y la última (al principio, las del elemento); por los demás puntos, la app calcula cuándo se pasa, a paso constante entre dos fechas. En la tarjeta están las fechas que has puesto.
+
+Una letra elige cada herramienta (sale al pasar el ratón por encima) y Ctrl+Z deshace.
+
+**Cambia con el tiempo…** cuenta cómo algo crece o se mueve: di desde qué fecha es distinta, y la app hace otra forma igual, que se ve desde entonces, para que dibujes el cambio encima. La primera acaba justo antes, y la app pasa de una a otra con un fundido.
+
+Las líneas de las fronteras y la geografía (lagos, ríos, marismas) no se dibujan en la app: esas las hace Claude.
 
 ### Los idiomas
 
@@ -173,7 +199,7 @@ La copia sirve además de **copia de seguridad**: lo que no se ha subido solo es
 
 ### Si algo ha cambiado en dos sitios
 
-Si tus datos cambian por otro lado (otro dispositivo, o un paquete de Claude) mientras tienes cambios sin subir, la app junta los dos: cada dato, cada relación y cada párrafo queda como lo dejó el que lo tocó. Solo pregunta cuando los dos habéis cambiado lo mismo: enseña las dos versiones, con lo que cambió cada una, y eliges. Hasta entonces se ve la tuya, y el elemento lleva la marca *Hay que elegir versión*.
+Si tus datos cambian por otro lado (otro dispositivo, o un paquete de Claude) mientras tienes cambios sin subir, la app junta los dos: cada dato, cada relación y cada párrafo queda como lo dejó el que lo tocó. Solo pregunta cuando los dos habéis cambiado lo mismo: enseña las dos versiones, con lo que cambió cada una (de una forma, los dos dibujos), y eliges. Hasta entonces se ve la tuya, y el elemento lleva la marca *Hay que elegir versión*.
 
 ## Borrar u ocultar un elemento
 
