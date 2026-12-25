@@ -43,21 +43,20 @@ export function opacidadEn(t, span, margen = 0) {
 }
 
 /**
- * Una geometría puede tener además sus propias fechas (gDesde, gHasta), con un
- * fundido centrado en cada una, de duración gFundido: así, cuando un área
- * fechada da paso a la siguiente, una se apaga mientras la otra se enciende.
- * Cuánto se ve por ellas en el año t (de 0 a 1), y si se ve algo.
+ * Una geometría puede tener además sus propias fechas, sin margen: de ellas
+ * salen otros cuatro momentos (momentosDeForma, en modelo.js), gDesde, gPleno,
+ * gDecae y gHasta. Cuánto se ve por ellos en el año t (de 0 a 1), y si se ve algo.
  */
-export function factorEn(t, { gDesde, gHasta, gFundido }) {
-  const limitar = x => Math.max(0, Math.min(1, x)), fundido = Math.max(1e-9, gFundido);
-  return limitar((t - (gDesde - gFundido / 2)) / fundido) * limitar((gHasta + gFundido / 2 - t) / fundido);
+export function factorEn(t, { gDesde, gPleno, gDecae, gHasta }) {
+  if (t < gDesde || t > gHasta) return 0;
+  return (t < gPleno ? (t - gDesde) / (gPleno - gDesde) : 1) * (t > gDecae ? (gHasta - t) / (gHasta - gDecae) : 1);
 }
-export const seVeForma = (t, { gDesde, gHasta, gFundido }) => t >= gDesde - gFundido / 2 && t <= gHasta + gFundido / 2;
+export const seVeForma = (t, { gDesde, gHasta }) => t >= gDesde && t <= gHasta;
 
 // ── Expresiones de MapLibre ───────────────────────────────────────────────
 
 /** Los relojes: uno por cada fuente (o par de ellas) que cambia con los años. */
-const RELOJES = ['rios', 'lagos', 'costas', 'geografia', 'geografia-nombres', 'aguas', 'lugares', 'fronteras', 'pantanos', 'biomas'];
+const RELOJES = ['rios', 'lagos', 'costas', 'geografia', 'geografia-nombres', 'aguas', 'lugares', 'fronteras', 'oasis', 'pantano', 'biomas'];
 
 /** El estado del mapa con todos los relojes en un año, para empezar. */
 export const estadoInicial = anio => Object.fromEntries(RELOJES.map(reloj => [`reloj-${reloj}`, { default: anio }]));

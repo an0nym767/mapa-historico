@@ -17,7 +17,7 @@
 
 import { Hilo } from './hilo.js';
 import { mercX, mercY } from './rejilla.js';
-import { CLASES, nivelEntero } from './signos.js';
+import { CLASES, enZoom, nivelEntero } from './signos.js';
 import { CAMPOS, atender } from './signos-teselas.js';
 
 const LADO = 8192;                     // lo que mide una tesela en las coordenadas de MapLibre para las capas propias
@@ -62,15 +62,6 @@ in vec2 v_dibujo;
 in float v_opacidad;
 out vec4 color;
 void main() { color = texture(u_imagen, v_dibujo) * v_opacidad; }`;
-
-/** El valor en `x` de unos tramos rectos [[x, valor], …]. */
-function interpolar(tramos, x) {
-  const k = tramos.findIndex(([a]) => a > x);
-  if (k === 0) return tramos[0][1];
-  if (k < 0) return tramos[tramos.length - 1][1];
-  const [[a, va], [b, vb]] = [tramos[k - 1], tramos[k]];
-  return va + (vb - va) * (x - a) / (b - a);
-}
 
 const claveDe = (z, x, y) => `${z}/${x}/${y}`;
 
@@ -118,8 +109,8 @@ export class Signos {
    * posición del primero: la que llevan los signos en los datos.
    */
   ponerDibujos(clase, imagenes) {
-    // Los de las marismas, en la primera fila; los de los biomas, que son más o menos según la configuración, después.
-    const desde = clase === 'marismas' ? 0 : COLUMNAS;
+    // Los de los pantanos y los oasis, en la primera fila; los de los biomas, que son más o menos según la configuración, después.
+    const desde = { pantano: 0, oasis: COLUMNAS / 2 }[clase] ?? COLUMNAS;
     this.dibujos.set(clase, { desde, imagenes });
     this.sinSubir = true;
     this.map.triggerRepaint();
@@ -134,7 +125,7 @@ export class Signos {
 
   /**
    * Datos nuevos para las teselas (ver Sembrador.poner): `parte` dice cuáles
-   * (texturas, mapas o pantanos) y `datos` los da. Las teselas se rehacen;
+   * (texturas, mapas, oasis o pantano) y `datos` los da. Las teselas se rehacen;
    * mientras, siguen las de antes, salvo que ya no valgan (`limpiar`). Los datos
    * no se preparan ni se mandan hasta que hagan falta: de lejos no se ven signos.
    */
@@ -342,13 +333,13 @@ export class Signos {
     const programa = this.programa(gl, shaderData);
     if (!programa) return;
 
-    const { u } = programa, tamano = interpolar(tamanos, zoom);
+    const { u } = programa, tamano = enZoom(tamanos, zoom);
     gl.useProgram(programa.programa);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.gpu.imagen);
     gl.uniform1i(u.u_imagen, 0);
     gl.uniform1f(u.u_zoom, zoom);
-    gl.uniform1f(u.u_entero, nivelEntero(separacion));
+    gl.uniform1f(u.u_entero, nivelEntero(separacion, zoom));
     gl.uniform1f(u.u_anio, this.anio);
     gl.uniform1f(u.u_opacidad, opacidad * Math.min(1, (zoom - desde) / (hasta - desde)));
     gl.uniform2f(u.u_tamano, ANCHO / 2 * tamano, ALTO / 2 * tamano); // los dibujos van al doble, para las pantallas densas

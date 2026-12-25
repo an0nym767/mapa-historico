@@ -76,9 +76,10 @@ export function markdownAHtml(texto, etiquetas) {
 
 /**
  * Carga las imágenes del texto desde la fuente de datos.
+ * `creditoDe(ruta)`: lo que va al pie de cada una (su autor y su licencia).
  * Devuelve las direcciones temporales creadas, para liberarlas al cambiar de panel.
  */
-export async function cargarImagenes(contenedor, fuente, creditos) {
+export async function cargarImagenes(contenedor, fuente, creditoDe) {
   const urls = [];
   await Promise.all([...contenedor.querySelectorAll('img[data-ruta]')].map(async img => {
     const ruta = img.dataset.ruta;
@@ -88,18 +89,17 @@ export async function cargarImagenes(contenedor, fuente, creditos) {
       const url = URL.createObjectURL(blob);
       urls.push(url);
       img.src = url;
-      const credito = creditos.get(ruta);
-      if (credito) {
-        const pie = img.parentElement.querySelector('.pie');
-        const texto = [credito.autor, credito.licencia].filter(Boolean).join(' · ');
-        if (pie && texto) pie.insertAdjacentHTML('beforeend', `<span class="credito">${escapar(texto)}</span>`);
-      }
+      const pie = img.parentElement.querySelector('.pie'), credito = creditoDe(ruta);
+      if (pie && credito) pie.insertAdjacentHTML('beforeend', `<span class="credito">${escapar(credito)}</span>`);
     } catch {
       img.replaceWith(Object.assign(document.createElement('span'), { className: 'imagen-falta', textContent: ruta }));
     }
   }));
   return urls;
 }
+
+/** El autor y la licencia de una imagen (su fila de imagenes.csv), para su pie. */
+export const creditoDe = (fila, cfg) => (fila ? [cfg.comun(fila, 'autor'), cfg.comun(fila, 'licencia')].filter(Boolean).join(' · ') : '');
 
 let cargaMermaid = null;
 

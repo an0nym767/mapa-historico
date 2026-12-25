@@ -33,6 +33,9 @@ const TEXTURAS = {
   juncos: { densidad: 0.8, variantes: 3, giro: 0 },
 };
 
+/** El signo de una textura en la leyenda (ImageData): el primero de los suyos; null si no lleva. */
+export const signoDe = (textura, color) => (TEXTURAS[textura] ? dibujarSigno(textura, 0, color) : null);
+
 export class Texturas {
   /**
    * @param signos  los del mapa (signos-capa.js)

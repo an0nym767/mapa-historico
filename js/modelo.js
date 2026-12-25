@@ -11,7 +11,7 @@
 import { csvToObjects } from './csv.js';
 import { leerFecha, periodo } from './fechas.js';
 import { momentosDeRuta } from './formas.js';
-import { calcularSpan, opacidadEn, seVe, SIEMPRE_ANTES, SIEMPRE_DESPUES } from './tiempo.js';
+import { calcularSpan, opacidadEn, seVe, seVeForma, SIEMPRE_ANTES, SIEMPRE_DESPUES } from './tiempo.js';
 import { puntoParaNombre } from './fronteras.js';
 import { kmDifusa } from './manchas.js';
 import { prepararZonas, restarGeometria } from './zonas.js';
@@ -382,6 +382,27 @@ function puntoDelNombre(geometria, aguas = []) {
   return nombresDeAreas.get(clave);
 }
 
+/**
+ * Lo que tarda en desvanecerse una forma con fechas propias (años): una quinta parte de lo que dura y, como mucho, 10. Una
+ * ruta, nada: hasta su último año no llega al final, y ahí tiene que verse entera.
+ */
+const fundidoDe = ({ forma, desde, hasta }) => (forma !== 'ruta' && hasta - desde < 1e6 ? Math.min(10, (hasta - desde) / 5) : 0);
+const SE_SIGUEN = 1.01; // años de una a otra para que cuenten como seguidas («hasta 1899» y «desde 1900», o las dos en 1900)
+
+/**
+ * Los cuatro momentos de una forma con fechas propias (ver factorEn, en
+ * tiempo.js). Se ve justo en ellas: aparece en su primer año y se desvanece en
+ * los últimos. Si otra del mismo elemento le da paso o viene detrás, se funden:
+ * una se apaga mientras la otra se enciende, a los dos lados de la fecha.
+ */
+function momentosDeForma(el, g) {
+  const lineas = ({ forma }) => forma === 'linea' || forma === 'ruta', f = fundidoDe(g);
+  const pegada = (hasta, desde, otra) => Math.abs(hasta - desde) <= Math.max(SE_SIGUEN, Math.min(f, fundidoDe(otra)) / 2);
+  const otras = el.geometrias.filter(o => o !== g && lineas(o) === lineas(g));
+  const llega = otras.some(o => pegada(o.hasta, g.desde, o)) ? f / 2 : 0, seVa = otras.some(o => pegada(g.hasta, o.desde, o)) ? f / 2 : 0;
+  return { gDesde: g.desde - llega, gPleno: g.desde + llega, gDecae: g.hasta - (seVa || f), gHasta: g.hasta + seVa };
+}
+
 /** Líneas, áreas y manchas difusas (las rutas con tiempos se dibujan aparte, porque crecen). `clave`: la de cada rasgo, sin repetir. */
 export function geojsonGeometrias(modelo, cfg, soloSeleccion = new Map()) {
   const features = [];
@@ -390,13 +411,10 @@ export function geojsonGeometrias(modelo, cfg, soloSeleccion = new Map()) {
     const elegido = soloSeleccion.get(el.id);
     for (const g of el.geometrias) {
       if (g.forma === 'ruta') continue;
-      const duracion = g.hasta - g.desde;
       const properties = {
         id: g.id, clave: g.id, elemento: el.id, forma: g.forma, color: colorDeForma(cfg, el, g), mar: g.mar, difusa: g.difusa, ...momentos(el.span),
         soloSel: g.forma !== 'linea' && (elegido ?? g.soloSeleccion),
-        gDesde: g.desde, gHasta: g.hasta,
-        // Fundido entre áreas fechadas: una quinta parte de su duración, como mucho 10 años.
-        gFundido: Number.isFinite(duracion) && duracion < 1e6 ? Math.min(10, Math.max(0.05, duracion / 5)) : 0.0001,
+        ...momentosDeForma(el, g),
         ...Object.fromEntries(cfg.idiomas.map(i => [`etiqueta_${i.codigo}`, g.feature.properties?.[`etiqueta_${i.codigo}`] || ''])),
       };
       // Las manchas difusas, con las esquinas redondeadas: no tienen bordes precisos.
@@ -446,17 +464,19 @@ export function geojsonRutas(modelo, cfg, t, margen) {
   const features = [];
   for (const el of modelo.elementos.values()) {
     if (!seVe(t, el.span, margen)) continue;
+    // El margen es para que un elemento breve no se escape al mirar siglos: fuera de sus años, hasta dónde se había llegado en el más cercano.
+    const cuando = Math.max(el.span.vDesde, Math.min(el.span.vHasta, t));
     for (const g of el.geometrias) {
-      // Una ruta puede tener además sus propias fechas (desde/hasta), como cualquier geometría.
-      if (g.forma !== 'ruta' || t < g.desde - margen || t > g.hasta + margen) continue;
+      // Además puede tener sus propias fechas (desde y hasta), como cualquier geometría.
+      if (g.forma !== 'ruta' || !seVeForma(t, momentosDeForma(el, g))) continue;
       const coords = g.feature.geometry.coordinates;
       const recorrido = [];
       let actual = null;
       for (let i = 0; i < coords.length; i++) {
-        if (g.tiempos[i] <= t) { recorrido.push(coords[i]); actual = coords[i]; continue; }
-        if (i > 0 && g.tiempos[i - 1] <= t) {
+        if (g.tiempos[i] <= cuando) { recorrido.push(coords[i]); actual = coords[i]; continue; }
+        if (i > 0 && g.tiempos[i - 1] <= cuando) {
           // Entre dos vértices: se interpola la posición.
-          const f = (t - g.tiempos[i - 1]) / (g.tiempos[i] - g.tiempos[i - 1]);
+          const f = (cuando - g.tiempos[i - 1]) / (g.tiempos[i] - g.tiempos[i - 1]);
           actual = [coords[i - 1][0] + f * (coords[i][0] - coords[i - 1][0]), coords[i - 1][1] + f * (coords[i][1] - coords[i - 1][1])];
           recorrido.push(actual);
         }

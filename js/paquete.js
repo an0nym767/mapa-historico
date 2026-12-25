@@ -19,12 +19,16 @@ import { csvToObjects, filasACsv, parseCsv } from './csv.js';
 import { tipoPorExtension } from './datos.js';
 import { leerZip, sinCarpetaRaiz } from './zip.js';
 
+/**
+ * Cada tabla, con las columnas que identifican una fila y, en `comunes`, las de los textos que pueden ser uno para todos
+ * los idiomas (`nota`) o ir en cada uno (`nota_es`, `nota_en`…, desde el esquema 14).
+ */
 export const TABLAS = {
   elementos: { ruta: 'contenido/elementos.csv', clave: ['id'] },
   paneles: { ruta: 'contenido/paneles.csv', clave: ['elemento_id', 'panel_id'] },
   relaciones: { ruta: 'contenido/relaciones.csv', clave: ['origen', 'destino', 'tipo'] },
-  fuentes: { ruta: 'contenido/fuentes.csv', clave: ['elemento_id', 'orden'] },
-  imagenes: { ruta: 'contenido/imagenes.csv', clave: ['archivo'] },
+  fuentes: { ruta: 'contenido/fuentes.csv', clave: ['elemento_id', 'orden'], comunes: ['referencia', 'nota'] },
+  imagenes: { ruta: 'contenido/imagenes.csv', clave: ['archivo'], comunes: ['autor', 'licencia'] },
   lugares: { ruta: 'base/propio/lugares.csv', clave: ['id'] },
   nombres: { ruta: 'base/propio/nombres.csv', clave: ['objeto_id', 'desde'] },
   relieve: { ruta: 'base/propio/relieve.csv', clave: ['id'] },

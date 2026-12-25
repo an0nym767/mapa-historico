@@ -1,5 +1,5 @@
 /**
- * Un área de los datos lista para las cuentas (un área de bioma, un pantano):
+ * Un área de los datos lista para las cuentas (un área de bioma, un oasis, un pantano):
  * sus polígonos en Mercator (el mundo de 0 a 1, rejilla.js), su caja y sus
  * bordes por franjas, para saber deprisa si un punto está dentro, y sus años.
  */

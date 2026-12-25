@@ -65,7 +65,7 @@ GRUPOS = [
     ['estepa', '#d9cf8c', 'Pradera y estepa', 'Grassland and steppe', 'Grasland und Steppe'],
     ['desierto', '#e9d8ad', 'Desierto', 'Desert', 'Wüste'],
     ['estepa-tundra', '#c4c19b', 'Estepa-tundra', 'Steppe-tundra', 'Steppentundra'],
-    ['tundra', '#b3bcaa', 'Tundra', 'Tundra', 'Tundra'],
+    ['tundra', '#a0a18c', 'Tundra', 'Tundra', 'Tundra'],
     ['hielo', '#f3f5f4', 'Hielo', 'Ice', 'Eis'],
 ]
 # Tipos de BIOME4 (el código es su posición; el 0, «masas de agua», no es tierra): [grupo, español, alemán].

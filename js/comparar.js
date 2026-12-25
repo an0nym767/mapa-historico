@@ -118,9 +118,10 @@ export function describir(antes, ahora, contexto) {
     }
     for (const [k, f] of a) if (!b.has(k)) poner(cfg.t(`cambio.${tipo}_quitada`), nombre(f), '');
   };
-  const detalle = (f, nombre) => [nombre(f), ...['nota', 'autor', 'licencia', 'fuente_url', ...cfg.idiomas.map(i => `nota_${i.codigo}`)].map(c => f[c])].filter(Boolean).join(' · ');
+  // Con lo mismo en dos idiomas, una vez.
+  const detalle = (f, nombre) => [...new Set([nombre(f), ...['nota', 'autor', 'licencia', 'fuente_url', ...cfg.idiomas.flatMap(i => ['referencia', 'nota', 'autor', 'licencia'].map(c => `${c}_${i.codigo}`))].map(c => f[c])])].filter(Boolean).join(' · ');
   comparar(antes?.relaciones || [], ahora.relaciones, claveRelacion, r => nombreRelacion(r, id, contexto), 'relacion');
-  comparar(antes?.fuentes || [], ahora.fuentes, f => `${f.referencia}|${f.url || ''}`, f => [f.referencia, f.url].filter(Boolean).join(' '), 'fuente');
+  comparar(antes?.fuentes || [], ahora.fuentes, f => `${cfg.comun(f, 'referencia')}|${f.url || ''}`, f => [cfg.comun(f, 'referencia'), f.url].filter(Boolean).join(' '), 'fuente');
   comparar(antes?.imagenes || [], ahora.imagenes, f => f.archivo, f => f.archivo.split('/').pop(), 'imagen');
   describirFormas(antes, ahora, { cfg, salida, celdas });
   return salida;

@@ -1,5 +1,16 @@
 # Cambios
 
+## 0.19.2 · 25 de diciembre de 2026
+
+- **Cuándo sale la información de las rutas, las líneas y las áreas**, a elegir en ⚙ para cada dispositivo: al pasar el ratón por encima (como hasta ahora), solo con un clic (y un doble clic abre el elemento) o cuando el ratón lleva dos segundos quieto encima. Con el dedo: con un toque, y el botón *Abrir* (como hasta ahora) o dos toques abren el elemento; o manteniendo pulsado, y un toque lo abre. Los símbolos siguen igual.
+- **Las formas con fecha, justo en sus años.** Una ruta de 1900 a 1800 a. C. se seguía viendo hasta 1600 con la regla del tiempo alejada (y hasta 1790 de cerca), porque se le daba el mismo margen que a los símbolos, que es para que un suceso breve no se escape al mirar siglos. Ahora se ve desde su primer año hasta el último, y ni uno más. Las manchas, las áreas y las líneas, también: antes aparecían y se iban poco a poco a los dos lados de su fecha (hasta 5 años); ahora se desvanecen en sus últimos años. Si una sigue a otra, se funden, como hasta ahora.
+- **Las relaciones entre dos elementos nuevos se guardan.** Si añadías dos elementos y desde el primero ponías una relación con el segundo, no salía en la app ni se subía (al revés, sí). Si alguna que pusiste no aparece al actualizar, hay que ponerla otra vez.
+- **Las fuentes y los créditos, en tu idioma** (esquema 14). Iban en un solo texto para todos los idiomas, casi siempre en español: la lista de fuentes del final de cada panel y para qué se usó cada una, el autor y la licencia de las imágenes, y de dónde sale una forma de la geografía de detalle. Ahora pueden ir en los tres. El skill los escribe así, y en el editor, para qué se usó una fuente se escribe en el idioma elegido, como lo demás. Lo que ya tienes se sigue viendo como estaba hasta que un paquete lo traduzca (el skill sabe hacerlo).
+- **La leyenda de los biomas** enseña el color que se ve en el mapa (antes, uno algo más vivo) y el signo que lleva cada bioma al acercarse. La tundra es más parda, y se distingue mejor del hielo. En un móvil tumbado, la leyenda abierta ya no se sale de la pantalla.
+- **Los oasis llevan palmeras**, huertos y alguna charca, y el borde difuminado, como los pantanos. Lo pone la app: los que ya tienes salen así sin tocar los datos.
+- Al ver una imagen a pantalla completa, el autor y la licencia van en su renglón, debajo del pie, y no pegados a él.
+- Esc cierra el menú del botón derecho y los avisos del mapa que se quedan abiertos.
+
 ## 0.19.1 · 25 de diciembre de 2026
 
 - **El deslizador va suelto.** Según tus tres mediciones, mover y ampliar el mapa ya iba bien (de 47 a 60 fotogramas por segundo), así que no hace falta bajar la resolución. Lo lento era mover el tiempo (15 y 9 por segundo en el portátil, 24 en el móvil), porque se rehacía casi todo en cada año por el que pasaba el deslizador. Ahora:

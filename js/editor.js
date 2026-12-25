@@ -14,8 +14,8 @@ import { claveRelacion, copia, iguales, quitarImagenes } from './cambios.js';
 import { describir } from './comparar.js';
 import { CampoTexto, buscador, buscarElementos, buscarFormas } from './editor-texto.js';
 import { prepararImagen, rutaDeImagen } from './editor-imagenes.js';
-import { DEFECTOS, PRECISIONES, TIPOS_FUENTE, anadirPanel, elementoNuevo, fechaDe, idiomasDeFila, imagenesDe, leerCoordenadas, moverPanel,
-  normalizarFecha, numeroComoTexto, pendientesDe, porTraducirDe, preparar, quitarPanel, resaltarEnPagina } from './editor-datos.js';
+import { DEFECTOS, PRECISIONES, TIPOS_FUENTE, anadirPanel, celdaComun, elementoNuevo, enBlanco, fechaDe, idiomasDeFila, imagenesDe, leerCoordenadas, moverPanel,
+  normalizarFecha, numeroComoTexto, pendientesDe, porTraducirDe, preparar, quitarPanel, resaltarEnPagina, separarNota } from './editor-datos.js';
 import { PestanaFormas, conFormasDelBorrador, nombreDeForma } from './editor-formas.js';
 import { formatearRango } from './fechas.js';
 import { TIPOS_RELACION } from './modelo.js';
@@ -268,7 +268,10 @@ export class Editor {
     } else if (celda.startsWith('resumen_')) fila[celda] = campo.value.replace(/\s*\n\s*/g, ' '); // una sola frase, en una línea
     else if (celda === 'etiquetas') fila[celda] = campo.value.split(/[|,;]/).map(s => s.trim()).filter(Boolean).join('|');
     else if (celda === 'tipo' && fila === this.borrador.ahora.fila) this.cambiarTipo(campo.value);
-    else fila[celda] = campo.value;
+    else {
+      if (fila.nota && celda.startsWith('nota_')) separarNota(fila, this.borrador.ahora.fila.idioma_origen, campo.value);
+      fila[celda] = campo.value;
+    }
     campo.classList.remove('mal');
     this.verFechas();
     this.tocado();
@@ -293,6 +296,13 @@ export class Editor {
 
   campo(etiqueta, celda, fila, extra = '') {
     return `<label class="ajustes-campo"><span>${escapar(etiqueta)}</span><input data-celda="${celda}" autocomplete="off" value="${escapar(fila[celda])}" ${extra}></label>`;
+  }
+
+  /** Un texto que puede ser el mismo en todos los idiomas: si es solo del que se está escribiendo, lo dice. `area`: en varias líneas. */
+  campoComun(clave, columna, fila, { extra = '', area = false } = {}) {
+    const { cfg } = this.acciones.contexto(), { idioma } = this.borrador, celda = celdaComun(fila, columna, idioma);
+    const etiqueta = celda === columna ? cfg.t(clave) : this.enIdioma(clave), valor = fila[celda] || fila[columna] || '', suyo = `data-celda="${celda}" data-campo="${columna}"`;
+    return `<label class="ajustes-campo"><span>${escapar(etiqueta)}</span>${area ? `<textarea ${suyo} rows="2">${escapar(valor)}</textarea>` : `<input ${suyo} autocomplete="off" value="${escapar(valor)}" ${extra}>`}</label>`;
   }
 
   /** Cómo está escrito en los datos que una fecha no es aproximada: «no» o vacío. Así, marcarlo y desmarcarlo no es un cambio. */
@@ -599,9 +609,9 @@ export class Editor {
           <button type="button" class="editor-quitar" data-accion="fuente-baja" ${k < fuentes.length - 1 ? '' : 'disabled'} aria-label="${t('editor.bajar_puesto')}" title="${t('editor.bajar_puesto')}">${ABAJO}</button>
           <button type="button" class="editor-quitar" data-accion="fuente-quitar" aria-label="${t('editor.quitar')}" title="${t('editor.quitar')}">${CRUZ}</button>
         </div>
-        <label class="ajustes-campo"><span>${t('editor.referencia')}</span><textarea data-celda="referencia" rows="2">${escapar(f.referencia)}</textarea></label>
+        ${this.campoComun('editor.referencia', 'referencia', f, { area: true })}
         ${this.campo(cfg.t('editor.url'), 'url', f, 'type="url" inputmode="url" placeholder="https://…"')}
-        ${this.campo(cfg.t('editor.nota_fuente'), 'nota', f)}
+        ${this.campoComun('editor.nota_fuente', 'nota', f)}
       </li>`).join('');
     return `
       <p class="ajustes-ayuda">${t('editor.fuentes_ayuda')}</p>
@@ -643,8 +653,8 @@ export class Editor {
           <div class="editor-tarjeta-cabecera"><span class="editor-tarjeta-titulo">${escapar(f.archivo.split('/').pop())}</span>
             <button type="button" class="editor-quitar" data-accion="imagen-quitar" aria-label="${t('editor.quitar')}" title="${t('editor.quitar')}">${CRUZ}</button></div>
           <div class="editor-fila">
-            ${this.campo(cfg.t('imagenes.autor'), 'autor', f)}
-            ${this.campo(cfg.t('imagenes.licencia'), 'licencia', f, 'list="editor-licencias"')}
+            ${this.campoComun('imagenes.autor', 'autor', f)}
+            ${this.campoComun('imagenes.licencia', 'licencia', f, { extra: 'list="editor-licencias"' })}
           </div>
           ${this.campo(cfg.t('imagenes.pagina'), 'fuente_url', f, 'type="url" inputmode="url" placeholder="https://…"')}
           <p class="ajustes-ayuda">${paginas.length ? t('imagenes.usada', { paginas: paginas.map(p => cfg.comillas(p)).join(', ') })
@@ -789,7 +799,7 @@ export class Editor {
   revisado() {
     const { cfg, modelo } = this.acciones.contexto();
     const { borrador: b } = this;
-    const fuentes = b.ahora.fuentes.filter(f => [f.referencia, f.url, f.nota].some(v => v?.trim())); // sin las que se quedaron en blanco
+    const fuentes = b.ahora.fuentes.filter(f => !enBlanco(f));
     if (fuentes.length < b.ahora.fuentes.length) { b.ahora.fuentes = fuentes; this.editar(); }
     const { ahora, problemas } = preparar(b.inicio, b.ahora, { idiomas: cfg.idiomas.map(i => i.codigo), idioma: b.idioma, categorias: cfg.categorias, imagenes: modelo.imagenes.keys(), sinMarcar: this.sinMarcar });
     if (problemas.length) { this.ensenar(problemas); return null; }

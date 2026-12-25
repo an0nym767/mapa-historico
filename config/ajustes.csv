@@ -1,5 +1,5 @@
 clave,valor,nota
-esquema.version,13,Versión del esquema de datos (docs/esquema.md del repositorio de datos)
+esquema.version,14,Versión del esquema de datos (docs/esquema.md del repositorio de datos)
 tiempo.inicio,-100000,Primer año del deslizador
 tiempo.fin,hoy,Último año del deslizador; hoy = el año actual
 tiempo.inicial,1500,Año en que se abre la app la primera vez
@@ -13,6 +13,9 @@ mapa.paisaje,ninguno,"paisaje de fondo por defecto: ninguno o biomas (vegetació
 mapa.relieve,si,"relieve sombreado por defecto: si o no; cada dispositivo puede cambiarlo en los ajustes"
 mapa.texturas,si,"texturas de los biomas al acercarse (árboles, matas, dunas) por defecto: si o no; cada dispositivo puede cambiarlo en los ajustes"
 mapa.ahorro,no,"dibujar el mapa con menos resolución (más rápido en pantallas de mucha densidad): si o no; cada dispositivo puede cambiarlo en los ajustes"
+mapa.aviso_formas,pasar,"cuándo sale la información de una ruta, una línea o un área: pasar (al pasar el ratón; un clic abre el elemento), clic (con un clic; un doble clic lo abre) o quieto (con el ratón quieto un momento; un clic lo abre); cada dispositivo puede cambiarlo en los ajustes"
+mapa.aviso_espera,2,"con mapa.aviso_formas en quieto, los segundos que tiene que estar quieto el ratón"
+geografia.color_oasis,#c3d5a3,"color de los oasis de la geografía de detalle (#rrggbb)"
 geografia.color_pantano,#80b27f,"color de los pantanos y las marismas de la geografía de detalle (#rrggbb)"
 idioma.defecto,es,Idioma al abrir la app por primera vez
 paneles.mover_deslizador,si,si: las flechas de un panel llevan el deslizador al inicio de cada fase

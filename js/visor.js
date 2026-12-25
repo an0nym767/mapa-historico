@@ -56,9 +56,12 @@ export class Visor {
    */
   abrirDesde(contenedor, nodo) {
     const piezas = [...contenedor.querySelectorAll('.figura img[src], pre.mermaid svg')];
-    this.lista = piezas.map(p => (p.tagName.toLowerCase() === 'img'
-      ? { tipo: 'img', src: p.src, pie: p.parentElement.querySelector('.pie')?.textContent || p.alt || '' }
-      : { tipo: 'svg', nodo: p, pie: '' }));
+    this.lista = piezas.map(p => {
+      if (p.tagName.toLowerCase() !== 'img') return { tipo: 'svg', nodo: p, pie: '', credito: '' };
+      const pie = p.parentElement.querySelector('.pie')?.cloneNode(true), credito = pie?.querySelector('.credito');
+      credito?.remove(); // va en su renglón, como en el panel
+      return { tipo: 'img', src: p.src, pie: pie?.textContent.trim() || p.alt || '', credito: credito?.textContent || '' };
+    });
     const indice = Math.max(0, piezas.indexOf(nodo));
     if (!this.dialogo.open) {
       this.dialogo.showModal();
@@ -111,8 +114,9 @@ export class Visor {
     this.dialogo.querySelector('.visor-anterior').hidden = !varias;
     this.dialogo.querySelector('.visor-siguiente').hidden = !varias;
     const numero = varias ? `${this.indice + 1}/${this.lista.length}` : '';
-    this.dialogo.querySelector('.visor-pie').textContent = [pieza.pie, numero].filter(Boolean).join(' · ');
-    this.dialogo.querySelector('.visor-pie').hidden = !pieza.pie && !numero;
+    const pie = this.dialogo.querySelector('.visor-pie'), credito = Object.assign(document.createElement('span'), { className: 'credito', textContent: pieza.credito });
+    pie.replaceChildren([pieza.pie, numero].filter(Boolean).join(' · '), ...(pieza.credito ? [credito] : []));
+    pie.hidden = !pieza.pie && !pieza.credito && !numero;
     this.zoom = 1;
     this.x = 0;
     this.y = 0;

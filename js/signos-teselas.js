@@ -1,6 +1,6 @@
 /**
  * Qué signos lleva cada tesela (signos.js): los de los biomas (texturas.js) y
- * los de los pantanos (pantanos.js). Aquí solo están las cuentas, sin el mapa:
+ * los de los oasis y los pantanos (terreno.js). Aquí solo están las cuentas, sin el mapa:
  * se hacen en otro hilo (signos-hilo.js), una vez por tesela, y sirven para
  * todos los años entre dos mapas del modelo: cada signo lleva los años en que
  * se ve, y la tarjeta gráfica enseña los que tocan (signos-capa.js).
@@ -9,21 +9,23 @@
  * en los dos mapas del modelo entre los que está el año; entre uno y otro, cada
  * punto cambia en un año al azar, y los signos cambian poco a poco, como los
  * colores. Donde hay un área de bioma de los datos (areas-bioma.js), manda
- * ella en sus años, y donde hay un pantano, sus juncos y ningún otro signo.
+ * ella en sus años, y donde hay un oasis o un pantano, sus signos y ninguno de
+ * los biomas.
  */
 
 import { Area } from './area.js';
 import { SIN_GRUPO, grupoComun, grupoEn, prepararCeldas } from './paisaje-celdas.js';
 import { avanceEn } from './parcelas.js';
 import { azar, latDe, lonDe } from './rejilla.js';
-import { CLASES, nivelEntero, puntosDeTesela } from './signos.js';
+import { CLASES, enZoom, nivelEntero, puntosDeTesela } from './signos.js';
 
 const LEJOS = 1e9;            // un año que no llega nunca
 const LADO = 8192;            // lo que mide una tesela en las coordenadas de MapLibre para las capas propias
 const MAPAS_GUARDADOS = 6;    // mapas del modelo ya preparados que se guardan
 export const CAMPOS = 8;      // números por signo: x, y, nivel, dibujo, giro (radianes), zoom mínimo, y los años desde y hasta
-/** Las tandas de una tesela, cada una de una capa del mapa. */
-export const TANDAS = ['texturas', 'marismas'];
+/** Las tandas de una tesela, cada una de una capa del mapa: los signos de los biomas y los de cada tipo de terreno. */
+const TERRENO = ['oasis', 'pantano'];
+export const TANDAS = ['texturas', ...TERRENO];
 
 const cruza = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
 
@@ -32,7 +34,7 @@ export class Sembrador {
   constructor() {
     this.texturas = null;
     this.mapas = [];
-    this.pantanos = [];
+    this.terreno = Object.fromEntries(TERRENO.map(tipo => [tipo, []]));
     this.celdas = new Map(); // número del mapa del modelo → sus celdas preparadas (las últimas)
   }
 
@@ -42,15 +44,15 @@ export class Sembrador {
    *   con su primer dibujo, sus `variantes`, su `densidad` (de 0 a 1), su `giro` máximo (grados) y, si fuera de los
    *   trópicos la primera variante es otra, cuál (`fuera`); null si no lleva signos.
    * - `mapas`: los dos mapas del modelo entre los que está el año ({paso, anio, codigos})
-   * - `pantanos`: ({geometria, desde, hasta, zmin, dibujo, variantes})
+   * - `oasis` y `pantano`: ({geometria, desde, hasta, zmin, dibujo, variantes})
    */
-  poner({ texturas, mapas, pantanos }) {
+  poner({ texturas, mapas, ...terreno }) {
     if (texturas !== undefined) {
       this.texturas = texturas && { ...texturas, areas: texturas.areas.map(a => new Area(a, a.grupo)) };
       this.celdas.clear();
     }
     if (mapas) this.mapas = mapas;
-    if (pantanos) this.pantanos = pantanos.map(p => new Area({ ...p, pleno_desde: p.desde, pleno_hasta: p.hasta }, -1));
+    for (const [tipo, lista] of Object.entries(terreno)) this.terreno[tipo] = lista.map(p => new Area({ ...p, pleno_desde: p.desde, pleno_hasta: p.hasta }, -1));
   }
 
   celdasDe({ paso, codigos }) {
@@ -70,7 +72,7 @@ export class Sembrador {
       listas[tanda].push([(p.x - caja[0]) * lado * LADO, (p.y - caja[1]) * lado * LADO, p.n, dibujo, giro, zmin, desde, hasta]);
     };
     if (this.texturas && this.mapas.length) this.deLosBiomas(z, x, y, caja, (...signo) => poner('texturas', ...signo));
-    this.deLosPantanos(z, x, y, caja, poner);
+    for (const tipo of TERRENO) this.delTerreno(tipo, z, x, y, caja, poner);
     const signos = new Float32Array(CAMPOS * TANDAS.reduce((n, t) => n + listas[t].length, 0));
     const tandas = {};
     let k = 0;
@@ -91,8 +93,8 @@ export class Sembrador {
     const lugar = [lonDe(caja[0]), latDe(caja[1]), lonDe(caja[2]), latDe(caja[3])];
     const [comunA, comunB] = [grupoComun(celdasA, rejilla, lugar), grupoComun(celdasB, rejilla, lugar)];
     const margen = sitio / 512 / 2 ** z;
-    // Las áreas que tapan en sus años lo de debajo: las de bioma y los pantanos (que llevan sus propios signos).
-    const areas = [...this.texturas.areas, ...this.pantanos].filter(a => cruza(a.caja, [caja[0] - margen, caja[1] - margen, caja[2] + margen, caja[3] + margen]));
+    // Las áreas que tapan en sus años lo de debajo: las de bioma, los oasis y los pantanos (que llevan sus propios signos).
+    const areas = [this.texturas.areas, ...Object.values(this.terreno)].flat().filter(a => cruza(a.caja, [caja[0] - margen, caja[1] - margen, caja[2] + margen, caja[3] + margen]));
 
     const ponerUno = (p, g, desde, hasta) => {
       const grupo = grupos[g];
@@ -124,15 +126,15 @@ export class Sembrador {
     });
   }
 
-  /** En los pantanos, en cada punto que cae dentro con sitio a los lados. */
-  deLosPantanos(z, x, y, caja, poner) {
-    const { separacion, sitio } = CLASES.marismas;
-    for (const area of this.pantanos) {
+  /** En los oasis o en los pantanos, en cada punto que cae dentro con sitio a los lados. */
+  delTerreno(tipo, z, x, y, caja, poner) {
+    const { separacion, sitio } = CLASES[tipo];
+    for (const area of this.terreno[tipo]) {
       if (!cruza(area.caja, caja)) continue;
       puntosDeTesela(z, x, y, separacion, area.caja, p => {
         const m = sitioDe(p, z, sitio, separacion);
         if (![[0, 0], [-m, 0], [m, 0], [0, -m], [0, m]].every(([dx, dy]) => area.contiene(p.x + dx, p.y + dy))) return;
-        poner('marismas', p, area.dibujo + Math.floor(azar(p.n, p.i, p.j, 8) * area.variantes), 0, area.zmin || 0, area.desde, area.hasta);
+        poner(tipo, p, area.dibujo + Math.floor(azar(p.n, p.i, p.j, 8) * area.variantes), 0, area.zmin || 0, area.desde, area.hasta);
       });
     }
   }
@@ -140,7 +142,7 @@ export class Sembrador {
 
 /** Los píxeles `sitio` en unidades del mundo, al zoom en que se empieza a ver el punto con esta tesela (de su zoom al siguiente). */
 function sitioDe(p, z, sitio, separacion) {
-  return sitio / 512 / 2 ** Math.min(z + 1, Math.max(z, p.n - 1 - nivelEntero(separacion)));
+  return enZoom(sitio, z) / 512 / 2 ** Math.min(z + 1, Math.max(z, p.n - 1 - nivelEntero(separacion, z)));
 }
 
 const sembrador = new Sembrador();

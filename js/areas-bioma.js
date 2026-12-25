@@ -26,6 +26,7 @@
  */
 
 import { Area } from './area.js';
+import { mezclar } from './colores.js';
 import { cambiosDe } from './encuadre.js';
 import { Hilo } from './hilo.js';
 import { PASOS, TONOS, atender, avanceEn, deId, idDe } from './parcelas.js';
@@ -45,11 +46,11 @@ const DIFUMINADO = 0.06;
 const COLORES = [['#94ad62', 0.6], ['#aec079', 0.6], ['#7d9a5c', 0.55], ['#d6c88d', 0.7], ['#bda678', 0.55], ['#e2dcae', 0.7]];
 const BORDE = ['#5d6430', 0.28];
 
-const mezclar = (color, otro, a) => {
-  const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
-  const [x, y] = [rgb(color), rgb(otro)];
-  return `#${x.map((v, i) => Math.round(v * a + y[i] * (1 - a)).toString(16).padStart(2, '0')).join('')}`;
-};
+/** Los de las parcelas de un bioma pintado de `color`, y los de sus bordes. */
+export function coloresDeParcelas(color) {
+  const colores = COLORES.map(([c, a]) => mezclar(c, color, a));
+  return { colores, bordes: colores.map(c => mezclar(BORDE[0], c, BORDE[1])) };
+}
 
 /**
  * La opacidad del relleno: la parte de su forma que ocupa el área en el año del deslizador (en el estado de su rasgo); de
@@ -89,7 +90,7 @@ export class AreasBioma {
    * Las áreas de los datos.
    * @param lista  modelo.biomas
    * @param grupos  los grupos de biomas ({id, color, textura}), con los de config/biomas.csv
-   * @param {(color: string) => string} pintado  el color con el que se pinta el de un grupo (mezclado con el papel)
+   * @param {(grupo) => string} pintado  el color con el que se pinta un grupo (el suyo, mezclado con el papel)
    */
   setAreas(lista, grupos, pintado) {
     if (!lista.length && !this.areas.length) return;
@@ -99,7 +100,7 @@ export class AreasBioma {
       if (g < 0) { console.warn(`Biomas: «${datos.id}» tiene un bioma desconocido («${datos.bioma}»)`); continue; }
       const area = new Area(datos, g);
       area.parcelas = grupos[g].textura === 'parcelas';
-      area.color = pintado(grupos[g].color);
+      area.color = pintado(grupos[g]);
       const km = kmDeBorde(datos.geometria, datos.feature?.properties?.difusa, DIFUMINADO);
       area.km = sePuede(datos.geometria, km) ? km : 0;
       this.areas.push(area);
@@ -229,10 +230,7 @@ export class AreasBioma {
   /** El hilo que las calcula, con las áreas de ahora. */
   prepararHilo() {
     this.hilo ??= new Hilo(new URL('./parcelas-hilo.js', import.meta.url), atender, 'Parcelas');
-    this.hilo.mandar({ areas: this.deParcelas().map(({ poligonos, caja, cambia, color }) => {
-      const colores = COLORES.map(([c, a]) => mezclar(c, color, a));
-      return { poligonos, caja, cambia, colores, bordes: colores.map(c => mezclar(BORDE[0], c, BORDE[1])) };
-    }) });
+    this.hilo.mandar({ areas: this.deParcelas().map(({ poligonos, caja, cambia, color }) => ({ poligonos, caja, cambia, ...coloresDeParcelas(color) })) });
   }
 
   /** Pide las teselas de la cola que aún hacen falta, de una en una: las que MapLibre ya no quiere no se hacen. */

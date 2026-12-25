@@ -1,6 +1,6 @@
 /**
  * Diálogo de ajustes: idioma, estilo de las fronteras, paisaje de fondo,
- * conexión con el repositorio de datos (y si su token puede escribir), tus
+ * cuándo sale el aviso de las formas, conexión con el repositorio de datos (y si su token puede escribir), tus
  * elementos (añadir uno, lo que está a medias y los cambios de este
  * dispositivo), lo que se exporta para Claude, los elementos ocultos en este
  * dispositivo, vista previa de paquetes, medir el rendimiento y avisos.
@@ -8,6 +8,8 @@
  * La conexión (repositorio y token) se guarda solo en este dispositivo. El
  * token nunca se muestra después de guardarlo.
  */
+
+import { MODOS_AVISO } from './puntero.js';
 
 const escapar = texto => String(texto).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -111,6 +113,11 @@ export class Ajustes {
           <input type="checkbox" name="ahorro" ${estado.ahorro ? 'checked' : ''}> ${escapar(cfg.t('ajustes.ahorro'))}
         </label>
 
+        <label class="ajustes-campo">${escapar(cfg.t('ajustes.aviso_formas'))}
+          <select name="avisoFormas">${MODOS_AVISO.map(v =>
+            `<option value="${v}" ${v === estado.avisoFormas ? 'selected' : ''}>${escapar(cfg.t(`ajustes.aviso_formas_${v}${estado.conRaton ? '' : '_dedo'}`))}</option>`).join('')}</select>
+        </label>
+
         <fieldset class="ajustes-datos">
           <legend>${escapar(cfg.t('ajustes.datos'))}</legend>
           <p class="ajustes-estado">${escapar(this.textoEstado())}</p>
@@ -208,6 +215,7 @@ export class Ajustes {
     form.texturas.addEventListener('change', () => this.acciones.onTexturas?.(form.texturas.checked));
     form.relieve.addEventListener('change', () => this.acciones.onRelieve?.(form.relieve.checked));
     form.ahorro.addEventListener('change', () => this.acciones.onAhorro?.(form.ahorro.checked));
+    form.avisoFormas.addEventListener('change', () => this.acciones.onAvisoFormas?.(form.avisoFormas.value));
     form.querySelectorAll('[data-accion]').forEach(boton => boton.addEventListener('click', () => this.ejecutar(boton.dataset.accion, form, boton)));
     form.paquete.addEventListener('change', () => {
       const archivo = form.paquete.files[0];

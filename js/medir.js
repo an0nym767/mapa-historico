@@ -18,8 +18,8 @@ const MENOS = 0.7; // la resolución reducida con la que se repite el primer ges
 /** Lo que se quita, de uno en uno, para saber cuánto pesa en cada fotograma. */
 const GRUPOS = [
   ['relieve', c => /^relieve/.test(c.id)],
-  ['biomas', c => /^(paisaje|bioma-|areas-bioma|parcelas|pantanos?($|-suave))/.test(c.id)],
-  ['árboles y juncos', c => /^(texturas|pantanos-signos)/.test(c.id)],
+  ['biomas', c => /^(paisaje|bioma-|areas-bioma|parcelas|(oasis|pantano)($|-suave))/.test(c.id)],
+  ['árboles y juncos', c => /^(texturas|(oasis|pantano)-signos)/.test(c.id)],
   ['fronteras', c => /^fronteras-(?!nombre)/.test(c.id)],
   ['manchas, áreas y rutas', c => /^(mancha-|geo-(?!etiqueta)|rutas)/.test(c.id)],
   ['mar, costa, ríos y hielo', c => /^(oceano|costa|mar-|tierra|lagos|rios|remates|geografia-(?!nombre)|hielo|reticula)/.test(c.id)],

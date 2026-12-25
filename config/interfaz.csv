@@ -108,6 +108,13 @@ ajustes.paisaje_biomas,Biomas (vegetación natural simulada),Biomes (simulated n
 ajustes.texturas,"Texturas de los biomas al acercarse (árboles, dunas, parcelas)","Biome textures when zoomed in (trees, dunes, fields)","Biom-Texturen beim Heranzoomen (Bäume, Dünen, Felder)"
 ajustes.relieve,Relieve sombreado,Shaded relief,Reliefschattierung
 ajustes.ahorro,Menos resolución (más rápido),Lower resolution (faster),Geringere Auflösung (schneller)
+ajustes.aviso_formas,"Información de las rutas, las líneas y las áreas","Information on routes, lines and areas","Infos zu Routen, Linien und Flächen"
+ajustes.aviso_formas_pasar,Al pasar el ratón; un clic abre el elemento,On hover; a click opens the item,Beim Darüberfahren; ein Klick öffnet das Element
+ajustes.aviso_formas_clic,Con un clic; un doble clic abre el elemento,On click; a double click opens the item,Beim Klicken; ein Doppelklick öffnet das Element
+ajustes.aviso_formas_quieto,Con el ratón quieto un momento; un clic abre el elemento,When the mouse rests on them; a click opens the item,Wenn die Maus kurz stillsteht; ein Klick öffnet das Element
+ajustes.aviso_formas_pasar_dedo,Con un toque; el botón «Abrir» abre el elemento,On tap; the “Open” button opens the item,Beim Tippen; der Knopf „Öffnen“ öffnet das Element
+ajustes.aviso_formas_clic_dedo,Con un toque; dos toques abren el elemento,On tap; a double tap opens the item,Beim Tippen; Doppeltippen öffnet das Element
+ajustes.aviso_formas_quieto_dedo,Manteniendo pulsado; un toque abre el elemento,On long press; a tap opens the item,Beim Gedrückthalten; Tippen öffnet das Element
 paisaje.leyenda,Biomas,Biomes,Biome
 paisaje.nota,"Vegetación natural según un modelo del clima, sin la acción humana (Beyer y otros, 2020).","Natural vegetation according to a climate model, without human impact (Beyer et al., 2020).","Natürliche Vegetation nach einem Klimamodell, ohne menschlichen Einfluss (Beyer u. a., 2020)."
 paisaje.nota_propias,"Encima, las áreas de tus datos.","On top, the areas in your data.",Darüber die Flächen aus deinen Daten.
@@ -357,7 +364,7 @@ editor.nota_opcional,"Nota, opcional","Note, optional","Anmerkung, optional"
 editor.quitar,Quitar,Remove,Entfernen
 editor.subir_puesto,Subir,Move up,Nach oben
 editor.bajar_puesto,Bajar,Move down,Nach unten
-editor.fuentes_ayuda,De dónde sale lo que cuenta el elemento.,Where the information in the item comes from.,Woher die Informationen des Elements stammen.
+editor.fuentes_ayuda,"De dónde sale lo que cuenta el elemento. La referencia vale para todos los idiomas; para qué se usó, se escribe en cada uno.","Where the information in the item comes from. The reference is the same in every language; what it was used for is written in each one.","Woher die Informationen des Elements stammen. Die Angabe gilt für alle Sprachen; wofür sie verwendet wurde, steht in jeder Sprache für sich."
 editor.fuente_anadir,Añadir una fuente,Add a source,Quelle hinzufügen
 editor.fuente_tipo,Tipo de fuente,Type of source,Art der Quelle
 editor.referencia,"Referencia (autor, título, año, páginas)","Reference (author, title, year, pages)","Angabe (Autor, Titel, Jahr, Seiten)"

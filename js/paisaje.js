@@ -29,21 +29,17 @@ import { SIN_GRUPO, desenfocar, mercator, pintarMapa, posicionesMercator, prepar
 import { Ultimo } from './ultimo.js';
 import { Texturas } from './texturas.js';
 import { AreasBioma } from './areas-bioma.js';
+import { canalesDe, mezclar } from './colores.js';
+import { OPACIDAD_HIELO } from './hielo.js';
 import { mercX, mercY } from './rejilla.js';
 import { empezar, terminar } from './ocupado.js';
 
 const ANCHO = 2880;              // píxeles de la imagen para 360° (cuatro por celda)
 const ANCHO_DEPRISA = 1440;      // y mientras se mueve el deslizador
+const FUERZA = 0.85;             // lo que pesa el color de un bioma; el resto, el papel del mapa
 const NORTE = 85.0511;           // la proyección de Mercator llega hasta aquí
 const ATRIBUCION = '<a href="https://doi.org/10.1038/s41597-020-0552-1" target="_blank" rel="noopener">Biomas: Beyer, Krapp &amp; Manica (2020)</a>';
 const FUENTES = ['paisaje-a', 'paisaje-b'], CAPAS = [...FUENTES, 'paisaje-atribucion'];
-
-/** Mezcla de dos colores #rrggbb (`a` del primero y el resto del segundo), como [r, g, b]. */
-function mezclarColor(color, fondo, a) {
-  const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
-  const [x, y] = [rgb(color), rgb(fondo)];
-  return x.map((v, i) => Math.round(v * a + y[i] * (1 - a)));
-}
 
 const comoImagen = (pixeles, ancho) => new ImageData(new Uint8ClampedArray(pixeles.buffer), ancho);
 
@@ -56,16 +52,16 @@ export class Paisaje {
    * @param map  el mapa de MapLibre
    * @param {string} base  URL de la app (donde está base/biomas/)
    * @param {string} antesDe  capa debajo de la que van las imágenes
-   * @param {string} colorTierra  color de la tierra del mapa, para mezclar los de los biomas
+   * @param {{tierra: string, hielo: string}} colores  los del mapa: el del papel, para mezclar los de los biomas, y el del hielo (hielo.js)
    * @param signos  los signos del mapa (signos-capa.js), para las texturas
    * @param relojes  los del mapa (relojes.js), para las áreas de bioma
    */
-  constructor(maplibregl, map, base, antesDe, colorTierra, signos, relojes) {
+  constructor(maplibregl, map, base, antesDe, colores, signos, relojes) {
     this.map = map;
     this.signos = signos;
     this.base = base;
     this.antesDe = antesDe;
-    this.colorTierra = colorTierra;
+    this.colores = colores;
     this.activo = false;
     this.conTexturas = true;   // las texturas de cerca (texturas.js), si se quieren
     this.par = null;           // [paso anterior al año, paso siguiente], los que tocan
@@ -109,7 +105,7 @@ export class Paisaje {
       if (indice.relleno !== undefined) indice.grupos.forEach((_, g) => { this.grupoDe[indice.relleno + g] = g; });
       this.colorDe = new Uint32Array(indice.grupos.length);
       indice.grupos.forEach((grupo, i) => {
-        const [r, g, b] = mezclarColor(grupo.color, this.colorTierra, 0.85);
+        const [r, g, b] = canalesDe(this.pintado(grupo));
         this.colorDe[i] = (255 << 24) | (b << 16) | (g << 8) | r; // en memoria: R, G, B, A
       });
       this.grupoHielo = indice.grupos.findIndex(g => g.id === 'hielo');
@@ -223,8 +219,14 @@ export class Paisaje {
   prepararAreas() {
     const { areas, biomas } = this.deLosDatos;
     this.grupos = [...this.indice.grupos.map(g => ({ ...g, textura: g.id })), ...biomas];
-    const hex = rgb => `#${rgb.map(v => v.toString(16).padStart(2, '0')).join('')}`;
-    this.areas.setAreas(areas, this.grupos, color => hex(mezclarColor(color, this.colorTierra, 0.85)));
+    this.areas.setAreas(areas, this.grupos, grupo => this.pintado(grupo));
+  }
+
+  /** El color con el que se ve un bioma en el mapa: el suyo, mezclado con el papel. El hielo lo pinta hielo.js, casi siempre sobre la tundra. */
+  pintado({ id, color }) {
+    const { tierra, hielo } = this.colores;
+    if (id !== 'hielo') return mezclar(color, tierra, FUERZA);
+    return mezclar(hielo, this.pintado(this.grupos.find(g => g.id === 'tundra') || { color: tierra }), OPACIDAD_HIELO);
   }
 
   /** El año del deslizador: cuánto se ve la imagen de encima de las dos que hay en el mapa, y las áreas de los datos. */
@@ -313,13 +315,13 @@ export class Paisaje {
       nombreClase = clase.nombre[idioma] || clase.nombre.en;
     }
     const grupo = this.indice.grupos[g];
-    return { grupo: grupo.nombre[idioma] || grupo.nombre.en, clase: nombreClase, color: grupo.color, anio: anios[cerca] };
+    return { grupo: grupo.nombre[idioma] || grupo.nombre.en, clase: nombreClase, color: this.pintado(grupo), anio: anios[cerca] };
   }
 
   /** El grupo del hielo, para el aviso de un punto con hielo (lo pinta hielo.js): {grupo, color}. */
   hielo(idioma) {
     const grupo = this.indice?.grupos[this.grupoHielo];
-    return grupo ? { grupo: grupo.nombre[idioma] || grupo.nombre.en, color: grupo.color } : null;
+    return grupo ? { grupo: grupo.nombre[idioma] || grupo.nombre.en, color: this.pintado(grupo) } : null;
   }
 
   /**
@@ -330,15 +332,15 @@ export class Paisaje {
   areaEn({ lng, lat }, punto, idioma) {
     const area = this.datos && this.areas.visibleEn(mercX(lng), mercY(lat), punto);
     if (!area) return null;
-    const { nombre, color, id } = this.grupos[area.grupo];
+    const grupo = this.grupos[area.grupo], { nombre, id } = grupo;
     const fase = this.anio < area.pleno_desde ? 'extiende' : this.anio >= area.pleno_hasta ? 'retira' : null;
-    return { grupo: nombre[idioma] || nombre.en || id, color, datos: area.feature?.properties || {}, fase };
+    return { grupo: nombre[idioma] || nombre.en || id, color: this.pintado(grupo), datos: area.feature?.properties || {}, fase };
   }
 
-  /** Los biomas, para la leyenda: [{nombre, color}] en el idioma pedido. Los que no salen del modelo, solo si hay áreas suyas en los datos. */
+  /** Los biomas, para la leyenda (leyenda.js), en el idioma pedido. Los que no salen del modelo, solo si hay áreas suyas en los datos. */
   leyenda(idioma) {
     const { length } = this.indice?.grupos || [];
     return this.grupos.filter((g, i) => i < length || this.areas.areas.some(a => a.grupo === i))
-      .map(g => ({ nombre: g.nombre[idioma] || g.nombre.en || g.id, color: g.color }));
+      .map(g => ({ nombre: g.nombre[idioma] || g.nombre.en || g.id, color: this.pintado(g), propio: g.color, textura: g.textura }));
   }
 }

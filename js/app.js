@@ -52,7 +52,7 @@ import { elegir } from './pregunta.js';
 import { leerOcultos, guardarOcultos, soloVisibles } from './ocultos.js';
 import { leerSoloSeleccion, ponerSoloSeleccion } from './solo-seleccion.js';
 
-export const VERSION = '0.19.1';
+export const VERSION = '0.19.2';
 
 const CLAVE_VISTA = 'mapa-historico.vista';
 const CLAVE_IDIOMA = 'mapa-historico.idioma';
@@ -60,6 +60,7 @@ const CLAVE_FRONTERAS = 'mapa-historico.fronteras'; // estilo de las fronteras e
 const CLAVE_PAISAJE = 'mapa-historico.paisaje'; // paisaje de fondo elegido en este dispositivo
 const CLAVE_RELIEVE = 'mapa-historico.relieve'; // relieve sombreado en este dispositivo ('si' o 'no')
 const CLAVE_TEXTURAS = 'mapa-historico.texturas'; // texturas de los biomas al acercarse ('si' o 'no')
+const CLAVE_AVISO_FORMAS = 'mapa-historico.aviso_formas'; // cuándo sale el aviso de una forma (MODOS_AVISO, puntero.js)
 const CLAVE_AHORRO = 'mapa-historico.ahorro'; // dibujar con menos resolución en este dispositivo ('si' o 'no')
 const CLAVE_PENDIENTES = 'mapa-historico.pendientes'; // paquetes subidos cuyo informe aún no se ha visto
 const CLAVE_ESCRITURA = 'mapa-historico.escritura'; // si el token de este dispositivo puede escribir: {repo, escribe}
@@ -460,7 +461,7 @@ function contenidoAviso(objetivo, { abrir } = {}) {
     if (texto) caja.append(Object.assign(document.createElement(etiqueta), { textContent: texto }));
   }
   if (abrir) {
-    const boton = Object.assign(document.createElement('button'), { type: 'button', textContent: cfg.t('mapa.abrir') });
+    const boton = Object.assign(document.createElement('button'), { type: 'button', className: 'aviso-abrir', textContent: cfg.t('mapa.abrir') });
     boton.addEventListener('click', abrir);
     caja.append(boton);
   }
@@ -1099,6 +1100,8 @@ async function abrirAjustes(soloRefrescar = false) {
     texturas: app.mapa.texturas,
     ahorro: app.mapa.ahorro,
     densidad: window.devicePixelRatio || 1,
+    avisoFormas: app.mapa.puntero.modo,
+    conRaton: app.mapa.puntero.conRaton,
     borradores: app.borradores.map(b => ({ id: b.inicio ? b.id : '', titulo: app.cfg.campo(b.ahora.fila, 'titulo') })),
     cambios: app.cambios.lista.map(c => ({ id: c.id, titulo: tituloDe(c.id), estado: estadoDeCambio(c.id) })),
     porTraducir: porTraducir().length,
@@ -1137,6 +1140,12 @@ function cambiarRelieve(encendido) {
 function cambiarTexturas(encendido) {
   localStorage.setItem(CLAVE_TEXTURAS, encendido ? 'si' : 'no');
   app.mapa.setTexturas(encendido);
+}
+
+/** Cuándo sale el aviso de las rutas, las líneas y las áreas (puntero.js): se guarda en este dispositivo. */
+function cambiarAvisoFormas(modo) {
+  localStorage.setItem(CLAVE_AVISO_FORMAS, modo);
+  app.mapa.setAvisoFormas(modo);
 }
 
 /** Paisaje de fondo ('ninguno' o 'biomas'): se guarda en este dispositivo. */
@@ -1322,6 +1331,7 @@ async function iniciar() {
   app.mapa.setRelieve((localStorage.getItem(CLAVE_RELIEVE) || cfg.ajuste('mapa.relieve', 'si')) === 'si');
   app.mapa.setTexturas((localStorage.getItem(CLAVE_TEXTURAS) || cfg.ajuste('mapa.texturas', 'si')) === 'si');
   app.mapa.setAhorro((localStorage.getItem(CLAVE_AHORRO) || cfg.ajuste('mapa.ahorro', 'no')) === 'si');
+  app.mapa.setAvisoFormas(localStorage.getItem(CLAVE_AVISO_FORMAS) || cfg.ajuste('mapa.aviso_formas'));
   app.mapa.soloSeleccion = leerSoloSeleccion(claveFuente());
   app.mapa.cargarDatos(modelo, simbolos, app.fuente);
 
@@ -1363,7 +1373,7 @@ async function iniciar() {
   app.mapa.onLeyenda = recolocarLoDeAbajo;
   recolocarLoDeAbajo();
 
-  app.ajustes = new Ajustes($('#ajustes'), { onIdioma: cambiarIdioma, onFronteras: cambiarFronteras, onPaisaje: cambiarPaisaje, onRelieve: cambiarRelieve, onTexturas: cambiarTexturas, onAhorro: cambiarAhorro, onConectar: conectar, onSincronizar: () => sincronizar(true), onDesconectar: desconectar, onPaquete: archivo => verPaquete(archivo), onEditar: id => abrirEditor({ id }), onIndice: exportarIndiceDeDatos, onMedir: medirRendimiento,
+  app.ajustes = new Ajustes($('#ajustes'), { onIdioma: cambiarIdioma, onFronteras: cambiarFronteras, onPaisaje: cambiarPaisaje, onRelieve: cambiarRelieve, onTexturas: cambiarTexturas, onAhorro: cambiarAhorro, onAvisoFormas: cambiarAvisoFormas, onConectar: conectar, onSincronizar: () => sincronizar(true), onDesconectar: desconectar, onPaquete: archivo => verPaquete(archivo), onEditar: id => abrirEditor({ id }), onIndice: exportarIndiceDeDatos, onMedir: medirRendimiento,
     onCambio: abrirCambio, onSubirCambios: () => subirCambios(), onDescargarCambios: descargarCambios, onPorTraducir: () => exportar(porTraducir()),
     onComprobarToken: () => comprobarEscritura(), onMostrar: ids => mostrarOcultos(ids) });
   app.editor = new Editor($('#editor'), {
@@ -1390,7 +1400,9 @@ async function iniciar() {
   $('#boton-ajustes').addEventListener('click', () => abrirAjustes());
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && app.mapa.eligiendo) { app.mapa.cancelarElegir(); return; }
-    if (e.key !== 'Escape' || !app.paneles.abierto || document.querySelector('dialog[open]')) return;
+    if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+    if (app.mapa.avisoFijo) { app.mapa.quitarAviso(); return; } // el menú, o un aviso que salió con un clic
+    if (!app.paneles.abierto) return;
     // Esc sale primero de la pantalla completa; otra vez, cierra el panel.
     if (app.paneles.completo) app.paneles.setCompleto(false);
     else app.paneles.cerrar();

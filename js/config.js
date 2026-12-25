@@ -107,6 +107,15 @@ export class Configuracion {
   }
 
   /**
+   * Un texto que puede ser el mismo en todos los idiomas o ir en cada uno (desde el esquema 14): la referencia y la
+   * nota de una fuente, el autor y la licencia de una imagen, de dónde sale una forma. El del idioma de la app, el de
+   * todos o, si no, el que haya.
+   */
+  comun(fila, columna) {
+    return fila[`${columna}_${this.idioma}`] || fila[columna] || this.campo(fila, columna);
+  }
+
+  /**
    * Texto de la interfaz con sus variables sustituidas: t('deslizador.ventana', {v: '±5 años'}).
    * Si la clave no existe en ningún idioma, devuelve la propia clave para que se note.
    */

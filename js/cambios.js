@@ -27,10 +27,11 @@ import { comoGeoJson, esDeEsquema13, filaDeForma, rasgosEntre } from './formas.j
 import { Aplicacion, FuenteSuperpuesta, TABLAS } from './paquete.js';
 
 /**
- * La versión del esquema que pide un paquete: la 13 si trae una ruta con puntos sin fecha o una forma que pasa de los
- * 180°; la 12 si marca textos por traducir (o usa algo de lo que llegó con ella); la 11, con otras formas.
+ * La versión del esquema que pide un paquete: la 14 si trae los textos de una fuente o de una imagen por idiomas; la 13,
+ * si trae una ruta con puntos sin fecha o una forma que pasa de los 180°; la 12, si marca textos por traducir (o usa algo
+ * de lo que llegó con ella); la 11, con otras formas.
  */
-const ESQUEMA_RUTAS = 13, ESQUEMA_POR_TRADUCIR = 12, ESQUEMA_FORMAS = 11, ESQUEMA_BASICO = 5;
+const ESQUEMA_POR_IDIOMAS = 14, ESQUEMA_RUTAS = 13, ESQUEMA_POR_TRADUCIR = 12, ESQUEMA_FORMAS = 11, ESQUEMA_BASICO = 5;
 /** El archivo que llevan los paquetes descargados para poder seguir con los cambios en otro dispositivo. */
 const ARCHIVO_CAMBIOS = 'cambios.json';
 // Columnas que se deciden solas si chocan (gana lo de este dispositivo): no merece la pena preguntar por ellas.
@@ -123,14 +124,15 @@ function fusionarMarcas(deVistas, mia, suya) {
   }).join('|');
 }
 
-/** La fila de un elemento con las notas de sus relaciones y los nombres de sus formas, juntos por idiomas (nota_es, nota_en…). */
+/** La fila de un elemento con los textos sueltos de sus relaciones, sus formas, sus fuentes y sus imágenes, juntos por idiomas (nota_es, nota_en…). */
 function filaConNotas(inst) {
   const fila = { ...inst?.fila };
-  const sueltos = [...(inst?.relaciones || []).map(r => [claveRelacion(r), r, 'nota_']), ...(inst?.formas || []).map(f => [f.id, f, 'etiqueta_'])];
-  for (const [clave, celdas, prefijo] of sueltos.sort(([a], [b]) => (a < b ? -1 : 1))) {
+  const sueltos = [...(inst?.relaciones || []).map(r => [claveRelacion(r), r, ['nota']]), ...(inst?.formas || []).map(f => [f.id, f, ['etiqueta']]),
+    ...(inst?.fuentes || []).map(f => [`fuente ${f.url || f.referencia || ''}`, f, TABLAS.fuentes.comunes]), ...(inst?.imagenes || []).map(f => [f.archivo, f, TABLAS.imagenes.comunes])];
+  for (const [clave, celdas, columnas] of sueltos.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
     for (const [c, texto] of Object.entries(celdas)) {
-      const nota = `nota_${c.slice(prefijo.length)}`;
-      if (c.startsWith(prefijo) && texto) fila[nota] = `${fila[nota] || ''}${clave}: ${texto}\n`;
+      const columna = columnas.find(x => c.startsWith(`${x}_`)), nota = columna && `nota_${c.slice(columna.length + 1)}`;
+      if (nota && texto) fila[nota] = `${fila[nota] || ''}${clave}: ${texto}\n`;
     }
   }
   return fila;
@@ -306,10 +308,13 @@ export function filasEntre(id, antes, ahora) {
   return { tablas, textos, imagenes, formas: rasgosEntre(id, antes?.formas, ahora.formas) };
 }
 
-/** Deja un elemento como en `ahora` en unos datos en memoria. Devuelve lo que ha hecho falta (como filasEntre). */
-async function poner(datos, id, ahora, idiomas, archivos = {}) {
+/**
+ * Deja un elemento como en `ahora` en unos datos en memoria. Devuelve lo que ha hecho falta (como filasEntre).
+ * `juntos`: las ids de los que se ponen con él, que pueden no estar todavía.
+ */
+async function poner(datos, id, ahora, idiomas, archivos = {}, juntos = []) {
   const partes = filasEntre(id, await instantanea(datos, id, idiomas), ahora);
-  const existen = new Set((await datos.cargarTabla('elementos')).filas.map(f => f.id)).add(id);
+  const existen = new Set((await datos.cargarTabla('elementos')).filas.map(f => f.id).concat(id, ...juntos));
   const relaciones = partes.tablas.get('relaciones');
   if (relaciones) {
     // Una relación con un elemento que no está (otro nuevo de aquí que se quitó) no se puede poner.
@@ -345,7 +350,7 @@ export async function aplicarCapa(fuente, cambios, idiomas) {
     const deHoy = await instantanea(datos, c.id, idiomas);
     const estado = fusionar(conSalidas(c), deHoy);
     estados.set(c.id, { ...estado, datos: deHoy });
-    if (!estado.absorbido) await poner(datos, c.id, estado.resultado, idiomas, c.archivos);
+    if (!estado.absorbido) await poner(datos, c.id, estado.resultado, idiomas, c.archivos, cambios.map(x => x.id));
   }
   return { fuente: new FuenteSuperpuesta(fuente, datos.resultado(), datos.borrados), estados };
 }
@@ -370,7 +375,7 @@ async function conLoEnviado(fuente, cambios, idiomas) {
   for (const c of enOrden(cambios)) {
     if (!c.enviado) continue;
     const { resultado } = fusionar(c.enviado, await instantanea(datos, c.id, idiomas));
-    if (resultado) await poner(datos, c.id, resultado, idiomas, c.archivos);
+    if (resultado) await poner(datos, c.id, resultado, idiomas, c.archivos, cambios.filter(x => x.enviado).map(x => x.id));
   }
   return datos;
 }
@@ -429,7 +434,7 @@ export async function empaquetar(fuente, cambios, { ids = null, idiomas, idioma,
   for (const c of enOrden(cambios).filter(x => elegidos.has(x.id))) {
     const { resultado, absorbido } = fusionar(conSalidas(c), await instantanea(datos, c.id, idiomas));
     if (absorbido) continue;
-    const partes = await poner(datos, c.id, resultado, idiomas, c.archivos);
+    const partes = await poner(datos, c.id, resultado, idiomas, c.archivos, elegidos);
     for (const [tabla, filas] of partes.tablas) tablas.set(tabla, [...(tablas.get(tabla) || []), ...filas]);
     for (const [ruta, texto] of partes.textos) {
       archivos.set(ruta, texto);
@@ -443,6 +448,9 @@ export async function empaquetar(fuente, cambios, { ids = null, idiomas, idioma,
   }
   if (!tablas.size && !archivos.size && !formas.length) return null;
   if ([...tablas.values()].flat().some(f => f.por_traducir || f.origen === 'retocado')) pide(ESQUEMA_POR_TRADUCIR);
+  for (const [tabla, filas] of tablas) {
+    if (columnasDe(filas).some(c => TABLAS[tabla].comunes?.some(x => c.startsWith(`${x}_`)))) pide(ESQUEMA_POR_IDIOMAS);
+  }
   const texto = descripcion(titulos);
   const salida = new Map([['paquete.csv', cabecera(texto, idioma, String(esquema), ahora)]]);
   for (const [tabla, filas] of tablas) salida.set(`${tabla}.csv`, filasACsv(['accion', ...columnasDe(filas)], filas));

@@ -43,8 +43,16 @@ Mientras algo se está preparando (las fronteras, los biomas, la costa de la pre
 
 - Los símbolos aparecen y se desvanecen con el tiempo. Su forma indica el tipo (círculo: evento; halo difuso: desarrollo; cuadrado redondeado: persona; hexágono: época, como un reino o una dinastía), su color e icono la categoría, y su tamaño el impacto.
 - Si no caben todos, se ven los de más impacto; al acercar el mapa aparecen los demás. Un símbolo que tapa a otros lleva un distintivo con cuántos hay a su alrededor (**+3**): al pulsarlo, el mapa encuadra el grupo y aparecen; si algunos siguen muy juntos, llevan su propio distintivo.
-- Con el ratón, al pasar por encima de un símbolo se ve un resumen, y al pasar por una ruta, una línea o un área, qué es y a qué elemento pertenece. Un clic abre el panel.
-- En el móvil, tocar un símbolo abre su panel; tocar una ruta, una línea o un área muestra qué es, con un botón *Abrir* para ver el panel.
+- Con el ratón, al pasar por encima de un símbolo se ve un resumen; un clic (o un toque) abre su panel.
+- Las rutas, las líneas y las áreas de un elemento ocupan mucho más que su símbolo, así que se elige en cada dispositivo cuándo sale su información (qué son y de qué elemento): ⚙ → *Información de las rutas, las líneas y las áreas*.
+
+  | | Con el ratón | Con el dedo |
+  | --- | --- | --- |
+  | Como siempre | al pasar por encima; un clic abre el panel | con un toque; su botón *Abrir* abre el panel |
+  | Con un clic | con un clic, y se queda hasta el siguiente (o hasta pulsar Esc); un doble clic (o su botón) abre el panel | con un toque; dos toques seguidos abren el panel |
+  | Con el ratón quieto | cuando el ratón lleva dos segundos quieto encima; un clic abre el panel | manteniendo pulsado, sobre el menú de siempre; un toque abre el panel |
+
+  Con la segunda, un doble clic (o dos toques) encima de una de esas formas ya no acerca el mapa; en lo demás, sí. Los dos segundos se cambian con `mapa.aviso_espera` en `config/ajustes.csv`.
 - Una ruta discontinua con un punto es algo que se mueve con el tiempo (un ejército, un viaje, los lugares donde vivió alguien): el punto marca dónde estaba en el año del deslizador.
 - Los ríos y lagos llevan su nombre en el idioma elegido: los grandes desde lejos, los demás al acercarse. Algunos cambian de nombre con la época, y cada lago se ve solo en sus años (ver *Los ríos, los lagos y las costas de cada época*).
 - Las áreas, las líneas y las rutas de un elemento son del color de su categoría, como el símbolo, salvo que traigan el suyo. Hace falta a veces, porque algunas categorías casi no se distinguen de ciertos biomas (el verde de Economía sobre la vega de un río). El skill lo mira y lo propone; para cambiar una que ya tienes, dale el índice y pídeselo. El símbolo no cambia.
@@ -74,7 +82,7 @@ Mientras algo se está preparando (las fronteras, los biomas, la costa de la pre
 
 ## El paisaje (biomas)
 
-- ⚙ → *Paisaje* → *Biomas* colorea la tierra con la vegetación natural de cada época: selva, bosque templado, taiga, sabana, estepa, desierto, estepa-tundra, tundra, hielo… Sale una leyenda abajo a la derecha (se puede plegar), y un clic en el mapa dice qué bioma hay ahí, para qué año es el mapa del modelo y la altura media del terreno (de los datos del relieve: la media de celdas de unos 4 km, así que en las montañas sale menos que las cumbres; bajo cero, en las depresiones como el mar Muerto o en las plataformas que estaban al aire en las glaciaciones).
+- ⚙ → *Paisaje* → *Biomas* colorea la tierra con la vegetación natural de cada época: selva, bosque templado, taiga, sabana, estepa, desierto, estepa-tundra, tundra, hielo… Sale una leyenda abajo a la derecha (se puede plegar), con el color de cada bioma y el signo que lleva de cerca, y un clic en el mapa dice qué bioma hay ahí, para qué año es el mapa del modelo y la altura media del terreno (de los datos del relieve: la media de celdas de unos 4 km, así que en las montañas sale menos que las cumbres; bajo cero, en las depresiones como el mar Muerto o en las plataformas que estaban al aire en las glaciaciones).
 - Viene de un modelo del clima y de la vegetación ([Beyer, Krapp y Manica, 2020](https://doi.org/10.1038/s41597-020-0552-1)): es la vegetación que permitía el clima, sin agricultura ni talas, no un mapa de lo que había. Hay un mapa cada 2000 años hasta hace 22 000 años y cada 1000 después, hasta la época preindustrial; entre dos mapas, uno se funde con el siguiente. Las celdas miden unos 55 km; los bordes entre biomas se dibujan suavizados, con la misma anchura en km en todas las direcciones (cerca del polo las celdas son estrechas y, sin eso, los biomas salían en rayas).
 - Donde el modelo no tenía tierra pero con las costas de la prehistoria la había (sobre todo en plataformas muy llanas, como la del norte de Siberia), los biomas se extienden con los de alrededor, en manchas. Un clic ahí dice el bioma, pero no el tipo exacto.
 - De cerca (desde el zoom 4,5, más o menos), encima de los colores salen unos signos que dicen qué vegetación es: árboles, matas, arbustos, dunas… Son un adorno: su sitio exacto no significa nada. Se apagan en ⚙ → *Texturas de los biomas al acercarse*.
@@ -115,9 +123,9 @@ De cerca, la costa, los ríos y los lagos de la capa base son toscos, y a veces 
 
 ## La geografía de detalle
 
-Lo que no hace falta en todo el mundo pero sí en la región que estudias: la cuenca del Fayum y su lago en cada época, los oasis, las cataratas del Nilo, un uadi, un canal, un pozo, un monte… Está en tus datos (`base/propio/geografia.geojson`) y la dibuja Claude con el skill del mapa histórico, en los mismos paquetes que los elementos (o sola). Cada cosa tiene su tipo (lago, pantano, oasis, depresión, mar, tierra, río, canal, uadi, catarata, pozo o monte), su nombre en los tres idiomas, sus años si no ha existido siempre y su fuente.
+Lo que no hace falta en todo el mundo pero sí en la región que estudias: la cuenca del Fayum y su lago en cada época, los oasis, las cataratas del Nilo, un uadi, un canal, un pozo, un monte… Está en tus datos (`base/propio/geografia.geojson`) y la dibuja Claude con el skill del mapa histórico, en los mismos paquetes que los elementos (o sola). Cada cosa tiene su tipo (lago, pantano, oasis, depresión, mar, tierra, río, canal, uadi, catarata, pozo o monte), su nombre en los tres idiomas, sus años si no ha existido siempre y de dónde sale su forma, también en los tres.
 
-- Se ve a partir de un zoom (los lagos y los ríos, antes; los pozos y los montes, de cerca) y solo en sus años. Los lagos y los ríos se dibujan como los demás; los oasis, en verde; los pantanos y las marismas, en un verde más oscuro, con matas de juncos y el borde difuminado, hasta donde empieza el agua (su color se cambia en `config/ajustes.csv` de tus datos, `geografia.color_pantano`); las depresiones, con un borde discontinuo; las cataratas, como una raya que cruza el río.
+- Se ve a partir de un zoom (los lagos y los ríos, antes; los pozos y los montes, de cerca) y solo en sus años. Los lagos y los ríos se dibujan como los demás; los oasis, en verde, con palmeras, y los pantanos y las marismas, en un verde más oscuro, con matas de juncos, los dos con el borde difuminado y hasta donde empieza el agua (sus colores se cambian en `config/ajustes.csv` de tus datos, `geografia.color_oasis` y `geografia.color_pantano`); las depresiones, con un borde discontinuo; las cataratas, como una raya que cruza el río.
 - Un clic (o un toque) dice qué es, sus años, su nota y de dónde sale la forma, con un botón para abrir el elemento al que pertenece, si lo tiene.
 
 ## Los paneles
@@ -143,8 +151,8 @@ El editor tiene seis pestañas:
 - **Textos:** el de cada página. *+ Página* (con una sola, *Añadir otra página o fase*, abajo) añade otra; con fechas, es una fase: al abrir el elemento o mover el deslizador se ve la del año que toca. Abajo, moverla de sitio o quitarla. Se escribe en Markdown, y los botones lo hacen por ti: negrita, cursiva, apartados, listas, enlaces a una página web, **a otro elemento** o **a una forma del mapa** (se buscan por su nombre), **notas tuyas** (las del fondo amarillo) e imágenes. *Vista* enseña cómo queda en el panel. Debajo, en un elemento con varias páginas, *Formas que se marcan mientras se lee*: las que elijas son las que se señalan en el mapa al llegar a esa página (sin elegir ninguna, todas las del elemento).
 - **Formas:** las manchas, áreas, líneas y rutas del elemento (ver abajo).
 - **Relaciones:** elige el tipo y busca el otro elemento. Se ven en los paneles de los dos.
-- **Fuentes:** una tarjeta cada una, con su tipo, su referencia y su dirección web.
-- **Imágenes:** las del elemento, con su autor y su licencia (hacen falta los dos). *Añadir una imagen* (también se puede pegar o arrastrar una al texto) la reduce a 1600 píxeles de ancho y le quita los datos que lleva dentro, como el sitio donde se hizo la foto.
+- **Fuentes:** una tarjeta cada una, con su tipo, su referencia, su dirección web y para qué se usó. La referencia es la misma en todos los idiomas (el autor y el título no se traducen); para qué se usó se escribe en cada uno, como los demás textos.
+- **Imágenes:** las del elemento, con su autor y su licencia (hacen falta los dos; valen para todos los idiomas, salvo que Claude los haya escrito en cada uno, y entonces se cambia el del idioma elegido). *Añadir una imagen* (también se puede pegar o arrastrar una al texto) la reduce a 1600 píxeles de ancho y le quita los datos que lleva dentro, como el sitio donde se hizo la foto.
 
 Lo que escribes se guarda mientras escribes: si cierras el editor, *Seguir editando* lo retoma (en el panel del elemento, o en ⚙ → *Tus elementos*), también otro día. *Descartar* lo olvida. *Ver en el mapa* lo enseña sin guardarlo, con *Volver al editor*.
 

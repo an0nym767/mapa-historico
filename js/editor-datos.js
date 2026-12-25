@@ -12,6 +12,7 @@
 
 import { leerFecha, partesDeDecimal, periodo } from './fechas.js';
 import { claseDe, geometriaDe, problemaDeRuta, tiemposDe } from './formas.js';
+import { TABLAS } from './paquete.js';
 
 /** Id de un elemento nuevo mientras se escribe: la suya sale del título al guardarlo (con «_», que ningún título da). */
 export const SIN_ID = '_nuevo';
@@ -218,11 +219,49 @@ export const porTraducirDe = fila => lista(fila?.por_traducir);
 /** Si a un elemento del modelo le queda algo por traducir: marcado al cambiarlo, o porque está solo en algún idioma. */
 export const tienePorTraducir = (elemento, idiomas) => Boolean([elemento, ...elemento.paneles].some(x => x.fila.por_traducir) || idiomasDeFila(elemento.fila, idiomas).length < idiomas.length);
 
+// Los textos de una fuente o de una imagen que pueden ser los mismos en todos los idiomas o ir en cada uno (desde el esquema 14).
+
+/**
+ * En qué celda se escribe uno en un idioma. Un título, un autor o una licencia no suelen traducirse: van en un solo
+ * texto para todos, salvo que ya estén por idiomas (los de Claude que llevan una frase). La nota de una fuente es una
+ * frase: siempre en la de su idioma.
+ */
+export function celdaComun(fila, columna, idioma) {
+  const suya = `${columna}_${idioma}`;
+  if (columna === 'nota' || fila[suya]) return suya;
+  return !fila[columna] && Object.keys(fila).some(c => c.startsWith(`${columna}_`) && fila[c]) ? suya : columna;
+}
+
+/**
+ * La nota de una fuente de antes del esquema 14 es la misma en todos los
+ * idiomas. Al escribir la de uno (`nueva`), esa queda como la del idioma del
+ * elemento; si lo que se hace es borrarla, se va de todos.
+ */
+export function separarNota(fuente, origen, nueva) {
+  if (nueva.trim() && origen && !fuente[`nota_${origen}`]) fuente[`nota_${origen}`] = fuente.nota;
+  delete fuente.nota;
+}
+
+/** Una fuente en la que no se ha escrito nada. */
+export const enBlanco = fuente => !Object.entries(fuente).some(([c, v]) => c !== 'orden' && c !== 'tipo' && String(v ?? '').trim());
+
 const NOTA = /^:::(nota|nota-traducida)[ \t]*$/gm;
 export const cuantasNotas = texto => (String(texto || '').match(NOTA) || []).length;
 
-/** Los textos de una fila en un idioma, juntos, para ver si han cambiado. `unica`: el elemento tenía o tiene una sola página. */
-function textosDe(inst, panel, idioma, unica) {
+/** Los textos por idiomas de las fuentes y las imágenes de `inst` que siguen en `ahora` (quitar una no deja nada por traducir). */
+function textosComunes(inst, ahora, idioma) {
+  // Una fuente no tiene id: es la misma si lo es su dirección o su referencia, aunque sea en un solo idioma.
+  const misma = (f, g) => Object.keys(f).some(c => /^(archivo|url|referencia)/.test(c) && f[c] && f[c] === g[c]);
+  return ['fuentes', 'imagenes'].flatMap(tabla => (inst[tabla] || []).filter(f => (ahora[tabla] || []).some(g => misma(f, g))).map(f => TABLAS[tabla].comunes
+    // Una nota de las de antes, sin idioma, es del idioma en que se escribió el elemento.
+    .map(c => f[`${c}_${idioma}`] || (c === 'nota' && idioma === inst.fila.idioma_origen ? f.nota : '')).filter(Boolean).join(' · ')).filter(Boolean).sort());
+}
+
+/**
+ * Los textos de una fila en un idioma, juntos, para ver si han cambiado.
+ * `unica`: el elemento tenía o tiene una sola página; `ahora`: cómo queda.
+ */
+function textosDe(inst, panel, idioma, unica, ahora) {
   if (!inst) return '';
   const fila = panel ? inst.paneles.find(p => p.panel_id === panel) : inst.fila;
   const suyos = ['titulo', 'resumen', 'fecha_epoca'].map(c => fila?.[`${c}_${idioma}`] || '');
@@ -232,6 +271,7 @@ function textosDe(inst, panel, idioma, unica) {
   else {
     suyos.push(...inst.relaciones.map(r => (r[`nota_${idioma}`] ? `${r.origen}|${r.destino}|${r.tipo}: ${r[`nota_${idioma}`]}` : '')).filter(Boolean).sort());
     suyos.push(...(inst.formas || []).map(f => (f[`etiqueta_${idioma}`] ? `${f.id}: ${f[`etiqueta_${idioma}`]}` : '')).filter(Boolean).sort());
+    suyos.push(...textosComunes(inst, ahora, idioma));
   }
   return suyos.join('\n¶\n');
 }
@@ -255,8 +295,8 @@ export function pendientesDe(inicio, ahora, { idiomas, idioma }) {
   return ['', ...ahora.paneles.map(p => p.panel_id)].map(panel => {
     const fila = panel ? ahora.paneles.find(p => p.panel_id === panel) : ahora.fila;
     const antes = porTraducirDe(panel ? inicio?.paneles.find(p => p.panel_id === panel) : inicio?.fila);
-    const tocados = suyos.filter(i => textosDe(inicio, panel, i, unica) !== textosDe(ahora, panel, i, unica));
-    const tenia = i => /[^\n¶]/.test(textosDe(inicio, panel, i, unica));
+    const tocados = suyos.filter(i => textosDe(inicio, panel, i, unica, ahora) !== textosDe(ahora, panel, i, unica, ahora));
+    const tenia = i => /[^\n¶]/.test(textosDe(inicio, panel, i, unica, ahora));
     const cambiados = tocados.filter(i => !antes.includes(i) && tenia(i)); // estaban al día, y han cambiado
     const falta = i => !fila[`titulo_${i}`] || (panel ? !(ahora.textos[`${panel}.${i}`] || '').trim() : !fila[`resumen_${i}`]);
     // El idioma que manda en esta fila: el que se acaba de escribir o, si solo se ha traducido, uno que estuviera al día.
@@ -354,12 +394,13 @@ function revisar(inicio, inst, { idioma, idiomas, categorias, imagenes = [] }) {
       }
     }
   }
+  const falta = (f, c) => [f[c], ...idiomas.map(i => f[`${c}_${i}`])].every(vacio); // ni en un texto para todos ni en ningún idioma
   inst.fuentes.forEach((f, indice) => {
-    if (vacio(f.referencia)) mal('fuentes', 'referencia', 'editor.mal_falta', { indice });
+    if (falta(f, 'referencia')) mal('fuentes', 'referencia', 'editor.mal_falta', { indice });
     if (f.url && !/^https?:\/\//.test(f.url)) mal('fuentes', 'url', 'editor.url_mal', { indice });
   });
   inst.imagenes.forEach((f, indice) => {
-    for (const c of ['autor', 'licencia']) if (vacio(f[c])) mal('imagenes', c, 'editor.mal_falta', { indice });
+    for (const c of ['autor', 'licencia']) if (falta(f, c)) mal('imagenes', c, 'editor.mal_falta', { indice });
     if (f.fuente_url && !/^https?:\/\//.test(f.fuente_url)) mal('imagenes', 'fuente_url', 'editor.url_mal', { indice });
   });
   inst.formas.forEach((f, indice) => {
@@ -400,7 +441,7 @@ function limpiar(inst) {
     .filter(([c, v]) => v !== '' && !(/_(precision|aprox)$/.test(c) && !fila[c.replace(/_(precision|aprox)$/, '')])));
   return {
     fila: celdas(inst.fila), paneles: inst.paneles.map(celdas), relaciones: inst.relaciones.map(celdas), imagenes: inst.imagenes.map(celdas),
-    fuentes: inst.fuentes.map(celdas).filter(f => Object.keys(f).some(c => c !== 'orden' && c !== 'tipo')), formas: inst.formas.map(celdas),
+    fuentes: inst.fuentes.map(celdas).filter(f => !enBlanco(f)), formas: inst.formas.map(celdas),
     textos: Object.fromEntries(Object.entries(inst.textos).map(([k, t]) => [k, t.replace(/\r\n?/g, '\n').trim()]).filter(([, t]) => t)),
   };
 }

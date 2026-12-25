@@ -8,7 +8,7 @@
  * (Ctrl+Z) funcione también con ellos.
  */
 
-import { markdownAHtml, cargarImagenes, dibujarEsquemas } from './markdown.js';
+import { markdownAHtml, cargarImagenes, creditoDe, dibujarEsquemas } from './markdown.js';
 import { formatearRango } from './fechas.js';
 import { colorDeElemento, colorDeForma } from './modelo.js';
 
@@ -268,7 +268,7 @@ export async function pintarTexto(destino, texto, { cfg, modelo, fuente, imagene
     else a.classList.add('enlace-roto');
   });
   destino.onclick = e => { if (e.target.closest('a[href="#"]')) e.preventDefault(); };
-  const urls = await cargarImagenes(destino, fuente, imagenes || modelo.imagenes);
+  const urls = await cargarImagenes(destino, fuente, ruta => creditoDe((imagenes || modelo.imagenes).get(ruta), cfg));
   dibujarEsquemas(destino);
   return urls;
 }

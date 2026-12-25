@@ -2,7 +2,7 @@
  * Áreas de borde suave: un color que se va difuminando en el borde, en lugar
  * de acabar en una línea. Así se pintan las áreas de bioma de los datos
  * (areas-bioma.js), que pasan poco a poco a la vegetación de alrededor, y los
- * pantanos de la geografía de detalle (pantanos.js).
+ * oasis y los pantanos de la geografía de detalle (terreno.js).
  *
  * Como las manchas difusas de los elementos (manchas.js), cada área es una
  * imagen georreferenciada: su forma, pintada y desenfocada (siluetas.js). Cada

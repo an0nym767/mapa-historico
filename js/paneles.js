@@ -12,7 +12,7 @@
 
 import { formatearRango, fechaEnCalendario } from './fechas.js';
 import { colorDeForma, panelEn } from './modelo.js';
-import { markdownAHtml, cargarImagenes, dibujarEsquemas, extraerNotas } from './markdown.js';
+import { markdownAHtml, cargarImagenes, creditoDe, dibujarEsquemas, extraerNotas } from './markdown.js';
 import { simboloComoUrl } from './iconos.js';
 import { porTraducirDe } from './editor-datos.js';
 
@@ -360,7 +360,7 @@ export class Paneles {
       destino.querySelectorAll('.enlace-elemento').forEach(a => this.prepararEnlaceElemento(a));
       destino.querySelectorAll('.enlace-forma').forEach(a => this.prepararEnlaceForma(a));
       await this.prepararNotasTraducidas(destino, idiomaTexto);
-      this.urls = await cargarImagenes(destino, this.fuente, this.modelo.imagenes);
+      this.urls = await cargarImagenes(destino, this.fuente, ruta => creditoDe(this.modelo.imagenes.get(ruta), this.cfg));
       dibujarEsquemas(destino);
       // Una imagen o un esquema (que se dibuja después) se abre a pantalla completa al tocarlo.
       destino.onclick = e => {
@@ -468,9 +468,9 @@ export class Paneles {
     if (!el.fuentes.length) { seccion.hidden = true; return; }
     const items = el.fuentes.map(f => {
       // Solo se enlazan direcciones web normales; cualquier otra cosa se muestra como texto.
-      const enlazable = /^https?:\/\//.test(f.url || '');
-      const referencia = enlazable ? `<a href="${escapar(f.url)}" target="_blank" rel="noopener">${escapar(f.referencia || f.url)}</a>` : escapar(f.referencia || f.url || '');
-      return `<li>${referencia}${f.nota ? ` <span class="fuente-nota">${escapar(f.nota)}</span>` : ''}</li>`;
+      const enlazable = /^https?:\/\//.test(f.url || ''), texto = escapar(cfg.comun(f, 'referencia') || f.url || ''), nota = cfg.comun(f, 'nota');
+      const referencia = enlazable ? `<a href="${escapar(f.url)}" target="_blank" rel="noopener">${texto}</a>` : texto;
+      return `<li>${referencia}${nota ? ` <span class="fuente-nota">${escapar(nota)}</span>` : ''}</li>`;
     }).join('');
     seccion.innerHTML = `<h3>${escapar(cfg.t('panel.fuentes'))}</h3><ul>${items}</ul>`;
   }

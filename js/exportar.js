@@ -100,7 +100,7 @@ function porTraducir(elemento, idiomas) {
     ...(faltan.length ? [{ ...fila('', faltan, 'no está en ese idioma: el elemento entero, con todas sus páginas'), al_dia: suyos.join('|') }] : []),
     ...['', ...elemento.paneles.map(p => p.id)].flatMap(panel => {
       const marcas = porTraducirDe(panel ? elemento.paneles.find(p => p.id === panel).fila : elemento.fila);
-      return marcas.length ? [fila(panel, marcas, panel ? 'su título o su texto cambió en otro idioma, o falta en ese' : 'su título, su resumen o la nota de una relación cambió en otro idioma, o falta en ese')] : [];
+      return marcas.length ? [fila(panel, marcas, panel ? 'su título o su texto cambió en otro idioma, o falta en ese' : 'su título, su resumen, la nota de una relación o de una fuente, o el pie de una imagen cambió en otro idioma, o falta en ese')] : [];
     }),
   ];
 }
@@ -119,6 +119,7 @@ La app ${uno ? `lo ha exportado («Exportar para Claude») el ${fecha}: es el el
 Con el skill \`mapa-historico\`, úsalo como punto de partida del paquete que pida el usuario (cambiar algo, añadir páginas, traducir…):
 
 - Las tablas (\`elementos.csv\`, \`paneles.csv\`, \`relaciones.csv\`, \`fuentes.csv\`, \`imagenes.csv\`) tienen las filas de ahora, sin la columna \`accion\`. En el paquete, lo que cambia va con \`cambio\` (solo las celdas que cambian), lo nuevo con \`alta\` y lo que se quita con \`baja\`, con las mismas ids.
+- En \`fuentes.csv\` (\`referencia\` y \`nota\`) y en \`imagenes.csv\` (\`autor\` y \`licencia\`), una columna sin idioma es el mismo texto para todos; con él (\`nota_es\`, \`nota_en\`, \`nota_de\`), el de cada uno. Si tocas una fuente o una imagen con una frase en un solo idioma, ponla en los tres.
 - \`textos/\` tiene el texto de cada página en cada idioma; \`geometrias.geojson\`, sus líneas, áreas y rutas, tal como están ahora (el usuario también las dibuja en la app: si cambias una, parte de su dibujo); \`relacionados.csv\`, los elementos con los que se relaciona${uno ? '' : 'n'} o que enlaza${uno ? '' : 'n'} sus textos (para enlazarlos, sin tener que pedir más datos); \`config/categorias.csv\`, las categorías del usuario.
 ${sinSubir ? `- **Hay cambios del usuario que aún no están en su repositorio.** Las tablas, los textos y las formas de aquí ya los tienen, pero tu paquete se aplicará sobre \`en_el_repositorio/\` (los mismos elementos sin ellos). \`sin_subir/\` es un paquete con esos cambios: **mételos en el tuyo tal cual**, con \`p.incluir_sin_subir('${nombre}')\` (de \`scripts/paquete.py\`) nada más crear el \`Paquete\`, y haz lo tuyo encima. Díselo al usuario en la entrega: al aplicar el paquete, esos cambios dejan de estar pendientes en su app.
 ` : ''}${pendiente ? `- \`por_traducir.csv\` dice qué textos faltan o no están al día, fila a fila (sin \`panel_id\`, el título y el resumen del elemento), y qué idiomas lo están (\`al_dia\`): el usuario los ha escrito o cambiado en la app en uno de esos. ${uno ? 'Si te pide la traducción, compara' : 'Compara'} cada texto por traducir con el que está al día y cambia solo lo que haga falta (lo demás ya estaba bien), sin tocar el que está al día. En la misma fila del paquete, quita la marca de los idiomas que pongas al día: \`por_traducir='-'\`, o con los que sigan pendientes.

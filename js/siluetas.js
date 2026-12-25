@@ -2,7 +2,7 @@
  * Siluetas: formas pintadas de un color y desenfocadas, para lo que no acaba
  * en una línea. De aquí salen las imágenes de las manchas difusas de los
  * elementos y su franja de cerca (manchas.js), y las de las áreas de bioma y
- * los pantanos de borde difuminado (suaves.js).
+ * los oasis y los pantanos de borde difuminado (suaves.js).
  *
  * El desenfoque se hace aquí, con tres medias seguidas (casi una campana de
  * Gauss), y no con el filtro del canvas, que no todos los navegadores aplican
@@ -15,6 +15,7 @@
  * siluetas-hilo.js, con `pedir`.
  */
 
+import { canalesDe } from './colores.js';
 import { Hilo } from './hilo.js';
 import { latDe } from './rejilla.js';
 
@@ -25,7 +26,6 @@ const POR_SIGMA = 2.5;      // píxeles por cada «difuminado»: de sobra para a
 
 const mercator = lat => Math.log(Math.tan(Math.PI / 4 + Math.max(-85, Math.min(85, lat)) * RAD / 2));
 export const poligonosDe = ({ type, coordinates }) => (type === 'Polygon' ? [coordinates] : type === 'MultiPolygon' ? coordinates : []);
-const canales = color => [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16));
 
 /** Un lienzo para pintar, también donde no hay página (en otro hilo). */
 const lienzoDe = (ancho, alto) => (typeof document === 'undefined' ? new OffscreenCanvas(ancho, alto) : Object.assign(document.createElement('canvas'), { width: ancho, height: alto }));
@@ -121,7 +121,7 @@ export function pintarSilueta(geometria, color, km, trazo = 0) {
   }
   if (trazo) { ctx.lineJoin = 'round'; ctx.lineWidth = trazo * escala; ctx.stroke(); } else ctx.fill('evenodd');
   const suave = desenfocar(ctx, w, h, sigma * escala);
-  const imagen = ctx.createImageData(w, h), [r, g, b] = canales(color);
+  const imagen = ctx.createImageData(w, h), [r, g, b] = canalesDe(color);
   for (let i = 0; i < suave.length; i++) {
     imagen.data[4 * i] = r; imagen.data[4 * i + 1] = g; imagen.data[4 * i + 2] = b;
     imagen.data[4 * i + 3] = Math.round(suave[i] / 256);
@@ -173,7 +173,7 @@ export function teselaFranja({ poligonos, color, km }, z, x, y) {
   ctx.globalCompositeOperation = 'destination-in';
   ctx.fill('evenodd');
   const capa = desenfocar(ctx, lado, lado, suave);
-  const imagen = new ImageData(TESELA, TESELA), [r, g, b] = canales(color);
+  const imagen = new ImageData(TESELA, TESELA), [r, g, b] = canalesDe(color);
   for (let j = 0; j < TESELA; j++) {
     for (let i = 0; i < TESELA; i++) {
       const k = 4 * (j * TESELA + i);

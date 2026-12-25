@@ -14,6 +14,8 @@ import * as maplibregl from '../vendor/maplibre-gl/maplibre-gl.mjs';
 import { FILTRO_VE, estadoInicial, factorEn, filtroBase, opacidadDelRasgo, opacidadEn, seVe, seVeForma } from './tiempo.js';
 import { Relojes } from './relojes.js';
 import { Encuadre, cambiaAlgo, cambiosDe } from './encuadre.js';
+import { canalesDe, mezclar } from './colores.js';
+import { contenidoDeLeyenda } from './leyenda.js';
 import { Tandas } from './tandas.js';
 import { recargasEnOrden } from './recargas.js';
 import { geojsonElementos, geojsonGeometrias, geojsonLugares, geojsonRutas, geojsonGeografia, sustitucionesDe } from './modelo.js';
@@ -26,8 +28,9 @@ import { empezar as empezarCarga, terminar as terminarCarga, escuchar as escucha
 import { Manchas, UMBRAL_RESALTE } from './manchas.js';
 import { calcularCercanos, camaraParaCercanos, imagenDistintivo } from './cercanos.js';
 import { Paisaje } from './paisaje.js';
-import { Pantanos } from './pantanos.js';
+import { Puntero } from './puntero.js';
 import { Signos } from './signos-capa.js';
+import { Terreno } from './terreno.js';
 import { ZonasGeografia } from './zonas-geografia.js';
 import { RelievePropio } from './relieve-propio.js';
 import { Hielo } from './hielo.js';
@@ -80,7 +83,7 @@ const COLOR = {
   texto: '#2f251b', textoLugar: '#4a3c2d', halo: '#f7f1e3', seleccion: '#b5402a', textoAgua: '#3f6b80',
   frontera: '#7a6650', fronteraFuerte: '#5a4632', textoFrontera: '#6b5a47',
   hielo: '#f4f7f9', hieloBorde: '#a9bcc8',
-  oasis: '#c3d5a3', oasisBorde: '#98b47a', textoOasis: '#4f6b35', pantano: '#80b27f', textoPantano: '#3c6b50',
+  oasis: '#c3d5a3', textoOasis: '#4f6b35', pantano: '#80b27f', textoPantano: '#3c6b50',
 };
 
 /**
@@ -88,7 +91,7 @@ const COLOR = {
  * dibujan como el resto del mapa de fondo, cada forma en sus años y desde su
  * zoom (el filtro de zoom va por zooms enteros), y mezcladas con las de la capa
  * base, en este orden (ver el estilo): el terreno (depresiones, oasis y
- * pantanos, estos de pantanos.js), las orillas de los ríos, el agua (los lagos
+ * pantanos, estos dos de terreno.js), las orillas de los ríos, el agua (los lagos
  * y el mar de la capa base y encima los de los datos, con su costa) y, sobre
  * todo ello, el agua de los ríos y lo que se señala en un punto. La `tierra` de
  * los datos no tiene capa: se le quita al mar (zonas-geografia.js). Al pulsar
@@ -99,8 +102,8 @@ const deGeografia = tipos => ['all', ['in', ['get', 'tipo'], ['literal', tipos]]
 const capasTerreno = () => [
   { id: 'geografia-depresion', type: 'fill', source: 'geografia', filter: deGeografia(['depresion']), paint: { 'fill-color': COLOR.costa, 'fill-opacity': 0.1 } },
   { id: 'geografia-depresion-borde', type: 'line', source: 'geografia', filter: deGeografia(['depresion']), layout: { 'line-join': 'round' }, paint: { 'line-color': COLOR.costa, 'line-width': 1.1, 'line-dasharray': [3, 2], 'line-opacity': 0.8 } },
-  { id: 'geografia-oasis', type: 'fill', source: 'geografia', filter: deGeografia(['oasis']), paint: { 'fill-color': COLOR.oasis, 'fill-outline-color': COLOR.oasisBorde } },
-  // Los pantanos los pinta pantanos.js, con el borde suave: aquí, su polígono, solo para pulsarlo.
+  // Los oasis y los pantanos los pinta terreno.js, con el borde suave y sus signos: aquí, su polígono, solo para pulsarlo.
+  { id: 'geografia-oasis', type: 'fill', source: 'geografia', filter: deGeografia(['oasis']), paint: { 'fill-opacity': 0 } },
   { id: 'geografia-pantano', type: 'fill', source: 'geografia', filter: deGeografia(['pantano']), paint: { 'fill-opacity': 0 } },
 ];
 const capasAguaPropia = () => [
@@ -168,13 +171,6 @@ const ATRIBUCION_FRONTERAS = '<a href="https://github.com/aourednik/historical-b
   + '<a href="https://github.com/Seshat-Global-History-Databank/cliopatria" target="_blank" rel="noopener">Cliopatria</a> (Seshat, CC BY 4.0), '
   + '<a href="https://www.openhistoricalmap.org" target="_blank" rel="noopener">OpenHistoricalMap</a> (CC0)';
 
-/** Mezcla de dos colores #rrggbb: `a` del primero y el resto del segundo. */
-function mezclar(color, fondo, a) {
-  const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
-  const [x, y] = [rgb(color), rgb(fondo)];
-  return `#${x.map((v, i) => Math.round(v * a + y[i] * (1 - a)).toString(16).padStart(2, '0')).join('')}`;
-}
-
 /**
  * Color de los estados según la propiedad «c» (0–7): la paleta mezclada con
  * el color de la tierra, opaca. Se ve igual que la paleta semitransparente
@@ -213,7 +209,7 @@ function capaDesvanecido() {
   // tapar del todo el del estado en el borde aunque la densidad quede algo corta (con pocos bits por píxel, o junto
   // al extremo de un borde).
   const intensidad = 1.15 * PASO_FRENTE_KM / SIGMA_FRENTE_KM;
-  const tierra = [1, 3, 5].map(i => parseInt(COLOR.tierra.slice(i, i + 2), 16)).join(', ');
+  const tierra = canalesDe(COLOR.tierra).join(', ');
   return {
     id: 'fronteras-frente', type: 'heatmap', source: 'fronteras-lineas', minzoom: ZOOM_FRENTE, filter: ['==', ['get', 'tipo'], 'frente-puntos'],
     paint: {
@@ -794,11 +790,11 @@ export class Mapa {
       console.error(evento.error || evento);
     });
     this.manchas = new Manchas(maplibregl, this.map);
-    this.signos = new Signos(this.map); // los pequeños: los de los biomas y los de los pantanos
+    this.signos = new Signos(this.map); // los pequeños: los de los biomas, los oasis y los pantanos
     this.signos.actualizar(anio);
-    this.pantanos = new Pantanos(this.map, this.signos, this.relojes);
+    this.terreno = ['oasis', 'pantano'].map(tipo => new Terreno(tipo, this.map, this.signos, this.relojes));
     // Los biomas van debajo de las fronteras (y del mar, que los recorta por la costa).
-    this.paisaje = new Paisaje(maplibregl, this.map, new URL('.', location.href).href, 'fronteras-rendija', COLOR.tierra, this.signos, this.relojes);
+    this.paisaje = new Paisaje(maplibregl, this.map, new URL('.', location.href).href, 'fronteras-rendija', COLOR, this.signos, this.relojes);
     this.hielo = new Hielo(this.map, new URL('.', location.href).href, this.encuadre);
     this.costas = new Costas(this.map, new URL('.', location.href).href, { mar: COLOR.mar, tierra: COLOR.tierra }, this.encuadreJusto);
     // Las zonas de geografía: el mar y la costa de cada época pasan por ellas antes de llegar al mapa. Con ese mar se
@@ -975,59 +971,21 @@ export class Mapa {
     this.map.setPaintProperty('fronteras-linea-difusa', 'line-color', estilo.difusa.color);
   }
 
-  /**
-   * Clics, toques y avisos. Con ratón, pasar por encima de un símbolo o de una
-   * forma (ruta, línea, área) muestra un aviso con lo que es, y un clic abre su
-   * panel. En pantallas táctiles, tocar un símbolo abre su panel y tocar una
-   * forma muestra el aviso, con un botón para abrir el panel. Se busca alrededor
-   * del punto, no solo en él, para que las líneas finas se puedan tocar.
-   */
+  /** El aviso del mapa (una sola caja, para todo) y lo que hacen el ratón y el dedo (puntero.js). */
   prepararInteraccion() {
-    const conRaton = window.matchMedia('(hover: hover)').matches;
     this.aviso = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 14, className: 'aviso-mapa', maxWidth: '280px' });
     this.avisoDe = ''; // qué muestra ahora el aviso, para no rehacerlo a cada movimiento del ratón
-
-    this.map.on('click', evento => {
-      if (this.eligiendo) { this.eligiendo(evento.lngLat); return; }
-      const objetivo = this.objetivoEn(evento.point, conRaton ? 6 : 14);
-      if (!objetivo) {
-        this.quitarAviso();
-        if (!this.mostrarGeografia(evento.point, evento.lngLat, conRaton ? 4 : 10)) this.mostrarBioma(evento.lngLat);
-        return;
-      }
-      if (objetivo.tipo === 'cercanos') { this.acercarCercanos(objetivo); return; }
-      if (objetivo.tipo === 'forma' && !conRaton) {
-        this.mostrarAviso(objetivo, evento.lngLat, { abrir: () => { this.quitarAviso(); this.onSeleccion(objetivo.elemento); } });
-        return;
-      }
-      if (objetivo.tipo === 'elemento') this.quitarAviso(); // el panel ya dice lo mismo
-      this.onSeleccion(objetivo.elemento);
-    });
-
-    // Botón derecho, o mantener pulsado en una pantalla táctil (el navegador lo convierte en el mismo evento).
-    this.map.on('contextmenu', evento => {
-      if (this.eligiendo || !this.menuEn) return;
-      const contenido = this.menuEn(evento.lngLat);
-      if (!contenido) return;
-      evento.originalEvent?.preventDefault();
-      this.quitarAviso();
-      this.aviso.setDOMContent(contenido).setOffset(6).setLngLat(evento.lngLat).addTo(this.map);
-      this.avisoDe = 'menu';
-    });
-
-    if (!conRaton) return;
-    // El menú y el aviso de la geografía se abren con un clic y tienen botones: se quedan hasta el siguiente clic.
-    const fijo = () => this.avisoDe === 'menu' || this.avisoDe === 'geografia';
-    this.map.on('mousemove', evento => {
-      if (this.eligiendo || fijo()) return;
-      const objetivo = this.objetivoEn(evento.point, 4);
-      this.map.getCanvas().style.cursor = objetivo ? 'pointer' : '';
-      if (!objetivo) { this.quitarAviso(); return; }
-      // Sobre un símbolo (o su distintivo), el aviso se queda junto a él; sobre una forma, sigue al ratón.
-      this.mostrarAviso(objetivo, objetivo.coordenadas || evento.lngLat);
-    });
-    this.map.on('mouseout', () => { if (!fijo()) this.quitarAviso(); }); // el menú y el aviso de la geografía se quedan para pulsarlos
+    this.puntero = new Puntero(this, this.cfg.ajusteNumero('mapa.aviso_espera', 2));
   }
+
+  /** Cuándo sale el aviso de las formas de un elemento: 'pasar', 'clic' o 'quieto' (ver puntero.js). */
+  setAvisoFormas(modo) { this.puntero.setModo(modo); }
+
+  /** Si el aviso ha salido con un clic y tiene botones: se queda hasta el siguiente clic. */
+  get avisoFijo() { return ['menu', 'geografia'].includes(this.avisoDe) || this.avisoDe.endsWith('|boton'); }
+
+  /** El botón del aviso que abre el elemento, si lo tiene. */
+  get botonAbrir() { return this.aviso.isOpen() ? this.aviso.getElement().querySelector('.aviso-abrir') : null; }
 
   /** Lo que hay bajo un punto de la pantalla, con un margen en píxeles: {tipo, elemento, forma?, coordenadas?} o null. */
   objetivoEn(punto, radio) {
@@ -1055,7 +1013,16 @@ export class Mapa {
     if (!this.aviso.isOpen()) this.aviso.addTo(this.map);
   }
 
+  mostrarMenu(lngLat, contenido) {
+    const caja = document.createElement('div');
+    caja.append(...contenido);
+    this.quitarAviso();
+    this.aviso.setDOMContent(caja).setOffset(6).setLngLat(lngLat).addTo(this.map);
+    this.avisoDe = 'menu';
+  }
+
   quitarAviso() {
+    this.puntero?.parar();
     this.aviso?.remove();
     this.avisoDe = '';
   }
@@ -1122,12 +1089,12 @@ export class Mapa {
   /** El final de su aviso: la nota, de dónde sale la forma y el botón que abre su elemento. */
   ponerDetalles(caja, p) {
     const { cfg } = this;
-    const nota = cfg.campo(p, 'nota') || p.nota;
+    const nota = cfg.comun(p, 'nota'), fuente = cfg.comun(p, 'fuente');
     if (nota) caja.append(Object.assign(document.createElement('p'), { textContent: nota }));
-    if (p.fuente) caja.append(Object.assign(document.createElement('small'), { textContent: cfg.t('geografia.fuente', { fuente: p.fuente }) }));
+    if (fuente) caja.append(Object.assign(document.createElement('small'), { textContent: cfg.t('geografia.fuente', { fuente }) }));
     const elemento = p.elemento && this.modelo.elementos.get(p.elemento);
     if (elemento) {
-      const boton = Object.assign(document.createElement('button'), { type: 'button', textContent: cfg.t('geografia.abrir', { titulo: cfg.campo(elemento.fila, 'titulo') }) });
+      const boton = Object.assign(document.createElement('button'), { type: 'button', className: 'aviso-abrir', textContent: cfg.t('geografia.abrir', { titulo: cfg.campo(elemento.fila, 'titulo') }) });
       boton.addEventListener('click', () => { this.quitarAviso(); this.onSeleccion(elemento.id); });
       caja.append(boton);
     }
@@ -1269,6 +1236,7 @@ export class Mapa {
   setTexturas(encendido) {
     this.texturas = !!encendido;
     this.paisaje.setTexturas(this.texturas);
+    this.ponerLeyenda();
   }
 
   /**
@@ -1308,18 +1276,10 @@ export class Mapa {
       document.body.append(this.leyenda);
     }
     this.leyenda.hidden = this.modoPaisaje !== 'biomas';
-    if (this.leyenda.hidden) { this.onLeyenda?.(); return; }
-    const resumen = Object.assign(document.createElement('summary'), { textContent: this.cfg.t('paisaje.leyenda') });
-    const lista = document.createElement('ul');
-    for (const { nombre, color } of this.paisaje.leyenda(this.cfg.idioma)) {
-      const fila = document.createElement('li');
-      const muestra = Object.assign(document.createElement('span'), { className: 'muestra' });
-      muestra.style.background = color;
-      fila.append(muestra, document.createTextNode(nombre));
-      lista.append(fila);
+    if (!this.leyenda.hidden) {
+      const { cfg } = this, nota = [cfg.t('paisaje.nota'), this.modelo?.biomas?.length ? cfg.t('paisaje.nota_propias') : ''].filter(Boolean).join(' ');
+      this.leyenda.replaceChildren(...contenidoDeLeyenda(this.paisaje.leyenda(cfg.idioma), { titulo: cfg.t('paisaje.leyenda'), nota, conTexturas: this.texturas }));
     }
-    const nota = Object.assign(document.createElement('p'), { textContent: [this.cfg.t('paisaje.nota'), this.modelo?.biomas?.length ? this.cfg.t('paisaje.nota_propias') : ''].filter(Boolean).join(' ') });
-    this.leyenda.replaceChildren(resumen, lista, nota);
     this.onLeyenda?.(); // la app la coloca junto al deslizador (ver colocarLoDeAbajo en js/app.js)
   }
 
@@ -1373,9 +1333,11 @@ export class Mapa {
     const deTipo = tipo => modelo.geografia.filter(g => g.tipo === tipo);
     // Una `tierra` de los datos es una zona que solo le quita ese sitio al mar.
     this.zonasGeo.setZonas([...modelo.zonasGeografia, ...deTipo('tierra').map(({ id, desde, hasta, feature }) => ({ id, desde, hasta, sustituye: new Set(['costa']), geometria: feature.geometry }))]);
-    const color = this.cfg.ajuste('geografia.color_pantano');
-    this.pantanos.poner(deTipo('pantano').map(({ desde, hasta, zoom, feature }) => ({ geometria: feature.geometry, desde, hasta, zoom, difusa: feature.properties?.difusa })),
-      /^#[0-9a-f]{6}$/i.test(color) ? color : COLOR.pantano);
+    for (const terreno of this.terreno) {
+      const color = this.cfg.ajuste(`geografia.color_${terreno.tipo}`);
+      terreno.poner(deTipo(terreno.tipo).map(({ desde, hasta, zoom, feature }) => ({ geometria: feature.geometry, desde, hasta, zoom, difusa: feature.properties?.difusa })),
+        /^#[0-9a-f]{6}$/i.test(color) ? color : COLOR[terreno.tipo]);
+    }
   }
 
   /** Un nombre de tus datos para un río o un lago que no hay en la capa base (una id mal escrita) se anota en los avisos. */
@@ -1540,7 +1502,7 @@ export class Mapa {
     this.actualizarRutas();
     this.manchas.actualizar(anio, margen);
     this.signos.actualizar(anio);
-    this.pantanos.actualizar(anio);
+    for (const terreno of this.terreno) terreno.actualizar(anio);
     this.paisaje.fundir(anio);
     this.hielo.fundir(anio);
     this.trazando?.alCambiarAnio(anio);
