@@ -154,6 +154,7 @@ export class Paneles {
 
   cerrar() {
     this.setCompleto(false);
+    this.turno++; // el texto que se estuviera leyendo ya no se enseña
     this.elemento = null;
     this.panel = null;
     this.contenedor.hidden = true;

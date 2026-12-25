@@ -33,9 +33,11 @@ const sinFila = ({ _fila, ...resto }) => resto;
  * @param {object} contexto
  * @param contexto.sinSubir  el paquete con sus cambios sin subir (empaquetar, en cambios.js), o null
  * @param contexto.datos     los datos tal como están en el repositorio, sin esos cambios
+ * @param {string[]} contexto.paquetes  los paquetes de este dispositivo que traen alguno (mis-paquetes.js): `datos` los
+ *   lleva, aunque aún no estén en el repositorio
  * @returns {Promise<{nombre: string, blob: Blob}>}
  */
-export async function exportarElementos(elementos, { modelo, fuente, datos, cfg, version, sinSubir = null }) {
+export async function exportarElementos(elementos, { modelo, fuente, datos, cfg, version, sinSubir = null, paquetes = [] }) {
   const archivos = new Map();
   const idiomas = cfg.idiomas.map(i => i.codigo);
   const ids = elementos.map(el => el.id);
@@ -87,7 +89,7 @@ export async function exportarElementos(elementos, { modelo, fuente, datos, cfg,
     { clave: 'elemento', valor: ids.join('|') }, { clave: 'fecha', valor: fecha }, { clave: 'version_app', valor: version },
     { clave: 'esquema', valor: cfg.ajuste('esquema.version', '') }, { clave: 'idiomas', valor: suyos.join('|') },
   ]));
-  archivos.set('LEEME.md', leeme({ elementos, idiomas: suyos, todos: idiomas, fecha, nombre, pendiente: pendiente.length, sinSubir: Boolean(sinSubir) }));
+  archivos.set('LEEME.md', leeme({ elementos, idiomas: suyos, todos: idiomas, fecha, nombre, pendiente: pendiente.length, sinSubir: Boolean(sinSubir), paquetes }));
   return { nombre, blob: await escribirZip(archivos) };
 }
 
@@ -106,7 +108,7 @@ function porTraducir(elemento, idiomas) {
 }
 
 /** La explicación para Claude (en español, como el skill). */
-function leeme({ elementos, idiomas, todos, fecha, nombre, pendiente, sinSubir }) {
+function leeme({ elementos, idiomas, todos, fecha, nombre, pendiente, sinSubir, paquetes }) {
   const nombres = { es: 'español', en: 'inglés', de: 'alemán' };
   const uno = elementos.length === 1 ? elementos[0] : null;
   const titulo = el => idiomasDeFila(el.fila, todos).map(i => el.fila[`titulo_${i}`])[0] || el.id;
@@ -121,7 +123,8 @@ Con el skill \`mapa-historico\`, úsalo como punto de partida del paquete que pi
 - Las tablas (\`elementos.csv\`, \`paneles.csv\`, \`relaciones.csv\`, \`fuentes.csv\`, \`imagenes.csv\`) tienen las filas de ahora, sin la columna \`accion\`. En el paquete, lo que cambia va con \`cambio\` (solo las celdas que cambian), lo nuevo con \`alta\` y lo que se quita con \`baja\`, con las mismas ids.
 - En \`fuentes.csv\` (\`referencia\` y \`nota\`) y en \`imagenes.csv\` (\`autor\` y \`licencia\`), una columna sin idioma es el mismo texto para todos; con él (\`nota_es\`, \`nota_en\`, \`nota_de\`), el de cada uno. Si tocas una fuente o una imagen con una frase en un solo idioma, ponla en los tres.
 - \`textos/\` tiene el texto de cada página en cada idioma; \`geometrias.geojson\`, sus líneas, áreas y rutas, tal como están ahora (el usuario también las dibuja en la app: si cambias una, parte de su dibujo); \`relacionados.csv\`, los elementos con los que se relaciona${uno ? '' : 'n'} o que enlaza${uno ? '' : 'n'} sus textos (para enlazarlos, sin tener que pedir más datos); \`config/categorias.csv\`, las categorías del usuario.
-${sinSubir ? `- **Hay cambios del usuario que aún no están en su repositorio.** Las tablas, los textos y las formas de aquí ya los tienen, pero tu paquete se aplicará sobre \`en_el_repositorio/\` (los mismos elementos sin ellos). \`sin_subir/\` es un paquete con esos cambios: **mételos en el tuyo tal cual**, con \`p.incluir_sin_subir('${nombre}')\` (de \`scripts/paquete.py\`) nada más crear el \`Paquete\`, y haz lo tuyo encima. Díselo al usuario en la entrega: al aplicar el paquete, esos cambios dejan de estar pendientes en su app.
+${paquetes.length ? `- **${uno ? 'Viene' : 'Alguno viene'} en un paquete que el usuario tiene solo en su dispositivo** (${paquetes.map(p => `\`${p}\``).join(', ')}) y que aún no está en su repositorio. Tu paquete solo se podrá aplicar después de ese: díselo en la entrega. Si en realidad quiere otra versión de ese mismo paquete, pídeselo y rehazlo entero, con el mismo nombre: en la app sustituye al que tiene.
+` : ''}${sinSubir ? `- **Hay cambios del usuario que aún no están en su repositorio.** Las tablas, los textos y las formas de aquí ya los tienen, pero tu paquete se aplicará sobre \`en_el_repositorio/\` (los mismos elementos sin ellos). \`sin_subir/\` es un paquete con esos cambios: **mételos en el tuyo tal cual**, con \`p.incluir_sin_subir('${nombre}')\` (de \`scripts/paquete.py\`) nada más crear el \`Paquete\`, y haz lo tuyo encima. Díselo al usuario en la entrega: al aplicar el paquete, esos cambios dejan de estar pendientes en su app.
 ` : ''}${pendiente ? `- \`por_traducir.csv\` dice qué textos faltan o no están al día, fila a fila (sin \`panel_id\`, el título y el resumen del elemento), y qué idiomas lo están (\`al_dia\`): el usuario los ha escrito o cambiado en la app en uno de esos. ${uno ? 'Si te pide la traducción, compara' : 'Compara'} cada texto por traducir con el que está al día y cambia solo lo que haga falta (lo demás ya estaba bien), sin tocar el que está al día. En la misma fila del paquete, quita la marca de los idiomas que pongas al día: \`por_traducir='-'\`, o con los que sigan pendientes.
 ` : ''}- ${uno ? `Idiomas del elemento: ${idiomas.map(i => nombres[i] || i).join(', ')}.` : 'Cada elemento puede estar en unos idiomas y no en otros.'}${unIdioma ? ` Lo escribió el usuario a mano en la app, solo en ${nombres[idiomas[0]] || idiomas[0]} (\`idioma_origen\`). Si lo traduces, rellena cada idioma nuevo entero: el título y el resumen del elemento, el título de cada página y el texto de cada página; su texto es suyo, así que tradúcelo con cuidado y sin cambiar lo que dice. Si no, lo que añadas va solo en ${nombres[idiomas[0]] || idiomas[0]} (\`Paquete(..., idiomas=['${idiomas[0]}'])\`).` : ''}
 - Una página con \`origen\` = \`usuario\` la escribió el usuario, y una con \`retocado\`, tú (Claude), pero la cambió él: no deshagas lo que cambió.
@@ -137,11 +140,12 @@ ${sinSubir ? `- **Hay cambios del usuario que aún no están en su repositorio.*
  * cambiarlos o borrarlos (paquetes de baja). Pesa poco aunque haya muchos
  * elementos. Tampoco es un paquete (no tiene paquete.csv).
  *
- * @param {object} contexto {modelo, fuente, cfg, version, sinSubir}; `sinSubir`: los elementos cambiados en este
- *   dispositivo que aún no están en el repositorio (id → 'nuevo' o 'cambiado')
+ * @param {object} contexto {modelo, fuente, cfg, version, sinSubir, paquetes}; `sinSubir`: los elementos cambiados en
+ *   este dispositivo que aún no están en el repositorio (id → 'nuevo' o 'cambiado'); `paquetes`: los nombres de los que
+ *   solo están en este dispositivo (sus elementos van en `sinSubir`)
  * @returns {Promise<{nombre: string, blob: Blob}>}
  */
-export async function exportarIndice({ modelo, fuente, cfg, version, sinSubir = new Map() }) {
+export async function exportarIndice({ modelo, fuente, cfg, version, sinSubir = new Map(), paquetes = [] }) {
   const archivos = new Map();
   const idiomas = cfg.idiomas.map(i => i.codigo);
   const deIdiomas = prefijo => idiomas.map(i => `${prefijo}_${i}`);
@@ -207,7 +211,7 @@ export async function exportarIndice({ modelo, fuente, cfg, version, sinSubir = 
     { clave: 'esquema', valor: cfg.ajuste('esquema.version', '') }, { clave: 'idiomas', valor: idiomas.join('|') },
     { clave: 'elementos', valor: String(elementos.length) }, { clave: 'geografia', valor: String(geografia.length) },
   ]));
-  archivos.set('LEEME.md', leemeIndice(fecha, elementos.length));
+  archivos.set('LEEME.md', leemeIndice(fecha, elementos.length, paquetes));
   return { nombre: `indice_${fecha}.zip`, blob: await escribirZip(archivos) };
 }
 
@@ -221,7 +225,7 @@ function caja(geometria) {
   return [oeste, sur, este, norte];
 }
 
-function leemeIndice(fecha, n) {
+function leemeIndice(fecha, n, paquetes) {
   return `# Índice de los datos del mapa histórico
 
 La app lo ha exportado («Exportar el índice para Claude», en los ajustes) el ${fecha}: es la lista de lo que hay en el repositorio de datos del usuario (${n} elementos), **sin textos ni formas**. **No es un paquete**: no se sube a \`paquetes/entrada/\`.
@@ -232,7 +236,9 @@ Con el skill \`mapa-historico\`, sirve para:
 - **No duplicar**: antes de añadir un elemento, mira si ya está (por título, fechas y lugar).
 - **Cambiar o borrar**: un paquete con \`cambio\` o \`baja\` y las ids de aquí (elementos, geometrías, \`fronteras.csv\` = base/propio/fronteras.geojson, \`lugares.csv\`, \`nombres.csv\`, \`geografia.csv\` = base/propio/geografia.geojson, con las zonas de geografía y las áreas de bioma, y \`relieve.csv\`, las regiones con relieve detallado). La baja de un elemento se lleva todo lo suyo. Para cambiar un texto o una forma hace falta el elemento entero: pídele al usuario que lo exporte («Exportar para Claude», en su panel).
 - **Comprobar el paquete contra el índice**: \`python3 scripts/paquete.py comprobar PAQUETE.zip --datos indice_${fecha}.zip\`.
-
+${paquetes.length ? `
+**Ojo:** el índice lleva también lo que traen ${paquetes.length > 1 ? 'unos paquetes' : 'un paquete'} que el usuario tiene solo en su dispositivo, sin subir: ${paquetes.map(p => `\`${p}\``).join(', ')}. Sus elementos están marcados en \`sin_subir\`; sus fronteras, lugares, nombres y geografía, no. Un paquete que cambie algo de ahí solo se podrá aplicar después: pregúntale antes si lo va a subir.
+` : ''}
 Columnas que no están en los datos: \`paneles\` y \`formas\` en \`elementos.csv\` (las ids de sus paneles y de sus geometrías, separadas por \`|\`) y \`sin_subir\` (\`nuevo\` o \`cambiado\`: el usuario lo ha hecho o cambiado en la app y aún no está en su repositorio; uno \`nuevo\` se puede enlazar, pero un \`cambio\` o una relación con él se rechazaría hasta que lo suba), \`forma\` en \`geometrias.csv\` (linea, area, difusa o ruta), \`con_forma\` en \`fronteras.csv\` (si la corrección trae un polígono) y \`lon\`, \`lat\` y \`caja\` (oeste sur este norte) en \`geografia.csv\`.
 `;
 }

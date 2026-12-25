@@ -15,10 +15,12 @@
  * Las áreas que cruzan el antimeridiano (180°) se quedan como antes (relleno
  * suave y borde difuminado): una imagen no puede dar la vuelta al mundo.
  *
- * Una mancha muy difusa (desde UMBRAL_RESALTE km) seleccionada o resaltada no
- * se marca con la línea discontinua de las áreas, que iría por un borde que no
- * se ve: la mancha se intensifica y su franja de transición se marca con un
- * halo igual de desenfocado, del color de la selección.
+ * Con su elemento seleccionado, una mancha se ve algo más intensa. Las que
+ * nombra la página que se lee y la del enlace por el que se pasa o que se
+ * pulsa, más todavía y con su borde señalado (los mismos tres niveles que las
+ * demás áreas, ver mapa.js). En una muy difusa (desde UMBRAL_RESALTE km) una
+ * línea iría por un borde que no se ve: lo que se marca es su franja de
+ * transición, con un halo igual de desenfocado, del color de la selección.
  *
  * De cerca, una mancha mucho más grande que la pantalla ya no dice nada en su
  * interior: solo tiñe todo el mapa. Desde que mide unas dos pantallas (según
@@ -27,8 +29,8 @@
  * La franja mide siempre más o menos lo mismo en la pantalla: cuanto más cerca,
  * menos terreno cubre, y lejos del borde no queda color por muy difusa que sea
  * la mancha. Son teselas que se pintan en otro hilo cuando MapLibre las pide
- * (con el protocolo «mancha»), cada zoom con las suyas. Seleccionada, se ve
- * entera.
+ * (con el protocolo «mancha»), cada zoom con las suyas. Seleccionada o
+ * señalada, se ve entera.
  * Un área con soloSel (solo-seleccion.js) solo se ve con su elemento
  * seleccionado o resaltada desde un enlace.
  */
@@ -41,13 +43,14 @@ import { factorEn, opacidadEn } from './tiempo.js';
 export const DIFUSA_MEDIA = 30;
 /** Opacidad de la mancha donde está más concentrada (en su interior, lejos del borde). */
 const OPACIDAD = 0.4;
-/** Desde este difuminado (km), la selección se marca con un halo y no con la línea discontinua. */
+/** Desde este difuminado (km), el borde de una mancha se señala con un halo y no con una línea. */
 export const UMBRAL_RESALTE = 15;
-/** Una mancha seleccionada se ve así de más intensa (sin pasar de OPACIDAD_MAXIMA). */
-const REFUERZO = 1.8;
-const OPACIDAD_MAXIMA = 0.75;
-/** Opacidad del halo de la selección, su color (el de la selección en el mapa) y su anchura: a lo largo del borde, algo menos que el difuminado. */
-const OPACIDAD_HALO = 0.45;
+/** Cuánto se señala una mancha: nada, con su elemento seleccionado, si la nombra la página o por un enlace del texto. */
+const [NADA, ALUDIDA, MARCADA, ENLAZADA] = [0, 1, 2, 3];
+/** Su opacidad y la del halo de su borde en cada nivel. */
+const OPACIDADES = { [NADA]: OPACIDAD, [ALUDIDA]: 0.52, [MARCADA]: 0.68, [ENLAZADA]: 0.76 };
+const OPACIDADES_HALO = { [MARCADA]: 0.45, [ENLAZADA]: 0.95 };
+/** El halo: su color (el de la selección en el mapa) y su anchura, a lo largo del borde, algo menos que el difuminado. */
 const COLOR_HALO = '#b5402a';
 const ANCHO_HALO = 0.8;
 /**
@@ -115,7 +118,7 @@ export class Manchas {
     });
     this.manchas = []; // {capa, fuente, props, geometria, estado, halo, franja, cerca: [z1, z2], caja}
     this.mandadas = 0; // la versión de las que tiene el otro hilo
-    this.resaltadas = { elemento: '', forma: '', marcadas: [] }; // elemento seleccionado, forma resaltada desde un enlace y las que marca la página que se lee
+    this.resaltadas = { elemento: '', forma: '', marcadas: [] }; // elemento seleccionado, forma señalada desde un enlace y las que nombra la página que se lee
     this.apartado = ''; // el elemento cuyas formas se están dibujando: aquí no se ven (ver Mapa.empezarDibujo)
     map.on('zoomend', () => this.ponerFranjas());
     map.on('moveend', () => this.ponerFranjas());
@@ -176,9 +179,9 @@ export class Manchas {
   }
 
   /**
-   * Marca las manchas del elemento seleccionado (tipo 'elemento') o la forma
-   * resaltada desde un enlace (tipo 'forma'); '' no marca ninguna. Con el tipo
-   * 'marcadas', una lista: del elemento seleccionado, solo esas.
+   * Señala las manchas del elemento seleccionado (tipo 'elemento') o la forma
+   * de un enlace (tipo 'forma'); '' no señala ninguna. Con el tipo 'marcadas',
+   * una lista: las que nombra la página, y mientras tanto ninguna otra.
    */
   resaltar(tipo, valor) {
     this.resaltadas[tipo] = valor;
@@ -192,30 +195,27 @@ export class Manchas {
     if (this.ultimo) this.actualizar(...this.ultimo);
   }
 
-  /** ¿Es del elemento seleccionado (o de las que marca su página), o la forma resaltada desde un enlace? Entonces se ve entera, también de cerca. */
-  marcada({ props: p }) {
+  /** Cuánto se señala una mancha ahora. Si es algo, se ve entera, también de cerca. */
+  nivel({ props: p }) {
     const { elemento, forma, marcadas } = this.resaltadas;
-    return Boolean((forma && p.id === forma) || (marcadas.length ? marcadas.includes(p.id) : elemento && p.elemento === elemento));
+    if (forma && p.id === forma) return ENLAZADA;
+    if (marcadas.length) return marcadas.includes(p.id) ? MARCADA : NADA;
+    return elemento && p.elemento === elemento ? ALUDIDA : NADA;
   }
 
-  /** ¿Se marca esta mancha con el halo? Solo las muy difusas. */
-  resaltada(mancha) {
-    return mancha.props.difusa >= UMBRAL_RESALTE && this.marcada(mancha);
-  }
-
-  /** Pone el halo a las manchas marcadas y lo quita de las demás. */
+  /** Pone el halo a las manchas que lo piden (las muy difusas) y se lo quita a las demás cuando su elemento ya no está seleccionado. */
   ponerHalos() {
     for (const [i, mancha] of this.manchas.entries()) {
-      const marcar = this.resaltada(mancha);
-      if (!marcar) { this.quitarHalo(mancha); continue; }
-      if (!mancha.halo) {
+      const nivel = this.nivel(mancha);
+      if (nivel === NADA) this.quitarHalo(mancha);
+      if (!mancha.halo && nivel >= MARCADA && mancha.props.difusa >= UMBRAL_RESALTE) {
         const id = `mancha-halo-${i}`;
         this.map.addSource(id, imagenMancha(mancha.geometria, COLOR_HALO, mancha.props.difusa, ANCHO_HALO * mancha.props.difusa));
         this.map.addLayer({ id, type: 'raster', source: id, paint: { 'raster-opacity': 0, 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, mancha.antesDe);
         mancha.halo = id;
       }
     }
-    // Las opacidades cambian (más intensas las marcadas, y enteras también de cerca): se vuelven a calcular.
+    // Las opacidades cambian (más intensas las señaladas, y enteras también de cerca): se vuelven a calcular.
     for (const mancha of this.manchas) mancha.estado = '';
     if (this.ultimo) this.actualizar(...this.ultimo);
   }
@@ -269,34 +269,35 @@ export class Manchas {
    * La opacidad de cada mancha (y de su halo y su franja, si los tiene) en el
    * año t (con el margen del deslizador): según el año, una expresión del zoom
    * (de cerca, el interior se apaga y la franja se enciende), salvo si está
-   * marcada, que se ve entera.
+   * señalada, que se ve entera.
    */
   actualizar(t, margen) {
     this.ultimo = [t, margen];
     let faltanFranjas = false;
     for (const mancha of this.manchas) {
       const p = mancha.props;
-      const marcada = this.marcada(mancha);
+      const nivel = this.nivel(mancha);
       let presencia = opacidadEn(t, p, margen) * factorEn(t, p);
-      if ((p.soloSel && !marcada && p.elemento !== this.resaltadas.elemento) || (this.apartado && p.elemento === this.apartado)) presencia = 0;
+      if ((p.soloSel && nivel === NADA && p.elemento !== this.resaltadas.elemento) || (this.apartado && p.elemento === this.apartado)) presencia = 0;
       presencia = Math.round(presencia * 50) / 50; // en escalones que no se distinguen, como las demás áreas (relojes.js)
-      const opacidad = mancha.halo ? Math.min(OPACIDAD_MAXIMA, OPACIDAD * REFUERZO) * presencia : OPACIDAD * presencia;
-      const estado = `${opacidad.toFixed(3)}|${marcada}|${Boolean(mancha.franja)}`;
+      const opacidad = OPACIDADES[nivel] * presencia;
+      const estado = `${opacidad.toFixed(3)}|${nivel}|${Boolean(mancha.franja)}`;
       mancha.presencia = presencia;
-      if (!mancha.franja && presencia > 0 && !marcada) faltanFranjas = true;
+      if (!mancha.franja && presencia > 0 && nivel === NADA) faltanFranjas = true;
       if (estado === mancha.estado) continue;
       mancha.estado = estado;
       const [z1, z2] = mancha.cerca;
-      this.map.setPaintProperty(mancha.capa, 'raster-opacity', marcada ? opacidad : ['interpolate', ['linear'], ['zoom'], z1, opacidad, z2, 0]);
+      this.map.setPaintProperty(mancha.capa, 'raster-opacity', nivel !== NADA ? opacidad : ['interpolate', ['linear'], ['zoom'], z1, opacidad, z2, 0]);
       this.map.setLayoutProperty(mancha.capa, 'visibility', opacidad > 0 ? 'visible' : 'none');
       if (mancha.franja) {
         const franja = OPACIDAD_FRANJA * presencia;
         this.map.setPaintProperty(mancha.franja, 'raster-opacity', ['interpolate', ['linear'], ['zoom'], z1, 0, z2, franja]);
-        this.map.setLayoutProperty(mancha.franja, 'visibility', franja > 0 && !marcada ? 'visible' : 'none');
+        this.map.setLayoutProperty(mancha.franja, 'visibility', franja > 0 && nivel === NADA ? 'visible' : 'none');
       }
       if (mancha.halo) {
-        this.map.setPaintProperty(mancha.halo, 'raster-opacity', OPACIDAD_HALO * presencia);
-        this.map.setLayoutProperty(mancha.halo, 'visibility', presencia > 0 ? 'visible' : 'none');
+        const halo = (OPACIDADES_HALO[nivel] || 0) * presencia;
+        this.map.setPaintProperty(mancha.halo, 'raster-opacity', halo);
+        this.map.setLayoutProperty(mancha.halo, 'visibility', halo > 0 ? 'visible' : 'none');
       }
     }
     if (faltanFranjas) this.ponerFranjas();

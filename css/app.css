@@ -230,7 +230,11 @@ body.deslizador-recogido { --alto-deslizador: 36px; }
 .ajustes-lista li { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; }
 .ajustes-lista li > span { min-width: 0; overflow-wrap: anywhere; }
 .ajustes-lista small { color: var(--tinta-suave); white-space: nowrap; }
-.ajustes-lista small.marca-choque { color: #9a2f1c; font-weight: 600; }
+.ajustes-lista small:is(.marca-choque, .marca-choca, .marca-ilegible) { color: #9a2f1c; font-weight: 600; }
+/* Con dos botones: si al título no le queda sitio (en un móvil), van debajo. */
+.ajustes-paquetes li { flex-wrap: wrap; justify-content: flex-end; gap: 4px 8px; }
+.ajustes-paquetes li > span { flex: 1 1 200px; }
+.ajustes-paquetes small { display: block; white-space: normal; }
 .ajustes-lista li button { flex: none; padding: 4px 12px; border: 1px solid var(--borde); border-radius: 8px; background: var(--papel-oscuro); cursor: pointer; }
 
 /* Pregunta con varias salidas (js/pregunta.js): «Borrar» en el panel de un elemento */
@@ -586,16 +590,27 @@ svg.visor-imagen { width: 94vw; height: 84vh; height: 84dvh; padding: 12px; bord
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 14px;
   border-radius: var(--radio); border: 2px dashed #c08a2e; background: #fff7e2; box-shadow: var(--sombra); font-size: 14px;
 }
-.vista-previa strong { font: 600 15px var(--letra-texto); flex-basis: 100%; }
+/* El título de un paquete puede ser muy largo: tres renglones, y entero al pulsarlo. */
+.vista-previa strong { font: 600 15px var(--letra-texto); flex-basis: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.vista-previa strong.entero { -webkit-line-clamp: none; }
 .vista-previa span { color: var(--tinta-suave); }
-.vista-previa button { margin-left: auto; padding: 5px 12px; border: 1px solid var(--borde); border-radius: 8px; background: var(--papel); cursor: pointer; }
-.vista-previa button + button { margin-left: 0; }
+.vista-acciones { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px 8px; margin-left: auto; }
+.vista-previa button { padding: 5px 12px; border: 1px solid var(--borde); border-radius: 8px; background: var(--papel); cursor: pointer; }
 .vista-previa button.principal { background: var(--tinta); color: var(--papel); border-color: var(--tinta); }
 .vista-previa button:disabled { opacity: 0.6; cursor: default; }
-.vista-previa .vista-subido { flex-basis: 100%; font-size: 13px; }
+.vista-previa :is(.vista-subido, .vista-nota) { flex-basis: 100%; font-size: 13px; }
 .vista-previa details, .vista-previa .vista-choques { flex-basis: 100%; font-size: 13px; color: #7d2a1a; }
 .vista-previa ul { margin: 4px 0 0; padding-left: 18px; max-height: 30vh; overflow: auto; }
-@media (max-width: 700px) { .vista-previa { top: 60px; left: 6px; right: 6px; max-width: none; } }
+@media (max-width: 700px) {
+  .vista-previa { top: 60px; left: 6px; right: 6px; max-width: none; }
+  .vista-acciones button { flex: 1 1 auto; }
+  /* Con un panel abierto, lo justo, para que quede mapa a la vista: el título en un renglón y los botones en otro. */
+  body:has(#panel:not([hidden])) .vista-previa :is(.vista-resumen, .vista-nota) { display: none; }
+  body:has(#panel:not([hidden])) .vista-previa strong:not(.entero) { -webkit-line-clamp: 1; }
+  body:has(#panel:not([hidden])) .vista-acciones { flex: 1 1 100%; }
+  body:has(#panel:not([hidden])) .vista-acciones button { font-size: 0; }
+  body:has(#panel:not([hidden])) .vista-acciones button::after { content: attr(data-corto); font-size: 14px; }
+}
 
 /* Aviso de la geografía de detalle (al pulsar un lago, un oasis, una catarata…) */
 .aviso-bioma p { margin: 2px 0; }

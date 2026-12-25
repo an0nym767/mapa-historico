@@ -8,8 +8,9 @@
  * (signos-teselas.js).
  *
  * Los pantanos van sobre los oasis, los dos sobre las depresiones de los datos,
- * y todo debajo del agua: los ríos, los lagos y el mar, los de la capa base y
- * los de los datos. Así la recortan: una marisma llega justo hasta la costa que
+ * y todo debajo de las áreas de los elementos, que se ven encima, y del agua:
+ * los ríos, los lagos y el mar, los de la capa base y los de los datos. Así la
+ * recortan: una marisma llega justo hasta la costa que
  * se ve en cada época, y los ríos que la cruzan se ven. Donde hoy hay mar, hace
  * falta una `tierra` o una zona de geografía que se lo quite (zonas-geografia.js).
  *
@@ -24,6 +25,9 @@ import { sePuede } from './siluetas.js';
 import { Suaves, kmDeBorde } from './suaves.js';
 import { filtroBase } from './tiempo.js';
 
+/** La capa del estilo (mapa.js) donde acaba el terreno: el suyo va debajo, y las áreas de los elementos, encima. */
+export const FIN_DEL_TERRENO = 'terreno-fin';
+
 /**
  * Cómo es cada uno: sus signos (cuáles, cuántos distintos y cuánto se ve en
  * ellos el color del terreno; lo demás, tinta), cuánto se difumina el borde, en
@@ -33,7 +37,7 @@ import { filtroBase } from './tiempo.js';
  */
 const TIPOS = {
   oasis: { signo: 'oasis', variantes: 5, tinta: 0.3, difuminado: 0.07, opacidad: 0.92, antesDe: 'geografia-pantano' },
-  pantano: { signo: 'marisma', variantes: 4, tinta: 0.42, difuminado: 0.1, opacidad: 0.88, antesDe: 'rios-grandes' },
+  pantano: { signo: 'marisma', variantes: 4, tinta: 0.42, difuminado: 0.1, opacidad: 0.88, antesDe: FIN_DEL_TERRENO },
 };
 const VACIO = { type: 'FeatureCollection', features: [] };
 

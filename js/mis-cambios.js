@@ -43,11 +43,12 @@ export class MisCambios {
 
   /**
    * Después de poner(), con los datos de verdad: quita los que los datos ya
-   * tienen y pone al día los demás. Devuelve los que ha quitado.
+   * tienen y pone al día los demás. Devuelve los que ha quitado. `cuales`: de
+   * qué elementos (sin decirlo, de todos).
    */
-  async asentar() {
+  async asentar(cuales = () => true) {
     const hechos = [];
-    for (const c of [...this.lista]) {
+    for (const c of this.lista.filter(x => cuales(x.id))) {
       const alDia = asentar(c, this.estados.get(c.id));
       if (alDia === c) continue;
       if (alDia) await this.apuntar(alDia);

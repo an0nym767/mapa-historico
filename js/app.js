@@ -34,7 +34,8 @@ import { Paneles } from './paneles.js';
 import { Ajustes } from './ajustes.js';
 import { formatearRango, leerFecha, astro, historico, periodo } from './fechas.js';
 import { opacidadEn } from './tiempo.js';
-import { Aplicacion, abrirPaquete, archivosDePaquete } from './paquete.js';
+import { Aplicacion, aplicarPaquete, leerPaquete } from './paquete.js';
+import { MisPaquetes, CHOCA, ILEGIBLE } from './mis-paquetes.js';
 import { conFormas, copia, empaquetar, fuenteConLoEnviado, iguales, instantanea, leerCambios, paqueteBaja } from './cambios.js';
 import { almacenBorradores } from './cambios-almacen.js';
 import { MisCambios } from './mis-cambios.js';
@@ -52,7 +53,7 @@ import { elegir } from './pregunta.js';
 import { leerOcultos, guardarOcultos, soloVisibles } from './ocultos.js';
 import { leerSoloSeleccion, ponerSoloSeleccion } from './solo-seleccion.js';
 
-export const VERSION = '0.19.2';
+export const VERSION = '0.19.3';
 
 const CLAVE_VISTA = 'mapa-historico.vista';
 const CLAVE_IDIOMA = 'mapa-historico.idioma';
@@ -67,14 +68,19 @@ const CLAVE_ESCRITURA = 'mapa-historico.escritura'; // si el token de este dispo
 const FRANJA_ZONA = 0.4; // al exportar una zona, la franja de alrededor: esta parte del ancho y del alto de la pantalla por cada lado
 const VENTANA_ZONA = 300; // y sus años: la ventana del deslizador, como mucho estos a cada lado,
 const MARGEN_ZONA = 50; // más un margen antes y después (la mitad de esa ventana, y al menos estos años)
+const LARGO_TITULO = 90; // letras del título de un paquete en un aviso o en los ajustes
 const $ = selector => document.querySelector(selector);
 
 const fuenteApp = new HttpSource('./');
 
 /** Estado compartido de la app. */
 const app = {
-  fuenteDatos: null, fuente: null, modo: 'ejemplo', cfg: null, modelo: null, modeloCompleto: null, simbolos: null, cambios: new MisCambios(), borradores: [],
+  // Los datos, por capas: los del repositorio, con los paquetes de este dispositivo y con los cambios hechos en él.
+  fuenteDatos: null, fuenteConPaquetes: null, fuente: null,
+  modo: 'ejemplo', cfg: null, modelo: null, modeloCompleto: null, simbolos: null, paquetes: new MisPaquetes(), cambios: new MisCambios(), borradores: [],
   mapa: null, deslizador: null, paneles: null, ajustes: null, editor: null, vistaPrevia: null, ultimaComprobacion: null,
+  formaPulsada: '', // la del último enlace a una forma que se ha pulsado, unos segundos (irAForma)
+  yaEnLosDatos: [], // paquetes de este dispositivo que se acaban de quitar porque los datos ya los tienen, por avisar
 };
 
 // ── Pantalla de carga y avisos ────────────────────────────────────────────
@@ -127,14 +133,20 @@ const ponerIdioma = cfg => cfg.setIdioma(localStorage.getItem(CLAVE_IDIOMA) || c
 
 async function cargarTodo() {
   const vista = app.vistaPrevia;
-  const datos = vista?.fuente || app.fuenteDatos; // en la vista previa de un paquete, los datos con él aplicado
+  await app.paquetes.abrir(claveFuente());
+  if (!vista?.fuente) app.fuenteConPaquetes = await app.paquetes.poner(app.fuenteDatos);
+  const datos = vista?.fuente || app.fuenteConPaquetes; // en la vista previa de un paquete, los datos con él aplicado
   // Los datos de ejemplo usan la configuración de la app; tus datos pueden traer la suya.
   const cfg = await cargarConfiguracion(app.modo === 'ejemplo' ? fuenteApp : datos, fuenteApp);
   ponerIdioma(cfg);
-  // Los cambios de este dispositivo, por encima. Con los datos de verdad, los que ya están en ellos se quitan.
+  // Los cambios de este dispositivo, por encima. Con los datos de verdad, los que ya están en ellos se quitan (y también
+  // los paquetes); no los que están solo en un paquete de aquí, que se perderían al quitarlo.
   await app.cambios.abrir(claveFuente());
   app.fuente = await app.cambios.poner(datos, idiomasDe(cfg), vista?.cambio);
-  if (!vista) await app.cambios.asentar();
+  if (!vista) {
+    await app.cambios.asentar(id => !app.paquetes.elementos.has(id));
+    app.yaEnLosDatos.push(...await app.paquetes.asentar());
+  }
   app.borradores = await almacenBorradores.lista(claveFuente()).catch(() => []);
   const [completo, simbolos] = await Promise.all([cargarModelo(app.fuente, fuenteApp, cfg), crearSimbolos(cfg)]);
   return { cfg, modelo: soloVisibles(completo, leerOcultos(claveFuente())), modeloCompleto: completo, simbolos };
@@ -198,6 +210,13 @@ async function ponerDatos() {
   app.paneles.setContexto(cfg, modelo, app.fuente);
   app.paneles.refrescar();
   aplicarIdiomaDocumento();
+  avisarDePaquetes();
+}
+
+/** Si un paquete de este dispositivo ha llegado a los datos y se ha quitado de aquí, lo dice. */
+function avisarDePaquetes() {
+  const [paquete] = app.yaEnLosDatos.splice(0);
+  if (paquete) avisar(app.cfg.t('paquetes.en_los_datos', { titulo: tituloDePaquete(paquete) }), { duracion: 10000 });
 }
 
 function marcasDeslizador() {
@@ -229,10 +248,18 @@ function aplicarIdiomaDocumento() {
 async function verPaquete(archivo) {
   const { cfg } = app;
   try {
-    const cambios = leerCambios(await archivosDePaquete(archivo));
+    const leido = await leerPaquete(archivo);
+    const cambios = leerCambios(leido.archivos);
     if (cambios && await recibirCambios(cambios) !== 'ver') return;
+    // Encima de los paquetes de este dispositivo, menos los que este sustituye: otra versión suya, casi siempre.
+    const sustituye = await app.paquetes.sustituidos(leido);
+    const vista = await aplicarPaquete(leido, (await app.paquetes.capa(app.fuenteDatos, sustituye)).fuente);
+    // Con algo de lo que añade ya en los datos, no se puede poner aquí: sería como volver a añadirlo.
+    const yaEsta = await new Aplicacion(app.fuenteDatos).cuantasEstan(leido.altas) > 0;
+    const [tienes, necesitas] = [cfg.ajusteNumero('esquema.version', 0), Number(leido.cabecera.esquema) || 0];
+    if (app.modo === 'github' && necesitas > tienes) vista.problemas.unshift(cfg.t('vista.esquema', { tienes, necesitas }));
     // Un paquete nuevo sustituye al que se estuviera viendo.
-    app.vistaPrevia = { ...(await abrirPaquete(archivo, app.fuenteDatos)), archivo, subido: '' };
+    app.vistaPrevia = { ...vista, archivo, nombre: archivo.name, subido: '', sustituye, alDispositivo: !cambios && !yaEsta };
     await recargarDatos();
     mostrarBarraVistaPrevia();
     // Se enseña lo primero que trae el paquete, en el panel que cambia si lo hay.
@@ -249,7 +276,7 @@ async function verBorrador(borrador, ahora) {
   const { id, archivos, panel } = await conIds(borrador, ahora);
   const previo = app.cambios.deId(id);
   app.vistaPrevia = {
-    borrador, descripcion: app.cfg.campo(ahora.fila, 'titulo'), problemas: [],
+    borrador, cabecera: Object.fromEntries(Object.entries(ahora.fila).filter(([c]) => c.startsWith('titulo_')).map(([c, v]) => [c.replace('titulo', 'descripcion'), v])), problemas: [],
     cambio: { ...previo, id, base: previo ? previo.base : borrador.inicio, ahora, archivos: { ...previo?.archivos, ...archivos }, creado: previo?.creado ?? Date.now() },
   };
   await recargarDatos();
@@ -268,70 +295,130 @@ function mostrarBarraVistaPrevia() {
   const { cfg, vistaPrevia: v } = app;
   const barra = $('#vista-previa');
   barra.innerHTML = '';
-  const titulo = Object.assign(document.createElement('strong'), { textContent: cfg.t('vista.titulo', { descripcion: v.descripcion }) });
-  const resumen = Object.assign(document.createElement('span'), { textContent: v.borrador ? cfg.t('vista.sin_guardar') : cfg.t('vista.resumen', { altas: v.cuenta.alta, cambios: v.cuenta.cambio, bajas: v.cuenta.baja }) });
-  const salir = Object.assign(document.createElement('button'), { type: 'button', textContent: cfg.t('vista.salir') });
-  salir.addEventListener('click', salirDeVistaPrevia);
-  barra.append(titulo, resumen, salir);
-  if (v.borrador) {
-    const volver = Object.assign(document.createElement('button'), { type: 'button', className: 'principal', textContent: cfg.t('vista.volver_editor') });
-    volver.addEventListener('click', async () => { await salirDeVistaPrevia(); app.editor.abrir(v.borrador); });
-    barra.append(volver);
-  }
-  if (v.subido) {
-    barra.append(Object.assign(document.createElement('span'), { className: 'vista-subido', textContent: cfg.t('vista.subido') }));
-  } else if (app.modo === 'github' && leerEscritura() !== false && v.archivo) {
-    // Con un token que puede escribir (o si aún no se sabe), el paquete se sube tal cual desde aquí.
-    const subir = Object.assign(document.createElement('button'), { type: 'button', className: 'principal', textContent: cfg.t('vista.subir') });
-    subir.addEventListener('click', () => subirVistaPrevia(subir));
-    barra.append(subir);
-  }
+  const nodo = (etiqueta, textContent, mas = {}) => Object.assign(document.createElement(etiqueta), { textContent, ...mas });
+  const nota = (className, texto) => barra.append(nodo('span', texto, { className }));
+  const acciones = nodo('div', '', { className: 'vista-acciones' });
+  const boton = (texto, corto, alPulsar, mas = {}) => { // corto: en un móvil con un panel abierto (ver app.css)
+    const b = nodo('button', texto, { type: 'button', ...mas });
+    b.dataset.corto = corto;
+    b.addEventListener('click', () => alPulsar(b));
+    acciones.append(b);
+  };
+  const titulo = nodo('strong', cfg.t('vista.titulo', { descripcion: tituloDePaquete(v, false) }));
+  titulo.addEventListener('click', () => titulo.classList.toggle('entero')); // uno largo se ve entero al pulsarlo
+  const resumen = v.borrador ? cfg.t('vista.sin_guardar') : cfg.t('vista.resumen', { altas: v.cuenta.alta, cambios: v.cuenta.cambio, bajas: v.cuenta.baja });
+  barra.append(titulo, nodo('span', resumen, { className: 'vista-resumen' }), acciones);
+  boton(cfg.t('vista.salir'), cfg.t('vista.salir_corto'), salirDeVistaPrevia);
+  if (v.borrador) boton(cfg.t('vista.volver_editor'), cfg.t('vista.volver_editor'), async () => { await salirDeVistaPrevia(); app.editor.abrir(v.borrador); }, { className: 'principal' });
+  if (v.alDispositivo && !v.subido) boton(cfg.t('vista.anadir'), cfg.t('vista.anadir_corto'), anadirVistaPrevia, { title: cfg.t('vista.anadir_ayuda') });
+  if (v.subido) nota('vista-subido', cfg.t('vista.subido'));
+  // Con un token que puede escribir (o si aún no se sabe), el paquete se sube tal cual desde aquí.
+  else if (app.modo === 'github' && leerEscritura() !== false && v.archivo) boton(cfg.t('vista.subir'), cfg.t('paquetes.subir_corto'), subirVistaPrevia, { className: 'principal' });
+  if (v.sustituye?.length) nota('vista-nota', cfg.t('vista.sustituye', { titulos: v.sustituye.map(id => cfg.comillas(tituloDePaquete({ id, ...app.paquetes.estados.get(id) }))).join(', ') }));
   // Lo que cambia el paquete y también se ha cambiado aquí: se ve lo de aquí, y hay que saberlo.
   const chocan = v.borrador ? [] : [...app.cambios.estados].filter(([, e]) => e.choques.length).map(([id]) => cfg.comillas(tituloDe(id)));
-  if (chocan.length) barra.append(Object.assign(document.createElement('span'), { className: 'vista-choques', textContent: cfg.t('vista.choques', { titulos: chocan.join(', ') }) }));
+  if (chocan.length) nota('vista-choques', cfg.t('vista.choques', { titulos: chocan.join(', ') }));
   if (v.problemas.length) {
-    const detalles = document.createElement('details');
-    detalles.append(Object.assign(document.createElement('summary'), { textContent: cfg.t('vista.problemas', { n: v.problemas.length }) }));
-    const lista = document.createElement('ul');
-    for (const p of v.problemas) lista.append(Object.assign(document.createElement('li'), { textContent: p }));
-    detalles.append(lista);
+    const detalles = document.createElement('details'), lista = document.createElement('ul');
+    lista.append(...v.problemas.map(p => nodo('li', p)));
+    detalles.append(nodo('summary', cfg.t('vista.problemas', { n: v.problemas.length })), lista);
     barra.append(detalles);
   }
   barra.hidden = false;
 }
 
+/** El título de un paquete: su descripción, en el idioma de la app si la trae, o el nombre del archivo. `corto`: para un aviso. */
+function tituloDePaquete({ cabecera = {}, nombre, id }, corto = true) {
+  const texto = app.cfg.comun(cabecera, 'descripcion') || nombre || id;
+  return corto && texto.length > LARGO_TITULO ? `${texto.slice(0, LARGO_TITULO).replace(/\s+\S*$/, '')}…` : texto;
+}
+
 /**
- * «Subir al repositorio», en la barra de la vista previa: el .zip tal cual, a
- * paquetes/entrada/ (lo que harías en github.com), con un nombre que no se haya
- * usado. La vista previa sigue hasta que la GitHub Action lo aplica: entonces
- * la app sincroniza y sale de ella (vigilarPendientes).
+ * «Subir al repositorio», en la barra de la vista previa. La vista previa
+ * sigue hasta que la GitHub Action lo aplica: entonces la app sincroniza y sale
+ * de ella (vigilarPendientes).
  */
 async function subirVistaPrevia(boton) {
-  const { cfg, vistaPrevia: v } = app;
+  const { vistaPrevia: v } = app;
   if (!v?.archivo || v.subido) return;
-  if (v.problemas.length && !window.confirm(cfg.t('vista.subir_con_problemas', { n: v.problemas.length }))) return;
   boton.disabled = true;
+  const nombre = await subirZip(v.archivo, v.nombre, tituloDePaquete(v), v.problemas.length);
+  boton.disabled = false;
+  if (nombre) v.subido = nombre;
+  mostrarBarraVistaPrevia();
+}
+
+/**
+ * Sube un .zip tal cual a paquetes/entrada/ (lo que harías en github.com), con
+ * un nombre que no se haya usado, y se queda a la espera de la GitHub Action.
+ * Devuelve el nombre, o null si no se ha podido (y ha dicho por qué) o si, con
+ * `problemas`, se prefiere no subirlo.
+ */
+async function subirZip(archivo, nombreArchivo, titulo, problemas = 0) {
+  const { cfg } = app;
+  if (problemas && !window.confirm(cfg.t('vista.subir_con_problemas', { n: problemas }))) return null;
   try {
     const repo = repoDesdeConexion(leerConexion());
-    const nombre = await nombreLibre(repo, v.archivo.name);
-    await repo.subirArchivo(`paquetes/entrada/${nombre}`, v.archivo, v.descripcion || nombre);
+    const nombre = await nombreLibre(repo, nombreArchivo);
+    await repo.subirArchivo(`paquetes/entrada/${nombre}`, archivo, titulo);
     guardarEscritura(true);
-    const pendientes = leerPendientes();
-    pendientes.push({ nombre, titulo: v.descripcion || nombre, vista: true, subido: Date.now() });
-    guardarPendientes(pendientes);
-    v.subido = nombre;
-    mostrarBarraVistaPrevia();
+    guardarPendientes([...leerPendientes(), { nombre, titulo, subido: Date.now() }]);
     vigilarPendientes();
+    return nombre;
   } catch (error) {
-    boton.disabled = false;
-    if (error instanceof GitHubError && error.tipo === 'escritura') {
-      guardarEscritura(false);
-      mostrarBarraVistaPrevia(); // sin el botón: este token no puede
-      avisar(cfg.t('error.escritura'), { error: true, duracion: 10000 });
-      return;
-    }
-    avisar(mensajeError(error, cfg), { error: true, duracion: 10000 });
+    const sinPermiso = error instanceof GitHubError && error.tipo === 'escritura';
+    if (sinPermiso) guardarEscritura(false); // sin el botón: este token no puede
+    avisar(sinPermiso ? cfg.t('error.escritura') : mensajeError(error, cfg), { error: true, duracion: 10000 });
+    return null;
   }
+}
+
+// ── Los paquetes de este dispositivo ──────────────────────────────────────
+
+/** «Añadir solo en este dispositivo», en la vista previa: el paquete se queda aquí, por encima de los datos, sin subirlo. */
+async function anadirVistaPrevia(boton) {
+  const { cfg, vistaPrevia: v } = app;
+  boton.disabled = true;
+  try {
+    requestPersistence(); // hasta que se suba, no está en ningún otro sitio
+    await app.paquetes.anadir(v.archivo, v.sustituye);
+    await salirDeVistaPrevia();
+    avisar(cfg.t('paquetes.anadido'), { duracion: 10000 });
+  } catch (error) {
+    console.error(error);
+    boton.disabled = false;
+    avisar(cfg.t('paquetes.sin_guardar', { detalle: error.message }), { error: true, duracion: 10000 });
+  }
+}
+
+/** Sube al repositorio un paquete de este dispositivo. Se sigue viendo aquí; cuando la GitHub Action lo aplique, se quitará solo. */
+async function subirMiPaquete(id) {
+  const { cfg } = app, p = app.paquetes.deId(id), estado = app.paquetes.estados.get(id);
+  if (!p || p.subido) return;
+  const nombre = await subirZip(p.archivo, id, tituloDePaquete({ id, ...estado }), estado?.problemas.length);
+  if (nombre) { await app.paquetes.anotarSubido(id, nombre); avisar(cfg.t('editor.subido'), { duracion: 10000 }); }
+  abrirAjustes(true);
+}
+
+/** Quita un paquete de este dispositivo, con los cambios hechos aquí en los elementos que solo están en él. El aviso permite recuperarlo. */
+async function quitarMiPaquete(id) {
+  const { cfg } = app, p = app.paquetes.deId(id), titulo = tituloDePaquete({ id, ...app.paquetes.estados.get(id) });
+  const copia = { ...p, archivo: new Blob([await p.archivo.arrayBuffer()], { type: p.archivo.type }) }; // el de antes se va con la fila
+  const suyos = app.cambios.lista.filter(c => { const e = app.paquetes.elementos.get(c.id); return e?.nuevo && e.paquete === id; });
+  await app.paquetes.quitar(id);
+  for (const c of suyos) await app.cambios.quitar(c.id);
+  await recargarDatos();
+  abrirAjustes(true);
+  avisar(cfg.t('cambios.quitado', { titulo }), {
+    duracion: 12000,
+    accion: { texto: cfg.t('cambios.recuperar'), alPulsar: async () => {
+      $('#aviso').hidden = true;
+      await app.paquetes.apuntar(copia);
+      for (const c of suyos) await app.cambios.apuntar(c);
+      await recargarDatos();
+      abrirAjustes(true);
+    } },
+  });
 }
 
 /**
@@ -419,11 +506,17 @@ function irAForma(id) {
     const destino = forma.tiempos ? forma.tiempos[forma.tiempos.length - 1] : Math.max(t, inicio);
     app.deslizador.irA(Math.min(Math.max(destino, inicio), Math.max(inicio, fin - 1e-6)));
   }
-  app.mapa.resaltarForma(id);
+  app.formaPulsada = id;
+  senalarForma('');
   app.mapa.mostrarForma(id, huecoDelPanel());
   clearTimeout(app.temporizadorForma);
-  app.temporizadorForma = setTimeout(() => app.mapa.resaltarForma(''), 2500);
+  // Dura un momento aunque el ratón se vaya; después, solo si sigue sobre un enlace. Con el dedo no hay «encima».
+  const bajoElRaton = () => (window.matchMedia('(hover: hover)').matches ? $('#panel [data-forma]:hover')?.dataset.forma : '') || '';
+  app.temporizadorForma = setTimeout(() => { app.formaPulsada = ''; senalarForma(bajoElRaton()); }, 4000);
 }
+
+/** Señala en el mapa la forma del enlace por el que pasa el ratón ('' al salir) o, si no es ninguno, la del que se acaba de pulsar. */
+function senalarForma(id) { app.mapa.resaltarForma(id || app.formaPulsada); }
 
 /**
  * Lo que tapan el panel, el deslizador y la barra de la vista previa, para que
@@ -635,20 +728,48 @@ async function deshacerCambio(id) {
   });
 }
 
+/** La descripción de un paquete con cambios hechos en la app, en un idioma. */
+const descripcionDeCambios = (titulos, idioma) => app.cfg.t('cambios.paquete', { titulos: titulos.join(', ') }, idioma);
+
 /** Si desde aquí se puede subir al repositorio: sí, no, o null si aún no se sabe (se intenta). */
 const puedeSubir = () => (app.modo === 'github' ? leerEscritura() : false);
+
+/**
+ * El paquete de este dispositivo que hay que subir antes que el cambio de un elemento, o null: por él mismo o por uno
+ * nuevo con el que se relaciona, que iría con él (ver empaquetar).
+ */
+function paqueteDelQueDepende(id, vistos = new Set()) {
+  if (vistos.has(id)) return null;
+  vistos.add(id);
+  const cambio = app.cambios.deId(id), suyo = app.paquetes.delQueDepende(cambio || { id });
+  if (suyo) return suyo;
+  const nuevos = (cambio?.ahora.relaciones || []).flatMap(r => [r.origen, r.destino]).filter(otro => { const c = app.cambios.deId(otro); return c && !c.base && !c.enviado; });
+  return nuevos.map(otro => paqueteDelQueDepende(otro, vistos)).find(Boolean) || null;
+}
 
 /**
  * Sube los cambios de esos elementos (todos, sin decir cuáles) en un paquete.
  * Siguen viéndose como cambios de este dispositivo hasta que la GitHub Action
  * los aplica y se sincroniza. Si algo falla, no se pierde nada: se quedan aquí.
+ * Los de elementos que vienen en un paquete de este dispositivo esperan a que
+ * se suba el paquete: en el repositorio aún no hay nada que cambiar.
  */
 async function subirCambios(ids = null) {
   const { cfg } = app;
-  for (const id of ids || app.cambios.lista.map(c => c.id)) {
+  const elegidos = ids || app.cambios.lista.map(c => c.id);
+  const [espera] = elegidos.filter(id => paqueteDelQueDepende(id));
+  ids = elegidos.filter(id => !paqueteDelQueDepende(id));
+  const avisarDeLosQueEsperan = () => {
+    const id = paqueteDelQueDepende(espera), paquete = { id, ...app.paquetes.estados.get(id) };
+    avisar(cfg.t('paquetes.antes', { titulo: tituloDe(espera), paquete: tituloDePaquete(paquete) }), {
+      duracion: 0, accion: app.paquetes.deId(id).subido ? null : { texto: cfg.t('paquetes.subir'), alPulsar: () => { $('#aviso').hidden = true; subirMiPaquete(id); } },
+    });
+  };
+  if (espera && !ids.length) { avisarDeLosQueEsperan(); return; }
+  for (const id of ids) {
     if (app.cambios.estados.get(id)?.choques.length && !await decidirChoques(id)) return;
   }
-  const opciones = { ids, idiomas: idiomasDe(cfg), idioma: cfg.idioma, descripcion: titulos => cfg.t('cambios.paquete', { titulos: titulos.join(', ') }) };
+  const opciones = { ids, idiomas: idiomasDe(cfg), idioma: cfg.idioma, descripcion: descripcionDeCambios };
   try {
     const paquete = await empaquetar(app.fuenteDatos, app.cambios.lista, opciones);
     if (!paquete) { avisar(cfg.t('cambios.ya_subidos'), { duracion: 8000 }); return; }
@@ -658,7 +779,7 @@ async function subirCambios(ids = null) {
     }
     await subirPaquete(paquete, { titulo: paquete.ids.map(tituloDe).join(', '), cambios: paquete.ids });
     await app.cambios.anotarEnviados(paquete.nombre, paquete.quedan);
-    avisar(cfg.t('editor.subido'), { duracion: 10000 });
+    if (espera) avisarDeLosQueEsperan(); else avisar(cfg.t('editor.subido'), { duracion: 10000 });
   } catch (error) {
     console.error(error);
     avisar(cfg.t('cambios.sin_subir', { motivo: error.message }), { error: true, duracion: 0 });
@@ -671,8 +792,8 @@ async function subirCambios(ids = null) {
 async function descargarCambios() {
   const { cfg } = app;
   try {
-    const paquete = await empaquetar(app.fuenteDatos, app.cambios.lista, {
-      idiomas: idiomasDe(cfg), idioma: cfg.idioma, descripcion: titulos => cfg.t('cambios.paquete', { titulos: titulos.join(', ') }), conCambios: { app: VERSION, fuente: claveFuente() },
+    const paquete = await empaquetar(app.fuenteConPaquetes, app.cambios.lista, {
+      idiomas: idiomasDe(cfg), idioma: cfg.idioma, descripcion: descripcionDeCambios, conCambios: { app: VERSION, fuente: claveFuente() },
     });
     if (!paquete) { avisar(cfg.t('cambios.ya_subidos')); return; }
     const resultado = await compartirODescargar(paquete.nombre, await escribirZip(paquete.archivos), cfg.t('cambios.copia_titulo'));
@@ -874,7 +995,9 @@ async function borrarElemento(id) {
   const otros = new Set(elemento.relaciones.map(r => r.otro)).size;
   const soloLee = leerEscritura() === false;
   const ocultar = { id: 'ocultar', texto: cfg.t('borrar.ocultar'), ayuda: cfg.t('borrar.ocultar_ayuda') };
-  const opciones = soloLee
+  // El que solo está en un paquete de este dispositivo no se puede borrar del repositorio, donde aún no está.
+  const dePaquete = app.paquetes.elementos.get(id)?.nuevo && app.paquetes.elementos.get(id).paquete;
+  const opciones = dePaquete ? [ocultar] : soloLee
     ? [ocultar,
       { id: 'descargar', texto: cfg.t('borrar.descargar_paquete'), ayuda: cfg.t('borrar.descargar_ayuda') },
       { id: 'indice', texto: cfg.t('borrar.indice'), ayuda: cfg.t('borrar.indice_ayuda') }]
@@ -882,14 +1005,15 @@ async function borrarElemento(id) {
   const contenido = cfg.t('borrar.contenido', { paneles: elemento.paneles.length, formas: elemento.geometrias.length, relaciones: otros });
   const eleccion = await elegir({
     titulo: cfg.t('borrar.titulo', { titulo }),
-    texto: soloLee ? [contenido, cfg.t('borrar.solo_lectura')] : contenido,
+    texto: dePaquete ? [contenido, cfg.t('borrar.de_paquete', { paquete: tituloDePaquete({ id: dePaquete, ...app.paquetes.estados.get(dePaquete) }) })]
+      : soloLee ? [contenido, cfg.t('borrar.solo_lectura')] : contenido,
     opciones,
     cancelar: cfg.t('editor.cancelar'),
   });
   if (!eleccion) return;
   if (eleccion === 'ocultar') { ocultarElemento(id); return; }
   if (eleccion === 'indice') { exportarIndiceDeDatos(); return; }
-  const paquete = paqueteBaja(id, { idioma: cfg.idioma, descripcion: cfg.t('borrar.paquete', { titulo }) });
+  const paquete = paqueteBaja(id, { idioma: cfg.idioma, descripciones: Object.fromEntries(idiomasDe(cfg).map(i => [i, cfg.t('borrar.paquete', { titulo: elemento.fila[`titulo_${i}`] || titulo }, i)])) });
   if (eleccion === 'descargar') { descargarPaquete(paquete); return; }
   try {
     await subirPaquete(paquete, { baja: true, titulo, id });
@@ -965,8 +1089,11 @@ async function comprobarEscritura(repo = repoDesdeConexion(leerConexion())) {
 async function exportarIndiceDeDatos() {
   const { cfg } = app;
   try {
-    const sinSubir = new Map(app.cambios.lista.filter(c => !c.enviado).map(c => [c.id, c.base ? 'cambiado' : 'nuevo']));
-    const { nombre, blob } = await exportarIndice({ modelo: app.modeloCompleto, fuente: app.fuente, cfg, version: VERSION, sinSubir });
+    const sinSubir = new Map([
+      ...app.cambios.lista.filter(c => !c.enviado).map(c => [c.id, c.base ? 'cambiado' : 'nuevo']),
+      ...[...app.paquetes.elementos].map(([id, { nuevo }]) => [id, nuevo ? 'nuevo' : 'cambiado']),
+    ]);
+    const { nombre, blob } = await exportarIndice({ modelo: app.modeloCompleto, fuente: app.fuente, cfg, version: VERSION, sinSubir, paquetes: app.paquetes.lista.map(p => p.id) });
     const resultado = await compartirODescargar(nombre, blob, cfg.t('indice.titulo'));
     if (resultado !== 'cancelado') avisar(cfg.t('indice.hecho'), { duracion: 10000 });
   } catch (error) {
@@ -1026,6 +1153,7 @@ function vigilarPendientes() {
           const motivo = (informe.split('\n').find(l => l.startsWith('- ')) || '').slice(2);
           if (app.vistaPrevia?.subido === p.nombre) { app.vistaPrevia.subido = ''; mostrarBarraVistaPrevia(); }
           await app.cambios.olvidarEnviados(nombre => nombre === p.nombre);
+          await app.paquetes.olvidarSubidos(nombre => nombre === p.nombre);
           const [id] = p.cambios?.length === 1 ? p.cambios : [];
           avisar(cfg.t('editor.rechazado', { titulo: p.titulo, motivo }), {
             error: true, duracion: 0,
@@ -1037,8 +1165,10 @@ function vigilarPendientes() {
       } catch (error) {
         console.warn('No se pudo mirar el informe de', p.nombre, error);
       }
-      if (Date.now() - p.subido < VIGILAR_HASTA_MS) quedan.push(p);
-      else await app.cambios.olvidarEnviados(nombre => nombre === p.nombre); // no se sabe qué fue de él: se podrán volver a subir
+      if (Date.now() - p.subido < VIGILAR_HASTA_MS) { quedan.push(p); continue; }
+      // No se sabe qué fue de él: se podrá volver a subir.
+      await app.cambios.olvidarEnviados(nombre => nombre === p.nombre);
+      await app.paquetes.olvidarSubidos(nombre => nombre === p.nombre);
     }
     guardarPendientes(quedan);
     if (aplicados) {
@@ -1063,8 +1193,9 @@ async function exportar(ids) {
   try {
     const suyos = app.cambios.lista.filter(c => ids.includes(c.id)).map(c => c.id);
     const sinSubir = suyos.length && !app.vistaPrevia
-      ? await empaquetar(app.fuenteDatos, app.cambios.lista, { ids: suyos, idiomas: idiomasDe(cfg), idioma: cfg.idioma, descripcion: t => cfg.t('cambios.paquete', { titulos: t.join(', ') }) }) : null;
-    const { nombre, blob } = await exportarElementos(elementos, { modelo: app.modeloCompleto, fuente: app.fuente, datos: await fuenteConLoEnviado(app.fuenteDatos, app.cambios.lista, idiomasDe(cfg)), cfg, version: VERSION, sinSubir });
+      ? await empaquetar(app.fuenteConPaquetes, app.cambios.lista, { ids: suyos, idiomas: idiomasDe(cfg), idioma: cfg.idioma, descripcion: descripcionDeCambios }) : null;
+    const { nombre, blob } = await exportarElementos(elementos, { modelo: app.modeloCompleto, fuente: app.fuente, datos: await fuenteConLoEnviado(app.fuenteConPaquetes, app.cambios.lista, idiomasDe(cfg)), cfg, version: VERSION, sinSubir,
+      paquetes: [...new Set(ids.map(id => app.paquetes.elementos.get(id)?.paquete).filter(Boolean))] });
     const resultado = await compartirODescargar(nombre, blob, elementos.length > 1 ? cfg.t('traducir.titulo') : cfg.campo(elementos[0].fila, 'titulo'));
     if (resultado !== 'cancelado') avisar(cfg.t(elementos.length > 1 ? 'traducir.hecho' : 'exportar.hecho'), { duracion: 10000 });
   } catch (error) {
@@ -1104,6 +1235,10 @@ async function abrirAjustes(soloRefrescar = false) {
     conRaton: app.mapa.puntero.conRaton,
     borradores: app.borradores.map(b => ({ id: b.inicio ? b.id : '', titulo: app.cfg.campo(b.ahora.fila, 'titulo') })),
     cambios: app.cambios.lista.map(c => ({ id: c.id, titulo: tituloDe(c.id), estado: estadoDeCambio(c.id) })),
+    paquetes: app.paquetes.lista.map(p => {
+      const { estado, cabecera } = app.paquetes.estados.get(p.id) || {};
+      return { id: p.id, titulo: tituloDePaquete({ id: p.id, cabecera }), estado: [CHOCA, ILEGIBLE].includes(estado) ? estado : p.subido ? 'subido' : '' };
+    }),
     porTraducir: porTraducir().length,
     puedeSubir: puedeSubir(),
     escritura: app.modo === 'github' ? leerEscritura() : undefined,
@@ -1339,10 +1474,10 @@ async function iniciar() {
   app.paneles = new Paneles($('#panel'), {
     onIrAElemento: id => abrirElemento(id, { saltar: true }),
     onIrAAnio: anio => app.deslizador.irA(anio),
-    onResaltarForma: id => app.mapa.resaltarForma(id),
+    onResaltarForma: senalarForma,
     onIrAForma: irAForma,
     onMarcarFormas: ids => app.mapa.marcarFormas(ids),
-    onCerrar: () => app.mapa.seleccionar(''),
+    onCerrar: () => { app.formaPulsada = ''; app.mapa.resaltarForma(''); app.mapa.seleccionar(''); },
     onExportar: id => exportar([id]),
     onEditar: id => abrirEditor({ id }),
     editable: () => !app.vistaPrevia,
@@ -1373,7 +1508,7 @@ async function iniciar() {
   app.mapa.onLeyenda = recolocarLoDeAbajo;
   recolocarLoDeAbajo();
 
-  app.ajustes = new Ajustes($('#ajustes'), { onIdioma: cambiarIdioma, onFronteras: cambiarFronteras, onPaisaje: cambiarPaisaje, onRelieve: cambiarRelieve, onTexturas: cambiarTexturas, onAhorro: cambiarAhorro, onAvisoFormas: cambiarAvisoFormas, onConectar: conectar, onSincronizar: () => sincronizar(true), onDesconectar: desconectar, onPaquete: archivo => verPaquete(archivo), onEditar: id => abrirEditor({ id }), onIndice: exportarIndiceDeDatos, onMedir: medirRendimiento,
+  app.ajustes = new Ajustes($('#ajustes'), { onIdioma: cambiarIdioma, onFronteras: cambiarFronteras, onPaisaje: cambiarPaisaje, onRelieve: cambiarRelieve, onTexturas: cambiarTexturas, onAhorro: cambiarAhorro, onAvisoFormas: cambiarAvisoFormas, onConectar: conectar, onSincronizar: () => sincronizar(true), onDesconectar: desconectar, onPaquete: archivo => verPaquete(archivo), onSubirPaquete: subirMiPaquete, onQuitarPaquete: quitarMiPaquete, onEditar: id => abrirEditor({ id }), onIndice: exportarIndiceDeDatos, onMedir: medirRendimiento,
     onCambio: abrirCambio, onSubirCambios: () => subirCambios(), onDescargarCambios: descargarCambios, onPorTraducir: () => exportar(porTraducir()),
     onComprobarToken: () => comprobarEscritura(), onMostrar: ids => mostrarOcultos(ids) });
   app.editor = new Editor($('#editor'), {
@@ -1411,9 +1546,11 @@ async function iniciar() {
   window.addEventListener('online', () => { if (app.modo === 'github') sincronizar(false); });
 
   ocultarCarga();
+  avisarDePaquetes();
   // Lo que se subió y ya no se está esperando (se dejó de mirar): se podrá volver a subir.
   const esperados = new Set(leerPendientes().map(x => x.nombre));
   await app.cambios.olvidarEnviados(nombre => !esperados.has(nombre));
+  await app.paquetes.olvidarSubidos(nombre => !esperados.has(nombre));
   await traerBorradorAntiguo();
   if (apertura.pendienteSincronizar) sincronizar(false);
   vigilarPendientes(); // paquetes subidos antes de cerrar la app, cuyo informe aún no se había visto

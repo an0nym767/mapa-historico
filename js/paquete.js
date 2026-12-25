@@ -11,8 +11,9 @@
  * vista previa sigue con el resto; la comprobación completa la hace el script
  * al aplicar el paquete.
  *
- * El mismo motor (Aplicacion) pone por encima de los datos los cambios hechos
- * en este dispositivo (js/cambios.js): así se ven tal como quedarán al subirlos.
+ * El mismo motor (Aplicacion) pone por encima de los datos los paquetes que se
+ * han añadido a este dispositivo (js/mis-paquetes.js) y los cambios hechos en él
+ * (js/cambios.js): así se ven tal como quedarán al subirlos.
  */
 
 import { csvToObjects, filasACsv, parseCsv } from './csv.js';
@@ -36,6 +37,7 @@ export const TABLAS = {
 const GEOJSON = { geometrias: 'contenido/geometrias.geojson', fronteras: 'base/propio/fronteras.geojson', geografia: 'base/propio/geografia.geojson' };
 const ACCIONES = ['alta', 'cambio', 'baja'];
 const VACIAR = '-';
+const claveDe = (columnas, fila) => columnas.map(c => fila[c] || '').join(' / ');
 
 /** Los datos de siempre, con los archivos del paquete por encima. */
 export class FuenteSuperpuesta {
@@ -64,22 +66,39 @@ export class FuenteSuperpuesta {
   }
 }
 
-/** Los archivos de un paquete (.zip), por su ruta dentro de él. */
-export const archivosDePaquete = async archivo => sinCarpetaRaiz(await leerZip(await archivo.arrayBuffer()));
+const enTexto = datos => (typeof datos === 'string' ? datos : new TextDecoder().decode(datos)).replace(/^\ufeff/, '');
 
 /**
- * Abre un paquete y lo aplica sobre `fuenteBase`.
- * @param {File|Blob} archivo  el .zip
- * @returns {Promise<{fuente, descripcion, cuenta: {alta, cambio, baja}, problemas: string[], tocados: {elemento, panel}[]}>}
- *   `tocados`: elementos (y paneles) que el paquete añade o cambia, en orden, para enseñarlos.
+ * Lee un paquete (.zip), sin aplicarlo.
+ * @param {File|Blob} archivo
+ * @returns {Promise<{nombre, archivos: Map, cabecera: object, altas: [string, string][]}>}
+ *   `archivos`: su contenido, por su ruta dentro de él; `cabecera`: lo que dice paquete.csv (la descripción, en
+ *   `descripcion` y, desde la 0.19.3, también en cada idioma); `altas`: lo que añade, de qué tabla y con qué clave
  */
-export async function abrirPaquete(archivo, fuenteBase) {
-  const archivos = await archivosDePaquete(archivo);
-  const texto = ruta => (archivos.has(ruta) ? new TextDecoder().decode(archivos.get(ruta)).replace(/^﻿/, '') : null);
-  const cabeceraTexto = texto('paquete.csv');
-  if (cabeceraTexto === null) throw new Error('falta paquete.csv: no parece un paquete del mapa');
-  const datos = Object.fromEntries(csvToObjects(cabeceraTexto).map(f => [f.clave, f.valor]));
+export async function leerPaquete(archivo, nombre = archivo.name || '') {
+  const archivos = sinCarpetaRaiz(await leerZip(await archivo.arrayBuffer()));
+  if (!archivos.has('paquete.csv')) throw new Error('falta paquete.csv: no parece un paquete del mapa');
+  const cabecera = Object.fromEntries(csvToObjects(enTexto(archivos.get('paquete.csv'))).map(f => [f.clave, f.valor]));
+  const altas = [];
+  for (const [tabla, { clave }] of Object.entries(TABLAS)) {
+    if (archivos.has(`${tabla}.csv`)) altas.push(...csvToObjects(enTexto(archivos.get(`${tabla}.csv`))).filter(f => f.accion === 'alta').map(f => [tabla, claveDe(clave, f)]));
+  }
+  for (const [archivo, capa] of [...Object.keys(GEOJSON).map(c => [c, c]), ['agua', 'geografia']]) {
+    let rasgos = [];
+    try { rasgos = archivos.has(`${archivo}.geojson`) ? JSON.parse(enTexto(archivos.get(`${archivo}.geojson`))).features || [] : []; } catch { /* lo dice aplicarPaquete */ }
+    altas.push(...rasgos.filter(f => f.properties?.accion === 'alta').map(f => [capa, f.properties.id]));
+  }
+  return { nombre, archivos, cabecera, altas };
+}
 
+/**
+ * Aplica un paquete (leerPaquete) sobre `fuenteBase`, sin guardar nada.
+ * @returns {Promise<{fuente, cabecera, cuenta: {alta, cambio, baja}, problemas: string[], tocados: {elemento, panel}[], cambiaAlgo: () => Promise<boolean>}>}
+ *   `tocados`: elementos (y paneles) que el paquete añade o cambia, en orden, para enseñarlos; `cambiaAlgo`: si los
+ *   datos con él son distintos de los de antes.
+ */
+export async function aplicarPaquete({ archivos, cabecera }, fuenteBase) {
+  const texto = ruta => (archivos.has(ruta) ? enTexto(archivos.get(ruta)) : null);
   const aplicacion = new Aplicacion(fuenteBase);
   for (const nombre of Object.keys(TABLAS)) {
     const t = texto(`${nombre}.csv`);
@@ -102,11 +121,25 @@ export async function abrirPaquete(archivo, fuenteBase) {
   }
   return {
     fuente: new FuenteSuperpuesta(fuenteBase, aplicacion.resultado(), aplicacion.borrados),
-    descripcion: datos.descripcion || archivo.name,
+    cabecera,
     cuenta: aplicacion.cuenta,
     problemas: aplicacion.problemas,
     tocados: aplicacion.tocados,
+    cambiaAlgo: async () => {
+      if (aplicacion.distinto) return true;
+      for (const [ruta, contenido] of aplicacion.archivos) if (!await esIgual(contenido, await fuenteBase.blob(ruta))) return true;
+      return false;
+    },
   };
+}
+
+/** Si un archivo de un paquete (su texto o sus bytes) es el que hay en los datos (un Blob, o null). */
+async function esIgual(contenido, blob) {
+  if (!blob) return false;
+  const nuevo = typeof contenido === 'string' ? new TextEncoder().encode(contenido) : contenido;
+  if (blob.size !== nuevo.length) return false;
+  const viejo = new Uint8Array(await blob.arrayBuffer());
+  return nuevo.every((x, i) => x === viejo[i]);
 }
 
 /** Las tablas y los GeoJSON de una fuente, en memoria, con las altas, los cambios y las bajas que se les van aplicando. */
@@ -120,6 +153,17 @@ export class Aplicacion {
     this.cuenta = { alta: 0, cambio: 0, baja: 0 };
     this.problemas = [];
     this.tocados = [];
+    this.distinto = false; // si algo ha cambiado de verdad (un «cambio» puede dejarlo todo como estaba)
+  }
+
+  /** Cuántas de unas altas ([tabla o capa, clave]) están ya en los datos. */
+  async cuantasEstan(altas) {
+    const hay = new Map();
+    for (const donde of new Set(altas.map(([d]) => d))) {
+      hay.set(donde, new Set(donde in GEOJSON ? (await this.cargarFeatures(donde)).map(f => f.properties?.id)
+        : (await this.cargarTabla(donde)).filas.map(f => claveDe(TABLAS[donde].clave, f))));
+    }
+    return altas.filter(([donde, clave]) => hay.get(donde).has(clave)).length;
   }
 
   /** Anota un elemento (y panel) que el paquete añade o cambia. */
@@ -162,7 +206,7 @@ export class Aplicacion {
     const actual = await this.cargarTabla(nombre);
     for (const columna of columnas) if (!actual.cabecera.includes(columna)) actual.cabecera.push(columna);
     for (const fila of filas) {
-      const id = clave.map(c => fila[c] || '').join(' / ');
+      const id = claveDe(clave, fila);
       const donde = `${nombre}.csv, fila ${fila._fila ?? '?'} (${id})`;
       const accion = fila.accion;
       if (!ACCIONES.includes(accion)) { this.problemas.push(`${donde}: acción «${accion}» no válida`); continue; }
@@ -172,15 +216,19 @@ export class Aplicacion {
         const nueva = {};
         for (const c of actual.cabecera) nueva[c] = fila[c] || '';
         actual.filas.push(nueva);
+        this.distinto = true;
       } else if (accion === 'cambio') {
         if (!existente) { this.problemas.push(`${donde}: no existe`); continue; }
         for (const [c, valor] of Object.entries(fila)) {
           if (c === 'accion' || c === '_fila' || clave.includes(c) || !valor) continue;
-          existente[c] = valor === VACIAR ? '' : valor;
+          const nuevo = valor === VACIAR ? '' : valor;
+          if ((existente[c] || '') !== nuevo) this.distinto = true;
+          existente[c] = nuevo;
         }
       } else {
         if (!existente) { this.problemas.push(`${donde}: no existe`); continue; }
         actual.filas.splice(actual.filas.indexOf(existente), 1);
+        this.distinto = true;
         await this.cascada(nombre, existente);
       }
       if (accion !== 'baja') {
@@ -244,19 +292,23 @@ export class Aplicacion {
       if (accion === 'alta') {
         if (existente) { this.problemas.push(`${donde}: ya existe`); continue; }
         features.push({ ...feature, properties: props });
+        this.distinto = true;
         if (nombre === 'geometrias') this.tocar(props.elemento_id);
       } else if (accion === 'cambio') {
         if (!existente) { this.problemas.push(`${donde}: no existe`); continue; }
+        const antes = JSON.stringify([existente.properties, existente.geometry]);
         existente.properties = { ...(existente.properties || {}) };
         for (const [c, valor] of Object.entries(props)) {
           if (valor === VACIAR) delete existente.properties[c];
           else if (valor !== '' && valor != null) existente.properties[c] = valor;
         }
         if (feature.geometry) existente.geometry = feature.geometry;
+        if (JSON.stringify([existente.properties, existente.geometry]) !== antes) this.distinto = true;
         if (nombre === 'geometrias') this.tocar(existente.properties.elemento_id);
       } else if (accion === 'baja') {
         if (!existente) { this.problemas.push(`${donde}: no existe`); continue; }
         features.splice(features.indexOf(existente), 1);
+        this.distinto = true;
       } else {
         this.problemas.push(`${donde}: acción «${accion}» no válida`);
         continue;

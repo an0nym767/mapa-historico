@@ -56,8 +56,13 @@ Mientras algo se está preparando (las fronteras, los biomas, la costa de la pre
 - Una ruta discontinua con un punto es algo que se mueve con el tiempo (un ejército, un viaje, los lugares donde vivió alguien): el punto marca dónde estaba en el año del deslizador.
 - Los ríos y lagos llevan su nombre en el idioma elegido: los grandes desde lejos, los demás al acercarse. Algunos cambian de nombre con la época, y cada lago se ve solo en sus años (ver *Los ríos, los lagos y las costas de cada época*).
 - Las áreas, las líneas y las rutas de un elemento son del color de su categoría, como el símbolo, salvo que traigan el suyo. Hace falta a veces, porque algunas categorías casi no se distinguen de ciertos biomas (el verde de Economía sobre la vega de un río). El skill lo mira y lo propone; para cambiar una que ya tienes, dale el índice y pídeselo. El símbolo no cambia.
-- Las áreas de un elemento son de tierra: el mar las recorta por la costa. Las que también son de mar (una zona de batallas navales) se dibujan encima del mar.
-- Al seleccionar un elemento, sus áreas se marcan con una línea discontinua; las muy difusas (un imperio sin fronteras claras, una zona de influencia), que no tienen un borde que seguir, se intensifican y se rodean de un halo desenfocado.
+- Las áreas de un elemento son de tierra: se ven encima del terreno (los biomas, y las marismas, los oasis y las depresiones de la geografía de detalle), y el agua las tapa: el mar las recorta por la costa, y los lagos y los ríos se dibujan encima. Las que también son de mar (una zona de batallas navales) se dibujan encima del mar.
+- Lo que el mapa señala de un elemento, de menos a más:
+  - **Al seleccionarlo,** sus áreas, líneas y rutas se ven algo más intensas, sin borde: una señal suave, para saber qué es suyo.
+  - **Si la página que lees elige unas formas** (ver *Textos*, en *Cambiar elementos y añadir los tuyos*), se señalan solo esas, con una línea discontinua en el borde.
+  - **Un enlace del texto a una forma,** al pasar por encima o al pulsarlo: esa, con un borde continuo y un halo, también si ya estaba señalada.
+
+  Las manchas muy difusas (un imperio sin fronteras claras, una zona de influencia) no tienen un borde que seguir: en lugar de la línea llevan un halo desenfocado, más fuerte con el enlace.
 - De cerca, una mancha difusa mucho más grande que la pantalla ya no tiñe todo el mapa: su interior se apaga poco a poco al acercarse y queda una franja suave por dentro de su borde, para ver dónde acaba. La franja mide siempre más o menos lo mismo en la pantalla, así que cuanto más te acercas, menos terreno cubre. Seleccionada, la mancha se ve entera.
 - En el panel de un elemento con áreas, *Su área en el mapa, solo al seleccionarlo* hace que sus áreas y manchas solo se vean con su panel abierto (o resaltadas desde un enlace). Se guarda en ese dispositivo; los datos pueden traerlo marcado por defecto (`solo_seleccion`).
 - De lejos, el mapa es un globo; al acercarte (entre los zooms 5 y 6, cuando ya solo se ve una parte de un continente) se va aplanando y sigue como un mapa plano. No se nota, y así va más rápido.
@@ -133,7 +138,7 @@ Lo que no hace falta en todo el mundo pero sí en la región que estudias: la cu
 - Arriba, las fechas y, si aporta algo, la fecha en el calendario de la época.
 - Los elementos con varias fases tienen flechas: al pasar de fase, el deslizador salta a ella; y al mover el deslizador con el panel abierto, la fase cambia sola. Algunos elementos tienen además páginas sin fechas (imágenes, un esquema), que se recorren con las mismas flechas.
 - Los enlaces subrayados normales llevan a otros elementos del mapa, y el mapa va a ellos con el zoom que les toca: sus áreas y rutas encuadradas o, si no tienen, un zoom según su importancia (un imperio, de lejos; una villa, de cerca). Uno a un elemento que no existe (porque se borró, o porque aún no lo has añadido) se ve como texto normal.
-- Los enlaces de color con subrayado discontinuo son una ruta, una línea o un área del mapa: al pasar por encima se resalta en el mapa, y al pulsarlo el mapa la enseña (si no se ve en el año del deslizador, el deslizador va a un año en que se ve; en una ruta, al final del recorrido).
+- Los enlaces de color con subrayado discontinuo son una ruta, una línea o un área del mapa: al pasar por encima se señala en el mapa con un borde, y al pulsarlo el mapa la enseña (si no se ve en el año del deslizador, el deslizador va a un año en que se ve; en una ruta, al final del recorrido).
 - Las notas con fondo amarillo son tuyas, copiadas tal cual. En otro idioma aparecen traducidas, con un botón para ver tu original.
 - **Imágenes y esquemas a pantalla completa:** al tocarlos se abren en grande. Se acercan con la rueda, pellizcando, con doble toque o con + y −; acercados, se mueven arrastrando. Deslizando de lado (o con las flechas) se pasa a la siguiente imagen o esquema del panel. Se cierra con la ✕, con Esc, con «atrás» o deslizando hacia abajo.
 - Al final: relaciones con otros elementos, fuentes y quién redactó el texto; y los botones: **Cambiar** (ver *Cambiar elementos y añadir los tuyos*), **Exportar para Claude** (ver más abajo) y, con tus datos conectados, **Borrar** (ver *Borrar u ocultar un elemento*).
@@ -148,7 +153,7 @@ Lo que no hace falta en todo el mundo pero sí en la región que estudias: la cu
 El editor tiene seis pestañas:
 
 - **Datos:** el título y el resumen (la frase del aviso del mapa), el tipo (evento, desarrollo, persona o época), la categoría, las fechas, el lugar (*Elegir en el mapa*, o sus coordenadas) y la importancia (el tamaño del icono). Las fechas se pueden escribir como `1618-05-23`, `23/5/1618`, `1618` o `44 a. C.`: debajo pone cómo las ha entendido. En *Más opciones*: cuánto tarda el icono en aparecer y en irse, las etiquetas, la fecha en el calendario de la época y *Revisado*, que quita el «sin revisar» del panel.
-- **Textos:** el de cada página. *+ Página* (con una sola, *Añadir otra página o fase*, abajo) añade otra; con fechas, es una fase: al abrir el elemento o mover el deslizador se ve la del año que toca. Abajo, moverla de sitio o quitarla. Se escribe en Markdown, y los botones lo hacen por ti: negrita, cursiva, apartados, listas, enlaces a una página web, **a otro elemento** o **a una forma del mapa** (se buscan por su nombre), **notas tuyas** (las del fondo amarillo) e imágenes. *Vista* enseña cómo queda en el panel. Debajo, en un elemento con varias páginas, *Formas que se marcan mientras se lee*: las que elijas son las que se señalan en el mapa al llegar a esa página (sin elegir ninguna, todas las del elemento).
+- **Textos:** el de cada página. *+ Página* (con una sola, *Añadir otra página o fase*, abajo) añade otra; con fechas, es una fase: al abrir el elemento o mover el deslizador se ve la del año que toca. Abajo, moverla de sitio o quitarla. Se escribe en Markdown, y los botones lo hacen por ti: negrita, cursiva, apartados, listas, enlaces a una página web, **a otro elemento** o **a una forma del mapa** (se buscan por su nombre), **notas tuyas** (las del fondo amarillo) e imágenes. *Vista* enseña cómo queda en el panel. Debajo, en un elemento con varias páginas, *Formas que se marcan mientras se lee*: las que elijas se señalan en el mapa con un borde al llegar a esa página (sin elegir ninguna, todas las del elemento se ven algo más intensas, sin borde).
 - **Formas:** las manchas, áreas, líneas y rutas del elemento (ver abajo).
 - **Relaciones:** elige el tipo y busca el otro elemento. Se ven en los paneles de los dos.
 - **Fuentes:** una tarjeta cada una, con su tipo, su referencia, su dirección web y para qué se usó. La referencia es la misma en todos los idiomas (el autor y el título no se traducen); para qué se usó se escribe en cada uno, como los demás textos.
@@ -199,6 +204,8 @@ Al cambiar un texto que está en varios idiomas, los otros se quedan atrás. Al 
 
 Un cambio deja de estar pendiente cuando tus datos ya lo tienen, llegue por donde llegue: subido desde ahí, desde otro dispositivo o a mano en github.com.
 
+Si has cambiado un elemento que viene en un paquete que solo está en ese dispositivo (ver *Ver un paquete antes de subirlo*), el cambio espera: hay que subir antes el paquete, y la app lo dice y lo ofrece.
+
 **Para subir hace falta un token que pueda escribir,** y conviene tenerlo en **un solo dispositivo**: un token *fine-grained* como el de solo lectura, pero con *Contents* → *Read and write*; pégalo en ⚙ en lugar del otro y pulsa *Conectar* (⚙ dirá entonces «puede leer y escribir»).
 
 **Del móvil al portátil.** En un dispositivo con un token que solo lee, los cambios se quedan en él. Para llevarlos a tus datos: ⚙ → *Tus elementos* → *Descargar una copia* (queda en las descargas del móvil: mándatela como cualquier otro archivo) y, en el dispositivo que puede escribir, ⚙ → *Tus elementos* → *Abrir una copia…* (o arrastra el archivo sobre el mapa) → *Subir al repositorio*. La copia es también un paquete normal: se puede subir en github.com. Cuando el móvil sincroniza, sus cambios se quitan solos; si después de hacer la copia has seguido cambiando algo, eso se queda.
@@ -216,6 +223,7 @@ Con tus datos conectados, el panel de cada elemento tiene **Borrar** (en los dat
 - **Con el token que puede escribir** (ver *Dónde se guarda*): *Borrar del repositorio* u *Ocultar en este dispositivo*.
 - **Con uno que solo lee:** *Ocultar en este dispositivo*; *Descargar el paquete que lo borra*, para subirlo a `paquetes/entrada/` en github.com, como los de Claude; o *Exportar el índice para Claude*, para que Claude prepare el paquete que lo borra, si quieres junto con otros cambios.
 - **Uno nuevo que aún no has subido** solo está en ese dispositivo: se quita y ya está (el aviso permite recuperarlo).
+- **Uno que viene en un paquete que solo está en ese dispositivo** se puede ocultar, o quitar con todo lo que trae el paquete, en ⚙ → *Paquetes*.
 - Si la app aún no sabe qué puede hacer el token (por ejemplo, porque al conectar no había internet), ofrece borrar; si GitHub no la deja, lo dice, ofrece descargar el paquete y lo recuerda.
 
 **Borrar del repositorio:** la app sube a `paquetes/entrada/` un paquete que lo borra con todo lo suyo (también sus imágenes), como cuando subes un cambio; la GitHub Action lo aplica en uno o dos minutos y la app se pone al día y avisa. Se borra en todos tus dispositivos.
@@ -236,13 +244,32 @@ En el panel de cualquier elemento, *Exportar para Claude* descarga un archivo `e
 
 **Una zona del mapa:** botón derecho (o mantener pulsado) en el mapa → *Exportar esta zona para Claude*, para redibujar una región con más detalle (ver «Las fronteras»).
 
-**El índice:** ⚙ → *Para Claude* → *Exportar el índice* descarga (o comparte) un `indice_<fecha>.zip` con la lista de todo lo que hay en tus datos: las ids, títulos, fechas y lugares de los elementos, sus formas y relaciones, tus correcciones de las fronteras, los lugares, los nombres y la geografía de detalle; sin textos ni formas, así que pesa poco. Dáselo a Claude cuando quieras que lo nuevo enlace con lo que ya tienes («véase …» en los textos, relaciones), que no repita algo que ya está, o que borre o cambie varias cosas. Con él, Claude comprueba el paquete antes de dártelo. Tampoco es un paquete: no se sube.
+**El índice:** ⚙ → *Para Claude* → *Exportar el índice* descarga (o comparte) un `indice_<fecha>.zip` con la lista de todo lo que hay en tus datos: las ids, títulos, fechas y lugares de los elementos, sus formas y relaciones, tus correcciones de las fronteras, los lugares, los nombres y la geografía de detalle; sin textos ni formas, así que pesa poco. Dáselo a Claude cuando quieras que lo nuevo enlace con lo que ya tienes («véase …» en los textos, relaciones), que no repita algo que ya está, o que borre o cambie varias cosas. Con él, Claude comprueba el paquete antes de dártelo. Lleva también lo que aún no has subido (tus cambios y los paquetes que solo están en ese dispositivo), y lo dice. Tampoco es un paquete: no se sube.
 
-## Ver un paquete antes de aplicarlo
+## Ver un paquete antes de subirlo
 
-Los paquetes que prepara Claude (archivos .zip) se pueden mirar en el mapa antes de subirlos al repositorio de datos: ⚙ → *Ver un paquete antes de aplicarlo* → *Elegir paquete…*, o arrastra el .zip sobre el mapa. La app lo aplica en memoria sobre los datos que estás viendo y abre lo primero que trae. Una barra arriba dice qué es, cuántas filas añade, cambia o borra y, si encuentra problemas (algo que se añade y ya existe, algo que se cambia y no existe), los lista: ese paquete se rechazaría al aplicarlo. Nada se guarda; *Salir de la vista previa* lo deja todo como estaba. Cómo se aplica un paquete está en el README del repositorio de datos.
+Los paquetes que prepara Claude (archivos .zip) se pueden mirar en el mapa antes de subirlos al repositorio de datos: ⚙ → *Paquetes* → *Elegir paquete…*, o arrastra el .zip sobre el mapa. La app lo aplica en memoria sobre los datos que estás viendo y abre lo primero que trae. Una barra arriba dice qué es (si es largo, un clic lo enseña entero), cuántas filas añade, cambia o borra y, si encuentra problemas (algo que se añade y ya existe, algo que se cambia y no existe), los lista: ese paquete se rechazaría al aplicarlo. Nada se guarda; *Salir de la vista previa* lo deja todo como estaba. Cómo se aplica un paquete está en el README del repositorio de datos.
 
-Con un token que puede escribir, la barra tiene además **Subir al repositorio**: el .zip va tal cual a `paquetes/entrada/` (si ya se usó ese nombre, con -2, -3…), como si lo subieras en github.com. La vista previa sigue hasta que la GitHub Action lo aplica (uno o dos minutos); entonces la app sincroniza y sale de ella, y lo ves ya en tus datos. Si la vista previa ve problemas, pregunta antes de subirlo; si la Action lo rechaza, lo dice y la barra vuelve a ofrecer subirlo. Así puedes pedirle cambios a Claude, mirar cada versión aquí y subir solo la buena. Si el paquete cambia algo que tú también has cambiado en ese dispositivo sin subirlo, la vista previa lo dice y enseña lo tuyo.
+El título del paquete sale en el idioma de la app si el paquete lo trae en ese idioma. Los que hacía el skill antes de la 0.19.3 lo traen solo en uno, casi siempre en español.
+
+Desde la barra se puede:
+
+- **Añadir solo en este dispositivo:** el paquete se queda ahí, por encima de tus datos, sin subirlo (ver abajo).
+- **Subir al repositorio** (con un token que puede escribir): el .zip va tal cual a `paquetes/entrada/` (si ya se usó ese nombre, con -2, -3…), como si lo subieras en github.com. La vista previa sigue hasta que la GitHub Action lo aplica (uno o dos minutos); entonces la app sincroniza y sale de ella, y lo ves ya en tus datos. Si la vista previa ve problemas, pregunta antes de subirlo; si la Action lo rechaza, lo dice y la barra vuelve a ofrecer subirlo.
+
+En el móvil, mientras hay un panel abierto, la barra se encoge (el título en un renglón y los botones con menos letras) para dejar mapa a la vista; al cerrarlo, se ve entera.
+
+Así puedes pedirle cambios a Claude, mirar cada versión y subir solo la buena. Si el paquete cambia algo que tú también has cambiado en ese dispositivo sin subirlo, la vista previa lo dice y enseña lo tuyo.
+
+### Paquetes que solo están en un dispositivo
+
+Un paquete añadido así se ve como si ya estuviera en tus datos, también sin conexión y después de sincronizar, y sus elementos se pueden cambiar en la app. ⚙ → *Paquetes* tiene la lista, con *Subir* y *Quitar* en cada uno.
+
+- **Una versión nueva** se mira y se añade igual. Si se llama como el que tienes, o añade algo de lo que añade él, lo sustituye: la barra lo dice antes. Lo que hayas cambiado en la app en sus elementos sigue ahí.
+- **Al subirlo** se sigue viendo. Cuando la GitHub Action lo aplica, llega a tus datos como cualquier otro, la copia del dispositivo se quita sola y la app lo dice. Da igual desde dónde lo subas, también a mano en github.com.
+- **Los cambios que hagas en sus elementos** se guardan en el dispositivo, como los demás, y se pueden subir en cuanto el paquete esté en el repositorio. Si quitas el paquete, se van con él los de los elementos que solo estaban en él; *Recuperar*, en el aviso, lo devuelve todo.
+- Si a tus datos llega solo una parte de lo que añade (otra versión del mismo paquete, por ejemplo), deja de verse y la lista lo dice: quítalo.
+- Uno que añade algo que tus datos ya tienen no se puede añadir al dispositivo: solo mirar.
 
 ## Sin conexión y varios dispositivos
 
@@ -250,7 +277,7 @@ Cada dispositivo, y cada navegador, guarda su propia copia: la app (unos 48 MB, 
 
 Los dispositivos no hablan entre sí: todos leen el mismo repositorio de datos, así que lo que añadas allí llega a cada uno la próxima vez que se abra con internet. Solo leen; el único que escribe, si le das un token que puede, es el dispositivo desde el que subes tus cambios, y lo hace como cualquier paquete (un archivo nuevo en `paquetes/entrada/`, que aplica la Action). Lo que cambias en la app y no subes se queda en ese dispositivo (ver *Dónde se guarda*).
 
-La copia vive dentro del navegador (IndexedDB), no en una carpeta que se pueda abrir. Para verla en el ordenador: F12 → *Application* (en Firefox, *Almacenamiento*) → *IndexedDB* → `mapa-historico`. Si borras los datos del sitio, o desinstalas la app en Android, se borran la copia y el token; con internet se vuelve a conectar y se descarga todo de nuevo: la copia es un espejo del repositorio de datos. Lo que **sí** se perdería son tus cambios sin subir y lo que tengas a medias en el editor, que están en otra base (`mapa-historico-cambios`) y en ningún otro sitio: súbelos, o descarga una copia antes. Desconectar los datos en ⚙ no los borra: vuelven a verse al conectar el mismo repositorio.
+La copia vive dentro del navegador (IndexedDB), no en una carpeta que se pueda abrir. Para verla en el ordenador: F12 → *Application* (en Firefox, *Almacenamiento*) → *IndexedDB* → `mapa-historico`. Si borras los datos del sitio, o desinstalas la app en Android, se borran la copia y el token; con internet se vuelve a conectar y se descarga todo de nuevo: la copia es un espejo del repositorio de datos. Lo que **sí** se perdería son tus cambios sin subir y lo que tengas a medias en el editor, que están en otra base (`mapa-historico-cambios`) y en ningún otro sitio: súbelos, o descarga una copia antes. También los paquetes que solo estén en ese dispositivo (`mapa-historico-paquetes`), aunque de esos tienes el .zip. Desconectar los datos en ⚙ no los borra: vuelven a verse al conectar el mismo repositorio.
 
 ## Si el mapa va lento
 

@@ -117,10 +117,11 @@ export class Configuracion {
 
   /**
    * Texto de la interfaz con sus variables sustituidas: t('deslizador.ventana', {v: '±5 años'}).
-   * Si la clave no existe en ningún idioma, devuelve la propia clave para que se note.
+   * Si la clave no existe en ningún idioma, devuelve la propia clave para que se note. `idioma`: en otro que no es el
+   * de la app.
    */
-  t(clave, variables = {}) {
-    const plantilla = this.elegir(this.textos.get(clave)) || clave;
+  t(clave, variables = {}, idioma = this.idioma) {
+    const textos = this.textos.get(clave), plantilla = textos?.[idioma] || this.elegir(textos) || clave;
     return plantilla.replace(/\{(\w+)\}/g, (todo, nombre) => (nombre in variables ? String(variables[nombre]) : todo));
   }
 

@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.19.3 · 25 de diciembre de 2026
+
+- **Un paquete se puede añadir solo a este dispositivo** desde la vista previa, sin subirlo: *Añadir solo en este dispositivo*. Se ve por encima de tus datos, también sin conexión, y sus elementos se pueden cambiar. ⚙ → *Paquetes* tiene la lista, con *Subir* y *Quitar*. Una versión nueva del mismo paquete sustituye a la que hay; cuando el paquete llega a tus datos, la copia se quita sola. Un cambio hecho en la app en uno de sus elementos se puede subir después del paquete, no antes: la app lo dice.
+- **El título de la vista previa, en tu idioma.** Los paquetes lo traían en uno solo. Desde ahora el skill lo escribe en los tres, y corto; los paquetes que hace la app con tus cambios, también. Uno que ya tengas hecho lo sigue enseñando como lo trae. Si es largo, se ven tres renglones y, al pulsarlo, entero.
+- **Lo que se señala en el mapa, en tres niveles.** Al seleccionar un elemento, sus formas se ven solo algo más intensas; las que nombra la página que lees llevan además un borde discontinuo; y la de un enlace del texto, al pasar por encima o pulsarlo, un borde continuo y un halo. Antes, seleccionar un elemento ya les ponía el borde a todas, y no se notaba cuál era la del enlace.
+- **Las áreas de los elementos, encima de las marismas, los oasis y las depresiones** de la geografía de detalle, que las tapaban (la mancha de los rechit en el delta). El mar, los lagos y los ríos siguen yendo encima. El relieve, si está encendido, da ahora sombra también a los oasis y las marismas.
+- **Al pulsar un enlace a una forma,** se queda señalada cuatro segundos aunque el ratón o el dedo se vayan (antes podía apagarse antes de que el mapa llegara), y después mientras el ratón siga encima.
+- **En el móvil, en la vista previa de un paquete,** la barra se encoge mientras hay un panel abierto, y un enlace a una forma la encuadra en el trozo de mapa que queda a la vista (antes quedaba detrás del panel).
+
 ## 0.19.2 · 25 de diciembre de 2026
 
 - **Cuándo sale la información de las rutas, las líneas y las áreas**, a elegir en ⚙ para cada dispositivo: al pasar el ratón por encima (como hasta ahora), solo con un clic (y un doble clic abre el elemento) o cuando el ratón lleva dos segundos quieto encima. Con el dedo: con un toque, y el botón *Abrir* (como hasta ahora) o dos toques abren el elemento; o manteniendo pulsado, y un toque lo abre. Los símbolos siguen igual.

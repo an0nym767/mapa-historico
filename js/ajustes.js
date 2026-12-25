@@ -3,7 +3,8 @@
  * cuándo sale el aviso de las formas, conexión con el repositorio de datos (y si su token puede escribir), tus
  * elementos (añadir uno, lo que está a medias y los cambios de este
  * dispositivo), lo que se exporta para Claude, los elementos ocultos en este
- * dispositivo, vista previa de paquetes, medir el rendimiento y avisos.
+ * dispositivo, los paquetes (vista previa y los que están solo aquí), medir el
+ * rendimiento y avisos.
  *
  * La conexión (repositorio y token) se guarda solo en este dispositivo. El
  * token nunca se muestra después de guardarlo.
@@ -33,6 +34,8 @@ export class Ajustes {
    * @param {() => void} acciones.onMedir  mide lo fluido que va el mapa en este dispositivo
    * @param {() => Promise<boolean|null>} acciones.onComprobarToken  pregunta a GitHub si el token puede escribir
    * @param {(ids: string[]|null) => void} acciones.onMostrar  vuelve a mostrar elementos ocultos (null: todos)
+   * @param {(id: string) => Promise<void>} acciones.onSubirPaquete   sube al repositorio un paquete de este dispositivo
+   * @param {(id: string) => Promise<void>} acciones.onQuitarPaquete  lo quita del dispositivo
    */
   constructor(dialogo, acciones) {
     this.dialogo = dialogo;
@@ -187,6 +190,12 @@ export class Ajustes {
             <button type="button" data-accion="paquete">${escapar(cfg.t('ajustes.paquete_boton'))}</button>
             <input type="file" name="paquete" accept=".zip,application/zip" hidden>
           </div>
+          ${estado.paquetes?.length ? `
+          <h3>${escapar(cfg.t('paquetes.titulo', { n: estado.paquetes.length }))}</h3>
+          <ul class="ajustes-lista ajustes-paquetes">${estado.paquetes.map(p => `<li><span>${escapar(p.titulo)}${p.estado ? ` <small class="marca-${p.estado}">${escapar(cfg.t(`paquetes.${p.estado}`))}</small>` : ''}</span>
+            ${p.estado || estado.puedeSubir === false ? '' : `<button type="button" data-accion="subir-paquete" data-id="${escapar(p.id)}">${escapar(cfg.t('paquetes.subir_corto'))}</button>`}
+            <button type="button" data-accion="quitar-paquete" data-id="${escapar(p.id)}">${escapar(cfg.t('editor.quitar'))}</button></li>`).join('')}</ul>
+          <p class="ajustes-ayuda">${escapar(cfg.t('paquetes.ayuda'))}</p>` : ''}
         </fieldset>
 
         <fieldset class="ajustes-datos">
@@ -250,6 +259,10 @@ export class Ajustes {
         await this.acciones.onDesconectar();
       } else if (accion === 'paquete') {
         form.paquete.click();
+      } else if (accion === 'subir-paquete') {
+        await this.acciones.onSubirPaquete?.(boton.dataset.id);
+      } else if (accion === 'quitar-paquete') {
+        await this.acciones.onQuitarPaquete?.(boton.dataset.id);
       } else if (accion === 'editar') {
         this.dialogo.close();
         this.acciones.onEditar?.(boton.dataset.id || null);

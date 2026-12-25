@@ -398,8 +398,10 @@ const hoy = d => `${d.getFullYear()}-${dosCifras(d.getMonth() + 1)}-${dosCifras(
  */
 const nombrePaquete = (tema, d) => `${hoy(d)}_${tema}_${dosCifras(d.getHours())}${dosCifras(d.getMinutes())}${dosCifras(d.getSeconds())}.zip`;
 
-const cabecera = (descripcion, idioma, esquema, ahora) => filasACsv(['clave', 'valor'], [
-  { clave: 'descripcion', valor: descripcion }, { clave: 'fecha', valor: hoy(ahora) },
+/** paquete.csv. `descripciones`: {es, en…}; la de `idioma` va también sin idioma, que es donde la busca la GitHub Action. */
+const cabecera = (descripciones, idioma, esquema, ahora) => filasACsv(['clave', 'valor'], [
+  { clave: 'descripcion', valor: descripciones[idioma] }, ...Object.entries(descripciones).map(([i, valor]) => ({ clave: `descripcion_${i}`, valor })),
+  { clave: 'fecha', valor: hoy(ahora) },
   { clave: 'idioma_origen', valor: idioma }, { clave: 'esquema', valor: esquema },
 ]);
 
@@ -412,8 +414,8 @@ const cabecera = (descripcion, idioma, esquema, ahora) => filasACsv(['clave', 'v
  *
  * @param {object} p
  * @param p.idiomas      códigos de los idiomas de los datos
- * @param p.idioma       el de la descripción
- * @param p.descripcion  función: títulos → texto
+ * @param p.idioma       el de la app
+ * @param p.descripcion  función: (títulos, idioma) → texto
  * @param p.conCambios   añade cambios.json, para seguir con ellos en otro dispositivo (y la versión de la app)
  * @returns {Promise<{ids: string[], nombre, descripcion, esquema, archivos: Map, quedan: Map}|null>}
  *   `quedan`: cómo queda cada elemento; null si no hay nada que mandar
@@ -428,7 +430,7 @@ export async function empaquetar(fuente, cambios, { ids = null, idiomas, idioma,
   }
   const datos = await conLoEnviado(fuente, conCambios ? [] : cambios, idiomas);
 
-  const tablas = new Map(), archivos = new Map(), quedan = new Map(), titulos = [], formas = [];
+  const tablas = new Map(), archivos = new Map(), quedan = new Map(), formas = [];
   let esquema = ESQUEMA_BASICO;
   const pide = version => { esquema = Math.max(esquema, version); };
   for (const c of enOrden(cambios).filter(x => elegidos.has(x.id))) {
@@ -444,15 +446,15 @@ export async function empaquetar(fuente, cambios, { ids = null, idiomas, idioma,
     if (partes.formas.length) pide(resultado.formas.some(esDeEsquema13) ? ESQUEMA_RUTAS : ESQUEMA_FORMAS);
     for (const ruta of partes.imagenes) if (c.archivos?.[ruta]) archivos.set(ruta, new Uint8Array(await c.archivos[ruta].arrayBuffer()));
     quedan.set(c.id, resultado);
-    titulos.push(resultado.fila[`titulo_${idioma}`] || tituloDe(resultado.fila, idiomas) || c.id);
   }
   if (!tablas.size && !archivos.size && !formas.length) return null;
   if ([...tablas.values()].flat().some(f => f.por_traducir || f.origen === 'retocado')) pide(ESQUEMA_POR_TRADUCIR);
   for (const [tabla, filas] of tablas) {
     if (columnasDe(filas).some(c => TABLAS[tabla].comunes?.some(x => c.startsWith(`${x}_`)))) pide(ESQUEMA_POR_IDIOMAS);
   }
-  const texto = descripcion(titulos);
-  const salida = new Map([['paquete.csv', cabecera(texto, idioma, String(esquema), ahora)]]);
+  const titulosEn = i => [...quedan].map(([id, { fila }]) => fila[`titulo_${i}`] || tituloDe(fila, idiomas) || id);
+  const textos = Object.fromEntries([...new Set([idioma, ...idiomas])].map(i => [i, descripcion(titulosEn(i), i)]));
+  const salida = new Map([['paquete.csv', cabecera(textos, idioma, String(esquema), ahora)]]);
   for (const [tabla, filas] of tablas) salida.set(`${tabla}.csv`, filasACsv(['accion', ...columnasDe(filas)], filas));
   if (formas.length) salida.set('geometrias.geojson', comoGeoJson(formas));
   for (const [ruta, contenido] of archivos) salida.set(ruta, contenido);
@@ -462,18 +464,18 @@ export async function empaquetar(fuente, cambios, { ids = null, idiomas, idioma,
       cambios: enOrden(cambios).filter(c => quedan.has(c.id)).map(({ id, base, ahora: tuyo, creado, cambiado }) => ({ id, base, ahora: tuyo, creado, cambiado })),
     })}\n`);
   }
-  return { ids: [...quedan.keys()], nombre: nombrePaquete(quedan.size === 1 ? [...quedan.keys()][0] : 'cambios', ahora), descripcion: texto, esquema, archivos: salida, quedan };
+  return { ids: [...quedan.keys()], nombre: nombrePaquete(quedan.size === 1 ? [...quedan.keys()][0] : 'cambios', ahora), descripcion: textos[idioma], esquema, archivos: salida, quedan };
 }
 
 const tituloDe = (fila, idiomas) => idiomas.map(i => fila[`titulo_${i}`]).find(Boolean);
 
-/** El paquete que borra un elemento de los datos (se lleva sus paneles, textos, formas, fuentes y lo demás). */
-export function paqueteBaja(id, { idioma, descripcion, ahora = new Date() }) {
+/** El paquete que borra un elemento de los datos (se lleva sus paneles, textos, formas, fuentes y lo demás). `descripciones`: {es, en…}. */
+export function paqueteBaja(id, { idioma, descripciones, ahora = new Date() }) {
   const archivos = new Map([
-    ['paquete.csv', cabecera(descripcion, idioma, String(ESQUEMA_BASICO), ahora)],
+    ['paquete.csv', cabecera(descripciones, idioma, String(ESQUEMA_BASICO), ahora)],
     ['elementos.csv', filasACsv(['accion', 'id'], [{ accion: 'baja', id }])],
   ]);
-  return { id, nombre: nombrePaquete(id, ahora), descripcion, archivos };
+  return { id, nombre: nombrePaquete(id, ahora), descripcion: descripciones[idioma], archivos };
 }
 
 /**

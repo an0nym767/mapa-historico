@@ -143,13 +143,14 @@ ajustes.estado_ejemplo,Estás viendo los datos de ejemplo. Conecta tu repositori
 ajustes.etiqueta_ejemplo,Ejemplo,Example,Beispiel
 ajustes.avisos,Avisos de los datos ({n}),Data warnings ({n}),Hinweise zu den Daten ({n})
 ajustes.version,Versión {v},Version {v},Version {v}
-ajustes.paquete,Ver un paquete antes de aplicarlo,Preview a package before applying it,Paket vor dem Anwenden ansehen
-ajustes.paquete_ayuda,Elige el .zip que te ha dado Claude (o arrástralo sobre el mapa) para verlo en el mapa. No se guarda nada.,Choose the .zip that Claude gave you (or drag it onto the map) to see it on the map. Nothing is saved.,"Wähle die .zip-Datei, die dir Claude gegeben hat (oder zieh sie auf die Karte), um sie auf der Karte zu sehen. Es wird nichts gespeichert."
+ajustes.paquete,Paquetes,Packages,Pakete
+ajustes.paquete_ayuda,"Elige el .zip que te ha dado Claude (o arrástralo sobre el mapa) para verlo en el mapa. Desde ahí lo puedes subir, o quedártelo solo en este dispositivo.","Choose the .zip that Claude gave you (or drag it onto the map) to see it on the map. From there you can upload it, or keep it on this device only.","Wähle die .zip-Datei, die dir Claude gegeben hat (oder zieh sie auf die Karte), um sie auf der Karte zu sehen. Von dort aus kannst du sie hochladen oder nur auf diesem Gerät behalten."
 ajustes.paquete_boton,Elegir paquete…,Choose package…,Paket wählen…
 vista.titulo,Vista previa: {descripcion},Preview: {descripcion},Vorschau: {descripcion}
 vista.resumen,{altas} altas · {cambios} cambios · {bajas} bajas,{altas} added · {cambios} changed · {bajas} removed,{altas} neu · {cambios} geändert · {bajas} gelöscht
 vista.problemas,Problemas ({n}): el paquete se rechazaría,Problems ({n}): the package would be rejected,Probleme ({n}): Das Paket würde abgelehnt
 vista.salir,Salir de la vista previa,Exit preview,Vorschau beenden
+vista.salir_corto,Salir,Exit,Beenden
 vista.error,No se puede abrir el paquete: {detalle},Cannot open the package: {detalle},Das Paket lässt sich nicht öffnen: {detalle}
 error.token,GitHub no acepta el token: puede que haya caducado o que esté mal copiado.,GitHub does not accept the token: it may have expired or been copied incorrectly.,GitHub akzeptiert das Token nicht: Es ist vielleicht abgelaufen oder falsch kopiert.
 error.repositorio,"No se encuentra el repositorio, o el token no tiene acceso a él.","The repository was not found, or the token has no access to it.","Das Repository wurde nicht gefunden, oder das Token hat keinen Zugriff darauf."
@@ -183,6 +184,11 @@ exportar.hecho,Elemento exportado: dáselo a Claude junto con lo que quieras cam
 exportar.error,No se ha podido exportar: {detalle},Could not export: {detalle},Export nicht möglich: {detalle}
 vista.volver_editor,Volver al editor,Back to the editor,Zurück zum Editor
 vista.subir,Subir al repositorio,Upload to the repository,Ins Repository hochladen
+vista.anadir,Añadir solo en este dispositivo,Add on this device only,Nur auf diesem Gerät hinzufügen
+vista.anadir_corto,Añadir aquí,Add here,Hier behalten
+vista.anadir_ayuda,"Se queda aquí, por encima de tus datos, sin subirlo. Podrás subirlo o quitarlo en los ajustes.","It stays here, on top of your data, without uploading it. You can upload or remove it in the settings.","Es bleibt hier, über deinen Daten, ohne es hochzuladen. In den Einstellungen kannst du es hochladen oder entfernen."
+vista.sustituye,"Al añadirlo aquí, sustituye a {titulos}, que ya está en este dispositivo.","Adding it here replaces {titulos}, which is already on this device.","Hier hinzugefügt, ersetzt es {titulos}, das schon auf diesem Gerät ist."
+vista.esquema,El paquete pide la versión {necesitas} del esquema de datos y tu repositorio tiene la {tienes}: ponlo al día antes de subirlo.,The package needs version {necesitas} of the data schema and your repository has version {tienes}: update it before uploading.,"Das Paket braucht Version {necesitas} des Datenschemas, dein Repository hat Version {tienes}: Aktualisiere es vor dem Hochladen."
 vista.subido,"Subido: se verá en tus datos cuando la GitHub Action lo aplique, en uno o dos minutos.","Uploaded: it will show up in your data once the GitHub Action applies it, in a minute or two.","Hochgeladen: Es erscheint in deinen Daten, sobald die GitHub Action es anwendet, in ein bis zwei Minuten."
 vista.subir_con_problemas,La vista previa ve {n} problemas: la GitHub Action probablemente rechazará el paquete. ¿Subirlo igualmente?,The preview found {n} problems: the GitHub Action will probably reject the package. Upload it anyway?,Die Vorschau hat {n} Probleme gefunden: Die GitHub Action wird das Paket wahrscheinlich ablehnen. Trotzdem hochladen?
 ajustes.a_mano,Tus elementos,Your items,Deine Elemente
@@ -246,6 +252,7 @@ borrar.ya_pedido,Ya pediste borrar «{titulo}»: desaparecerá cuando la GitHub 
 borrar.titulo,¿Borrar u ocultar «{titulo}»?,Delete or hide “{titulo}”?,„{titulo}“ löschen oder ausblenden?
 borrar.contenido,Paneles (con sus textos): {paneles} · Formas del mapa: {formas} · Elementos relacionados: {relaciones},Panels (with their texts): {paneles} · Map shapes: {formas} · Related items: {relaciones},Seiten (mit ihren Texten): {paneles} · Kartenformen: {formas} · Verbundene Elemente: {relaciones}
 borrar.solo_lectura,El token de este dispositivo solo puede leer: desde aquí no se puede borrar en el repositorio.,The token on this device can only read: it cannot delete in the repository from here.,Das Token auf diesem Gerät kann nur lesen: Von hier aus lässt sich im Repository nichts löschen.
+borrar.de_paquete,Viene en un paquete que solo está en este dispositivo: {paquete} Para quitarlo con todo lo que trae: ajustes → Paquetes.,It comes in a package that is only on this device: {paquete} To remove it with everything it brings: settings → Packages.,"Es gehört zu einem Paket, das nur auf diesem Gerät ist: {paquete} Um es mit allem zu entfernen: Einstellungen → Pakete."
 borrar.repositorio,Borrar del repositorio,Delete from the repository,Aus dem Repository löschen
 borrar.repositorio_ayuda,"Se borra de tus datos con todo lo suyo, en todos tus dispositivos. Los textos que lo enlazan se quedan como texto normal. Desde la app no se puede deshacer (con git, sí).","It is deleted from your data with everything that belongs to it, on all your devices. Texts that link to it keep the words as normal text. It cannot be undone in the app (it can with git).","Es wird mit allem, was dazugehört, aus deinen Daten gelöscht, auf allen deinen Geräten. Texte, die darauf verlinken, behalten die Wörter als normalen Text. In der App lässt sich das nicht rückgängig machen (mit git schon)."
 borrar.ocultar,Ocultar en este dispositivo,Hide on this device,Auf diesem Gerät ausblenden
@@ -452,6 +459,17 @@ cambios.recibir_aqui,Se juntan con los datos de aquí. Podrás subirlos cuando q
 cambios.recibir_ver,Solo verlos,Just look at them,Nur ansehen
 cambios.recibir_ver_ayuda,"En una vista previa, sin guardar nada.","In a preview, without saving anything.","In einer Vorschau, ohne etwas zu speichern."
 cambios.recibidos,Elementos guardados en este dispositivo: {n}.,Items saved on this device: {n}.,Auf diesem Gerät gespeicherte Elemente: {n}.
+paquetes.titulo,Solo en este dispositivo ({n}),On this device only ({n}),Nur auf diesem Gerät ({n})
+paquetes.ayuda,"Se ven aquí por encima de tus datos. Cuando la GitHub Action aplique uno que hayas subido, se quitará solo de esta lista.","They show here on top of your data. Once the GitHub Action applies one you uploaded, it leaves this list by itself.","Sie sind hier über deinen Daten zu sehen. Sobald die GitHub Action ein hochgeladenes anwendet, verschwindet es von selbst aus dieser Liste."
+paquetes.subir_corto,Subir,Upload,Hochladen
+paquetes.subir,Subir el paquete,Upload the package,Paket hochladen
+paquetes.subido,"Subido, esperando a GitHub","Uploaded, waiting for GitHub","Hochgeladen, wartet auf GitHub"
+paquetes.choca,No se ve: parte de lo que añade ya está en tus datos. Será otra versión del mismo paquete.,Not shown: part of what it adds is already in your data. It is probably another version of the same package.,Nicht zu sehen: Ein Teil davon ist schon in deinen Daten. Es ist wohl eine andere Fassung desselben Pakets.
+paquetes.ilegible,No se puede leer.,It cannot be read.,Es lässt sich nicht lesen.
+paquetes.anadido,El paquete se queda en este dispositivo. Para subirlo o quitarlo: ajustes → Paquetes.,The package stays on this device. To upload or remove it: settings → Packages.,Das Paket bleibt auf diesem Gerät. Hochladen oder entfernen: Einstellungen → Pakete.
+paquetes.sin_guardar,No se ha podido guardar el paquete en este dispositivo: {detalle},The package could not be saved on this device: {detalle},Das Paket konnte auf diesem Gerät nicht gespeichert werden: {detalle}
+paquetes.en_los_datos,«{titulo}» ya está en tus datos: se ha quitado la copia de este dispositivo.,“{titulo}” is now in your data: the copy on this device has been removed.,„{titulo}“ ist jetzt in deinen Daten: Die Kopie auf diesem Gerät wurde entfernt.
+paquetes.antes,«{titulo}» viene en un paquete que solo está en este dispositivo. Sube antes el paquete: {paquete},“{titulo}” comes in a package that is only on this device. Upload the package first: {paquete},"„{titulo}“ gehört zu einem Paket, das nur auf diesem Gerät ist. Lade zuerst das Paket hoch: {paquete}"
 cambios.guardado,Guardado en este dispositivo.,Saved on this device.,Auf diesem Gerät gespeichert.
 cambios.deshacer,Deshacer mis cambios,Undo my changes,Meine Änderungen rückgängig machen
 cambios.quitar,Quitarlo de este dispositivo,Remove it from this device,Von diesem Gerät entfernen
@@ -609,7 +627,7 @@ formas.quitar_titulo,¿Quitar «{nombre}»?,Remove “{nombre}”?,„{nombre}�
 formas.quitar_texto,Se quita del elemento con todo lo dibujado.,It is removed from the item with everything drawn.,Sie wird mit allem Gezeichneten aus dem Element entfernt.
 formas.quitar_enlaces,"En los textos que la enlazan se queda el texto, sin el enlace.","In the texts that link to it, the text stays, without the link.","In den Texten, die auf sie verlinken, bleibt der Text ohne den Link."
 formas.resaltar,Formas que se marcan mientras se lee,Shapes marked while reading,Beim Lesen hervorgehobene Formen
-formas.resaltar_ayuda,"Al llegar a esta página, en el mapa se marcan solo las elegidas. Sin elegir ninguna, todas las del elemento.","On reaching this page, only the chosen ones are marked on the map. If none is chosen, all of the item's shapes are.",Auf dieser Seite werden auf der Karte nur die gewählten hervorgehoben. Ohne Auswahl alle Formen des Elements.
+formas.resaltar_ayuda,"Al llegar a esta página, las elegidas se marcan en el mapa con un borde. Sin elegir ninguna, todas las del elemento se ven algo más intensas, sin borde.","On reaching this page, the chosen ones are marked on the map with an outline. If none is chosen, all of the item's shapes look slightly stronger, without an outline.","Auf dieser Seite werden die gewählten auf der Karte mit einem Rand markiert. Ohne Auswahl sind alle Formen des Elements etwas kräftiger zu sehen, ohne Rand."
 formas.mal_extremos,La ruta necesita la fecha en que sale y la fecha en que llega.,The route needs the date it leaves and the date it arrives.,Die Route braucht das Datum des Aufbruchs und das der Ankunft.
 formas.mal_orden,Las fechas de una ruta van en orden: esta es anterior a otra de antes.,The dates of a route go in order: this one is earlier than a previous one.,Die Daten einer Route sind geordnet: Dieses liegt vor einem früheren.
 formas.mal_vacia,Esta forma no tiene nada dibujado: dibújala o quítala.,Nothing is drawn in this shape: draw it or remove it.,In dieser Form ist nichts gezeichnet: Zeichne sie oder entferne sie.

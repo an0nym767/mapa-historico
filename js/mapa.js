@@ -30,7 +30,7 @@ import { calcularCercanos, camaraParaCercanos, imagenDistintivo } from './cercan
 import { Paisaje } from './paisaje.js';
 import { Puntero } from './puntero.js';
 import { Signos } from './signos-capa.js';
-import { Terreno } from './terreno.js';
+import { FIN_DEL_TERRENO, Terreno } from './terreno.js';
 import { ZonasGeografia } from './zonas-geografia.js';
 import { RelievePropio } from './relieve-propio.js';
 import { Hielo } from './hielo.js';
@@ -91,9 +91,10 @@ const COLOR = {
  * dibujan como el resto del mapa de fondo, cada forma en sus años y desde su
  * zoom (el filtro de zoom va por zooms enteros), y mezcladas con las de la capa
  * base, en este orden (ver el estilo): el terreno (depresiones, oasis y
- * pantanos, estos dos de terreno.js), las orillas de los ríos, el agua (los lagos
- * y el mar de la capa base y encima los de los datos, con su costa) y, sobre
- * todo ello, el agua de los ríos y lo que se señala en un punto. La `tierra` de
+ * pantanos, estos dos de terreno.js), debajo de las áreas de los elementos y
+ * del relieve; las orillas de los ríos, el agua (los lagos y el mar de la capa
+ * base y encima los de los datos, con su costa) y, sobre todo ello, el agua de
+ * los ríos y lo que se señala en un punto. La `tierra` de
  * los datos no tiene capa: se le quita al mar (zonas-geografia.js). Al pulsar
  * cualquiera, un aviso dice qué es (mostrarGeografia).
  */
@@ -105,6 +106,8 @@ const capasTerreno = () => [
   // Los oasis y los pantanos los pinta terreno.js, con el borde suave y sus signos: aquí, su polígono, solo para pulsarlo.
   { id: 'geografia-oasis', type: 'fill', source: 'geografia', filter: deGeografia(['oasis']), paint: { 'fill-opacity': 0 } },
   { id: 'geografia-pantano', type: 'fill', source: 'geografia', filter: deGeografia(['pantano']), paint: { 'fill-opacity': 0 } },
+  // No pinta nada: marca dónde acaba el terreno. Lo que se pone después (terreno.js, manchas.js) va debajo o encima de ella.
+  { id: FIN_DEL_TERRENO, type: 'fill', source: 'geografia', layout: { visibility: 'none' } },
 ];
 const capasAguaPropia = () => [
   { id: 'geografia-mar', type: 'fill', source: 'geografia', filter: deGeografia(['mar']), paint: { 'fill-color': COLOR.mar } },
@@ -402,22 +405,30 @@ const ALCANZABLE = ['any', ['!', ['to-boolean', ['get', 'soloSel']]], ['==', ['g
   ['in', ['concat', '|', ['get', 'id'], '|'], ['global-state', 'marcadas']]];
 
 /**
- * Las formas que se señalan: todas las del elemento seleccionado o, si la página que se está leyendo dice cuáles
- * (`resaltar`), solo esas («marcadas»: sus ids entre barras, «|una|otra|»).
+ * Cómo se señala una forma, de menos a más (las manchas con imagen, igual, en manchas.js):
+ * - ALUDIDA: las del elemento seleccionado, algo más intensas y sin borde. Si la página que se está leyendo dice cuáles
+ *   (`resaltar`), solo esas;
+ * - MARCADA: las que nombra la página («marcadas»: sus ids entre barras, «|una|otra|»), con un borde discontinuo;
+ * - ENLAZADA: la del enlace del texto por el que se pasa o que se ha pulsado, con un borde fuerte y un halo.
  */
 const MARCADA = ['in', ['concat', '|', ['get', 'id'], '|'], ['global-state', 'marcadas']];
-const SENALADA = ['case', ['==', ['global-state', 'marcadas'], ''], ['==', ['get', 'elemento'], ['global-state', 'seleccion']], MARCADA];
+const ALUDIDA = ['case', ['==', ['global-state', 'marcadas'], ''], ['==', ['get', 'elemento'], ['global-state', 'seleccion']], MARCADA];
+const ENLAZADA = ['==', ['get', 'id'], ['global-state', 'forma']];
+const BORDE_MARCADA = { 'line-color': COLOR.seleccion, 'line-width': 2, 'line-dasharray': [2, 1.5] };
+const BORDE_ENLAZADA = { 'line-color': COLOR.seleccion, 'line-width': 2.5 };
+const HALO_ENLAZADA = { 'line-color': ['get', 'color'], 'line-width': 10, 'line-blur': 4 };
+const REDONDA = { 'line-join': 'round', 'line-cap': 'round' };
 
 /**
- * Capas de las áreas de los elementos (relleno, borde, manchas difusas,
- * selección y resalte). Van dos veces: las de tierra, debajo del mar, que
+ * Capas de las áreas de los elementos (relleno, borde, manchas difusas y las
+ * señales de arriba). Van dos veces: las de tierra, debajo del mar, que
  * las recorta por la costa, y las que son también de mar (mar = si), encima.
  */
 function capasDeArea(mar, opacidadGeometria, esForma) {
   const sufijo = mar ? '-mar' : '';
   const enSuSitio = ['==', ['get', 'mar'], mar], enSuFecha = FILTRO_VE;
   const area = ['in', ['get', 'forma'], ['literal', ['area', 'difusa']]];
-  // Las manchas muy difusas con imagen se resaltan con un halo desenfocado (js/manchas.js), no con estas líneas.
+  // Las manchas con imagen se intensifican en js/manchas.js, y las muy difusas se señalan allí con un halo desenfocado, no con estas líneas.
   const conLinea = ['!', ['all', ['==', ['get', 'imagen'], true], ['>=', ['coalesce', ['get', 'difusa'], 0], UMBRAL_RESALTE]]];
   return [
     { id: `geo-area${sufijo}`, type: 'fill', source: 'geometrias', filter: ['all', esForma('area'), enSuSitio, enSuFecha, ALCANZABLE], paint: { 'fill-color': ['get', 'color'], 'fill-opacity': opacidadGeometria(0.22) } },
@@ -437,10 +448,11 @@ function capasDeArea(mar, opacidadGeometria, esForma) {
         'line-blur': ['interpolate', ['exponential', 2], ['zoom'], 2, 6, 4.5, 10, 6, 24, 9, 190],
       },
     },
-    { id: `geo-resaltada${sufijo}`, type: 'line', source: 'geometrias', filter: ['all', area, conLinea, enSuSitio, SENALADA, enSuFecha], paint: { 'line-color': COLOR.seleccion, 'line-width': 2, 'line-dasharray': [2, 1.5], 'line-opacity': opacidadGeometria(1) } },
-    // Forma resaltada desde un enlace del texto de un panel: un halo de su color.
-    { id: `geo-forma-relleno${sufijo}`, type: 'fill', source: 'geometrias', filter: ['all', area, conLinea, enSuSitio, ['==', ['get', 'id'], ['global-state', 'forma']], enSuFecha], paint: { 'fill-color': ['get', 'color'], 'fill-opacity': opacidadGeometria(0.3) } },
-    { id: `geo-forma-halo${sufijo}`, type: 'line', source: 'geometrias', filter: ['all', area, conLinea, enSuSitio, ['==', ['get', 'id'], ['global-state', 'forma']], enSuFecha], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 9, 'line-blur': 3, 'line-opacity': opacidadGeometria(0.55) } },
+    { id: `geo-aludida${sufijo}`, type: 'fill', source: 'geometrias', filter: ['all', area, ['!=', ['get', 'imagen'], true], enSuSitio, ALUDIDA, enSuFecha], paint: { 'fill-color': ['get', 'color'], 'fill-opacity': opacidadGeometria(0.18) } },
+    { id: `geo-resaltada${sufijo}`, type: 'line', source: 'geometrias', filter: ['all', area, conLinea, enSuSitio, MARCADA, ['!', ENLAZADA], enSuFecha], paint: { ...BORDE_MARCADA, 'line-opacity': opacidadGeometria(1) } },
+    { id: `geo-forma-relleno${sufijo}`, type: 'fill', source: 'geometrias', filter: ['all', area, conLinea, enSuSitio, ENLAZADA, enSuFecha], paint: { 'fill-color': ['get', 'color'], 'fill-opacity': opacidadGeometria(0.3) } },
+    { id: `geo-forma-halo${sufijo}`, type: 'line', source: 'geometrias', filter: ['all', area, conLinea, enSuSitio, ENLAZADA, enSuFecha], layout: REDONDA, paint: { ...HALO_ENLAZADA, 'line-opacity': opacidadGeometria(0.55) } },
+    { id: `geo-forma-borde${sufijo}`, type: 'line', source: 'geometrias', filter: ['all', area, conLinea, enSuSitio, ENLAZADA, enSuFecha], layout: REDONDA, paint: { ...BORDE_ENLAZADA, 'line-opacity': opacidadGeometria(1) } },
   ];
 }
 
@@ -549,10 +561,13 @@ function estilo(cfg, anio) {
         paint: { 'line-color': ESTILOS_FRONTERA.colores.nitida.color, 'line-width': ESTILOS_FRONTERA.colores.nitida.ancho },
       },
 
-      // Áreas de los elementos que son de tierra: el mar las tapa por la costa.
+      // El terreno de tus datos: encima de los colores de los estados y debajo de lo demás.
+      ...capasTerreno(),
+
+      // Áreas de los elementos que son de tierra: el agua (los ríos, los lagos y el mar) las tapa.
       ...capasDeArea(false, opacidadGeometria, esForma),
 
-      // El relieve sombreado, encima de los colores (de los biomas, las fronteras y las áreas): sombras y luces
+      // El relieve sombreado, encima de los colores (de los biomas, las fronteras, el terreno y las áreas): sombras y luces
       // semitransparentes, más marcadas de lejos (con teselas de poco detalle, el relieve se aplana). Se apaga en los
       // ajustes.
       {
@@ -560,8 +575,6 @@ function estilo(cfg, anio) {
         paint: { 'hillshade-method': 'igor', 'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 1, 0.9, 4, 0.6, 8, 0.5], 'hillshade-shadow-color': 'rgba(74, 54, 36, 0.55)',
                  'hillshade-highlight-color': 'rgba(255, 252, 240, 0.35)', 'hillshade-accent-color': 'rgba(74, 54, 36, 0.25)' },
       },
-      // El terreno de tus datos: el agua, la de la capa base y la suya, va encima.
-      ...capasTerreno(),
       // Las orillas de los ríos y los lagos, debajo del mar: el mar de cada época los tapa donde entonces había mar (un
       // río de hoy en un golfo que después se rellenó, los ríos de la prehistoria por las plataformas cuando volvían a
       // estar bajo el mar). Cada lago se ve en sus años (desde, hasta).
@@ -598,12 +611,16 @@ function estilo(cfg, anio) {
       ...capasDeArea(true, opacidadGeometria, esForma),
 
       // Líneas y rutas de los elementos: pueden cruzar el mar.
-      { id: 'geo-linea', type: 'line', source: 'geometrias', filter: ['all', esForma('linea'), enSuFecha], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 2.5, 'line-opacity': opacidadGeometria(0.9) } },
-      { id: 'geo-resaltada-linea', type: 'line', source: 'geometrias', filter: ['all', esForma('linea'), SENALADA, enSuFecha], paint: { 'line-color': COLOR.seleccion, 'line-width': 2, 'line-dasharray': [2, 1.5], 'line-opacity': opacidadGeometria(1) } },
-      { id: 'geo-forma-halo-linea', type: 'line', source: 'geometrias', filter: ['all', esForma('linea'), ['==', ['get', 'id'], ['global-state', 'forma']], enSuFecha], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 9, 'line-blur': 3, 'line-opacity': opacidadGeometria(0.55) } },
-      { id: 'rutas-halo', type: 'line', source: 'rutas', filter: ['all', ['any', ['==', ['get', 'id'], ['global-state', 'forma']], MARCADA], ['==', ['get', 'parte'], 'tramo']], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 9, 'line-blur': 3, 'line-opacity': ['*', 0.55, ['get', 'opacidad']] } },
+      // Sus señales, por debajo: un halo tenue, o más fuerte en las que nombra la página, y un borde a los dos lados con un enlace.
+      ...[['geometrias', '-linea', ['all', esForma('linea'), enSuFecha], opacidadGeometria], ['rutas', '-ruta', ['==', ['get', 'parte'], 'tramo'], factor => ['*', factor, ['get', 'opacidad']]]].flatMap(([source, sufijo, suyas, opacidad]) => [
+        { id: `geo-aludida${sufijo}`, type: 'line', source, filter: ['all', suyas, ALUDIDA], layout: REDONDA, paint: { 'line-color': ['get', 'color'], 'line-width': 9, 'line-blur': 4, 'line-opacity': opacidad(['case', ENLAZADA, 0, MARCADA, 0.55, 0.3]) } },
+        { id: `geo-forma-halo${sufijo}`, type: 'line', source, filter: ['all', suyas, ENLAZADA], layout: REDONDA, paint: { ...HALO_ENLAZADA, 'line-width': 16, 'line-opacity': opacidad(0.6) } },
+        { id: `geo-forma-borde${sufijo}`, type: 'line', source, filter: ['all', suyas, ENLAZADA], layout: REDONDA, paint: { ...BORDE_ENLAZADA, 'line-gap-width': 5, 'line-width': 2, 'line-opacity': opacidad(1) } },
+      ]),
+      { id: 'geo-linea', type: 'line', source: 'geometrias', filter: ['all', esForma('linea'), enSuFecha], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': ['case', ENLAZADA, 3.5, 2.5], 'line-opacity': opacidadGeometria(0.9) } },
+      { id: 'geo-resaltada-linea', type: 'line', source: 'geometrias', filter: ['all', esForma('linea'), MARCADA, ['!', ENLAZADA], enSuFecha], paint: { ...BORDE_MARCADA, 'line-opacity': opacidadGeometria(1) } },
       { id: 'rutas-tramo', type: 'line', source: 'rutas', filter: ['==', ['get', 'parte'], 'tramo'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 2.5, 'line-dasharray': [1.5, 1], 'line-opacity': ['*', 0.9, ['get', 'opacidad']] } },
-      { id: 'rutas-posicion', type: 'circle', source: 'rutas', filter: ['==', ['get', 'parte'], 'posicion'], paint: { 'circle-radius': ['case', ['==', ['get', 'id'], ['global-state', 'forma']], 7, 4.5], 'circle-color': ['get', 'color'], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1.5, 'circle-opacity': ['get', 'opacidad'], 'circle-stroke-opacity': ['get', 'opacidad'] } },
+      { id: 'rutas-posicion', type: 'circle', source: 'rutas', filter: ['==', ['get', 'parte'], 'posicion'], paint: { 'circle-radius': ['case', ENLAZADA, 7, 4.5], 'circle-color': ['get', 'color'], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1.5, 'circle-opacity': ['get', 'opacidad'], 'circle-stroke-opacity': ['get', 'opacidad'] } },
 
       // Nombres de ríos (a lo largo) y lagos (en su centro): los grandes desde lejos, los demás al acercarse.
       ...[['rio', true, 2.2], ['rio', false, 4.5], ['lago', true, 3], ['lago', false, 5]].map(([clase, grande, minzoom]) => ({
@@ -1376,15 +1393,21 @@ export class Mapa {
     };
     recorrer(geometria.coordinates);
     const caja = [[oeste, sur], [este, norte]];
-    const relleno = rellenoDe(margen), MINIMO = 100; // una forma de menos de 100 píxeles apenas se distingue: se acerca
-    if (this.seVe(caja, relleno, MINIMO)) return;
-    // En una pantalla estrecha con el panel abierto puede no quedar hueco: entonces se usa todo el mapa.
-    const { clientWidth: ancho, clientHeight: alto } = this.map.getCanvas();
-    const cabe = relleno.left + relleno.right < ancho - 60 && relleno.top + relleno.bottom < alto - 60;
+    const relleno = this.hueco(margen, 40, 8), MINIMO = 100; // una forma de menos de 100 píxeles apenas se distingue: se acerca
+    if (this.seVe(caja, relleno || rellenoDe(margen), MINIMO)) return;
     // Lo que mide en el zoom 0. Una muy pequeña (el plano de un edificio) se acerca hasta que se vea bien.
     const lado = Math.max(1e-9, mercX(este) - mercX(oeste), mercY(sur) - mercY(norte)) * 512;
     const maxZoom = cerca ? 20 : lado * 2 ** 6 >= MINIMO ? 6 : Math.log2(2.5 * MINIMO / lado);
-    this.map.fitBounds(caja, { padding: cabe ? relleno : 20, maxZoom: Math.min(20, maxZoom), duration: 900 });
+    this.map.fitBounds(caja, { padding: relleno || TODO_EL_MAPA, maxZoom: Math.min(20, maxZoom), duration: 900 });
+  }
+
+  /**
+   * El hueco del mapa que dejan libre el panel, el deslizador y las barras, como relleno para encuadrar algo en él, con la
+   * primera de esas holguras con la que quede sitio. null si no queda (un móvil con un panel abierto): entonces, todo el mapa.
+   */
+  hueco(margen, ...holguras) {
+    const { clientWidth: ancho, clientHeight: alto } = this.map.getCanvas();
+    return holguras.map(h => rellenoDe(margen, h)).find(r => r.left + r.right < ancho - 60 && r.top + r.bottom < alto - 60) || null;
   }
 
   /**
@@ -1578,10 +1601,7 @@ export class Mapa {
    * o aleja; si la vista ya es parecida, solo lo trae al hueco libre.
    */
   irAElemento(el, margen = {}, anio = this.anio) {
-    const relleno = rellenoDe(margen);
-    const { clientWidth: ancho, clientHeight: alto } = this.map.getCanvas();
-    const cabe = relleno.left + relleno.right < ancho - 60 && relleno.top + relleno.bottom < alto - 60;
-    const padding = cabe ? relleno : 20;
+    const relleno = rellenoDe(margen), padding = this.hueco(margen, 40) || TODO_EL_MAPA;
     const zoomImpacto = zoomPorImpacto(el.impacto);
     const caja = cajaDeFormas(el, anio);
     let camara;
@@ -1616,10 +1636,14 @@ export class Mapa {
 /** Unas ids entre barras («|una|otra|»), para buscar una de ellas en una expresión del mapa; '' si no hay ninguna. */
 const comoEstado = ids => (ids.length ? `|${ids.join('|')}|` : '');
 
-/** Margen de seguridad alrededor del hueco libre (la barra de arriba ocupa unos 60 píxeles). */
-function rellenoDe(margen) {
-  return { top: 70 + (margen.top || 0), bottom: 40 + (margen.bottom || 0), left: 40 + (margen.left || 0), right: 40 + (margen.right || 0) };
+/** Lo que ocupan el panel y las barras (`margen`; la de arriba, 60 píxeles más) y una holgura alrededor. */
+function rellenoDe(margen, holgura = 40) {
+  const de = lado => holgura + (margen[lado] || 0);
+  return { top: 60 + Math.min(10, holgura) + (margen.top || 0), bottom: de('bottom'), left: de('left'), right: de('right') };
 }
+
+/** El relleno para encuadrar algo sin contar con lo que tapa el mapa. */
+const TODO_EL_MAPA = 20;
 
 /** Distancia entre dos puntos [lon, lat] sobre la esfera, en grados. */
 function distanciaEnGrados([lon1, lat1], [lon2, lat2]) {

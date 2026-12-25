@@ -30,7 +30,7 @@ export async function leerZip(buffer) {
   if (posicion === 0xffffffff) throw new Error('.zip demasiado grande (ZIP64)');
 
   const decodificador = new TextDecoder();
-  const archivos = new Map();
+  const archivos = []; // [ruta, contenido o la promesa de tenerlo]: se descomprimen todos a la vez
   for (let n = 0; n < total; n++) {
     if (vista.getUint32(posicion, true) !== CENTRAL) throw new Error('.zip dañado');
     const metodo = vista.getUint16(posicion + 10, true);
@@ -46,11 +46,11 @@ export async function leerZip(buffer) {
     if (vista.getUint32(local, true) !== LOCAL) throw new Error('.zip dañado');
     const inicio = local + 30 + vista.getUint16(local + 26, true) + vista.getUint16(local + 28, true);
     const datos = new Uint8Array(buffer, inicio, comprimido);
-    if (metodo === 0) archivos.set(nombre, datos.slice());
-    else if (metodo === 8) archivos.set(nombre, await inflar(datos));
+    if (metodo === 0) archivos.push([nombre, datos.slice()]);
+    else if (metodo === 8) archivos.push([nombre, inflar(datos)]);
     else throw new Error(`«${nombre}» usa una compresión no admitida`);
   }
-  return archivos;
+  return new Map(await Promise.all(archivos.map(async ([nombre, datos]) => [nombre, await datos])));
 }
 
 async function inflar(datos) {
