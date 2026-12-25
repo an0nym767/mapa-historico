@@ -26,6 +26,7 @@
  */
 
 import { Area } from './area.js';
+import { cambiosDe } from './encuadre.js';
 import { Hilo } from './hilo.js';
 import { PASOS, TONOS, atender, avanceEn, deId, idDe } from './parcelas.js';
 import { sePuede } from './siluetas.js';
@@ -169,7 +170,7 @@ export class AreasBioma {
     if (clave === this.relleno) return;
     this.relleno = clave;
     this.relojes.conRasgos('areas-bioma', this.areas.map((a, id) => ({ id, visible: t => a.desde <= t && t < a.hasta, cuanto: t => a.parte(t) })));
-    this.relojes.conFechas('biomas', this.areas.flatMap(a => [a.desde, a.hasta]));
+    this.relojes.conCambios('biomas', cambiosDe(this.areas.map(a => ({ properties: a, geometry: a.geometria }))));
     this.map.getSource('areas-bioma').setData({ type: 'FeatureCollection', features: this.areas.map((a, orden) => ({
       type: 'Feature', id: orden, geometry: a.geometria, properties: { orden, color: a.color, cerca: cerca[orden], desde: a.desde, hasta: a.hasta },
     })) });

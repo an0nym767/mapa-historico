@@ -34,14 +34,16 @@ const centil = (lista, p) => (lista.length ? enOrden(lista)[Math.min(lista.lengt
 /** La media sin la quinta parte más lenta: ni un tropiezo suelto la cambia ni depende de lo fino que sea el reloj. */
 const media = lista => { const l = enOrden(lista).slice(0, Math.max(1, Math.round(lista.length * 0.8))); return l.reduce((a, b) => a + b, 0) / l.length; };
 
-/** Espera a que el mapa acabe de cargar y dibujar lo de la vista (como mucho `tope` ms); devuelve cuánto tardó. */
-const asentar = (map, tope = 4000) => new Promise(resolver => {
+/** Espera a que esté en el mapa todo lo de la vista y el año de ahora (como mucho `tope` ms); devuelve cuánto tardó. */
+async function asentar(mapa, tope = 8000) {
   const inicio = ahora();
-  if (map.loaded() && !map.isMoving()) return resolver(0);
-  const fin = () => { clearTimeout(limite); map.off('idle', fin); resolver(ahora() - inicio); };
-  const limite = setTimeout(fin, tope);
-  map.on('idle', fin);
-});
+  let ultimo = inicio; // la última vez que faltaba algo
+  for (let seguidos = 0; seguidos < 5 && ahora() - inicio < tope;) {
+    if (mapa.alDia() && mapa.map.loaded() && !mapa.map.isMoving()) seguidos++; else { seguidos = 0; ultimo = ahora(); }
+    await new Promise(requestAnimationFrame);
+  }
+  return ultimo - inicio;
+}
 
 /** Los bloqueos del hilo principal mientras se mide, con quién los causa si el navegador lo dice (hoy, solo los de la familia de Chrome). */
 function vigilarBloqueos() {
@@ -59,19 +61,21 @@ function vigilarBloqueos() {
 /**
  * Hace un gesto y apunta, de cada fotograma, los ms que pasan hasta el
  * siguiente y los que tarda MapLibre en prepararlo. Si lo segundo es mucho
- * menos que lo primero, lo que va lento es la tarjeta gráfica.
+ * menos que lo primero, lo que va lento es la tarjeta gráfica. También, para el
+ * del tiempo, cuántas tandas se acaban (tandas.js) y cuánto hace, en cada
+ * fotograma, del año del que es lo que se ve (`atraso`).
  */
-async function durante(map, gesto) {
-  const entre = [], preparar = [], original = map._render;
+async function durante({ map, tandas }, gesto) {
+  const entre = [], preparar = [], atraso = [], original = map._render, hechas = tandas.hechas;
+  const inicio = ahora();
   let antes = null, seguir = true;
-  const cuadro = t => { if (antes !== null) entre.push(t - antes); antes = t; if (seguir) requestAnimationFrame(cuadro); };
+  const cuadro = t => { if (antes !== null) entre.push(t - antes); antes = t; atraso.push(ahora() - Math.max(inicio, tandas.ultima)); if (seguir) requestAnimationFrame(cuadro); };
   requestAnimationFrame(cuadro);
   if (typeof original === 'function') {
     map._render = function (...datos) { const t = ahora(); try { return original.apply(this, datos); } finally { preparar.push(ahora() - t); } };
   }
-  const inicio = ahora();
   try { await gesto(); } finally { seguir = false; delete map._render; }
-  return { entre, preparar, inicio, fin: ahora() };
+  return { entre, preparar, atraso, tandas: tandas.hechas - hechas, inicio, fin: ahora() };
 }
 
 /** Mueve el mapa a velocidad constante y espera a que llegue (al cancelar, el mapa se para y esto lanza el motivo). */
@@ -179,15 +183,15 @@ export async function medir({ app, version, alAvanzar, senal }) {
   const gestos = [];
   const gesto = async (nombre, hacer) => {
     await paso();
-    const g = await durante(map, () => hacer({ map, deslizador, senal }));
-    gestos.push([nombre, g, await asentar(map)]);
+    const g = await durante(mapa, () => hacer({ map, deslizador, senal }));
+    gestos.push([nombre, g, await asentar(mapa)]);
     senal.throwIfAborted();
   };
 
   try {
     await paso();
-    await asentar(map, 6000);
-    const reposo = (await durante(map, () => espera(500))).entre;
+    await asentar(mapa);
+    const reposo = (await durante(mapa, () => espera(500))).entre;
     const { ordenes, triangulos } = contarOrdenes(map, gl);
     const capas = map.getLayersOrder().map(id => map.getLayer(id)), encendidas = capas.filter(c => !c.isHidden(map.getZoom())).length;
     const lineas = [
@@ -221,7 +225,7 @@ export async function medir({ app, version, alAvanzar, senal }) {
       if (i % 10 === 9) await espera(20);
     }
     deslizador.irA(anio);
-    await asentar(map);
+    await asentar(mapa);
 
     const costes = [];
     for (const parte of [1, MENOS, 0.5]) {
@@ -231,7 +235,7 @@ export async function medir({ app, version, alAvanzar, senal }) {
       await espera(30);
     }
     map.setPixelRatio(densidad);
-    await asentar(map);
+    await asentar(mapa);
     const todo = coste(map, gl), sin = [];
     for (const [nombre, fuera] of typeof map.painter?.renderLayer === 'function' ? GRUPOS : []) {
       senal.throwIfAborted();
@@ -242,10 +246,11 @@ export async function medir({ app, version, alAvanzar, senal }) {
     alAvanzar(PASOS, PASOS);
 
     lineas.push('', 'Gestos de 3 s: fotogramas por segundo; ms entre fotogramas (mediana · 95 % · el peor); ms que tarda en preparar cada uno (mediana · 95 %); bloqueos de más de 50 ms; lo que tarda en asentarse');
-    for (const [nombre, { entre, preparar, inicio, fin }, asentado] of gestos) {
+    for (const [nombre, { entre, preparar, atraso, tandas, inicio, fin }, asentado] of gestos) {
       const b = bloqueos.entre(inicio, fin);
       lineas.push(`  ${nombre}: ${Math.round(1000 * entre.length / entre.reduce((x, y) => x + y, 1e-6))}/s; ${cifra(centil(entre, 0.5))} · ${cifra(centil(entre, 0.95))} · ${cifra(Math.max(...entre, 0))}; ${cifra(centil(preparar, 0.5))} · ${cifra(centil(preparar, 0.95))}; `
         + `${bloqueos.hay ? `${b.length}${b.length ? ` (el peor, ${Math.round(Math.max(...b.map(x => x.duration)))} ms)` : ''}` : 'bloqueos: ?'}; ${Math.round(asentado)} ms`);
+      if (nombre === 'tiempo') lineas.push(`    el mapa se pone al día ${cifra(1000 * tandas / (fin - inicio))} veces por segundo; va ${Math.round(centil(atraso, 0.5))} ms por detrás (95 %: ${Math.round(centil(atraso, 0.95))})`);
     }
     lineas.push('', 'Coste de dibujar un fotograma: ms en total (de ellos, preparar las órdenes)');
     for (const [parte, c] of costes) lineas.push(`  al ${Math.round(parte * 100)} % de resolución: ${cifra(c.total)} (${cifra(c.cpu)})`);

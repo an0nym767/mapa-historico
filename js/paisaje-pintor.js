@@ -4,36 +4,45 @@
  * momento.
  *
  * Mensajes: {tipo: 'datos', ...} una vez, con la rejilla, los datos y los
- * colores; {tipo: 'pintar', paso} para cada mapa, que devuelve la imagen ya
- * en PNG ({paso, png}) o, si este navegador no puede hacer el PNG fuera del
- * hilo principal (sin OffscreenCanvas), sus píxeles ({paso, pixeles}).
+ * colores; {tipo: 'pintar', clave, paso, ancho, alto} para cada mapa, que
+ * devuelve la imagen lista para la tarjeta gráfica ({clave, imagen}, un
+ * ImageBitmap) o, si este navegador no puede hacerla fuera del hilo principal,
+ * sus píxeles ({clave, pixeles}); si algo falla, {clave, error}.
  */
 
 import { desenfocar, pintarMapa, posicionesMercator, prepararCeldas } from './paisaje-celdas.js';
 
-let rejilla = null, datos = null, grupoDe = null, grupoHielo = null, colorDe = null, posiciones = null;
-const conPng = typeof OffscreenCanvas !== 'undefined' && 'convertToBlob' in OffscreenCanvas.prototype;
+let rejilla = null, datos = null, grupoDe = null, grupoHielo = null, colorDe = null, norte = 0, sur = 0;
+const posicionesDe = new Map(); // ancho → posicionesMercator()
 
 self.onmessage = async ({ data }) => {
   if (data.tipo === 'datos') {
-    ({ rejilla, datos, grupoDe, grupoHielo, colorDe } = data);
-    posiciones = posicionesMercator(rejilla, data.ancho, data.alto, data.norte, data.sur);
+    ({ rejilla, datos, grupoDe, grupoHielo, colorDe, norte, sur } = data);
     return;
   }
-  if (data.tipo === 'pintar') {
-    const { filas, columnas } = rejilla;
-    const celdas = prepararCeldas(datos.subarray(data.paso * filas * columnas, (data.paso + 1) * filas * columnas), rejilla, grupoDe, grupoHielo);
-    const pixeles = desenfocar(pintarMapa(celdas, rejilla, posiciones, colorDe), posiciones.ancho, posiciones.alto);
-    if (conPng) {
-      try {
-        const canvas = new OffscreenCanvas(posiciones.ancho, posiciones.alto);
-        canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(pixeles.buffer), posiciones.ancho, posiciones.alto), 0, 0);
-        self.postMessage({ paso: data.paso, png: await canvas.convertToBlob({ type: 'image/png' }) });
-        return;
-      } catch (error) {
-        console.warn('Biomas: no se pudo hacer el PNG en este hilo; se hace en el principal', error);
-      }
-    }
-    self.postMessage({ paso: data.paso, pixeles }, [pixeles.buffer]);
+  const { clave } = data;
+  try {
+    const pixeles = pintar(data), imagen = await comoImagen(pixeles, data);
+    if (imagen) self.postMessage({ clave, imagen }, [imagen]);
+    else self.postMessage({ clave, pixeles }, [pixeles.buffer]);
+  } catch (error) {
+    self.postMessage({ clave, error: String(error) });
   }
 };
+
+function pintar({ paso, ancho, alto }) {
+  const { filas, columnas } = rejilla;
+  if (!posicionesDe.has(ancho)) posicionesDe.set(ancho, posicionesMercator(rejilla, ancho, alto, norte, sur));
+  const celdas = prepararCeldas(datos.subarray(paso * filas * columnas, (paso + 1) * filas * columnas), rejilla, grupoDe, grupoHielo);
+  return desenfocar(pintarMapa(celdas, rejilla, posicionesDe.get(ancho), colorDe), ancho, alto);
+}
+
+/** Los píxeles como imagen, o null si aquí no se puede. */
+async function comoImagen(pixeles, { ancho, alto }) {
+  try {
+    return await createImageBitmap(new ImageData(new Uint8ClampedArray(pixeles.buffer), ancho, alto), { premultiplyAlpha: 'premultiply' });
+  } catch (error) {
+    console.warn('Biomas: no se pudo hacer la imagen en este hilo; se hace en el principal', error);
+    return null;
+  }
+}

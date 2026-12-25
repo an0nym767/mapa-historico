@@ -32,9 +32,11 @@ function grados([lon1, lat1], [lon2, lat2]) {
 /**
  * Los distintivos para la vista actual: una FeatureCollection con un punto
  * por elemento dibujado que tiene escondidos a su alrededor ({id, n, impacto,
- * dmin: la menor distancia en píxeles a uno de ellos}).
+ * dmin: la menor distancia en píxeles a uno de ellos}). `vistos`: las ids de los
+ * que hay ahora en el mapa; mientras se mueve el deslizador, uno que ya toca
+ * puede no haber llegado, y no está escondido detrás de nadie.
  */
-export function calcularCercanos(map, modelo, anio, margen) {
+export function calcularCercanos(map, modelo, anio, margen, vistos) {
   const lienzo = map.getCanvas();
   const ancho = lienzo.clientWidth, alto = lienzo.clientHeight;
   const centro = map.getCenter().toArray();
@@ -48,7 +50,7 @@ export function calcularCercanos(map, modelo, anio, margen) {
   if (!dibujados.size) return { type: 'FeatureCollection', features: [] };
   const lista = [...dibujados.values()];
   for (const el of modelo.elementos.values()) {
-    if (dibujados.has(el.id) || opacidadEn(anio, el.span, margen) < VISIBLE) continue;
+    if (dibujados.has(el.id) || !vistos.has(el.id) || opacidadEn(anio, el.span, margen) < VISIBLE) continue;
     if (grados(centro, [el.lon, el.lat]) > 80) continue; // en el globo, al otro lado
     const p = map.project([el.lon, el.lat]);
     if (p.x < 0 || p.y < 0 || p.x > ancho || p.y > alto) continue;

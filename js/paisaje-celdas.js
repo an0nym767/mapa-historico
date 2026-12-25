@@ -21,63 +21,60 @@ const DILATAR_MAR = 3; // celdas que se extiende la tierra sobre el mar antes de
  * @param {number} grupoHielo  el grupo del hielo
  */
 export function prepararCeldas(capa, rejilla, grupoDe, grupoHielo) {
-  const { filas, columnas } = rejilla;
-  const n = filas * columnas;
+  const n = rejilla.filas * rejilla.columnas;
   const celdas = new Uint8Array(n);
-  const hielo = new Uint8Array(n);
+  const hielo = [], mar = [];
   for (let i = 0; i < n; i++) {
-    const g = grupoDe[capa[i]];
-    if (g === grupoHielo) { celdas[i] = SIN_GRUPO; hielo[i] = 1; } else celdas[i] = g;
+    const g = celdas[i] = grupoDe[capa[i]];
+    if (g === grupoHielo) { celdas[i] = SIN_GRUPO; hielo.push(i); } else if (g === SIN_GRUPO) mar.push(i);
   }
-  // Hielo: hasta que no quede ninguna celda por llenar (o ninguna pueda llenarse).
-  let pendientes = hielo;
-  for (let vuelta = 0; vuelta < Math.max(filas, columnas); vuelta++) {
-    const llenas = crecer(celdas, pendientes, filas, columnas);
-    if (!llenas) break;
-  }
-  // Mar: unas pocas veces.
-  const mar = new Uint8Array(n);
-  for (let i = 0; i < n; i++) if (celdas[i] === SIN_GRUPO && !hielo[i]) mar[i] = 1;
-  for (let vuelta = 0; vuelta < DILATAR_MAR; vuelta++) crecer(celdas, mar, filas, columnas);
+  crecer(celdas, hielo, Infinity, rejilla); // hasta que no quede ninguna por llenar (o ninguna pueda llenarse)
+  crecer(celdas, mar, DILATAR_MAR, rejilla);
   return celdas;
 }
 
 /**
- * Las celdas marcadas en `pendientes` que no tienen grupo y tienen alguna
- * vecina con grupo (de las ocho de alrededor) toman el que más se repite entre
- * ellas: así lo rellenado crece igual en todas las direcciones (tomar siempre
- * la de arriba, si la hay, alargaba los biomas en rayas de norte a sur). La
- * rejilla da la vuelta al mundo en longitud. Devuelve cuántas se han llenado.
+ * Llena unas celdas sin grupo (`faltan`, sus números) en tantas vueltas: en cada
+ * una, las que tienen alguna vecina con grupo (de las ocho de alrededor) toman
+ * el que más se repite entre ellas. Así lo rellenado crece igual en todas las
+ * direcciones (tomar siempre la de arriba, si la hay, alargaba los biomas en
+ * rayas de norte a sur). La rejilla da la vuelta al mundo en longitud.
  */
-function crecer(celdas, pendientes, filas, columnas) {
-  const nuevas = [];
-  const cuenta = new Uint8Array(SIN_GRUPO);
-  const vistos = [];
-  for (let f = 0; f < filas; f++) {
-    for (let c = 0; c < columnas; c++) {
-      const i = f * columnas + c;
-      if (!pendientes[i] || celdas[i] !== SIN_GRUPO) continue;
-      let mejor = SIN_GRUPO, maximo = 0;
-      for (let df = -1; df <= 1; df++) {
-        const ff = f + df;
-        if (ff < 0 || ff >= filas) continue;
-        for (let dc = -1; dc <= 1; dc++) {
-          if (!df && !dc) continue;
-          const g = celdas[ff * columnas + (c + dc + columnas) % columnas];
-          if (g === SIN_GRUPO) continue;
-          if (!cuenta[g]) vistos.push(g);
-          // Las de los lados (no en diagonal) pesan el doble: desempatan.
-          cuenta[g] += df && dc ? 1 : 2;
-          if (cuenta[g] > maximo) { maximo = cuenta[g]; mejor = g; }
-        }
-      }
+function crecer(celdas, faltan, vueltas, { filas, columnas }) {
+  const falta = new Uint8Array(celdas.length), cuenta = new Uint8Array(SIN_GRUPO), vistos = [];
+  const cadaVecina = (i, f) => {
+    const fila = Math.floor(i / columnas), c = i - fila * columnas, oeste = c ? -1 : columnas - 1, este = c === columnas - 1 ? 1 - columnas : 1;
+    for (let v = fila ? i - columnas : i; v <= i + columnas && v < celdas.length; v += columnas) {
+      f(v + oeste, v !== i);
+      if (v !== i) f(v, false);
+      f(v + este, v !== i);
+    }
+  };
+  let mejor, maximo;
+  const votar = (v, diagonal) => {
+    const g = celdas[v];
+    if (g === SIN_GRUPO) return;
+    if (!cuenta[g]) vistos.push(g);
+    cuenta[g] += diagonal ? 1 : 2; // las de los lados pesan el doble: desempatan
+    if (cuenta[g] > maximo) { maximo = cuenta[g]; mejor = g; }
+  };
+  for (const i of faltan) falta[i] = 1;
+  // Después de la primera vuelta solo pueden llenarse las vecinas de las que se han llenado en la anterior.
+  for (let vuelta = 0; vuelta < vueltas && faltan.length; vuelta++) {
+    const nuevas = [], siguientes = [];
+    for (const i of faltan) {
+      mejor = SIN_GRUPO;
+      maximo = 0;
+      cadaVecina(i, votar);
       for (const g of vistos) cuenta[g] = 0;
       vistos.length = 0;
       if (mejor !== SIN_GRUPO) nuevas.push(i, mejor);
     }
+    for (let k = 0; k < nuevas.length; k += 2) { celdas[nuevas[k]] = nuevas[k + 1]; falta[nuevas[k]] = 0; }
+    for (let k = 0; k < nuevas.length; k += 2) cadaVecina(nuevas[k], v => { if (falta[v] === 1) { falta[v] = 2; siguientes.push(v); } });
+    for (const i of siguientes) falta[i] = 1;
+    faltan = siguientes;
   }
-  for (let k = 0; k < nuevas.length; k += 2) celdas[nuevas[k]] = nuevas[k + 1];
-  return nuevas.length / 2;
 }
 
 const RAD = Math.PI / 180;
@@ -86,7 +83,7 @@ export const mercator = lat => Math.log(Math.tan(Math.PI / 4 + lat * RAD / 2));
 /**
  * Para cada columna y cada fila de una imagen de Mercator (de `norte` a `sur`
  * y de -180 a 180), su posición en la rejilla en celdas, con 0 en el centro
- * de la primera.
+ * de la primera. `ancho` es un múltiplo de las columnas de la rejilla.
  */
 export function posicionesMercator(rejilla, ancho, alto, norte, sur) {
   const { oeste, este, paso } = rejilla;
@@ -102,6 +99,7 @@ export function posicionesMercator(rejilla, ancho, alto, norte, sur) {
 
 const SIGMA = 0.6; // anchura de la campana con la que cada píxel pesa las celdas cercanas, en celdas (de norte a sur)
 const MEDIO_MAX = 8; // como mucho, cuántas columnas se miran a cada lado
+const VARIOS = SIN_GRUPO - 1; // en vez de un grupo: hay más de uno (nunca hay tantos)
 
 /**
  * Anchura de la campana de este a oeste, en columnas, a la latitud `lat`. Las
@@ -129,55 +127,122 @@ function sigmaColumnas(lat) {
  * (una campana de SIGMA celdas de norte a sur y de sigmaColumnas() de este a
  * oeste): los bordes salen curvos y pasan entre las celdas. Devuelve los
  * píxeles (RGBA en un Uint32Array).
+ *
+ * Los píxeles seguidos que miran las mismas celdas van juntos: un tramo de una
+ * fila, en una banda de varias. En más de la mitad de los tramos todas las celdas
+ * son de un grupo (o de ninguno) y no hay nada que pesar. En los demás, lo que
+ * suma cada grupo en cada fila de celdas vale para toda la banda.
  */
 export function pintarMapa(celdas, rejilla, posiciones, colorDe) {
   const { filas, columnas, norte, paso } = rejilla;
   const { ancho, alto, gx, gy } = posiciones;
   const pixeles = new Uint32Array(ancho * alto);
-  const pesos = new Float32Array(SIN_GRUPO + 1);
   const campana = (d, s) => Math.exp(-(d * d) / (2 * s * s));
-  // Las columnas de cada x y sus pesos solo cambian con la anchura de la campana: se rehacen cuando cambia.
-  const columnaDe = new Int32Array(ancho * 2 * MEDIO_MAX), wx = new Float32Array(ancho * 2 * MEDIO_MAX);
-  let sigmaHecha = -1, ancha = 0;
-  const wy = new Float32Array(4), bases = new Int32Array(4);
+  const tramos = [0]; // el primer píxel de cada uno
+  for (let x = 1; x < ancho; x++) if (Math.floor(gx[x]) !== Math.floor(gx[x - 1])) tramos.push(x);
+  const cuantos = tramos.length;
+  tramos.push(ancho);
+  // De cada tramo, en la banda de ahora: su grupo (o VARIOS) y, si hay varios, dónde empiezan los suyos en `grupos` y sus
+  // sumas en `sumas`, que van por píxeles, grupos y las cuatro filas de celdas.
+  const unico = new Uint8Array(cuantos), desde = new Int32Array(cuantos + 1), sumasDesde = new Int32Array(cuantos);
+  let grupos = new Uint8Array(cuantos * 4), sumas = new Float64Array(cuantos * 4 * 16);
+  const puesto = new Int16Array(SIN_GRUPO + 1).fill(-1); // grupo → el sitio que le toca en su tramo
+  const wy = new Float64Array(4), bases = new Int32Array(4);
+  // Los pesos de las columnas de celdas para cada píxel de un tramo entero: son los mismos en todos.
+  const porCelda = ancho / columnas, entero = porCelda - (tramos[1] % porCelda);
+  let wx = null, medio = 0, sigma = -1, banda = NaN;
+
+  // Cuántas celdas de cada grupo hay en las que mira un tramo, y de cuántos grupos: de un tramo al siguiente entra una
+  // columna de celdas y sale otra.
+  const cuenta = new Uint8Array(SIN_GRUPO + 1);
+  let distintos = 0;
+  const enRejilla = i => (i < 0 ? i + columnas : i >= columnas ? i - columnas : i); // da la vuelta al mundo
+  const columna = (i, signo) => {
+    const c = enRejilla(i);
+    for (let a = 0; a < 4; a++) {
+      const g = bases[a] < 0 ? SIN_GRUPO : celdas[bases[a] + c];
+      if (g === SIN_GRUPO) continue;
+      if (signo > 0) { if (!cuenta[g]++) distintos++; } else if (!--cuenta[g]) distintos--;
+    }
+  };
+
+  const prepararBanda = () => {
+    let g0 = 0, s0 = 0;
+    cuenta.fill(0);
+    distintos = 0;
+    for (let k = 0; k < cuantos; k++) {
+      desde[k] = g0;
+      sumasDesde[k] = s0;
+      const x0 = tramos[k], n = tramos[k + 1] - x0, i0 = Math.floor(gx[x0]) - (medio - 1);
+      if (k) { columna(i0 - 1, -1); columna(i0 + 2 * medio - 1, 1); } else for (let b = 0; b < 2 * medio; b++) columna(i0 + b, 1);
+      if (!distintos) { unico[k] = SIN_GRUPO; continue; }
+      if (distintos === 1 && k && unico[k - 1] < VARIOS && cuenta[unico[k - 1]]) { unico[k] = unico[k - 1]; continue; } // el mismo que el de antes
+      if (grupos.length < g0 + 64) { const mas = new Uint8Array(grupos.length * 2); mas.set(grupos); grupos = mas; }
+      for (let a = 0; a < 4; a++) {
+        if (bases[a] < 0) continue;
+        for (let b = 0; b < 2 * medio; b++) {
+          const g = celdas[bases[a] + enRejilla(i0 + b)];
+          if (g === SIN_GRUPO || puesto[g] >= 0) continue;
+          puesto[g] = g0 - desde[k];
+          grupos[g0++] = g;
+        }
+      }
+      const suyos = g0 - desde[k];
+      unico[k] = !suyos ? SIN_GRUPO : suyos === 1 ? grupos[desde[k]] : VARIOS;
+      if (suyos > 1) {
+        const total = n * suyos * 4;
+        if (sumas.length < s0 + total) { const mas = new Float64Array((s0 + total) * 2); mas.set(sumas); sumas = mas; }
+        sumas.fill(0, s0, s0 + total);
+        const w0 = ((x0 + entero) % porCelda) * 2 * medio;
+        for (let a = 0; a < 4; a++) {
+          if (bases[a] < 0) continue;
+          for (let b = 0; b < 2 * medio; b++) {
+            const g = celdas[bases[a] + enRejilla(i0 + b)];
+            if (g === SIN_GRUPO) continue;
+            for (let s = s0 + puesto[g] * 4 + a, w = w0 + b; s < s0 + total; s += suyos * 4, w += 2 * medio) sumas[s] += wx[w];
+          }
+        }
+        s0 += total;
+      }
+      for (let q = desde[k]; q < g0; q++) puesto[grupos[q]] = -1;
+    }
+    desde[cuantos] = g0;
+  };
+
   for (let y = 0; y < alto; y++) {
     const fy = gy[y];
     if (fy < -1.5 || fy > filas + 0.5) continue; // fuera de la rejilla (al norte o al sur)
-    const sx = Math.round(sigmaColumnas(norte - (fy + 0.5) * paso) * 20) / 20;
-    if (sx !== sigmaHecha) {
-      sigmaHecha = sx;
-      const medio = Math.max(2, Math.ceil(2.5 * sx));
-      ancha = 2 * medio;
-      for (let x = 0; x < ancho; x++) {
-        const i0 = Math.floor(gx[x]) - (medio - 1);
-        for (let b = 0; b < ancha; b++) {
-          columnaDe[x * ancha + b] = (i0 + b + columnas) % columnas; // la rejilla da la vuelta al mundo
-          wx[x * ancha + b] = campana(i0 + b - gx[x], sx);
-        }
+    const j0 = Math.floor(fy) - 1, sx = Math.round(sigmaColumnas(norte - (fy + 0.5) * paso) * 20) / 20;
+    if (sx !== sigma) { // los pesos de las columnas solo cambian con la anchura de la campana
+      sigma = sx;
+      medio = Math.max(2, Math.ceil(2.5 * sx));
+      wx = new Float64Array(porCelda * 2 * medio);
+      for (let q = 0; q < porCelda; q++) {
+        const x = tramos[1] + q, i0 = Math.floor(gx[x]) - (medio - 1);
+        for (let b = 0; b < 2 * medio; b++) wx[q * 2 * medio + b] = campana(i0 + b - gx[x], sx);
       }
+      banda = NaN;
     }
-    const j0 = Math.floor(fy) - 1;
-    for (let a = 0; a < 4; a++) {
-      const fila = j0 + a;
-      wy[a] = fila >= 0 && fila < filas ? campana(fila - fy, SIGMA) : 0;
-      bases[a] = Math.min(filas - 1, Math.max(0, fila)) * columnas;
+    if (j0 !== banda) {
+      banda = j0;
+      for (let a = 0; a < 4; a++) bases[a] = j0 + a >= 0 && j0 + a < filas ? (j0 + a) * columnas : -1;
+      prepararBanda();
     }
-    for (let x = 0; x < ancho; x++) {
-      let mejor = SIN_GRUPO, maximo = 0;
-      const x0 = x * ancha;
-      for (let a = 0; a < 4; a++) {
-        if (wy[a] === 0) continue;
-        for (let b = 0; b < ancha; b++) {
-          const g = celdas[bases[a] + columnaDe[x0 + b]];
-          if (g === SIN_GRUPO) continue;
-          const p = (pesos[g] += wy[a] * wx[x0 + b]);
-          if (p > maximo) { maximo = p; mejor = g; }
+    for (let a = 0; a < 4; a++) wy[a] = campana(j0 + a - fy, SIGMA);
+    const [w0, w1, w2, w3] = wy, salida = y * ancho;
+    for (let k = 0; k < cuantos; k++) {
+      const g = unico[k];
+      if (g === SIN_GRUPO) continue; // no hay nada
+      if (g !== VARIOS) { const color = colorDe[g]; for (let x = tramos[k]; x < tramos[k + 1]; x++) pixeles[salida + x] = color; continue; }
+      const primero = desde[k], suyos = desde[k + 1] - primero;
+      let i = sumasDesde[k];
+      for (let x = tramos[k]; x < tramos[k + 1]; x++) {
+        let mejor = 0, maximo = 0;
+        for (let q = 0; q < suyos; q++, i += 4) {
+          const p = w0 * sumas[i] + w1 * sumas[i + 1] + w2 * sumas[i + 2] + w3 * sumas[i + 3];
+          if (p > maximo) { maximo = p; mejor = q; }
         }
-      }
-      if (mejor !== SIN_GRUPO) {
-        pixeles[y * ancho + x] = colorDe[mejor];
-        // Deja los pesos a cero para el píxel siguiente (solo los que se han tocado).
-        for (let a = 0; a < 4; a++) for (let b = 0; b < ancha; b++) pesos[celdas[bases[a] + columnaDe[x0 + b]]] = 0;
+        pixeles[salida + x] = colorDe[grupos[primero + mejor]];
       }
     }
   }
@@ -234,6 +299,7 @@ export function grupoComun(celdas, rejilla, [oeste, norte, este, sur]) {
 }
 
 const PESOS_DESENFOQUE = [1, 4, 6, 4, 1]; // una campana de un píxel (binomial: suman 16)
+const MEZCLA = 1; // en desenfocar(): un color que no puede ser (transparente, pero con algo de rojo)
 
 /**
  * Desenfoca un mapa pintado (los píxeles RGBA de pintarMapa, en el sitio) con
@@ -248,15 +314,29 @@ const PESOS_DESENFOQUE = [1, 4, 6, 4, 1]; // una campana de un píxel (binomial:
  * oscurece, solo se vuelve más transparente. La imagen da la vuelta al mundo,
  * así que de lado a lado el borde izquierdo sigue en el derecho; arriba y
  * abajo se repite la última fila.
+ *
+ * Lejos de los bordes, que es casi todo el mapa, los veinticinco píxeles que se
+ * mezclarían son iguales, y el de en medio ya está bien: solo se busca dónde no.
  */
 export function desenfocar(pixeles, ancho, alto) {
   const bytes = new Uint8Array(pixeles.buffer, pixeles.byteOffset, pixeles.byteLength);
   // Las filas ya desenfocadas de lado a lado, en un anillo de cinco: la fila y sale de las filas y - 2 … y + 2.
   // Así se puede escribir el resultado en el sitio: cuando se escribe la fila y, la y + 2 ya está en el anillo.
-  const anillo = Array.from({ length: 5 }, () => new Uint16Array(ancho * 4));
-  const horizontal = (y, destino) => {
+  // De cada una, en `lisos`, el color de los cinco píxeles que se mezclan en cada sitio, si es el mismo; si no, MEZCLA
+  // (y la mezcla, en `anillo`).
+  const anillo = Array.from({ length: 5 }, () => new Uint16Array(ancho * 4)), lisos = Array.from({ length: 5 }, () => new Uint32Array(ancho));
+  const horizontal = (y, destino, liso) => {
     const fila = Math.min(alto - 1, Math.max(0, y)) * ancho;
+    let previo = pixeles[fila + ancho - 2], iguales = 0; // cuántos seguidos son como el último mirado
+    for (let x = -2; x < 2; x++) {
+      const color = pixeles[fila + (x + ancho) % ancho];
+      if (color === previo) iguales++; else { iguales = 1; previo = color; }
+    }
     for (let x = 0; x < ancho; x++) {
+      const color = pixeles[fila + (x + 2 < ancho ? x + 2 : x + 2 - ancho)];
+      if (color === previo) iguales++; else { iguales = 1; previo = color; }
+      if (iguales >= 5) { liso[x] = color; continue; }
+      liso[x] = MEZCLA;
       let r = 0, g = 0, b = 0, a = 0;
       for (let k = 0; k < 5; k++) {
         const i = (fila + (x + k - 2 + ancho) % ancho) * 4;
@@ -274,28 +354,32 @@ export function desenfocar(pixeles, ancho, alto) {
       destino[j] = r; destino[j + 1] = g; destino[j + 2] = b; destino[j + 3] = a;
     }
   };
-  for (let k = -2; k <= 1; k++) horizontal(k, anillo[(k + 5) % 5]);
+  for (let k = -2; k <= 1; k++) horizontal(k, anillo[(k + 5) % 5], lisos[(k + 5) % 5]);
   for (let y = 0; y < alto; y++) {
-    horizontal(y + 2, anillo[(y + 2) % 5]);
-    const filas = [anillo[(y + 3) % 5], anillo[(y + 4) % 5], anillo[y % 5], anillo[(y + 1) % 5], anillo[(y + 2) % 5]];
+    horizontal(y + 2, anillo[(y + 2) % 5], lisos[(y + 2) % 5]);
+    const orden = [(y + 3) % 5, (y + 4) % 5, y % 5, (y + 1) % 5, (y + 2) % 5];
+    const [l0, l1, l2, l3, l4] = orden.map(k => lisos[k]);
     const salida = y * ancho * 4;
-    for (let j = 0; j < ancho * 4; j += 4) {
-      let a = 0;
-      for (let k = 0; k < 5; k++) a += PESOS_DESENFOQUE[k] * filas[k][j + 3];
-      if (!a) {
-        bytes[salida + j] = bytes[salida + j + 1] = bytes[salida + j + 2] = bytes[salida + j + 3] = 0;
-        continue;
-      }
-      let r = 0, g = 0, b = 0;
+    for (let x = 0; x < ancho; x++) {
+      const color = l2[x];
+      if (color !== MEZCLA && l0[x] === color && l1[x] === color && l3[x] === color && l4[x] === color) continue; // ya está bien
+      let r = 0, g = 0, b = 0, a = 0;
       for (let k = 0; k < 5; k++) {
-        const w = PESOS_DESENFOQUE[k], f = filas[k];
-        r += w * f[j]; g += w * f[j + 1]; b += w * f[j + 2];
+        const w = PESOS_DESENFOQUE[k], liso = lisos[orden[k]][x];
+        if (liso === MEZCLA) {
+          const f = anillo[orden[k]], j = x * 4;
+          r += w * f[j]; g += w * f[j + 1]; b += w * f[j + 2]; a += w * f[j + 3];
+        } else if (liso) { // cinco iguales: 16 veces el suyo (en memoria, y en el entero al revés: R, G, B, A)
+          r += w * 16 * (liso & 255); g += w * 16 * (liso >>> 8 & 255); b += w * 16 * (liso >>> 16 & 255); a += w * 16 * (liso >>> 24);
+        }
       }
+      const j = salida + x * 4;
+      if (!a) { bytes[j] = bytes[j + 1] = bytes[j + 2] = bytes[j + 3] = 0; continue; }
       // De multiplicado por la opacidad a RGBA normal (el de ImageData). Las sumas van multiplicadas por 16 × 16.
-      bytes[salida + j] = Math.min(255, Math.round(r * 255 / a));
-      bytes[salida + j + 1] = Math.min(255, Math.round(g * 255 / a));
-      bytes[salida + j + 2] = Math.min(255, Math.round(b * 255 / a));
-      bytes[salida + j + 3] = Math.round(a / 256);
+      bytes[j] = Math.min(255, Math.round(r * 255 / a));
+      bytes[j + 1] = Math.min(255, Math.round(g * 255 / a));
+      bytes[j + 2] = Math.min(255, Math.round(b * 255 / a));
+      bytes[j + 3] = Math.round(a / 256);
     }
   }
   return pixeles;

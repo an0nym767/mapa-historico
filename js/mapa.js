@@ -6,19 +6,23 @@
  * de meridianos y paralelos, los nombres de lugares con fechas, y encima las
  * geometrías y los símbolos de los elementos. Lo que se ve en cada año lo
  * deciden los filtros de tiempo.js, que leen el año del reloj de su fuente
- * (relojes.js): al mover el deslizador solo se rehace lo que cambia.
+ * (relojes.js): al mover el deslizador solo se rehace lo que cambia en lo que
+ * se ve (encuadre.js), y por tandas (tandas.js).
  */
 
 import * as maplibregl from '../vendor/maplibre-gl/maplibre-gl.mjs';
-import { estadoInicial, factorEn, filtroBase, filtroGeometria, filtroVisible, opacidadDelRasgo, opacidadEn, seVe, seVeForma } from './tiempo.js';
-import { Relojes, fechasDe } from './relojes.js';
+import { FILTRO_VE, estadoInicial, factorEn, filtroBase, opacidadDelRasgo, opacidadEn, seVe, seVeForma } from './tiempo.js';
+import { Relojes } from './relojes.js';
+import { Encuadre, cambiaAlgo, cambiosDe } from './encuadre.js';
+import { Tandas } from './tandas.js';
+import { recargasEnOrden } from './recargas.js';
 import { geojsonElementos, geojsonGeometrias, geojsonLugares, geojsonRutas, geojsonGeografia, sustitucionesDe } from './modelo.js';
 import { formatearRango, leerFecha } from './fechas.js';
 import { PIXEL_RATIO } from './iconos.js';
 import { PALETA, PASO_FRENTE_KM } from './fronteras.js';
 import { ClienteFronteras } from './fronteras-cliente.js';
 import { Ultimo } from './ultimo.js';
-import { empezar as empezarCarga, terminar as terminarCarga, escuchar as escucharCarga } from './ocupado.js';
+import { empezar as empezarCarga, terminar as terminarCarga, escuchar as escucharCarga, enCurso } from './ocupado.js';
 import { Manchas, UMBRAL_RESALTE } from './manchas.js';
 import { calcularCercanos, camaraParaCercanos, imagenDistintivo } from './cercanos.js';
 import { Paisaje } from './paisaje.js';
@@ -64,6 +68,8 @@ function cajaDeFormas(el, anio) {
   // Más ancha que medio mundo (cruza el antimeridiano o casi): mejor el punto.
   return hay && este - oeste < 180 ? [[oeste, sur], [este, norte]] : null;
 }
+
+const PACIENCIA = 700; // ms que espera una tanda del deslizador a lo que preparan otros hilos (asentado)
 
 // Capas que se pueden pulsar, de más a menos prioritaria: si bajo el dedo hay varias cosas, gana la primera.
 const CAPAS_PULSABLES = ['cercanos', 'elementos', 'rutas-posicion', 'rutas-tramo', 'geo-linea', 'geo-area', 'geo-difusa', 'geo-difusa-toque', 'geo-area-mar', 'geo-difusa-mar', 'geo-difusa-toque-mar'];
@@ -387,7 +393,7 @@ function filtroEtiqueta(cfg, tipo) {
   const formas = tipo === 'linea' ? ['linea'] : ['area', 'difusa'];
   // Las áreas se nombran en su punto (lo añade geojsonGeometrias), no en el polígono.
   const geometria = tipo === 'linea' ? ['!=', ['geometry-type'], 'Point'] : ['==', ['geometry-type'], 'Point'];
-  return ['all', ['in', ['get', 'forma'], ['literal', formas]], geometria, ['!=', campoIdioma(cfg, 'etiqueta'), ''], filtroGeometria('geometrias'), ...(tipo === 'linea' ? [] : [ALCANZABLE])];
+  return ['all', ['in', ['get', 'forma'], ['literal', formas]], geometria, ['!=', campoIdioma(cfg, 'etiqueta'), ''], FILTRO_VE, ...(tipo === 'linea' ? [] : [ALCANZABLE])];
 }
 
 /**
@@ -413,7 +419,7 @@ const SENALADA = ['case', ['==', ['global-state', 'marcadas'], ''], ['==', ['get
  */
 function capasDeArea(mar, opacidadGeometria, esForma) {
   const sufijo = mar ? '-mar' : '';
-  const enSuSitio = ['==', ['get', 'mar'], mar], enSuFecha = filtroGeometria('geometrias');
+  const enSuSitio = ['==', ['get', 'mar'], mar], enSuFecha = FILTRO_VE;
   const area = ['in', ['get', 'forma'], ['literal', ['area', 'difusa']]];
   // Las manchas muy difusas con imagen se resaltan con un halo desenfocado (js/manchas.js), no con estas líneas.
   const conLinea = ['!', ['all', ['==', ['get', 'imagen'], true], ['>=', ['coalesce', ['get', 'difusa'], 0], UMBRAL_RESALTE]]];
@@ -459,7 +465,7 @@ function proyeccion(cfg) {
 
 function estilo(cfg, anio) {
   const base = new URL('.', location.href).href, rios = capasDeRios();
-  const opacidadGeometria = factor => ['*', factor, opacidadDelRasgo], enSuFecha = filtroGeometria('geometrias');
+  const opacidadGeometria = factor => ['*', factor, opacidadDelRasgo], enSuFecha = FILTRO_VE;
   const esForma = forma => ['==', ['get', 'forma'], forma];
   return {
     version: 8,
@@ -505,7 +511,7 @@ function estilo(cfg, anio) {
       // se simplifica mucho (tolerance), porque sobre las curvas menudas de un río no cabe ningún nombre.
       aguas: { type: 'geojson', data: VACIO, tolerance: 8 },
       lugares: { type: 'geojson', data: VACIO },
-      geometrias: { type: 'geojson', data: VACIO, promoteId: 'id' }, // con id, para su opacidad (relojes.js)
+      geometrias: { type: 'geojson', data: VACIO, promoteId: 'clave' }, // con id, para su opacidad y su marca (relojes.js)
       rutas: { type: 'geojson', data: VACIO },
       elementos: { type: 'geojson', data: VACIO, promoteId: 'id' },
       cercanos: { type: 'geojson', data: VACIO }, // los distintivos «+3» (cercanos.js)
@@ -652,9 +658,9 @@ function estilo(cfg, anio) {
       },
 
       // Elementos: el anillo de selección y los símbolos.
-      { id: 'seleccion', type: 'circle', source: 'elementos', filter: ['all', ['==', ['get', 'id'], ['global-state', 'seleccion']], filtroVisible('elementos')], paint: { 'circle-radius': 21, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': COLOR.seleccion, 'circle-stroke-width': 3, 'circle-stroke-opacity': opacidadDelRasgo } },
+      { id: 'seleccion', type: 'circle', source: 'elementos', filter: ['all', ['==', ['get', 'id'], ['global-state', 'seleccion']], FILTRO_VE], paint: { 'circle-radius': 21, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': COLOR.seleccion, 'circle-stroke-width': 3, 'circle-stroke-opacity': opacidadDelRasgo } },
       {
-        id: 'elementos', type: 'symbol', source: 'elementos', filter: filtroVisible('elementos'),
+        id: 'elementos', type: 'symbol', source: 'elementos', filter: FILTRO_VE,
         layout: {
           'icon-image': ['get', 'icono'],
           'icon-size': ['interpolate', ['linear'], ['get', 'impacto'], 1, 0.6, 5, 1.05],
@@ -715,6 +721,7 @@ export class Mapa {
     this.epocaFronteras = null; // época de las fronteras que se ve (ver js/fronteras.js)
     this.forzarFronteras = false;
     this.fronterasUltimo = new Ultimo(() => this.ponerFronteras(), 'fronteras');
+    this.tandas = new Tandas(deprisa => this.rehacer(deprisa), ms => this.asentado(ms));
     this.soloSeleccion = new Map(); // «Su área, solo al seleccionarlo» en este dispositivo (solo-seleccion.js)
     this.trazando = null; // el dibujo que hay encima del mapa (dibujo.js), y el elemento cuyas formas se dibujan
     this.apartado = '';
@@ -724,6 +731,7 @@ export class Mapa {
   /** Crea el mapa y espera a que cargue el estilo. */
   iniciar({ anio, centro = [15, 35], zoom = 1.6 }) {
     this.anio = anio;
+    recargasEnOrden(maplibregl);
     usarHighpEnRaster(); // sin esto, en el móvil los biomas y las manchas se ven en bloques al acercarse (ver precision.js)
     // Que los hilos de MapLibre lean ellos mismos los datos grandes (ver maplibre-hilo.mjs).
     const hilos = maplibregl.importScriptInWorkers(new URL('./maplibre-hilo.mjs', import.meta.url).href)
@@ -739,7 +747,10 @@ export class Mapa {
     this.map.touchZoomRotate.disableRotation();
     aplazarMascaras(this.map); // menos órdenes de dibujo en cada fotograma
     this.prepararVuelta();
-    this.relojes = new Relojes(this.map, anio, ['rios', 'lagos', 'costas']);
+    this.encuadre = new Encuadre(this.map);
+    this.encuadreJusto = new Encuadre(this.map, 0.1); // para lo que cuesta más: cambiar el mar del mundo por una zona o una costa local
+    this.relojes = new Relojes(this.map, anio, this.encuadre, ['rios', 'lagos', 'costas']);
+    this.encuadre.alCambiar(() => { this.actualizarFronteras(); this.hielo?.mirar(); this.rios?.mirar(); });
     // El indicador de carga del deslizador (ocupado.js): tras un cambio de año, o cuando una capa acaba de
     // prepararse, el mapa sigue «cargando» hasta que MapLibre lo ha dibujado todo ('idle').
     this.dibujando = false;
@@ -788,12 +799,12 @@ export class Mapa {
     this.pantanos = new Pantanos(this.map, this.signos, this.relojes);
     // Los biomas van debajo de las fronteras (y del mar, que los recorta por la costa).
     this.paisaje = new Paisaje(maplibregl, this.map, new URL('.', location.href).href, 'fronteras-rendija', COLOR.tierra, this.signos, this.relojes);
-    this.hielo = new Hielo(this.map, new URL('.', location.href).href);
-    this.costas = new Costas(this.map, new URL('.', location.href).href, { mar: COLOR.mar, tierra: COLOR.tierra });
+    this.hielo = new Hielo(this.map, new URL('.', location.href).href, this.encuadre);
+    this.costas = new Costas(this.map, new URL('.', location.href).href, { mar: COLOR.mar, tierra: COLOR.tierra }, this.encuadreJusto);
     // Las zonas de geografía: el mar y la costa de cada época pasan por ellas antes de llegar al mapa. Con ese mar se
     // calculan las desembocaduras.
-    this.rios = new Rios(this.map, this.relojes, ids => this.avisarDeNombres(ids));
-    this.zonasGeo = new ZonasGeografia(this.map, new URL('.', location.href).href, hilos, { alPoner: capas => this.rios.setCapas(capas), marListo: () => this.costas.listo() });
+    this.rios = new Rios(this.map, this.relojes, this.encuadre, ids => this.avisarDeNombres(ids));
+    this.zonasGeo = new ZonasGeografia(this.map, new URL('.', location.href).href, this.encuadreJusto, hilos, { alPoner: capas => this.rios.setCapas(capas), marListo: () => this.costas.listo() });
     this.relievePropio = new RelievePropio(maplibregl, this.map, new URL('.', location.href).href);
     this.costas.salida = (clave, mar, costa) => this.zonasGeo.ponerMar(clave, mar, costa);
     this.map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
@@ -809,7 +820,7 @@ export class Mapa {
       // Las fronteras (unos 21 MB) se cargan después, sin hacer esperar al mapa.
       this.cargarFronteras().catch(error => console.warn('Fronteras históricas no disponibles', error));
       this.hielo.cargar().then(() => this.hielo.actualizar(this.anio)).catch(error => console.warn('Hielo no disponible', error));
-      const locales = fetch(new URL('base/aguas/costas.geojson', location.href)).then(r => r.json()).then(({ features }) => { this.relojes.conFechas('costas', fechasDe(features)); return features; })
+      const locales = fetch(new URL('base/aguas/costas.geojson', location.href)).then(r => r.json()).then(({ features }) => { this.relojes.conCambios('costas', cambiosDe(features)); this.costas.setLocales(features); return features; })
         .catch(error => { console.warn('Costas locales sin fechas', error); return []; });
       this.costas.cargarIndice().then(async () => {
         this.costas.actualizar(this.anio);
@@ -829,22 +840,34 @@ export class Mapa {
    * En el móvil, si la app pasa un rato detrás de otras, la tarjeta gráfica
    * puede perder el mapa. Al volver, MapLibre lo rehace con las capas y los
    * datos que tenía, pero no con todo: ver reponer().
+   *
+   * Mientras no está, `map.vuelta` es la promesa de que vuelva. Si entre tanto
+   * se le añadiera algo (los datos que acaban de llegar, una imagen que se
+   * estaba pintando), MapLibre empezaría otro mapa, vacío, y se quedaría con él:
+   * lo que llegue tiene que esperarla.
    */
   prepararVuelta() {
-    const { map } = this, ponerEstilo = map.setStyle;
+    const { map } = this, ponerEstilo = map.setStyle, empezarOtro = map._lazyInitEmptyStyle;
     // De los datos que leen sus hilos (maplibre-hilo.mjs), MapLibre solo tiene el envoltorio: los rehace vacíos.
     map.setStyle = (estilo, opciones) => {
       for (const fuente of Object.values(estilo?.sources || {})) if (fuente.data?.type === 'FeatureCollection' && !fuente.data.features) fuente.data = VACIO;
       return ponerEstilo.call(map, estilo, opciones);
     };
-    map.on('webglcontextrestored', () => map.once('style.load', () => this.reponer()));
+    map.on('webglcontextlost', () => { map.vuelta = new Promise(r => map.once('style.load', r)); });
+    if (empezarOtro) map._lazyInitEmptyStyle = () => { if (!map.vuelta) empezarOtro.call(map); };
+    map.on('webglcontextrestored', () => map.once('style.load', () => { map.vuelta = null; this.reponer(); }));
   }
 
-  /** Pone otra vez lo que MapLibre no guarda: los relojes y las opacidades, lo seleccionado, y los datos que leen sus hilos. */
+  /**
+   * Pone otra vez lo que MapLibre no guarda (los relojes y las opacidades, lo
+   * seleccionado, y los datos que leen sus hilos) y lo que ha llegado mientras no
+   * había mapa.
+   */
   reponer() {
+    if (this.alVolver) this.cargarDatos(...this.alVolver);
     this.relojes.reponer();
     this.hielo.reponer();
-    this.paisaje.areas.reponer();
+    this.paisaje.reponer();
     this.zonasGeo.reponer();
     this.rios.reponer();
     this.epocaFronteras = null;
@@ -855,6 +878,7 @@ export class Mapa {
     this.map.setGlobalStateProperty('seleccion', elemento);
     this.map.setGlobalStateProperty('marcadas', comoEstado(marcadas));
     this.map.setGlobalStateProperty('forma', forma);
+    this.setAnio(this.anio, this.margen); // puede ser otro, o que lo suyo se estuviera preparando
   }
 
   async cargarFronteras() {
@@ -878,7 +902,7 @@ export class Mapa {
     this.sustituyen = sustituciones.map(s => s.forma).join();
     const { propias, nombresPropios, nombresSustituidas } = await this.cliente.ponerPropias(this.modelo?.fronteras || [], sustituciones);
     this.nombresSustituidas = nombresSustituidas || {};
-    this.relojes.conFechas('fronteras', fechasDe([...propias.features, ...nombresPropios.features]));
+    this.relojes.conCambios('fronteras', cambiosDe([...propias.features, ...nombresPropios.features]));
     this.map.getSource('fronteras-propias').setData(propias);
     this.map.getSource('fronteras-nombres-propios').setData(nombresPropios);
     this.onFronteras?.();
@@ -907,18 +931,23 @@ export class Mapa {
    */
   actualizarFronteras(forzar = false) {
     if (forzar) this.forzarFronteras = true;
-    else if (!this.fronterasUltimo.enMarcha && this.cliente?.epoca(this.anio) === this.epocaFronteras) return; // ya están
+    else if (!this.fronterasUltimo.enMarcha && !this.cambianFronteras()) return; // ya están
     this.fronterasUltimo.pedir();
   }
 
+  /** Si entre las fronteras que hay en el mapa y las del año de ahora cambia algo en lo que se ve. */
+  cambianFronteras() {
+    if (!this.cliente || this.epocaFronteras === null) return Boolean(this.cliente);
+    return this.cliente.epoca(this.anio) !== this.epocaFronteras && cambiaAlgo(this.cliente.cambios, this.anioFronteras, this.anio, this.encuadre);
+  }
+
   async ponerFronteras() {
+    if (!this.forzarFronteras && !this.cambianFronteras()) return;
     if (!this.cliente) return;
-    const anio = this.anio;
-    const epoca = this.cliente.epoca(anio);
-    if (epoca === this.epocaFronteras && !this.forzarFronteras) return;
+    const anio = this.anio, epoca = this.cliente.epoca(anio);
     this.forzarFronteras = false;
     const { formas, lineas, nombres } = await this.cliente.mapa(anio, this.cfg.idiomas.map(idioma => idioma.codigo));
-    this.epocaFronteras = epoca;
+    Object.assign(this, { epocaFronteras: epoca, anioFronteras: anio });
     this.map.getSource('fronteras').setData(formas);
     this.map.getSource('fronteras-lineas').setData(lineas);
     this.map.getSource('fronteras-nombres').setData(nombres);
@@ -1297,6 +1326,8 @@ export class Mapa {
   /** Carga (o recarga) los datos y los símbolos en el mapa. */
   cargarDatos(modelo, simbolos, fuente) {
     this.modelo = modelo;
+    this.alVolver = this.map.vuelta ? [modelo, simbolos, fuente] : null; // ahora no hay mapa: cuando vuelva (reponer)
+    if (this.alVolver) return;
     this.relievePropio.poner(modelo.relieve || [], fuente);
     for (const [clave, imagen] of simbolos) {
       if (this.map.hasImage(clave)) this.map.updateImage(clave, imagen);
@@ -1306,17 +1337,17 @@ export class Mapa {
     const elementos = geojsonElementos(modelo, this.cfg);
     for (const f of elementos.features) if (!simbolos.has(f.properties.icono)) f.properties.icono = `desconocida|${f.properties.tipo}`;
     this.relojes.conRasgos('elementos', [...modelo.elementos.values()].map(({ id, span }) => (
-      { id, visible: (t, margen) => seVe(t, span, margen), cuanto: (t, margen) => opacidadEn(t, span, margen) })), 'elementos');
-    this.map.getSource('elementos').setData(elementos);
+      { id, visible: (t, margen) => seVe(t, span, margen), cuanto: (t, margen) => opacidadEn(t, span, margen) })), true);
+    this.map.getSource('elementos').setData(this.relojes.marcar('elementos', elementos));
     this.cercanosPendientes = true;
     const geometrias = geojsonGeometrias(modelo, this.cfg, this.soloSeleccion);
     this.manchas.poner(geometrias.features, { tierra: 'geo-area', mar: 'geo-area-mar' });
     this.relojes.conRasgos('geometrias', geometrias.features.map(({ properties: p }) => (
-      { id: p.id, visible: (t, margen) => seVe(t, p, margen) && seVeForma(t, p), cuanto: (t, margen) => opacidadEn(t, p, margen) * factorEn(t, p) })), 'geometrias');
-    this.map.getSource('geometrias').setData(this.sinApartadas(geometrias));
+      { id: p.clave, visible: (t, margen) => seVe(t, p, margen) && seVeForma(t, p), cuanto: (t, margen) => opacidadEn(t, p, margen) * factorEn(t, p) })), true);
+    this.map.getSource('geometrias').setData(this.relojes.marcar('geometrias', this.sinApartadas(geometrias), 'clave'));
     this.manchas.actualizar(this.anio, this.margen);
     const lugares = geojsonLugares(modelo, this.cfg);
-    this.relojes.conFechas('lugares', fechasDe(lugares.features));
+    this.relojes.conCambios('lugares', cambiosDe(lugares.features));
     this.map.getSource('lugares').setData(lugares);
     this.cargarGeografia(modelo);
     this.paisaje.setAreas(modelo.biomas || [], this.cfg.biomas);
@@ -1330,7 +1361,7 @@ export class Mapa {
   cargarGeografia(modelo) {
     const { features } = geojsonGeografia(modelo, this.cfg);
     const rasgos = (...tipos) => features.filter(f => tipos.includes(f.properties.tipo) && !f.properties.etiqueta);
-    this.relojes.conFechas('geografia', fechasDe(features));
+    this.relojes.conCambios('geografia', cambiosDe(features));
     // Los ríos y los uadis van en curva y con sus remates, como los de la capa base (rios.js); lo demás, tal cual.
     this.map.getSource('geografia').setData({ type: 'FeatureCollection', features: features.filter(f => !['rio', 'uadi'].includes(f.properties.tipo)) });
     const nombres = [...modelo.nombres].filter(([id]) => /^(rio|lago)-/.test(id)).map(([id, suyos]) => [id, suyos.map(({ desde, hasta, fila }) => (
@@ -1434,7 +1465,7 @@ export class Mapa {
     if (!this.modelo) return;
     const geometrias = geojsonGeometrias(this.modelo, this.cfg, this.soloSeleccion);
     this.manchas.cambiarSoloSeleccion(geometrias.features);
-    this.map.getSource('geometrias').setData(this.sinApartadas(geometrias));
+    this.map.getSource('geometrias').setData(this.relojes.marcar('geometrias', this.sinApartadas(geometrias), 'clave'));
   }
 
   // ── Mientras se dibuja una forma (dibujo.js) ──
@@ -1479,7 +1510,7 @@ export class Mapa {
   ponerCercanos() {
     this.cercanosPendientes = false;
     if (!this.modelo || !this.map.getSource('cercanos')) return;
-    const datos = calcularCercanos(this.map, this.modelo, this.anio, this.margen), clave = JSON.stringify(datos);
+    const datos = calcularCercanos(this.map, this.modelo, this.anio, this.margen, this.relojes.vistos('elementos')), clave = JSON.stringify(datos);
     if (clave === this.cercanosPuestos) return;
     this.cercanosPuestos = clave;
     this.map.getSource('cercanos').setData(datos);
@@ -1493,26 +1524,51 @@ export class Mapa {
     this.map.easeTo({ ...camaraParaCercanos(this.map, objetivo.coordenadas, otros, objetivo.dmin), duration: 700 });
   }
 
-  /** Cambia el año que se muestra. `margen` (en años) es la tolerancia que da el zoom del deslizador. */
+  /**
+   * Cambia el año que se muestra. `margen` (en años) es la tolerancia que da el
+   * zoom del deslizador. Lo que no cuesta cambia ya (opacidades, el recorrido de
+   * las rutas); lo demás, en la tanda que toque (rehacer).
+   */
   setAnio(anio, margen) {
     this.anio = anio;
     this.margen = margen;
+    if (this.map.vuelta) return; // ahora no hay mapa (prepararVuelta)
     this.cercanosPendientes = true;
     this.marcarDibujo();
-    this.relojes.actualizar(anio, margen); // lo que cambia en las fuentes con fechas
     this.quitarAviso(); // lo que había debajo puede haber desaparecido
+    this.relojes.actualizar(anio, margen);
     this.actualizarRutas();
-    this.actualizarFronteras();
     this.manchas.actualizar(anio, margen);
     this.signos.actualizar(anio);
-    this.paisaje.actualizar(anio);
     this.pantanos.actualizar(anio);
-    this.hielo.actualizar(anio);
-    this.costas.actualizar(anio);
-    this.zonasGeo.actualizar(anio);
-    this.rios.actualizar(anio);
+    this.paisaje.fundir(anio);
+    this.hielo.fundir(anio);
     this.trazando?.alCambiarAnio(anio);
+    this.tandas.pedir();
   }
+
+  /** Una tanda (tandas.js): pide todo lo que hay que preparar para el año de ahora. `deprisa`: el deslizador se está moviendo. */
+  rehacer(deprisa) {
+    const { anio } = this;
+    this.cercanosPendientes = true;
+    this.marcarDibujo();
+    this.relojes.mirar();
+    this.actualizarFronteras();
+    this.paisaje.actualizar(anio, deprisa);
+    this.hielo.actualizar(anio);
+    this.costas.actualizar(anio, deprisa);
+    this.zonasGeo.actualizar(anio, deprisa);
+    this.rios.actualizar(anio);
+  }
+
+  /** Si está en el mapa todo lo del año del deslizador. */
+  alDia() { return !this.tandas.enMarcha && this.asentado(); }
+
+  /**
+   * Si ya está en él todo lo que se había pedido, hace `ms`. Pasados los de PACIENCIA ya no se espera a lo que
+   * preparan otros hilos (una costa que hay que recortar, unos biomas por pintar), menos a las fronteras.
+   */
+  asentado(ms = 0) { return this.map.areTilesLoaded() && !enCurso().some(nombre => nombre !== 'mapa' && (ms < PACIENCIA || nombre === 'fronteras')); }
 
   /** Las rutas, con el recorrido hecho hasta el año del deslizador. Casi siempre no hay ninguna a la vista, y no cambia nada. */
   actualizarRutas() {

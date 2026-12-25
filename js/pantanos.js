@@ -16,6 +16,7 @@
  */
 
 import { Area } from './area.js';
+import { cambiosDe } from './encuadre.js';
 import { dibujarSigno } from './signos.js';
 import { sePuede } from './siluetas.js';
 import { Suaves, kmDeBorde } from './suaves.js';
@@ -53,7 +54,7 @@ export class Pantanos {
     });
     this.crearCapas();
     if (color !== this.color) this.pintarDe(color);
-    this.relojes.conFechas('pantanos', areas.flatMap(a => [a.desde, a.hasta]));
+    this.relojes.conCambios('pantanos', cambiosDe(areas.map(a => ({ properties: a, geometry: a.geometria }))));
     this.suaves.poner(areas.filter(a => a.km).map(a => ({ geometria: a.geometria, color, km: a.km, zmin: a.zmin, presencia: t => a.parte(t) * OPACIDAD })));
     // Los que no tienen imagen («difusa = no», o que cruzan el antimeridiano), con un borde nítido.
     this.map.getSource('pantanos').setData({ type: 'FeatureCollection', features: areas.filter(a => !a.km)

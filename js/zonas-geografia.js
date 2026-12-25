@@ -23,13 +23,15 @@
  *
  * Restar las zonas al mar del mundo es caro: se hace en otro hilo (aguas.js),
  * una vez por cada mar y cada juego de zonas (se guardan los últimos), y manda
- * lo último (ultimo.js), como las costas al mover el deslizador. Lo que ninguna
- * zona corta va tal cual, menos los ríos, que siempre pasan por él: los pone en
- * curva y los afina. Con lo que se ve, rios.js pone las desembocaduras y los
- * nombres.
+ * lo último (ultimo.js), como las costas al mover el deslizador. Mientras se
+ * mueve, una zona que no se ve (encuadre.js) se queda como estaba y, si cambia el
+ * mar, sin recortar; al parar, como toca. Lo que ninguna zona corta va tal cual,
+ * menos los ríos, que siempre pasan por ese hilo: los pone en curva y los afina.
+ * Con lo que se ve, rios.js pone las desembocaduras y los nombres.
  */
 
 import { hiloDeAguas } from './aguas.js';
+import { cajaDeGeometria } from './encuadre.js';
 import { Ultimo } from './ultimo.js';
 
 const VACIO = { type: 'FeatureCollection', features: [] };
@@ -40,18 +42,20 @@ export class ZonasGeografia {
   /**
    * @param map  el mapa de MapLibre (con las fuentes 'oceano', 'costa', 'rios', 'lagos', 'costas-locales' y 'zonas-geografia')
    * @param {string} base  URL de la app
+   * @param encuadre  lo que se ve del mapa (encuadre.js)
    * @param {Promise} hilos  se cumple cuando los hilos de MapLibre saben leer blobs (maplibre-hilo.mjs)
    * @param {(capas) => void} alPoner  lo que se ve ahora de la capa base, cuando ya está en el mapa: primero {rios, lagos}
    *   y después, con el mar, {rios, lagos, oceano, locales} (cada una como las pide aguas.js)
    * @param {() => Promise} marListo  se cumple cuando el mar de la época (ponerMar) es el del año en que se está
    */
-  constructor(map, base, hilos, { alPoner, marListo }) {
-    Object.assign(this, { map, base, hilos, alPoner, marListo });
+  constructor(map, base, encuadre, hilos, { alPoner, marListo }) {
+    Object.assign(this, { map, base, encuadre, hilos, alPoner, marListo });
     this.zonas = [];
     this.versiones = new Map(); // id de una zona → {forma, n}: cuántas veces ha cambiado
     this.activas = [];
     this.claveActivas = '';
     this.anio = 0;
+    this.deprisa = false;
     this.urls = typeof Blob !== 'undefined'; // pasar lo recortado a MapLibre como blobs (hasta que no pueda leerlos)
     const url = ruta => new URL(ruta, base).href;
     this.originales = { rios: url('base/aguas/rios.geojson'), lagos: url('base/aguas/lagos.geojson'), 'costas-locales': url('base/aguas/costas.geojson') };
@@ -73,16 +77,24 @@ export class ZonasGeografia {
       const forma = JSON.stringify(zona.geometria), antes = this.versiones.get(zona.id);
       const version = antes?.forma === forma ? antes : { forma, n: (antes?.n || 0) + 1 };
       this.versiones.set(zona.id, version);
-      return { ...zona, clave: `${zona.id}@${version.n}` };
+      return { ...zona, clave: `${zona.id}@${version.n}`, caja: cajaDeGeometria(zona.geometria) };
     });
     this.claveActivas = null;
     this.actualizar(this.anio);
   }
 
-  /** El año del deslizador: si cambian las zonas que se ven, se rehace lo que sustituyen. */
-  actualizar(t) {
-    this.anio = t;
-    const activas = this.zonas.filter(z => z.desde <= t && t < z.hasta);
+  /**
+   * El año del deslizador: si cambian las zonas, se rehace lo que sustituyen.
+   * `deprisa`: se está moviendo, y las que no se ven pueden esperar.
+   */
+  actualizar(t, deprisa = false) {
+    Object.assign(this, { anio: t, deprisa });
+    this.mirar();
+  }
+
+  mirar(otroMar = false) {
+    const { anio, encuadre, deprisa, activas: antes } = this;
+    const activas = this.zonas.filter(z => (deprisa && !encuadre.toca(z.caja) ? !otroMar && antes.some(a => a.clave === z.clave) : z.desde <= anio && anio < z.hasta));
     const clave = activas.map(z => z.clave).join('|');
     if (clave === this.claveActivas) return;
     this.claveActivas = clave;
@@ -93,6 +105,7 @@ export class ZonasGeografia {
   /** El mar y la costa de la época (de costas.js: la dirección de un GeoJSON o el GeoJSON mismo); `clave` dice cuál es. */
   ponerMar(clave, oceano, costa) {
     this.mar = { clave, oceano, costa };
+    this.mirar(true);
     this.trabajo.pedir();
   }
 

@@ -25,6 +25,7 @@ export class ClienteFronteras {
     this.hilo = null;
     this.local = null;       // Fronteras en este hilo (si no hay otro)
     this.cortes = null;      // años en que cambia algo (para saber la época sin preguntar al hilo)
+    this.cambios = null;     // y dónde (una lista de cambios, ver encuadre.js)
     this.avisos = [];
     this.urls = true;        // pedir el GeoJSON como blobs (hasta que MapLibre no pueda leerlos)
     this.esperando = new Map();
@@ -40,8 +41,7 @@ export class ClienteFronteras {
         this.hilo.onmessage = ({ data }) => this.recibir(data);
         this.hilo.onerror = evento => this.fallar(evento.message || 'error en el hilo de las fronteras');
         const listo = await this.pedir({ tipo: 'cargar', base: this.base });
-        this.cortes = listo.cortes;
-        this.avisos = listo.avisos;
+        this.copiar(listo);
         return;
       } catch (error) {
         console.warn('Fronteras: sin otro hilo, se arman en el principal', error);
@@ -51,9 +51,10 @@ export class ClienteFronteras {
     }
     this.local = new Fronteras(this.base);
     await this.local.cargar();
-    this.cortes = this.local.cortes;
-    this.avisos = this.local.avisos;
+    this.copiar(this.local);
   }
+
+  copiar({ cortes, cambios, avisos }) { Object.assign(this, { cortes, cambios, avisos }); }
 
   pedir(mensaje) {
     const id = this.siguienteId++;
@@ -95,13 +96,11 @@ export class ClienteFronteras {
   async ponerPropias(features, sustituciones = []) {
     if (this.local) {
       await this.local.ponerPropias(features, sustituciones);
-      this.avisos = this.local.avisos;
-      this.cortes = this.local.cortes;
+      this.copiar(this.local);
       return { propias: this.local.geojsonPropias(), nombresPropios: this.local.geojsonNombresPropios(), nombresSustituidas: this.local.nombresSustituidas };
     }
     const r = await this.pedir({ tipo: 'propias', features, sustituciones });
-    this.avisos = r.avisos;
-    this.cortes = r.cortes; // las sustituciones añaden años en que cambia el mapa
+    this.copiar(r); // las sustituciones añaden años en que cambia el mapa
     return r;
   }
 

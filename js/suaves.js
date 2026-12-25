@@ -114,6 +114,7 @@ export class Suaves {
         area.falta = false;
         const { geometria, color, km } = area;
         const { blob, coordenadas } = await hiloDeSiluetas().encolar({ geometria, color, km });
+        await this.map.vuelta; // si ahora no hay mapa (ver Mapa.prepararVuelta)
         const k = this.areas.indexOf(area);
         if (k < 0) continue; // entre tanto han cambiado los datos
         area.url = URL.createObjectURL(blob);

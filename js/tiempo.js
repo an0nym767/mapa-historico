@@ -12,10 +12,10 @@
  * siglos, porque el deslizador casi nunca caería justo en ese día.
  *
  * Lo que se ve en cada año lo deciden los filtros de las capas de MapLibre, las
- * expresiones de abajo: las del final de este archivo leen el año (y el margen)
- * del reloj de su fuente, que solo avanza cuando algo cambia en ella (ver
- * relojes.js); así mover el deslizador no obliga a rehacer todo el mapa. La
- * opacidad se calcula aquí y va en el estado de cada rasgo.
+ * expresiones de abajo: leen el año del reloj de su fuente, que solo avanza
+ * cuando algo cambia en ella, o la marca de cada rasgo (ver relojes.js); así
+ * mover el deslizador no obliga a rehacer todo el mapa. La opacidad se calcula
+ * aquí y va en el estado de cada rasgo.
  */
 
 import { periodo } from './fechas.js';
@@ -31,7 +31,7 @@ export function calcularSpan(inicio, fin, gestacion = 0, repercusion = 0) {
   return { vDesde: nInicio - gestacion, nInicio, nFin, vHasta: nFin + repercusion };
 }
 
-/** ¿Se ve un elemento en el año t? (Lo mismo que filtroVisible, abajo.) */
+/** ¿Se ve un elemento en el año t? */
 export const seVe = (t, span, margen = 0) => t >= span.vDesde - margen && t <= span.vHasta + margen;
 
 /** Opacidad de un elemento en el año t: sube en la gestación, es 1 en el núcleo y baja en la repercusión. */
@@ -56,16 +56,13 @@ export const seVeForma = (t, { gDesde, gHasta, gFundido }) => t >= gDesde - gFun
 
 // ── Expresiones de MapLibre ───────────────────────────────────────────────
 
-/** Los relojes: uno por cada fuente (o par de ellas) que cambia con los años. Los que llevan también el margen del deslizador, aparte. */
-const CON_FECHAS = ['rios', 'lagos', 'costas', 'geografia', 'geografia-nombres', 'aguas', 'lugares', 'fronteras', 'pantanos', 'biomas'];
-const CON_MARGEN = ['elementos', 'geometrias'];
+/** Los relojes: uno por cada fuente (o par de ellas) que cambia con los años. */
+const RELOJES = ['rios', 'lagos', 'costas', 'geografia', 'geografia-nombres', 'aguas', 'lugares', 'fronteras', 'pantanos', 'biomas'];
 
 /** El estado del mapa con todos los relojes en un año, para empezar. */
-export const estadoInicial = anio => Object.fromEntries([...CON_FECHAS.map(r => [r, anio]), ...CON_MARGEN.map(r => [r, [anio, 0]])]
-  .map(([reloj, valor]) => [`reloj-${reloj}`, { default: valor }]));
+export const estadoInicial = anio => Object.fromEntries(RELOJES.map(reloj => [`reloj-${reloj}`, { default: anio }]));
 
 const p = nombre => ['get', nombre];
-const deReloj = (reloj, k) => ['at', k, ['array', 'number', 2, ['global-state', `reloj-${reloj}`]]];
 
 /** Filtro: dentro de sus años, sin fundidos (los ríos, los nombres, las fronteras propias…). `desde` y `hasta` pueden faltar: siempre. */
 export function filtroBase(reloj) {
@@ -73,17 +70,8 @@ export function filtroBase(reloj) {
   return ['all', ['<=', ['coalesce', p('desde'), SIEMPRE_ANTES], t], ['<', t, ['coalesce', p('hasta'), SIEMPRE_DESPUES]]];
 }
 
-/** Filtro: el elemento está dentro de su ventana visible (con el margen). */
-export function filtroVisible(reloj) {
-  const [t, margen] = [deReloj(reloj, 0), deReloj(reloj, 1)];
-  return ['all', ['>=', t, ['-', p('vDesde'), margen]], ['<=', t, ['+', p('vHasta'), margen]]];
-}
-
-/** Filtro de una geometría: la ventana de su elemento y la suya (ver factorEn). */
-export function filtroGeometria(reloj) {
-  const t = deReloj(reloj, 0);
-  return ['all', filtroVisible(reloj), ['>=', t, ['-', p('gDesde'), ['/', p('gFundido'), 2]]], ['<=', t, ['+', p('gHasta'), ['/', p('gFundido'), 2]]]];
-}
+/** Filtro: un elemento o una de sus formas, si se ve ahora (la marca que le pone relojes.js según seVe y seVeForma). */
+export const FILTRO_VE = ['==', p('ve'), true];
 
 /** La opacidad de un rasgo, la que le ha puesto relojes.js. */
 export const opacidadDelRasgo = ['number', ['feature-state', 'opacidad'], 0];

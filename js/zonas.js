@@ -35,10 +35,12 @@ function restarPoligonos(poligonos, z) {
     const cerca = [poligono[0]], aparte = [];
     for (const agujero of poligono.slice(1)) (cajasSeTocan(cajaDe([agujero]), z.caja) ? cerca : aparte).push(agujero);
     const resto = polygonClipping.difference([cerca], z.poligonos);
+    // Queda un trozo enorme (mirar si un punto está dentro cuesta: tiene unos 60 000 vértices) y, si acaso, otros pequeños:
+    // el agujero que no está en ninguno de los pequeños es del grande.
+    const grande = resto.reduce((a, b) => (b[0].length > (a?.[0].length ?? 0) ? b : a), null), pequenos = resto.filter(p => p !== grande);
     for (const agujero of aparte) {
       const [x, y] = agujero[0];
-      const dentro = resto.find(p => puntoEnPoligonos(x, y, [[p[0]]]));
-      if (dentro) dentro.push(agujero);
+      (pequenos.find(p => puntoEnPoligonos(x, y, [[p[0]]])) || grande)?.push(agujero);
     }
     salida.push(...resto);
   }

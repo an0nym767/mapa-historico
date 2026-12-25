@@ -3,8 +3,8 @@
  * fronteras-cliente.js, que es quien habla con este hilo.
  *
  * Mensajes (cada uno con un número `id`, que vuelve en la respuesta):
- * - {tipo: 'cargar', base} → {tipo: 'listo', cortes}: los años en que cambia algo.
- * - {tipo: 'propias', features, sustituciones} → {propias, nombresPropios, avisos, cortes, nombresSustituidas}: las
+ * - {tipo: 'cargar', base} → {tipo: 'listo', cortes, cambios}: los años en que cambia algo, y dónde.
+ * - {tipo: 'propias', features, sustituciones} → {propias, nombresPropios, avisos, cortes, cambios, nombresSustituidas}: las
  *   correcciones del repositorio de datos y las manchas que sustituyen formas (que añaden cortes).
  * - {tipo: 'mapa', t, idiomas, urls} → {formas, lineas, nombres}: el GeoJSON del año t; con `urls`, como
  *   direcciones de blobs que MapLibre lee en su propio hilo (así no pasan por el principal).
@@ -37,12 +37,12 @@ self.onmessage = async ({ data }) => {
     if (tipo === 'cargar') {
       fronteras = new Fronteras(data.base);
       await fronteras.cargar();
-      self.postMessage({ id, tipo: 'listo', cortes: fronteras.cortes, avisos: fronteras.avisos });
+      self.postMessage({ id, tipo: 'listo', cortes: fronteras.cortes, cambios: fronteras.cambios, avisos: fronteras.avisos });
     } else if (tipo === 'propias') {
       await fronteras.ponerPropias(data.features, data.sustituciones); // con la tierra, si hace falta (ver cargarTierra)
       self.postMessage({
         id, tipo, propias: fronteras.geojsonPropias(), nombresPropios: fronteras.geojsonNombresPropios(), avisos: fronteras.avisos,
-        cortes: fronteras.cortes, nombresSustituidas: fronteras.nombresSustituidas,
+        cortes: fronteras.cortes, cambios: fronteras.cambios, nombresSustituidas: fronteras.nombresSustituidas,
       });
     } else if (tipo === 'mapa') {
       const { formas, lineas, nombres } = fronteras.mapa(data.t, data.idiomas);

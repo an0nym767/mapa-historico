@@ -47,6 +47,7 @@
  * de la tierra, que desvanece el color del estado hacia el borde (js/mapa.js).
  */
 
+import { cajaDeGeometria, listaDeCambios } from './encuadre.js';
 import { historico, leerFecha, periodo } from './fechas.js';
 import { SIEMPRE_ANTES, SIEMPRE_DESPUES } from './tiempo.js';
 import { cajasSeTocan, lineaFueraDe, poligonoEnCaja, poligonosDe, prepararZona, puntoEnPoligonos, puntoEnZona, tramoEnBorde } from './recorte.js';
@@ -56,6 +57,7 @@ import { cajasSeTocan, lineaFueraDe, poligonoEnCaja, poligonosDe, prepararZona, 
 export const PALETA = ['#d9b38c', '#a9c4a0', '#c9a3b8', '#bcbd80', '#e0c47a', '#a9a5dc', '#d4a59a', '#9ccfc0'];
 
 const VACIO = { type: 'FeatureCollection', features: [] };
+const TODO_EL_MUNDO = [-180, -90, 180, 90];
 /** Columnas de la tabla de nombres: inglés (el original), español y alemán. Otros idiomas usan el inglés. */
 const COLUMNA = { en: 0, es: 1, de: 2 };
 const HB = 0, RELLENO = 1, OHM = 2, CLIO = 3; // fuentes
@@ -211,6 +213,9 @@ export class Fronteras {
     this.cortesBase = Float64Array.from(new Set([...this.piezas, ...this.agrupaciones].flatMap(p => [p.desde, p.hasta])
       .filter(t => t > SIEMPRE_ANTES && t < SIEMPRE_DESPUES))).sort();
     this.cortes = this.cortesBase;
+    // Y dónde: cada pieza, en su caja; el nombre de una agrupación, en su punto.
+    this.cambiosBase = [...this.piezas.flatMap(p => this.cambiosEn(p, this.cajaDePieza(p))), ...this.agrupaciones.flatMap(g => this.cambiosEn(g, [g.lon, g.lat, g.lon, g.lat]))];
+    this.cambios = listaDeCambios(this.cambiosBase.slice());
     // Dónde está cada id (una forma de OHM o un relleno pueden ser varias piezas, en distintos años).
     this.piezasDeId = new Map();
     this.piezas.forEach((pieza, k) => {
@@ -260,6 +265,31 @@ export class Fronteras {
       if (this.cortes[m] <= t) a = m + 1; else b = m;
     }
     return a;
+  }
+
+  /** Las filas de una lista de cambios (encuadre.js) de algo que se ve en [desde, hasta) dentro de una caja. */
+  cambiosEn({ desde, hasta }, caja) { return [desde, hasta].filter(t => t > SIEMPRE_ANTES && t < SIEMPRE_DESPUES).map(t => [t, ...caja]); }
+
+  /** La caja [oeste, sur, este, norte] de una pieza. */
+  cajaDePieza({ arcos, fuente }) {
+    const cajas = (this.cajasDeArcos ??= this.fuentes.map(({ coords, inicio }) => {
+      const salida = new Float32Array((inicio.length - 1) * 4);
+      for (let k = 0; k < inicio.length - 1; k++) {
+        let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+        for (let j = inicio[k]; j < inicio[k + 1]; j++) {
+          const x = coords[2 * j], y = coords[2 * j + 1];
+          if (x < x0) x0 = x;
+          if (x > x1) x1 = x;
+          if (y < y0) y0 = y;
+          if (y > y1) y1 = y;
+        }
+        salida.set([x0, y0, x1, y1], k * 4);
+      }
+      return salida;
+    }))[fuente];
+    const caja = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const a of arcos) for (let i = 0; i < 2; i++) { caja[i] = Math.min(caja[i], cajas[a * 4 + i]); caja[i + 2] = Math.max(caja[i + 2], cajas[a * 4 + i + 2]); }
+    return caja;
   }
 
   /** Años [desde, hasta) en que se ve alguna pieza con esa id. */
@@ -827,9 +857,10 @@ export class Fronteras {
     }
     // Los años en que cambia algo propio también parten el tiempo en épocas: las sustituciones, las zonas y las formas
     // propias (sus líneas se arman con las de cada época, porque dependen de lo que tienen al lado).
-    const extra = [...this.sustituciones, ...this.zonas, ...this.propias.map(f => f.properties)]
-      .flatMap(s => [s.desde, s.hasta]).filter(t => t > SIEMPRE_ANTES && t < SIEMPRE_DESPUES);
-    this.cortes = Float64Array.from(new Set([...(this.cortesBase || []), ...extra])).sort();
+    const extra = [...this.sustituciones.map(s => [s, TODO_EL_MUNDO]), ...this.zonas.map(z => [z, z.caja]), ...this.propias.map(f => [f.properties, cajaDeGeometria(f.geometry)])]
+      .flatMap(([cosa, caja]) => this.cambiosEn(cosa, caja));
+    this.cortes = Float64Array.from(new Set([...(this.cortesBase || []), ...extra.map(fila => fila[0])])).sort();
+    this.cambios = listaDeCambios([...(this.cambiosBase || []), ...extra]);
   }
 
   /** Los nombres de la capa base con el número n, como propiedades nombre_<idioma>. */

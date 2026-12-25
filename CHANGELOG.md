@@ -1,5 +1,20 @@
 # Cambios
 
+## 0.19.1 · 25 de diciembre de 2026
+
+- **El deslizador va suelto.** Según tus tres mediciones, mover y ampliar el mapa ya iba bien (de 47 a 60 fotogramas por segundo), así que no hace falta bajar la resolución. Lo lento era mover el tiempo (15 y 9 por segundo en el portátil, 24 en el móvil), porque se rehacía casi todo en cada año por el que pasaba el deslizador. Ahora:
+  - solo se rehace lo que cambia en la parte del mundo que se ve y, de los elementos y sus formas, solo donde están;
+  - lo que hay que rehacer va por tandas: hasta que lo de un año no está en el mapa, no se pide lo de otro, y al soltar el deslizador se va derecho a su año;
+  - los biomas se pintan nueve veces más deprisa, y recortar el mar con una zona de geografía cuesta cinco veces menos;
+  - mientras se mueve, los biomas van con la mitad de detalle y las costas de la prehistoria sin lo que mide menos de un píxel; al parar, enteros.
+
+  En la máquina de pruebas, con tus mismas vistas, de 11 a 23 pasos por segundo a entre 39 y 49, y el mapa está en su sitio 1 segundo después de soltar, en lugar de 1,5 a 4. Al parar, el mapa es el mismo que antes.
+- *Medir rendimiento* dice también cuántas veces por segundo se pone al día el mapa al mover el deslizador, y cuánto va por detrás.
+- Arreglado: al saltar a otro año justo cuando llegaban las fronteras, a veces se quedaban los nombres de los estados del año anterior.
+- Arreglado: si el móvil le quitaba el mapa a la app (al pasar un rato a otra) mientras se estaba preparando algo, al volver se quedaba en negro hasta recargarla.
+- Arreglado: si una zona de geografía separaba un trozo de mar del resto, las islas de ese trozo quedaban debajo del agua.
+- Arreglado: al encender, apagar y volver a encender los biomas mientras se descargaban por primera vez, no salían hasta recargar la app.
+
 ## 0.19.0 · 24 de diciembre de 2026
 
 - **Dibujar en el mapa.** El editor de cualquier elemento tiene una pestaña nueva, *Formas*, con sus manchas, áreas, líneas y rutas. *Dibujar* lleva al mapa, con el ratón o con el dedo:

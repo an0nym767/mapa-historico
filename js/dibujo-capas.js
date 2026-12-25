@@ -59,6 +59,7 @@ export class CapasDibujo {
       return;
     }
     const { blob, coordenadas } = await hiloDeSiluetas().encolar({ geometria: suavizar(geometria), color: this.color, km: this.km });
+    await this.map.vuelta; // si ahora no hay mapa (ver Mapa.prepararVuelta)
     if (this.quitadas) return;
     const antes = this.url, url = (this.url = URL.createObjectURL(blob));
     if (map.getSource(id)) {

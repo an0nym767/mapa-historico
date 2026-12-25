@@ -15,7 +15,7 @@
  *   de sus nombres (los datos llegan antes, en un mensaje sin respuesta,
  *   {propios});
  * - nombres: las líneas de los nombres de los ríos y los lagos de la capa base;
- * - bocas: las desembocaduras de todos ellos en un año, y entre qué años valen;
+ * - bocas: las desembocaduras de todos ellos en un año, y cuándo y dónde cambian;
  * - curso: el camino por los ríos y los canales entre dos puntos, para dibujar
  *   una ruta que los sigue (dibujo.js; su respuesta son los puntos, sin blob).
  *
@@ -27,6 +27,7 @@
  */
 
 import { lineasEnCurva } from './curvas.js';
+import { cambiosDe } from './encuadre.js';
 import { Hilo } from './hilo.js';
 import { cajaDe, cajasSeTocan, poligonosDe } from './recorte.js';
 import { Agua, Orilla, afinar, bocas, loQueQueda, porTierra } from './remates.js';
@@ -60,7 +61,6 @@ const coleccion = features => ({ type: 'FeatureCollection', features });
 const comoBlob = geojson => new Blob([JSON.stringify(geojson)], { type: 'application/json' });
 const seVe = anio => ({ properties: { desde, hasta } }) => (desde ?? -Infinity) <= anio && anio < (hasta ?? Infinity);
 const deTipo = tipo => f => f.properties.tipo === tipo;
-const fechasDe = rasgos => [...new Set(rasgos.flatMap(({ properties: { desde, hasta } }) => [desde, hasta]).filter(Number.isFinite))];
 const lineasDe = ({ type, coordinates }) => (type === 'LineString' ? [coordinates] : coordinates);
 
 export class Aguas {
@@ -122,13 +122,13 @@ export class Aguas {
   async propios() {
     const { lineas, dibujo } = await this.riosPropios(), conNombre = f => Object.entries(f.properties).some(([k, v]) => v && k.startsWith('nombre_'));
     const nombres = await this.enTierra([...juntarTramos(lineas).filter(conNombre), ...(this.misDatos?.canales || []).filter(conNombre)]);
-    return { blob: comoBlob(dibujo), nombres: comoBlob(coleccion(nombres)), fechas: fechasDe(nombres) };
+    return { blob: comoBlob(dibujo), nombres: comoBlob(coleccion(nombres)), cambios: cambiosDe(nombres) };
   }
 
   /**
    * Los nombres de los ríos y los lagos de la capa base, cada uno en los años en que existe. `otros`: los que traen los
    * datos, por la id de su río o su lago ([id, [{desde, hasta, textos}]]), que sustituyen a los de la capa base.
-   * También las fechas de cada fuente, para sus relojes, y las ids que hay, para avisar de una mal escrita.
+   * También cuándo y dónde cambia cada fuente, para sus relojes, y las ids que hay, para avisar de una mal escrita.
    */
   async nombres({ rios, lagos, otros }) {
     const { lineas } = await this.riosBase(rios), deLosDatos = new Map(otros), features = [];
@@ -144,7 +144,7 @@ export class Aguas {
     const nombres = await this.enTierra(features), todos = await Promise.all(['rios', 'lagos'].map(n => this.leer(base(`aguas/${n}.geojson`))));
     return {
       blob: comoBlob(coleccion(nombres)), ids: [...new Set(todos.flatMap(c => c.features.map(f => f.properties.id)))],
-      fechas: { aguas: fechasDe(nombres), rios: fechasDe(todos[0].features), lagos: fechasDe(todos[1].features) },
+      cambios: { aguas: cambiosDe(nombres), rios: cambiosDe(todos[0].features), lagos: cambiosDe(todos[1].features) },
     };
   }
 
@@ -213,9 +213,8 @@ export class Aguas {
     }));
     const bordes = [[this.bordesDe(rios.zonas), EN_EL_BORDE], [this.bordesDe(this.misDatos?.zonas || []), JUNTO_AL_BORDE]];
     const rasgos = bocas(ahora, agua, p => bordes.some(([borde, km]) => borde.cerca(p, km)));
-    // Hasta que otro río u otra costa empiece o acabe, son estas.
-    const fechas = fechasDe([...todas.map(l => l.rasgo), ...costas, ...mares]);
-    return { blob: comoBlob(coleccion(rasgos)), desde: Math.max(-Infinity, ...fechas.filter(f => f <= anio)), hasta: Math.min(Infinity, ...fechas.filter(f => f > anio)) };
+    // Valen mientras no empiece ni acabe otro río u otra costa.
+    return { blob: comoBlob(coleccion(rasgos)), cambios: cambiosDe([...new Set(todas.map(l => l.rasgo)), ...costas, ...mares]) };
   }
 
   /**

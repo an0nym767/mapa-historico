@@ -7,11 +7,14 @@
  * Los datos (base/biomas/biomas.bin.gz, ~1 MB) solo se descargan al encender
  * la capa. Cada mapa se pinta en un canvas en la proyección de Mercator (la de
  * las imágenes de MapLibre), con los colores de los grupos de biomas y los
- * bordes suavizados (paisaje-celdas.js; se pinta, y se hace el PNG, en otro
- * hilo: paisaje-pintor.js), y se pone como una imagen georreferenciada debajo de las
+ * bordes suavizados (paisaje-celdas.js; se pinta en otro hilo:
+ * paisaje-pintor.js), y se pone como una imagen georreferenciada debajo de las
  * fronteras. Para que los cambios no sean a saltos, hay dos imágenes, la del
- * mapa anterior al año y la del siguiente, y la de encima se va haciendo opaca
- * entre los dos.
+ * mapa anterior al año y la del siguiente, y la de encima se ve más o menos según
+ * lo cerca que esté el año del suyo. Los mapas pares van siempre debajo y los
+ * impares encima: al pasar de dos mapas a los siguientes solo cambia una imagen,
+ * y justo la que en ese momento no se ve. Mientras se mueve el deslizador se
+ * pintan con la mitad de detalle, que cuesta cuatro veces menos.
  *
  * La costa la pone el mar de la capa base, que va encima: antes de pintar, las
  * celdas de mar junto a la tierra toman el bioma de su vecina, para que los
@@ -30,10 +33,10 @@ import { mercX, mercY } from './rejilla.js';
 import { empezar, terminar } from './ocupado.js';
 
 const ANCHO = 2880;              // píxeles de la imagen para 360° (cuatro por celda)
+const ANCHO_DEPRISA = 1440;      // y mientras se mueve el deslizador
 const NORTE = 85.0511;           // la proyección de Mercator llega hasta aquí
-const MAX_IMAGENES = 8;          // imágenes ya pintadas que se guardan
 const ATRIBUCION = '<a href="https://doi.org/10.1038/s41597-020-0552-1" target="_blank" rel="noopener">Biomas: Beyer, Krapp &amp; Manica (2020)</a>';
-const CAPAS = ['paisaje-a', 'paisaje-b', 'paisaje-atribucion'];
+const FUENTES = ['paisaje-a', 'paisaje-b'], CAPAS = [...FUENTES, 'paisaje-atribucion'];
 
 /** Mezcla de dos colores #rrggbb (`a` del primero y el resto del segundo), como [r, g, b]. */
 function mezclarColor(color, fondo, a) {
@@ -42,12 +45,10 @@ function mezclarColor(color, fondo, a) {
   return x.map((v, i) => Math.round(v * a + y[i] * (1 - a)));
 }
 
+const comoImagen = (pixeles, ancho) => new ImageData(new Uint8ClampedArray(pixeles.buffer), ancho);
+
 /** Una imagen transparente de 1 píxel, para las fuentes antes de tener la de verdad. */
-function pixelTransparente() {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 1;
-  return canvas.toDataURL('image/png');
-}
+const pixelTransparente = () => new ImageData(1, 1);
 
 export class Paisaje {
   /**
@@ -67,8 +68,10 @@ export class Paisaje {
     this.colorTierra = colorTierra;
     this.activo = false;
     this.conTexturas = true;   // las texturas de cerca (texturas.js), si se quieren
-    this.imagenes = new Map(); // paso → URL de la imagen pintada
-    this.par = null;           // [paso de abajo, paso de encima] que se ven
+    this.par = null;           // [paso anterior al año, paso siguiente], los que tocan
+    this.deprisa = false;      // si basta con pintarlos deprisa
+    this.puestas = [];         // los pasos cuyas imágenes hay en el mapa: [el par, el impar]
+    this.imagenes = [];        // y esas imágenes
     this.anio = null;          // el último año pedido (también mientras se descargan los datos)
     this.grupos = [];          // los biomas: los del modelo y, detrás, los de config/biomas.csv ({id, color, nombre, textura})
     this.areas = new AreasBioma(maplibregl, map, antesDe, relojes);
@@ -76,9 +79,13 @@ export class Paisaje {
     this.imagenesUltimo = new Ultimo(() => this.ponerImagenes(), 'biomas'); // pinta y pone el último par pedido
   }
 
-  /** Descarga los datos (una vez); mientras, el indicador de carga del deslizador lo dice. */
-  async cargar() {
-    if (this.datos) return;
+  /** Descarga los datos y prepara el otro hilo, una vez (aunque se pida otra mientras se descargan). */
+  cargar() {
+    return (this.cargados ??= this.descargar().catch(error => { this.cargados = null; throw error; }));
+  }
+
+  /** Mientras, el indicador de carga del deslizador lo dice. */
+  async descargar() {
     empezar('biomas');
     try {
       const [indice, comprimido] = await Promise.all([
@@ -108,7 +115,6 @@ export class Paisaje {
       this.grupoHielo = indice.grupos.findIndex(g => g.id === 'hielo');
       this.prepararAreas();
       this.sur = Math.max(sur, -NORTE);
-      this.alto = Math.round(ANCHO * (mercator(NORTE) - mercator(this.sur)) / (2 * Math.PI));
       this.pintor = this.crearPintor();
     } finally {
       terminar('biomas');
@@ -120,12 +126,13 @@ export class Paisaje {
     try {
       const pintor = new Worker(new URL('./paisaje-pintor.js', import.meta.url), { type: 'module' });
       pintor.postMessage({ tipo: 'datos', rejilla: this.indice.rejilla, datos: this.datos, grupoDe: this.grupoDe, grupoHielo: this.grupoHielo,
-                           colorDe: this.colorDe, ancho: ANCHO, alto: this.alto, norte: NORTE, sur: this.sur });
-      this.esperando = new Map(); // paso → [resolve, reject]
+                           colorDe: this.colorDe, norte: NORTE, sur: this.sur });
+      this.esperando = new Map(); // clave de una imagen (su paso y su ancho) → [resolve, reject, promesa]
       pintor.onmessage = ({ data }) => {
-        const promesa = this.esperando.get(data.paso);
-        this.esperando.delete(data.paso);
-        promesa?.[0](data.png || data.pixeles); // el PNG ya hecho o, si allí no se puede, los píxeles
+        const promesa = this.esperando.get(data.clave);
+        this.esperando.delete(data.clave);
+        if (data.error) promesa?.[1](new Error(data.error));
+        else promesa?.[0](data.imagen || comoImagen(data.pixeles, Number(data.clave.split('|')[1]))); // si allí no se puede hacer la imagen, los píxeles
       };
       pintor.onerror = error => {
         console.warn('Biomas: el hilo de pintar falló; se pinta en el principal', error);
@@ -140,20 +147,21 @@ export class Paisaje {
     }
   }
 
-  /** Un mapa pintado en el otro hilo (o en este, si no hay): el PNG (un Blob) o sus píxeles (un Uint32Array). */
-  pixeles(paso) {
+  /** Un mapa pintado en el otro hilo (o en este, si no hay), en Mercator y ya desenfocado: una imagen para MapLibre. */
+  pintar(paso, ancho) {
+    const alto = Math.round(ancho * (mercator(NORTE) - mercator(this.sur)) / (2 * Math.PI)), clave = `${paso}|${ancho}`;
     if (!this.pintor) {
       const { filas, columnas } = this.indice.rejilla;
       const celdas = prepararCeldas(this.datos.subarray(paso * filas * columnas, (paso + 1) * filas * columnas), this.indice.rejilla, this.grupoDe, this.grupoHielo);
-      const pixeles = pintarMapa(celdas, this.indice.rejilla, posicionesMercator(this.indice.rejilla, ANCHO, this.alto, NORTE, this.sur), this.colorDe);
-      return Promise.resolve(desenfocar(pixeles, ANCHO, this.alto));
+      const pixeles = pintarMapa(celdas, this.indice.rejilla, posicionesMercator(this.indice.rejilla, ancho, alto, NORTE, this.sur), this.colorDe);
+      return Promise.resolve(comoImagen(desenfocar(pixeles, ancho, alto), ancho));
     }
-    if (!this.esperando.has(paso)) {
-      const promesa = new Promise((resolve, reject) => this.esperando.set(paso, [resolve, reject]));
-      this.esperando.get(paso).push(promesa);
-      this.pintor.postMessage({ tipo: 'pintar', paso });
+    if (!this.esperando.has(clave)) {
+      const promesa = new Promise((resolve, reject) => this.esperando.set(clave, [resolve, reject]));
+      this.esperando.get(clave).push(promesa);
+      this.pintor.postMessage({ tipo: 'pintar', clave, paso, ancho, alto });
     }
-    return this.esperando.get(paso)[2];
+    return this.esperando.get(clave)[2];
   }
 
   /** Enciende o apaga la capa. */
@@ -167,12 +175,14 @@ export class Paisaje {
       return;
     }
     await this.cargar();
+    await this.map.vuelta; // si ahora no hay mapa (ver Mapa.prepararVuelta)
     if (!this.activo) return; // se apagó mientras se descargaba
     const coordenadas = [[-180, NORTE], [180, NORTE], [180, this.sur], [-180, this.sur]];
     if (!this.map.getSource('paisaje-a')) {
-      for (const capa of ['paisaje-a', 'paisaje-b']) {
-        // Una imagen transparente de 1 píxel hasta que esté pintada la de verdad.
-        this.map.addSource(capa, { type: 'image', url: pixelTransparente(), coordinates: coordenadas });
+      for (const capa of FUENTES) {
+        // Transparente hasta que esté pintada la de verdad. Sin `url`: la imagen de una dirección, por pequeña que sea, puede llegar después y taparla.
+        this.map.addSource(capa, { type: 'image', coordinates: coordenadas });
+        this.map.getSource(capa).updateImage({ image: pixelTransparente() });
         this.map.addLayer({ id: capa, type: 'raster', source: capa, paint: { 'raster-opacity': capa === 'paisaje-a' ? 1 : 0, 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, this.antesDe);
       }
       // Las fuentes de imagen no llevan atribución: va en una fuente vacía con una capa invisible, que se ve con los biomas.
@@ -187,6 +197,7 @@ export class Paisaje {
     this.texturas.poner(this.conTexturas);
     this.par = null;
     this.actualizar(this.anio); // el de ahora: puede haber cambiado mientras se descargaban
+    this.fundir(this.anio);
   }
 
   /** Enciende o apaga las texturas de cerca (solo se ven con los biomas). */
@@ -216,70 +227,60 @@ export class Paisaje {
     this.areas.setAreas(areas, this.grupos, color => hex(mezclarColor(color, this.colorTierra, 0.85)));
   }
 
-  /** Los mapas que tocan en el año t y cuánto se ve el de encima. */
-  actualizar(t) {
+  /** El año del deslizador: cuánto se ve la imagen de encima de las dos que hay en el mapa, y las áreas de los datos. */
+  fundir(t) {
     this.anio = t;
     if (!this.activo || !this.datos) return;
-    const anios = this.indice.anios;
-    let k = anios.findLastIndex(a => a <= t);
-    let f = 0;
-    if (k < 0) k = 0;
-    else if (k < anios.length - 1) f = (t - anios[k]) / (anios[k + 1] - anios[k]);
-    const siguiente = Math.min(k + 1, anios.length - 1);
-    this.map.setPaintProperty('paisaje-b', 'raster-opacity', siguiente === k ? 0 : Math.round(Math.max(0, Math.min(1, f)) * 200) / 200);
     this.areas.actualizar(t);
-    this.texturas?.actualizar([k, siguiente]);
-    if (this.par && this.par[0] === k && this.par[1] === siguiente) return;
-    this.par = [k, siguiente];
+    const [abajo, encima] = this.puestas;
+    if (abajo === undefined) return;
+    const [a, b] = [this.indice.anios[abajo], this.indice.anios[encima]], opacidad = Math.round(Math.max(0, Math.min(1, (t - a) / (b - a))) * 200) / 200;
+    if (opacidad === this.opacidad) return;
+    this.opacidad = opacidad;
+    this.map.setPaintProperty('paisaje-b', 'raster-opacity', opacidad);
+  }
+
+  /** Los mapas que tocan en el año t; `deprisa`, si luego se van a pedir otra vez con todo su detalle (ver tandas.js). */
+  actualizar(t, deprisa = false) {
+    this.anio = t;
+    if (!this.activo || !this.datos) return;
+    const { anios } = this.indice, k = Math.max(0, Math.min(anios.length - 2, anios.findLastIndex(a => a <= t)));
+    if (this.par?.[0] === k && (deprisa || !this.deprisa)) return;
+    this.deprisa = deprisa;
+    this.par = [k, k + 1];
+    this.texturas?.actualizar(this.par);
     this.imagenesUltimo.pedir();
   }
 
   /**
-   * Pinta (si hace falta) y pone las imágenes del par de mapas que toca. Manda
-   * lo último (ver ultimo.js): si al mover el deslizador se pasa por varios
-   * pares mientras se pinta uno, los de en medio no se pintan.
+   * Pinta y pone las imágenes del par de mapas que toca (las que no estén ya).
+   * Manda lo último (ver ultimo.js): si al mover el deslizador se pasa por
+   * varios pares mientras se pinta uno, los de en medio no se pintan.
    */
   async ponerImagenes() {
-    const par = this.par;
-    if (!par || !this.activo) return;
+    if (!this.par || !this.activo) return;
+    const suyos = [...this.par].sort((a, b) => a % 2 - b % 2), ancho = this.deprisa ? ANCHO_DEPRISA : ANCHO; // el par, debajo; el impar, encima
+    const faltan = [0, 1].filter(i => suyos[i] !== this.puestas[i] || this.imagenes[i].width < ancho);
     try {
-      const [a, b] = await Promise.all([this.imagen(par[0]), this.imagen(par[1])]);
-      if (this.par !== par || !this.activo) return; // ya toca otro par: lo pone la vuelta siguiente
-      this.map.getSource('paisaje-a')?.updateImage({ url: a });
-      this.map.getSource('paisaje-b')?.updateImage({ url: b });
+      const nuevas = await Promise.all(faltan.map(i => this.pintar(suyos[i], ancho)));
+      await this.map.vuelta;
+      // Las dos a la vez, y con ellas su opacidad: en el mismo fotograma.
+      faltan.forEach((i, k) => {
+        this.map.getSource(FUENTES[i]).updateImage({ image: nuevas[k] });
+        this.imagenes[i]?.close?.(); // la de antes ya no hace falta, y son unos 24 MB
+        this.imagenes[i] = nuevas[k];
+      });
+      this.puestas = suyos;
+      this.fundir(this.anio);
     } catch (error) {
       console.warn('Biomas: no se pudo pintar el mapa', error);
     }
   }
 
-  /** URL de la imagen del mapa número `paso` (se pinta la primera vez). */
-  async imagen(paso) {
-    if (this.imagenes.has(paso)) {
-      const url = this.imagenes.get(paso);
-      this.imagenes.delete(paso);
-      this.imagenes.set(paso, url); // la más reciente, al final
-      return url;
-    }
-    const url = URL.createObjectURL(await this.pintar(paso));
-    this.imagenes.set(paso, url);
-    while (this.imagenes.size > MAX_IMAGENES) {
-      const [viejo, urlVieja] = this.imagenes.entries().next().value;
-      if (this.par?.includes(viejo)) break;
-      URL.revokeObjectURL(urlVieja);
-      this.imagenes.delete(viejo);
-    }
-    return url;
-  }
-
-  /** Un mapa pintado en Mercator (ya desenfocado, ver desenfocar()) como PNG. */
-  async pintar(paso) {
-    const pintado = await this.pixeles(paso);
-    if (pintado instanceof Blob) return pintado; // el otro hilo ya ha hecho el PNG
-    const canvas = document.createElement('canvas');
-    canvas.width = ANCHO;
-    canvas.height = this.alto;
-    canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(pintado.buffer), ANCHO, this.alto), 0, 0);
-    return new Promise((resolve, reject) => canvas.toBlob(b => (b ? resolve(b) : reject(new Error('toBlob'))), 'image/png'));
+  /** Otra vez las imágenes: MapLibre ha rehecho el mapa sin ellas (ver Mapa.reponer). */
+  reponer() {
+    this.areas.reponer();
+    FUENTES.forEach((capa, i) => this.map.getSource(capa)?.updateImage({ image: this.imagenes[i] || pixelTransparente() }));
   }
 
   /** Los códigos del mapa número `paso` (una copia), para las texturas. */

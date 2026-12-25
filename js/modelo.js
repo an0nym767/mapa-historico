@@ -349,7 +349,7 @@ export const colorDeForma = (cfg, elemento, forma) => forma.color || colorDeElem
 
 const momentos = span => ({ vDesde: span.vDesde, nInicio: span.nInicio, nFin: span.nFin, vHasta: span.vHasta });
 
-/** Un punto por elemento, con lo que necesitan el filtro, la opacidad y la etiqueta. */
+/** Un punto por elemento, con lo que necesitan su símbolo y su etiqueta. */
 export function geojsonElementos(modelo, cfg) {
   return {
     type: 'FeatureCollection',
@@ -357,7 +357,6 @@ export function geojsonElementos(modelo, cfg) {
       type: 'Feature',
       properties: {
         id: el.id, tipo: el.tipo, impacto: el.impacto, icono: `${el.categoria}|${el.tipo}`,
-        ...momentos(el.span),
         ...Object.fromEntries(cfg.idiomas.map(i => [`titulo_${i.codigo}`, el.fila[`titulo_${i.codigo}`] || ''])),
       },
       geometry: { type: 'Point', coordinates: [el.lon, el.lat] },
@@ -383,7 +382,7 @@ function puntoDelNombre(geometria, aguas = []) {
   return nombresDeAreas.get(clave);
 }
 
-/** Líneas, áreas y manchas difusas (las rutas con tiempos se dibujan aparte, porque crecen). */
+/** Líneas, áreas y manchas difusas (las rutas con tiempos se dibujan aparte, porque crecen). `clave`: la de cada rasgo, sin repetir. */
 export function geojsonGeometrias(modelo, cfg, soloSeleccion = new Map()) {
   const features = [];
   for (const el of modelo.elementos.values()) {
@@ -393,7 +392,7 @@ export function geojsonGeometrias(modelo, cfg, soloSeleccion = new Map()) {
       if (g.forma === 'ruta') continue;
       const duracion = g.hasta - g.desde;
       const properties = {
-        id: g.id, elemento: el.id, forma: g.forma, color: colorDeForma(cfg, el, g), mar: g.mar, difusa: g.difusa, ...momentos(el.span),
+        id: g.id, clave: g.id, elemento: el.id, forma: g.forma, color: colorDeForma(cfg, el, g), mar: g.mar, difusa: g.difusa, ...momentos(el.span),
         soloSel: g.forma !== 'linea' && (elegido ?? g.soloSeleccion),
         gDesde: g.desde, gHasta: g.hasta,
         // Fundido entre áreas fechadas: una quinta parte de su duración, como mucho 10 años.
@@ -407,7 +406,7 @@ export function geojsonGeometrias(modelo, cfg, soloSeleccion = new Map()) {
       // saldría una vez por cada tesela que toca el área.
       if (g.forma !== 'linea' && cfg.idiomas.some(i => properties[`etiqueta_${i.codigo}`])) {
         const punto = puntoDelNombre(geometry);
-        if (punto) features.push({ type: 'Feature', properties, geometry: { type: 'Point', coordinates: punto.coordenadas } });
+        if (punto) features.push({ type: 'Feature', properties: { ...properties, clave: `${g.id}#nombre` }, geometry: { type: 'Point', coordinates: punto.coordenadas } });
       }
     }
   }

@@ -61,15 +61,44 @@ function lineasDeCosta(poligonos) {
 }
 
 /**
- * Lo que hace el hilo (ver hilo.js): {n, base, geojson} → {mar, costa} de la
- * costa número n (base/costas/costa-<n>.json), como blobs o, con `geojson`,
- * tal cual.
+ * Un anillo sin los puntos que se apartan menos de `tolerancia` (en grados de longitud) de la línea que hacen los demás
+ * (Douglas y Peucker), o null si no queda nada de él.
  */
-export async function atender({ n, base, geojson }) {
+function simplificar(puntos, tolerancia) {
+  const quedan = new Uint8Array(puntos.length), pendientes = [0, puntos.length - 1];
+  quedan[0] = quedan[puntos.length - 1] = 1;
+  while (pendientes.length) {
+    const b = pendientes.pop(), a = pendientes.pop(), [ax, ay] = puntos[a], [bx, by] = puntos[b];
+    const k = 1 / Math.max(0.2, Math.cos(((ay + by) / 2) * Math.PI / 180)); // en Mercator, un grado de latitud mide más hacia los polos
+    const dx = bx - ax, dy = (by - ay) * k, largo = dx * dx + dy * dy;
+    let lejos = tolerancia * tolerancia, cual = 0;
+    for (let i = a + 1; i < b; i++) {
+      let x = puntos[i][0] - ax, y = (puntos[i][1] - ay) * k;
+      const t = largo ? Math.max(0, Math.min(1, (x * dx + y * dy) / largo)) : 0;
+      x -= t * dx;
+      y -= t * dy;
+      if (x * x + y * y > lejos) { lejos = x * x + y * y; cual = i; }
+    }
+    if (cual) { quedan[cual] = 1; pendientes.push(a, cual, cual, b); }
+  }
+  const salida = puntos.filter((_, i) => quedan[i]);
+  return salida.length > 3 ? salida : null;
+}
+
+/**
+ * Lo que hace el hilo (ver hilo.js): {n, base, geojson, tolerancia} → {mar,
+ * costa} de la costa número n (base/costas/costa-<n>.json), como blobs o, con
+ * `geojson`, tal cual. Con `tolerancia` (en grados), sin los detalles menores.
+ */
+export async function atender({ n, base, geojson, tolerancia = 0 }) {
   anillosDeHoy ??= leerAnillos(base);
   anillosDeHoy.catch(() => { anillosDeHoy = null; }); // otra vez la próxima (sin conexión, por ejemplo)
   const [anillos, datos] = await Promise.all([anillosDeHoy, leer(`base/costas/costa-${n}.json`, base)]);
-  const poligonos = datos.mar.map(p => p.map(piezas => anilloDe(piezas, anillos)));
+  let poligonos = datos.mar.map(p => p.map(piezas => anilloDe(piezas, anillos)));
+  if (tolerancia) {
+    poligonos = poligonos.map(([exterior, ...huecos]) => [simplificar(exterior, tolerancia), ...huecos.map(h => simplificar(h, tolerancia)).filter(Boolean)])
+      .filter(([exterior]) => exterior);
+  }
   const coleccion = (type, coordinates) => ({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type, coordinates } }] });
   const [mar, costa] = [coleccion('MultiPolygon', poligonos), coleccion('MultiLineString', lineasDeCosta(poligonos))];
   const blob = x => new Blob([JSON.stringify(x)], { type: 'application/json' });
