@@ -4,6 +4,7 @@ Uso:
     python3 herramientas/importar_ohm.py CARPETA_OHM        (antes: ver esos scripts)
     python3 herramientas/importar_cliopatria.py
     python3 herramientas/importar_fronteras.py [--fuente CARPETA]
+    python3 herramientas/coser_fronteras.py                 (después)
 
 historical-basemaps (https://github.com/aourednik/historical-basemaps, de
 André Ourednik, licencia GPL-3.0) trae 59 mapas del mundo, del 123000 a. C. a
@@ -37,7 +38,10 @@ que esas dos no tienen. Este script:
   en un lado que en el otro, y sin juntarlos serían dos líneas distintas;
 - se queda con los mapas anteriores a Cliopatria y, desde ahí, calcula los
   «rellenos»: año a año, lo que historical-basemaps tiene como estado y
-  Cliopatria (o, desde 1800, OHM) no cubre (base/fronteras/rellenos.topo.json).
+  Cliopatria (o, desde 1800, OHM) no cubre. Los de antes de 1800 los encaja
+  después coser_fronteras.py con Cliopatria (los deja en
+  tmp/rellenos.topo.json y tmp/rellenos-indice.json); los de 1800 en adelante
+  van a base/fronteras/rellenos.topo.json.
   Antes de 1800, un estado de historical-basemaps que Cliopatria ya ocupa en
   buena parte no rellena nada: sería un resto de otra época (un trozo de
   «Asiria» en el 580 a. C.). Y lo que sobra de un estado que la fuente
@@ -54,7 +58,7 @@ que esas dos no tienen. Este script:
   estado).
 
 Escribe base/fronteras/fronteras.topo.json, rellenos.topo.json, indice.json y
-la licencia. Necesita Node (usa mapshaper con npx), shapely 2 y, sin
+la licencia, y en tmp/ los rellenos de antes de 1800. Necesita Node (usa mapshaper con npx), shapely 2 y, sin
 --fuente, git; y tmp/ohm-formas.pkl y tmp/clio-formas.pkl, que dejan
 importar_ohm.py e importar_cliopatria.py.
 """
@@ -81,8 +85,8 @@ from shapely.geometry import LineString, MultiPolygon, Point, Polygon, mapping, 
 from shapely.ops import unary_union
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fronteras_comun import (Rejilla, arcos_topojson, bitset, buffer_km, colorear, densificar, fisica, km2, largos_km,  # noqa: E402
-                             partir_arcos, partir_topologia, punto_para_nombre, rangos)
+from fronteras_comun import (Rejilla, arcos_topojson, bitset, buffer_km, colorear, densificar, es_relleno, fisica, km2, largos_km,  # noqa: E402
+                             partir_arcos, partir_topologia, piezas_cosidas, punto_para_nombre, rangos)
 import tierra_emergida  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -169,6 +173,9 @@ def colores_anteriores(claves):
                 clave = claves.get(g.get('id'))
                 if clave and 'c' in props and 'mismo' not in props:
                     semillas.setdefault(clave, props['c'])
+    for p in piezas_cosidas():  # los rellenos de antes de 1800
+        if es_relleno(p['id']) and not p['unida'] and claves.get(p['id']):
+            semillas.setdefault(claves[p['id']], p['color'])
     return semillas
 
 
@@ -718,7 +725,7 @@ def mapshaper(capas, salida, simplificar):
 
 
 def podar(topo, objetos):
-    """Deja en el TopoJSON solo esos objetos y los arcos que usan (con las referencias renumeradas)."""
+    """Deja en el TopoJSON solo esos objetos y los arcos que usan (con las referencias renumeradas). Devuelve qué arcos eran."""
     topo['objects'] = {k: v for k, v in topo['objects'].items() if k in objetos}
     usados = sorted({a if a >= 0 else ~a for o in topo['objects'].values() for g in o['geometries'] for a in arcos_de(g)})
     nuevo = {a: i for i, a in enumerate(usados)}
@@ -732,6 +739,7 @@ def podar(topo, objetos):
             if g.get('arcs'):
                 g['arcs'] = cambiar(g['arcs'])
     topo['arcs'] = [topo['arcs'][a] for a in usados]
+    return usados
 
 
 def arcos_de(g):
@@ -811,7 +819,7 @@ def calcular_rellenos(mapas, principales, desde, rejilla, nombres=(), mismos=Non
     hastas = np.array([f['hasta'] if f['hasta'] is not None else math.inf for f in principales])
     anios_mapas = [anio for anio, _ in mapas]
     cache, alrededores, piezas, abiertas = {}, {}, [], {}
-    firma_anterior, del_anterior = None, []
+    firma_anterior, del_anterior, del_anterior_cuentas = None, [], []
     for anio in range(desde, HASTA_ANIO + 1):
         indice_mapa = max(i for i, a in enumerate(anios_mapas) if a <= anio)
         mapa = mapas[indice_mapa][1]
@@ -915,39 +923,52 @@ def fracciones_cada(arco, km):
     return np.linspace(0.02, 0.98, n)
 
 
-def costuras(topo_r, costa_r, rellenos, topos_principales):
-    """
-    Las costuras entre los rellenos y las fuentes principales. Los rellenos se
-    recortan con los estados principales, así que su borde con ellos va por
-    las líneas de la fuente principal: la frontera la dibuja ella y el relleno
-    solo si ella no (si su línea es de costa, la tapa otro estado…; ver
-    js/fronteras.js). Por eso los arcos de los rellenos se parten donde
-    empiezan y acaban de ir por una línea principal.
+def rellenos_desde(topo_r, costa_r, anio):
+    """El TopoJSON con solo los rellenos que se ven desde ese año (los que vienen de antes, desde él), cuáles son y la costa de sus arcos."""
+    quedan = [i for i, g in enumerate(topo_r['objects']['rellenos']['geometries']) if g['properties'].get('h', math.inf) > anio]
+    geometrias = [topo_r['objects']['rellenos']['geometries'][i] for i in quedan]
+    nuevo = {**topo_r, 'objects': {'rellenos': {**topo_r['objects']['rellenos'], 'geometries': [
+        {**g, 'properties': {**g['properties'], 'd': max(g['properties']['d'], anio)}} for g in geometrias]}}}
+    arcos = podar(nuevo, {'rellenos'})
+    return nuevo, quedan, [costa_r[a] for a in arcos]
 
-    Cambia los arcos de topo_r y devuelve: la costa de los arcos nuevos; por
-    fuente principal, {arco del relleno: [arcos de la fuente por los que va]};
-    y por fuente principal, {arco de la fuente: [rellenos pegados a él]} (para
-    que la app sepa que al otro lado hay un estado y no tierra vacía; cuenta
-    si la mayoría de los puntos de MUESTRAS van por el borde del relleno).
+
+def renumerar_nombres(nombres, topo, topo_r, etiquetas):
+    """La tabla de nombres, solo con los que usan los mapas y los rellenos que quedan en base/ (cambia sus números)."""
+    propiedades = [g['properties'] for t in (topo, topo_r) for o in t['objects'].values() for g in o['geometries'] if g['properties'].get('n') is not None]
+    usados = sorted({p['n'] for p in propiedades} | {q[2] for filas in etiquetas.values() for q in filas})
+    nuevo = {n: i for i, n in enumerate(usados)}
+    for p in propiedades:
+        p['n'] = nuevo[p['n']]
+    for filas in etiquetas.values():
+        for q in filas:
+            q[2] = nuevo[q[2]]
+    return [nombres[n] for n in usados]
+
+
+def partir_por_costuras(topo_r, costa_r, topos_principales):
+    """
+    Los rellenos se recortan con los estados de las fuentes principales, así que
+    su borde con ellos va por las líneas de estas. Parte los arcos de los
+    rellenos donde empiezan y acaban de ir por una, para que la app decida tramo
+    a tramo cuál de las dos dibuja. Cambia los arcos de topo_r y devuelve la
+    costa de los nuevos.
     """
     arcos_r = arcos_topojson(topo_r)
-    lineas = [arcos_topojson(topo) for topo in topos_principales]
-    arboles = [shapely.STRtree([LineString(a) if len(a) > 1 else Point(a[0]) for a in arcos]) for arcos in lineas]
+    arboles = [shapely.STRtree([LineString(a) if len(a) > 1 else Point(a[0]) for a in arcos_topojson(topo)]) for topo in topos_principales]
 
-    # 1. Cada PASO_COSTURA km de cada arco del relleno (que no sea de costa), si va por una línea de cada fuente
-    #    principal (con los puntos del arco no basta: un tramo largo de historical-basemaps puede ir de una línea
-    #    principal a otra sin ir por ninguna).
+    # Cada PASO_COSTURA km de cada arco del relleno (que no sea de costa), si va por una línea de cada fuente (con los
+    # puntos del arco no basta: un tramo largo de historical-basemaps puede ir de una línea a otra sin ir por ninguna).
     densos = [densificar(c, PASO_COSTURA) if not costa_r[i] and len(c) > 1 else (c, np.ones(len(c), bool)) for i, c in enumerate(arcos_r)]
     largos = np.array([len(d) for d, _ in densos], dtype=np.int64)
     inicio = np.concatenate([[0], np.cumsum(largos)])
     puntos = shapely.points(np.concatenate([d for d, _ in densos]))
     junto_a = np.zeros((len(arboles), len(puntos)), bool)
     for s, arbol in enumerate(arboles):
-        pt, _ = arbol.query(puntos, predicate='dwithin', distance=COSTURA)
-        junto_a[s, pt] = True
+        junto_a[s, arbol.query(puntos, predicate='dwithin', distance=COSTURA)[0]] = True
 
-    # 2. Partir los arcos donde eso cambia (sin hacer caso de un punto suelto ni de trozos de menos de MIN_COSTURA_KM),
-    #    con sus puntos originales y los de los cortes.
+    # Partir los arcos donde eso cambia (sin hacer caso de un punto suelto ni de trozos de menos de MIN_COSTURA_KM), con
+    # sus puntos originales y los de los cortes.
     etiquetado = []
     for i, c in enumerate(arcos_r):
         d, propios = densos[i]
@@ -975,35 +996,36 @@ def costuras(topo_r, costa_r, rellenos, topos_principales):
             quedan[0] = quedan[-1] = True
             trozos.append(d[x:y + 1][quedan])
         etiquetado.append((trozos, [False] * len(trozos)))
-    costa = partir_topologia(topo_r, etiquetado)
-    arcos_r = arcos_topojson(topo_r)
+    return partir_topologia(topo_r, etiquetado)
 
-    # 3. Por qué líneas principales va cada arco del relleno (las que pasan junto a alguno de sus puntos, tomados
-    #    cada 2 km: las líneas principales están partidas en muchos trozos y la app tiene que saberlos todos).
-    costura = []
-    puntos_r = [None if costa[i] else muestras(c, fracciones_cada(c, 2)) for i, c in enumerate(arcos_r)]
-    for arbol in arboles:
-        tabla = {}
-        for i, ms in enumerate(puntos_r):
-            if ms is None:
-                continue
-            _, k = arbol.query(ms, predicate='dwithin', distance=COSTURA)
+
+def costuras(topo_r, costa_r, rellenos, topo_ohm):
+    """
+    Las costuras entre los rellenos y OHM (desde 1800): la frontera la dibuja la
+    línea de OHM y el relleno solo si ella no (si es de costa, la tapa otro
+    estado…; ver js/fronteras.js). Devuelve {arco del relleno: [líneas de OHM por
+    las que va]} y {línea de OHM: [rellenos pegados a ella]} (para que la app sepa
+    que al otro lado hay un estado y no tierra vacía; cuenta si la mayoría de los
+    puntos de MUESTRAS van por el borde del relleno).
+    """
+    lineas = arcos_topojson(topo_ohm)
+    arbol = shapely.STRtree([LineString(a) if len(a) > 1 else Point(a[0]) for a in lineas])
+    # Las líneas que pasan junto a alguno de los puntos del arco, tomados cada 2 km (las de OHM están partidas en muchos
+    # trozos y la app tiene que saberlos todos).
+    costura = {}
+    for i, c in enumerate(arcos_topojson(topo_r)):
+        if not costa_r[i]:
+            _, k = arbol.query(muestras(c, fracciones_cada(c, 2)), predicate='dwithin', distance=COSTURA)
             if len(k):
-                tabla[str(i)] = rangos(k)
-        costura.append(tabla)
-
-    # 4. Qué rellenos van pegados a cada línea principal.
-    juntos = []
-    for arcos, arbol in zip(lineas, arboles):
-        junto = collections.defaultdict(set)
-        puntos_m = [muestras(a) for a in arcos]
-        for i, r in enumerate(rellenos):
-            borde = r['geo'].boundary
-            for k in arbol.query(borde, predicate='dwithin', distance=COSTURA):
-                if sum(borde.distance(m) < COSTURA for m in puntos_m[k]) * 2 > len(MUESTRAS):
-                    junto[int(k)].add(i)
-        juntos.append({str(k): sorted(v) for k, v in sorted(junto.items())})
-    return costa, costura, juntos
+                costura[str(i)] = rangos(k)
+    junto = collections.defaultdict(set)
+    puntos_m = [muestras(a) for a in lineas]
+    for i, r in enumerate(rellenos):
+        borde = r['geo'].boundary
+        for k in arbol.query(borde, predicate='dwithin', distance=COSTURA):
+            if sum(borde.distance(m) < COSTURA for m in puntos_m[k]) * 2 > len(MUESTRAS):
+                junto[int(k)].add(i)
+    return costura, {str(k): sorted(v) for k, v in sorted(junto.items())}
 
 
 # ── Principal ────────────────────────────────────────────────────────────────
@@ -1024,13 +1046,13 @@ def main():
     mismos = leer_mismos()
     if not (TMP / 'ohm-formas.pkl').exists() or not (SALIDA / 'ohm.topo.json').exists():
         sys.exit('Falta la importación de OpenHistoricalMap: ejecuta antes herramientas/importar_ohm.py')
-    if not (TMP / 'clio-formas.pkl').exists() or not (SALIDA / 'clio.topo.json').exists():
+    if any(not (TMP / a).exists() for a in ('clio-formas.pkl', 'clio.topo.json', 'clio-indice.json')):
         sys.exit('Falta la importación de Cliopatria: ejecuta antes herramientas/importar_cliopatria.py')
     # Las fuentes principales: Cliopatria hasta 1800 y OHM desde entonces (no se pisan en el tiempo).
     clio = pickle.loads((TMP / 'clio-formas.pkl').read_bytes())['formas']
     ohm = pickle.loads((TMP / 'ohm-formas.pkl').read_bytes())['formas']
-    topos_principales = [json.loads((SALIDA / a).read_text(encoding='utf-8')) for a in ('clio.topo.json', 'ohm.topo.json')]
-    desde = json.loads((SALIDA / 'clio-indice.json').read_text(encoding='utf-8'))['desde']  # el primer año de Cliopatria
+    topo_clio, topo_ohm = (json.loads(a.read_text(encoding='utf-8')) for a in (TMP / 'clio.topo.json', SALIDA / 'ohm.topo.json'))
+    desde = json.loads((TMP / 'clio-indice.json').read_text(encoding='utf-8'))['desde']  # el primer año de Cliopatria
     desde_ohm = json.loads((SALIDA / 'ohm-indice.json').read_text(encoding='utf-8'))['desde']
     rejilla = Rejilla()
     tierra = solo_poligonos(fisica('tierra').difference(fisica('lagos')))
@@ -1153,7 +1175,7 @@ def main():
                 g['properties'] = compactas
         # Las piezas unidas a un estado principal toman su nombre (se añade a la tabla) y su color, y lo dicen («mismo»).
         color_principal = {g['id']: (g.get('properties') or {}).get('c', 0)
-                           for t in topos_principales for o in t['objects'].values() for g in o['geometries']}
+                           for t in (topo_clio, topo_ohm) for o in t['objects'].values() for g in o['geometries']}
         indice_de_nombre = {tuple(n): i for i, n in enumerate(nombres)}
         nombres_propios = len(nombres)  # los que vienen después son de la fuente principal (piezas unidas)
         principales = clio + ohm
@@ -1232,7 +1254,16 @@ def main():
         print(f'Líneas compartidas entre mapas extendidos y sin extender: {len(copia_de)} (duplicadas)')
         paleo = [a in en_extendidos and a not in en_otros for a in range(len(topo['arcs']))]
         costa = partir_arcos(topo, paleo=paleo, es_tierra_antigua=es_tierra_antigua if any(paleo) else None)
-        costa_r, (costura_clio, costura_ohm), (junto_clio, junto_ohm) = costuras(topo_r, partir_arcos(topo_r), rellenos, topos_principales)
+
+        # 6. Los rellenos de antes de 1800, para coser_fronteras.py; en base/, los de 1800 en adelante.
+        (TMP / 'rellenos.topo.json').write_text(json.dumps(topo_r, separators=(',', ':'), ensure_ascii=False), encoding='utf-8')
+        (TMP / 'rellenos-indice.json').write_text(json.dumps({'nombres': nombres, 'etiquetas': etiquetas_rellenos}, separators=(',', ':'), ensure_ascii=False), encoding='utf-8')
+        # (Se parten antes de quitar ninguno: donde se cruza el borde de uno de antes, la línea queda también partida, y
+        # cuanto más cortos son los tramos, mejor decide la app.)
+        costa_r = partir_por_costuras(topo_r, partir_arcos(topo_r), [topo_clio, topo_ohm])
+        topo_r, quedan, costa_r = rellenos_desde(topo_r, costa_r, FIN_CLIOPATRIA)
+        costura, junto = costuras(topo_r, costa_r, [rellenos[i] for i in quedan], topo_ohm)
+        nombres_base = renumerar_nombres(nombres, topo, topo_r, etiquetas)
 
         SALIDA.mkdir(parents=True, exist_ok=True)
         (SALIDA / 'fronteras.topo.json').write_text(json.dumps(topo, separators=(',', ':'), ensure_ascii=False), encoding='utf-8')
@@ -1241,19 +1272,15 @@ def main():
             'fuente': {'nombre': 'historical-basemaps', 'url': 'https://github.com/aourednik/historical-basemaps',
                        'commit': commit, 'fecha': fecha, 'licencia': 'GPL-3.0'},
             'instantaneas': instantaneas,
-            'hasta': desde,  # el último mapa se ve hasta aquí; después, Cliopatria (y desde 1800, OHM) y los rellenos
-            'nombres': nombres,
+            'hasta': desde,  # el último mapa se ve hasta aquí; después, las fronteras cosidas y, desde 1800, OHM y los rellenos
+            'nombres': nombres_base,
             'etiquetas': etiquetas,
             'costa': base64.b64encode(bitset(costa)).decode('ascii'),
             'rellenos': {
-                'etiquetas': etiquetas_rellenos,
+                'etiquetas': [etiquetas_rellenos[i] for i in quedan],
                 'costa': base64.b64encode(bitset(costa_r)).decode('ascii'),
-                # Arcos de los rellenos que van por una línea de una fuente principal (arco → esas líneas).
-                'costuraClio': costura_clio,
-                'costuraOhm': costura_ohm,
-                # Líneas de las fuentes principales con un relleno al otro lado (línea → rellenos).
-                'juntoClio': junto_clio,
-                'juntoOhm': junto_ohm,
+                'costuraOhm': costura,  # arcos de los rellenos que van por una línea de OHM (arco → esas líneas)
+                'juntoOhm': junto,      # líneas de OHM con un relleno al otro lado (línea → rellenos)
             },
         }
         (SALIDA / 'indice.json').write_text(json.dumps(indice, separators=(',', ':'), ensure_ascii=False), encoding='utf-8')
@@ -1264,8 +1291,8 @@ def main():
                      correcciones, sorted(anio for anio, _ in mapas if objeto_de[anio] in extendidos), poblamiento, cuentas,
                      len(nombres) - nombres_propios)
     tamano = sum((SALIDA / a).stat().st_size for a in ('fronteras.topo.json', 'rellenos.topo.json', 'indice.json'))
-    print(f'{len(instantaneas)} mapas (antes del año {desde}) y {len(rellenos)} rellenos, {len(nombres)} nombres ({traducidos} traducidos), '
-          f'{tamano / 1e6:.1f} MB')
+    print(f'{len(instantaneas)} mapas (antes del año {desde}) y {len(rellenos)} rellenos ({len(quedan)} desde {FIN_CLIOPATRIA}), {len(nombres)} nombres '
+          f'({traducidos} traducidos), {tamano / 1e6:.1f} MB; ahora, herramientas/coser_fronteras.py')
     for motivo, n in descartadas.items():
         print(f'  descartadas: {n} ({motivo})')
 
@@ -1307,11 +1334,11 @@ def escribir_fuentes(commit, fecha, n_mapas, n_nombres, traducidos, descartadas,
     (SALIDA / 'FUENTES.md').write_text(f"""# Fronteras históricas: historical-basemaps
 
 - Fuente: [historical-basemaps](https://github.com/aourednik/historical-basemaps), de André Ourednik y colaboradores, versión del {fecha} (commit `{commit[:12]}`).
-- Licencia: **GPL-3.0** (ver `LICENSE.txt`). `fronteras.topo.json` y `rellenos.topo.json` son obras derivadas de esos datos y se distribuyen con la misma licencia; el resto de la app no.
+- Licencia: **GPL-3.0** (ver `LICENSE.txt`). `fronteras.topo.json`, `rellenos.topo.json` y `cosidas.json` son obras derivadas de esos datos y se distribuyen con la misma licencia; el resto de la app no.
 - Qué es: 59 mapas del mundo, del 123000 a. C. a 2012, uno cada uno o varios siglos. El propio autor advierte de que son aproximados, pensados para la escala de un continente.
 - Generado con `herramientas/importar_fronteras.py`:
   - {n_mapas} mapas se ven tal cual, hasta el {inicio}, cuando empieza Cliopatria (`FUENTES-CLIOPATRIA.md`).
-  - Desde ahí, los «rellenos» (`rellenos.topo.json`, {n_rellenos} piezas): año a año, las partes de los estados de historical-basemaps que no cubre ningún estado de la fuente principal (Cliopatria hasta {desde_ohm}; OpenHistoricalMap desde entonces, ver `FUENTES-OHM.md`). Antes de {desde_ohm}, un estado de historical-basemaps ocupado en más de un {round(MAX_CUBIERTO * 100)} % por Cliopatria no rellena nada: su mapa es de otra época y lo que quedara de él sería un resto anacrónico. Sus bordes que van por una línea de la fuente principal (costuras) se parten donde empiezan y acaban de ir por ella; la app solo los dibuja si esa línea no se dibuja (es costa, la tapa otro estado o no existe en ese año), para que el contorno del relleno no quede abierto.
+  - Desde ahí, los «rellenos» ({n_rellenos} piezas): año a año, las partes de los estados de historical-basemaps que no cubre ningún estado de la fuente principal (Cliopatria hasta {desde_ohm}; OpenHistoricalMap desde entonces, ver `FUENTES-OHM.md`). Los de antes de {desde_ohm} se encajan después con Cliopatria (`cosidas.json`: ver `FUENTES-COSIDAS.md`); los de {desde_ohm} en adelante están en `rellenos.topo.json`. Antes de {desde_ohm}, un estado de historical-basemaps ocupado en más de un {round(MAX_CUBIERTO * 100)} % por Cliopatria no rellena nada: su mapa es de otra época y lo que quedara de él sería un resto anacrónico. Los bordes de los de {desde_ohm} en adelante que van por una línea de OpenHistoricalMap (costuras) se parten donde empiezan y acaban de ir por ella; la app solo los dibuja si esa línea no se dibuja (es costa, la tapa otro estado o no existe en ese año), para que el contorno del relleno no quede abierto.
   - El mismo estado con otra extensión (`herramientas/rellenos_mismo_estado.csv`, parejas revisadas a mano): lo que sobra de un estado de historical-basemaps junto a ese mismo estado en la fuente principal no se dibuja como un estado aparte, con su propio color y una frontera entre los dos. En {len(quitadas)} parejas manda la fuente principal y lo que sobra junto a ella se quita: el Egipto de Cliopatria es el valle del Nilo y el delta, y los desiertos de los lados que historical-basemaps le añade quedan sin estado; otros ejemplos: {ejemplos}. Las partes que no tocan al estado principal se quedan (Groenlandia, junto al reino de Noruega hacia el 1000). En {len(unidas)}, a la fuente principal le falta ese territorio y se queda con el nombre y el color de su estado: {lista_unidas}.
   - Costas: la tierra junto a la costa que queda fuera de todo estado (las costas del original son más toscas que las del mapa) pasa al estado más cercano, hasta unos 30 km de él; los huecos pequeños y vacíos dentro de un estado (lagos dibujados más grandes) se tapan.
   - Rendijas entre vecinos: muchas fronteras están dibujadas dos veces, una por cada lado, y no casan. Los solapes pasan al estado menor; los huecos sin estado de menos de unos {ANCHO_RENDIJA} km de ancho entre dos o más estados se reparten entre ellos por cercanía; y en las uniones en T (el vértice donde se juntan tres estados que falta en el contorno del tercero) se añade el vértice. Así los vecinos comparten una sola frontera.

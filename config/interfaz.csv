@@ -121,6 +121,7 @@ paisaje.nota_propias,"Encima, las áreas de tus datos.","On top, the areas in yo
 paisaje.modelo,Modelo para hace {anios} años,Model for {anios} years ago,Modell für vor {anios} Jahren
 paisaje.preindustrial,Modelo para la época preindustrial,Model for pre-industrial times,Modell für die vorindustrielle Zeit
 paisaje.error,No se pudieron cargar los biomas,Could not load the biomes,Die Biome konnten nicht geladen werden
+fronteras.sin_estado,"{fecha}: en las fuentes del mapa político ({fuentes}) no hay aquí ningún estado.","{fecha}: the sources of the political map ({fuentes}) have no state here.","{fecha}: In den Quellen der politischen Karte ({fuentes}) gibt es hier keinen Staat."
 altura.sobre,Altura media: unos {m} m,Average elevation: about {m} m,Mittlere Höhe: etwa {m} m
 altura.bajo,Unos {m} m bajo el nivel del mar actual,About {m} m below today's sea level,Etwa {m} m unter dem heutigen Meeresspiegel
 altura.nivel_mar,Casi al nivel del mar,Near sea level,Fast auf Meereshöhe

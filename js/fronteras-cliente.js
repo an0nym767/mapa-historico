@@ -127,6 +127,12 @@ export class ClienteFronteras {
     return (await this.pedir({ tipo: 'estado', punto, t })).estado;
   }
 
+  /** Si en un punto en el año t ninguna fuente tiene un estado, los nombres de esas fuentes (ver Fronteras.sinEstadoEn); si no, null. */
+  async sinEstadoEn(punto, t) {
+    if (this.local) return this.local.sinEstadoEn(punto, t);
+    return (await this.pedir({ tipo: 'sin-estado', punto, t })).fuentes;
+  }
+
   /** Los nombres de las formas de cada patrón de `sustituye`. */
   async nombresDePatrones(patrones) {
     if (this.local) return this.local.nombresDePatrones(patrones);

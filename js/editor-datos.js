@@ -51,8 +51,18 @@ export function fechaDe(fila, columna) {
   try { return leerFecha(fila[columna], fila[`${columna}_precision`] || '', fila[`${columna}_aprox`] || ''); } catch (error) { return error; }
 }
 
-/** Un número para una celda: con 4 decimales como mucho (en unas coordenadas, unos 11 m). */
+/** Un número para una celda: con 4 decimales como mucho. */
 export const numeroComoTexto = n => (Number.isFinite(n) ? String(Math.round(n * 1e4) / 1e4) : '');
+
+/**
+ * Una latitud o una longitud para una celda: con los decimales que trae, hasta
+ * 7 (un centímetro). La de un sitio que se ha pulsado en el mapa, con los que se
+ * distinguen en ese `zoom`: 4 (unos 11 m) de lejos y 6 o 7 encima de una tumba.
+ */
+export function coordenadaComoTexto(n, zoom = Infinity) {
+  const decimales = Math.min(7, Math.max(4, Math.ceil(Math.log10(512 * 2 ** zoom / 360))));
+  return Number.isFinite(n) ? String(Number(n.toFixed(decimales))) : '';
+}
 
 /** «25.74, 32.60», «25,74 / 32,60» o «25.74 N 32.60 E» → {lat, lon}; null si no se entiende. */
 export function leerCoordenadas(texto) {
@@ -77,11 +87,11 @@ export function idDesdeTitulo(titulo, existentes, porDefecto = 'elemento') {
 
 // ── El elemento y sus páginas ───────────────────────────────────────────────
 
-/** La instantánea de un elemento nuevo, con lo mínimo puesto. */
-export function elementoNuevo({ idioma, tipo = 'evento', categoria, lugar }) {
+/** La instantánea de un elemento nuevo, con lo mínimo puesto. `zoom`: el del mapa, si `lugar` se ha pulsado en él. */
+export function elementoNuevo({ idioma, tipo = 'evento', categoria, lugar, zoom }) {
   return {
     fila: {
-      id: SIN_ID, tipo, categoria, impacto: '2', lat: numeroComoTexto(lugar.lat), lon: numeroComoTexto(lugar.lng),
+      id: SIN_ID, tipo, categoria, impacto: '2', lat: coordenadaComoTexto(lugar.lat, zoom), lon: coordenadaComoTexto(lugar.lng, zoom),
       gestacion: String(DEFECTOS[tipo][0]), repercusion: String(DEFECTOS[tipo][1]), idioma_origen: idioma, revisado: 'si',
     },
     paneles: [{ panel_id: PANEL_PRINCIPAL, orden: '1', origen: 'usuario' }],

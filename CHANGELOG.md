@@ -1,5 +1,18 @@
 # Cambios
 
+## 0.20.0 · 26 de diciembre de 2026
+
+- **Las fronteras de antes de 1800 cierran.** En las fuentes, los contornos de dos vecinos casi nunca casan, y en el mapa quedaban líneas a medias y rendijas. Ahora van todas encajadas en un solo mosaico: los huecos de menos de unos 50 km se reparten entre los vecinos, cada estado llega justo hasta la costa de su época y cada línea separa dos estados. Los huecos grandes se quedan, porque ahí ninguna fuente tiene un estado.
+- **Sin escalones.** Las líneas de Cliopatria venían de imágenes con píxeles de unos 8 km. Se han suavizado (ningún punto se mueve más de 6,5 km). Las de OpenHistoricalMap no: son exactas, y muchas fronteras modernas van de verdad en línea recta o a escalones.
+- **Las fronteras que siguen a un río grande van por él** (el Rin y el Danubio de los romanos, el Oxus, el Tajo), y no unos km al lado. Si al otro lado no hay ningún estado, el color llega justo hasta el río; con solo líneas, se ven a trazos encima del agua.
+- **En Europa, desde 1649, las fronteras son las de OpenHistoricalMap**, mucho más detalladas. El Sacro Imperio sigue como estaba. Fuera de Europa, Cliopatria hasta 1800, como antes: ahí OpenHistoricalMap adelanta algunos estados uno o dos siglos.
+- **Al pulsar tierra sin estado, la app lo dice**, con el nombre de las fuentes que ha mirado para ese año.
+- **Las etiquetas de las formas pequeñas (tumbas, casas) van en su sitio.** Salían hasta a 100 m de su forma, porque su punto se redondeaba. Ahora van dentro si caben y, si no, pegadas a ella: debajo o, si ahí tapan un icono, otro nombre o la forma de al lado, encima o a un lado. En una forma de muchas piezas cuenta el conjunto. Las de las formas grandes no cambian.
+- **Coordenadas con más decimales.** Al elegir un sitio en el mapa muy de cerca, el editor guarda hasta 7 (antes 4: unos 10 m). El skill también los usa en los planos de edificios y tumbas.
+- Arreglado: si la app no se enteraba de que habías levantado un dedo del deslizador, el siguiente toque contaba como un segundo dedo y cambiaba el zoom en vez de mover el tiempo (tampoco se podía activar el modo directo).
+- Las ids de las formas de Europa de 1649 a 1800 cambian: de `clio-…` a `ohm-…`. Si tienes una corrección con una de las antiguas, la app avisa en los ajustes.
+- `base/fronteras/FUENTES-COSIDAS.md` explica de dónde sale cada línea y qué se le ha hecho.
+
 ## 0.19.3 · 25 de diciembre de 2026
 
 - **Un paquete se puede añadir solo a este dispositivo** desde la vista previa, sin subirlo: *Añadir solo en este dispositivo*. Se ve por encima de tus datos, también sin conexión, y sus elementos se pueden cambiar. ⚙ → *Paquetes* tiene la lista, con *Subir* y *Quitar*. Una versión nueva del mismo paquete sustituye a la que hay; cuando el paquete llega a tus datos, la copia se quita sola. Un cambio hecho en la app en uno de sus elementos se puede subir después del paquete, no antes: la app lo dice.

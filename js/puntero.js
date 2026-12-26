@@ -16,8 +16,9 @@
  *            ratón quieto; un clic abre el panel  un toque abre el panel
  *
  * Donde no hay ningún elemento, un clic dice qué hay: la geografía de
- * detalle o el bioma. Se busca alrededor del punto, no solo en él, para que
- * las líneas finas se puedan pulsar.
+ * detalle, el bioma o que ahí ninguna fuente tiene un estado. Se busca
+ * alrededor del punto, no solo en él, para que las líneas finas se puedan
+ * pulsar.
  */
 
 /** Cuándo sale el aviso de una forma. El primero es el de siempre. */
@@ -62,7 +63,7 @@ export class Puntero {
     this.abierto = objetivo?.tipo === 'elemento' || objetivo?.tipo === 'cercanos';
     if (!objetivo) {
       mapa.quitarAviso();
-      if (!mapa.mostrarGeografia(point, lngLat, conRaton ? 4 : 10)) mapa.mostrarBioma(lngLat);
+      if (!mapa.mostrarGeografia(point, lngLat, conRaton ? 4 : 10)) mapa.mostrarLugar(lngLat);
     } else if (objetivo.tipo === 'cercanos') {
       mapa.acercarCercanos(objetivo);
       return;

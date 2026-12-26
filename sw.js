@@ -19,11 +19,11 @@
  * a ESENCIALES y subir VERSION.
  */
 
-const VERSION = '0.19.3';
+const VERSION = '0.20.0';
 const CACHE = `mapa-historico-${VERSION}`;
 const PREFIJO = 'mapa-historico-';
 
-const MODULOS = ['aguas', 'aguas-hilo', 'ajustes', 'almacen', 'app', 'area', 'areas-bioma', 'cambios', 'cambios-almacen', 'cercanos', 'colores', 'comparar', 'config', 'costas', 'costas-armar', 'costas-hilo', 'csv', 'curvas', 'datos', 'deslizador', 'dibujo', 'dibujo-barra', 'dibujo-capas', 'dibujo-lienzo', 'diferencias', 'editor', 'editor-datos', 'editor-formas', 'editor-imagenes', 'editor-texto', 'encuadre', 'escala', 'exportar', 'fechas', 'formas', 'fronteras', 'fronteras-cliente', 'fronteras-hilo', 'github', 'hielo', 'hilo', 'iconos', 'leyenda', 'manchas', 'mapa', 'markdown', 'mascaras', 'medir', 'miniatura', 'mis-cambios', 'mis-paquetes', 'modelo', 'ocultos', 'ocupado', 'paisaje', 'paisaje-celdas', 'paisaje-pintor', 'paneles', 'paquete', 'parcelas', 'parcelas-hilo', 'precision', 'pregunta', 'puntero', 'recargas', 'recorte', 'rejilla', 'relieve-alturas', 'relieve-hilo', 'relieve-propio', 'relojes', 'remates', 'rios', 'signos', 'signos-capa', 'signos-hilo', 'signos-teselas', 'siluetas', 'siluetas-hilo', 'solo-seleccion', 'suaves', 'tandas', 'terreno', 'tesela-vectorial', 'texturas', 'tiempo', 'trazos', 'ultimo', 'visor', 'zip', 'zonas', 'zonas-geografia'];
+const MODULOS = ['aguas', 'aguas-hilo', 'ajustes', 'almacen', 'app', 'area', 'areas-bioma', 'cambios', 'cambios-almacen', 'cercanos', 'colores', 'comparar', 'config', 'costas', 'costas-armar', 'costas-hilo', 'csv', 'curvas', 'datos', 'deslizador', 'dibujo', 'dibujo-barra', 'dibujo-capas', 'dibujo-lienzo', 'diferencias', 'editor', 'editor-datos', 'editor-formas', 'editor-imagenes', 'editor-texto', 'encuadre', 'escala', 'etiquetas', 'exportar', 'fechas', 'formas', 'fronteras', 'fronteras-cliente', 'fronteras-cosidas', 'fronteras-hilo', 'github', 'hielo', 'hilo', 'iconos', 'leyenda', 'manchas', 'mapa', 'markdown', 'mascaras', 'medir', 'miniatura', 'mis-cambios', 'mis-paquetes', 'modelo', 'ocultos', 'ocupado', 'paisaje', 'paisaje-celdas', 'paisaje-pintor', 'paneles', 'paquete', 'parcelas', 'parcelas-hilo', 'precision', 'pregunta', 'puntero', 'recargas', 'recorte', 'rejilla', 'relieve-alturas', 'relieve-hilo', 'relieve-propio', 'relojes', 'remates', 'rios', 'signos', 'signos-capa', 'signos-hilo', 'signos-teselas', 'siluetas', 'siluetas-hilo', 'solo-seleccion', 'suaves', 'tandas', 'terreno', 'tesela-vectorial', 'texturas', 'tiempo', 'trazos', 'ultimo', 'visor', 'zip', 'zonas', 'zonas-geografia'];
 const RANGOS_GLIFOS = ['0-255', '256-511', '512-767', '768-1023', '1024-1279', '7680-7935', '8192-8447', '8448-8703', '8704-8959'];
 const ICONOS_CATEGORIAS = ['campfire', 'coins', 'compass', 'crown', 'flask', 'palette', 'pray', 'swords', 'users-group'];
 
@@ -52,8 +52,7 @@ const ESENCIALES = [
   'base/fronteras/fronteras.topo.json',
   'base/fronteras/rellenos.topo.json',
   'base/fronteras/indice.json',
-  'base/fronteras/clio.topo.json',
-  'base/fronteras/clio-indice.json',
+  'base/fronteras/cosidas.json',
   'base/fronteras/ohm.topo.json',
   'base/fronteras/ohm-indice.json',
   // El hielo de cada época (cerca de 1 MB).

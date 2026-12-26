@@ -1,7 +1,8 @@
 """Importa las fronteras de OpenHistoricalMap (OHM) desde 1800 a base/fronteras/.
 
 Uso:
-    python3 herramientas/importar_ohm.py CARPETA
+    python3 herramientas/importar_ohm.py CARPETA            (desde 1800)
+    python3 herramientas/importar_ohm.py CARPETA --antes    (de 1649 a 1800)
 
 CARPETA tiene lo que saca herramientas/ohm_extraer.sh de un planet de OHM:
 ohm-fronteras-1-2.osm.pbf y ohm-fronteras-3-4.osm.pbf (y, si se quiere,
@@ -31,11 +32,19 @@ Escribe base/fronteras/ohm.topo.json, base/fronteras/ohm-indice.json y
 base/fronteras/FUENTES-OHM.md, y deja en tmp/ohm-formas.pkl las formas de
 cada versión para importar_fronteras.py, que rellena con historical-basemaps
 lo que OHM no cubre. Tarda unos minutos y usa unos 3 GB de memoria.
+
+Con --antes, los estados de Europa de 1649 a 1800 que dice
+herramientas/ohm_antes_de_1800.csv: ahí OHM ya los tiene casi todos y con
+mucho más detalle que Cliopatria; fuera de Europa, en esa época, no (tiene a
+Imerina en todo Madagascar en 1650 o los «Territorios Árticos Británicos»
+dos siglos antes de tiempo). Solo escribe tmp/ohm-antes.pkl, que
+coser_fronteras.py pone en lugar de los de Cliopatria.
 """
 
 import argparse
 import base64
 import collections
+import csv
 import json
 import math
 import pickle
@@ -58,7 +67,8 @@ from importar_fronteras import con_glifos, legible, leer_traducciones  # noqa: E
 RAIZ = Path(__file__).resolve().parent.parent
 SALIDA = RAIZ / 'base' / 'fronteras'
 TMP = RAIZ / 'tmp'
-DESDE = 1800             # año desde el que manda OHM (antes, historical-basemaps)
+DESDE = 1800             # año desde el que manda OHM en todo el mundo (antes, Cliopatria)
+ANTES, HASTA_ANTES = 1649, 1800  # y los años en que manda solo en Europa (--antes)
 TOLERANCIA = 0.005       # simplificación de las líneas, en grados (~500 m)
 MAX_DENTRO = 0.25        # un nivel 3 o 4 entra si menos de esta parte cae en estados ya elegidos
 MAX_SOLAPE = 0.5         # una versión que en vida cae en más de esta parte dentro de otras mayores, sobra
@@ -369,10 +379,82 @@ def poligonos(anillos, simples):
 
 # ── Principal ────────────────────────────────────────────────────────────────
 
+def antes_de_1800(carpeta):
+    """
+    Las versiones de OHM de herramientas/ohm_antes_de_1800.csv, con sus formas
+    (simplificadas como las de desde 1800), en tmp/ohm-antes.pkl. Columnas:
+    nombre (en inglés, el de OHM) y nivel, o la relación concreta; estado: el
+    nombre en inglés del estado de Cliopatria que es (para llamarse igual y
+    tener su color) o, si no está, es y de: sus nombres; color: el estado de
+    Cliopatria cuyo color lleva (un reino del rey de España, el de España);
+    desde y hasta: entre qué años (decimales) se usa, y si lleva relación, las
+    fechas que tiene, aunque OHM diga otras; zona: solo lo que cae en esas
+    cajas (oeste sur este norte, separadas por comas).
+    """
+    global DESDE
+    DESDE = ANTES
+    with open(Path(__file__).with_name('ohm_antes_de_1800.csv'), encoding='utf-8') as f:
+        filas = list(csv.DictReader(f))
+    a12, a34 = carpeta / 'ohm-fronteras-1-2.osm.pbf', carpeta / 'ohm-fronteras-3-4.osm.pbf'
+    rels = {**leer_relaciones(a12, {'2'}), **leer_relaciones(a34, {'3', '4'})}
+    elegidas = []
+    for fila in filas:
+        desde, hasta = float(fila['desde'] or ANTES), float(fila['hasta'] or HASTA_ANTES)
+        suyas = [r for r in rels.values() if (str(r['id']) == fila['relacion'] if fila['relacion'] else
+                                              r['nivel'] == int(fila['nivel']) and nombres_de(r['tags'], {})[0] == fila['nombre'])]
+        for r in suyas:
+            # Un «hasta» posterior al de OHM alarga su última versión (el ducado de Curlandia).
+            alarga = fila['hasta'] and r['hasta'] == max(x['hasta'] or math.inf for x in suyas) and r['hasta'] < hasta
+            d = desde if fila['relacion'] else max(desde, r['desde'])
+            h = hasta if fila['relacion'] or alarga else min(hasta, r['hasta'] or math.inf)
+            if d < h:
+                elegidas.append({'rel': r, 'fila': fila, 'desde': d, 'hasta': h})
+        if not any(e['fila'] is fila for e in elegidas):
+            sys.exit(f"ohm_antes_de_1800.csv: OHM no tiene «{fila['nombre']}» (nivel {fila['nivel']}) en esos años")
+    usadas = {e['rel']['id']: e['rel'] for e in elegidas}
+    ways = {}
+    leer_ways(a12, {w for r in usadas.values() if r['nivel'] == 2 for w in r['ways']}, ways)
+    leer_ways(a34, {w for r in usadas.values() for w in r['ways']}, ways)
+    tramos, de_way = partir_en_tramos(ways)
+    tramos_ = Tramos([simplificar(c) for c in tramos], [(tuple(c[0]), tuple(c[-1])) for c in tramos])
+    sin_contorno = []
+    for r in usadas.values():
+        r['veces'] = tramos_de(r, de_way, tramos_)
+        anillos = armar_anillos(r['veces'], tramos_.extremos) if r['veces'] is not None else None
+        formas = poligonos(anillos, tramos_.simples)[1] if anillos else []
+        r['forma'] = shapely.make_valid(unary_union(formas)) if formas else None
+        if r['forma'] is None or r['forma'].is_empty:
+            sin_contorno.append(f"{r['id']} ({nombres_de(r['tags'], {})[0]})")
+    if sin_contorno:
+        print('  sin contorno cerrado (no salen):', ', '.join(sin_contorno))
+    elegidas = [e for e in elegidas if e['rel']['forma'] is not None and not e['rel']['forma'].is_empty]
+    # Dos versiones del mismo estado que se pisan en el tiempo (fechas que no casan): la anterior acaba cuando empieza la siguiente.
+    por_estado = collections.defaultdict(list)
+    for e in elegidas:
+        por_estado[e['fila']['estado'] or e['fila']['nombre']].append(e)
+    for suyas in por_estado.values():
+        suyas.sort(key=lambda e: e['desde'])
+        for a, b in zip(suyas, suyas[1:]):
+            x, y = a['rel']['forma'], b['rel']['forma']
+            if b['desde'] < a['hasta'] and x.intersection(y).area > MAX_SOLAPE * min(x.area, y.area):
+                a['hasta'] = b['desde']
+    salida = [{'id': f"ohm-{e['rel']['id']}", 'desde': e['desde'], 'hasta': e['hasta'], 'forma': e['rel']['forma'],
+               **{k: e['fila'][k] for k in ('nombre', 'estado', 'es', 'de', 'color', 'zona')}}
+              for e in elegidas if e['desde'] < e['hasta']]
+    TMP.mkdir(exist_ok=True)
+    with open(TMP / 'ohm-antes.pkl', 'wb') as f:
+        pickle.dump({'fecha': leer_fecha_planet(a12), 'desde': ANTES, 'formas': salida}, f)
+    print(f'{len(salida)} versiones de {len({(e["nombre"], e["estado"]) for e in salida})} estados, de {ANTES} a {HASTA_ANTES}')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('carpeta', type=Path)
+    parser.add_argument('--antes', action='store_true', help=f'los estados de Europa de {ANTES} a {HASTA_ANTES} (ohm_antes_de_1800.csv)')
     args = parser.parse_args()
+    if args.antes:
+        antes_de_1800(args.carpeta)
+        return
     a12, a34 = args.carpeta / 'ohm-fronteras-1-2.osm.pbf', args.carpeta / 'ohm-fronteras-3-4.osm.pbf'
     traducciones = leer_traducciones()
 
@@ -613,7 +695,8 @@ def escribir_fuentes(fecha_planet, elegidas, n_arcos, n_costa, n_sin_contorno=0)
   - Un estado dentro de otro a la vez (una ocupación, una reclamación): la app pinta encima el menor y escribe el nombre del mayor en lo que queda de él. Dos vecinos que no comparten línea, a pocos km: se tratan como frontera. Cada línea se mira cada 10 km (costa, dentro de otro estado, línea de otro estado a menos de 25 km) y se parte donde eso cambia; de dos líneas paralelas, la app dibuja solo la del estado mayor si se dibuja, y si no la del menor. Junto a la costa, una línea con la de otro estado al lado cuenta como costa si en el año que se ve ese otro no está.
   - Colores: las colonias, el de su imperio; los demás, el que tienen en historical-basemaps si se llaman igual, y distintos de sus vecinos. El nombre se escribe en la parte donde está la capital.
 - Nombres: los de OHM en inglés, español y alemán; si faltan, las traducciones de historical-basemaps o el inglés.
-- Antes de {DESDE}, las fronteras son las de Cliopatria (`FUENTES-CLIOPATRIA.md`); desde {DESDE}, donde OHM no tiene ningún estado, la app pone los de historical-basemaps (`FUENTES.md`).
+- Antes de {DESDE}, en Europa y desde {ANTES}, las fronteras son también las de OHM: `importar_ohm.py --antes` toma los estados que dice `herramientas/ohm_antes_de_1800.csv` y `coser_fronteras.py` los encaja con los de Cliopatria que tienen al lado (`FUENTES-COSIDAS.md`). Fuera de Europa, no: en esos años OHM tiene ahí fallos de bulto (Imerina en todo Madagascar en 1650, los «Territorios Árticos Británicos» dos siglos antes de tiempo, un virreinato del Perú de 14 millones de km²).
+- Desde {DESDE}, donde OHM no tiene ningún estado, la app pone los de historical-basemaps (`FUENTES.md`).
 """, encoding='utf-8')
 
 

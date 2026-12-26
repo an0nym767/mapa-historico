@@ -40,7 +40,7 @@ import { conFormas, copia, empaquetar, fuenteConLoEnviado, iguales, instantanea,
 import { almacenBorradores } from './cambios-almacen.js';
 import { MisCambios } from './mis-cambios.js';
 import { Editor, borradorAntiguo, borradorDe } from './editor.js';
-import { SIN_ID, elementoNuevo, fechaDe, idiomasDeFila, imagenesDe, ponerIds, tienePorTraducir } from './editor-datos.js';
+import { SIN_ID, coordenadaComoTexto, elementoNuevo, fechaDe, idiomasDeFila, imagenesDe, ponerIds, tienePorTraducir } from './editor-datos.js';
 import { colorDeFila } from './editor-formas.js';
 import { geometriaDe, sustituyeDe, tiemposDe } from './formas.js';
 import { kmDifusa } from './manchas.js';
@@ -53,7 +53,7 @@ import { elegir } from './pregunta.js';
 import { leerOcultos, guardarOcultos, soloVisibles } from './ocultos.js';
 import { leerSoloSeleccion, ponerSoloSeleccion } from './solo-seleccion.js';
 
-export const VERSION = '0.19.3';
+export const VERSION = '0.20.0';
 
 const CLAVE_VISTA = 'mapa-historico.vista';
 const CLAVE_IDIOMA = 'mapa-historico.idioma';
@@ -601,14 +601,14 @@ async function abrirEditor({ lugar = null, id = null } = {}) {
       const formas = (id && (await elementoVisible(id))?.formas) || [];
       for (const cual of ['inicio', 'partida', 'ahora']) aMedias[cual] = copia(conFormas(aMedias[cual], formas));
     }
-    if (lugar) Object.assign(aMedias.ahora.fila, { lat: lugar.lat.toFixed(4), lon: lugar.lng.toFixed(4) });
+    if (lugar) Object.assign(aMedias.ahora.fila, { lat: coordenadaComoTexto(lugar.lat, app.mapa.map.getZoom()), lon: coordenadaComoTexto(lugar.lng, app.mapa.map.getZoom()) });
     app.editor.abrir(aMedias);
     return;
   }
   if (!id) {
     const centro = app.mapa.map.getCenter();
     const categoria = [...cfg.categorias.values()].find(c => !c.tipo || c.tipo === 'todos' || c.tipo === 'evento')?.id || '';
-    app.editor.abrir(borradorDe({ ahora: elementoNuevo({ idioma: cfg.idioma, categoria, lugar: lugar || centro.wrap() }), idioma: cfg.idioma }));
+    app.editor.abrir(borradorDe({ ahora: elementoNuevo({ idioma: cfg.idioma, categoria, lugar: lugar || centro.wrap(), zoom: app.mapa.map.getZoom() }), idioma: cfg.idioma }));
     return;
   }
   const inicio = await elementoVisible(id).catch(error => {

@@ -14,7 +14,7 @@ import { claveRelacion, copia, iguales, quitarImagenes } from './cambios.js';
 import { describir } from './comparar.js';
 import { CampoTexto, buscador, buscarElementos, buscarFormas } from './editor-texto.js';
 import { prepararImagen, rutaDeImagen } from './editor-imagenes.js';
-import { DEFECTOS, PRECISIONES, TIPOS_FUENTE, anadirPanel, celdaComun, elementoNuevo, enBlanco, fechaDe, idiomasDeFila, imagenesDe, leerCoordenadas, moverPanel,
+import { DEFECTOS, PRECISIONES, TIPOS_FUENTE, anadirPanel, celdaComun, coordenadaComoTexto, elementoNuevo, enBlanco, fechaDe, idiomasDeFila, imagenesDe, leerCoordenadas, moverPanel,
   normalizarFecha, numeroComoTexto, pendientesDe, porTraducirDe, preparar, quitarPanel, resaltarEnPagina, separarNota } from './editor-datos.js';
 import { PestanaFormas, conFormasDelBorrador, nombreDeForma } from './editor-formas.js';
 import { formatearRango } from './fechas.js';
@@ -43,7 +43,7 @@ export async function borradorAntiguo({ id, idioma, datos: d }, visible) {
   Object.assign(fila, {
     tipo: d.tipo, categoria: d.categoria, [`titulo_${idioma}`]: d.titulo, [`resumen_${idioma}`]: d.resumen, impacto: String(d.impacto), etiquetas: d.etiquetas,
     inicio: d.inicio, inicio_precision: d.inicio_precision, inicio_aprox: si(d.inicio_aprox), fin: d.fin, fin_precision: d.fin_precision, fin_aprox: si(d.fin_aprox),
-    lat: numeroComoTexto(d.lat), lon: numeroComoTexto(d.lon), gestacion: numeroComoTexto(d.gestacion), repercusion: numeroComoTexto(d.repercusion),
+    lat: coordenadaComoTexto(d.lat), lon: coordenadaComoTexto(d.lon), gestacion: numeroComoTexto(d.gestacion), repercusion: numeroComoTexto(d.repercusion),
   });
   if (d.texto?.trim()) textos[`${paneles[0].panel_id}.${idioma}`] = d.texto.trim();
   if (!inicio) {
@@ -264,7 +264,7 @@ export class Editor {
     else if (/^(inicio|fin|desde|hasta)$/.test(celda)) fila[celda] = normalizarFecha(campo.value);
     else if (celda === 'lugar') {
       const lugar = leerCoordenadas(campo.value);
-      [fila.lat, fila.lon] = lugar ? [numeroComoTexto(lugar.lat), numeroComoTexto(lugar.lon)] : ['', ''];
+      [fila.lat, fila.lon] = lugar ? [coordenadaComoTexto(lugar.lat), coordenadaComoTexto(lugar.lon)] : ['', ''];
     } else if (celda.startsWith('resumen_')) fila[celda] = campo.value.replace(/\s*\n\s*/g, ' '); // una sola frase, en una línea
     else if (celda === 'etiquetas') fila[celda] = campo.value.split(/[|,;]/).map(s => s.trim()).filter(Boolean).join('|');
     else if (celda === 'tipo' && fila === this.borrador.ahora.fila) this.cambiarTipo(campo.value);
@@ -417,7 +417,7 @@ export class Editor {
     const lugar = await this.acciones.onElegirLugar();
     if (!this.borrador) return;
     if (lugar) {
-      Object.assign(this.borrador.ahora.fila, { lat: numeroComoTexto(lugar.lat), lon: numeroComoTexto(((lugar.lng + 540) % 360) - 180) });
+      Object.assign(this.borrador.ahora.fila, { lat: coordenadaComoTexto(lugar.lat, lugar.zoom), lon: coordenadaComoTexto(((lugar.lng + 540) % 360) - 180, lugar.zoom) });
       this.tocado();
     }
     this.abrir(this.borrador);

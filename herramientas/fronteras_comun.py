@@ -17,6 +17,7 @@ importar_cliopatria.py (Cliopatria).
 import collections
 import json
 import math
+import subprocess
 from functools import lru_cache
 from pathlib import Path
 
@@ -47,6 +48,20 @@ def fisica(nombre):
     """Una capa de base/fisica (tierra, oceano, lagos, costa) como una sola forma válida."""
     datos = json.loads((RAIZ / 'base' / 'fisica' / f'{nombre}.geojson').read_text(encoding='utf-8'))
     return shapely.make_valid(unary_union([shape(f['geometry']) for f in datos['features']]))
+
+
+def rios_en_curva():
+    """
+    Los ríos de la capa base (base/aguas/rios.geojson, sin los tramos de la
+    prehistoria) como los dibuja la app: con su misma función (js/curvas.js).
+    """
+    coleccion = json.loads((RAIZ / 'base' / 'aguas' / 'rios.geojson').read_text(encoding='utf-8'))
+    codigo = f"""import {{ enCurva }} from {json.dumps((RAIZ / 'js' / 'curvas.js').as_uri())};
+let texto = ''; for await (const trozo of process.stdin) texto += trozo; process.stdout.write(JSON.stringify(enCurva(JSON.parse(texto))));"""
+    curvas = json.loads(subprocess.run(['node', '--input-type=module', '-e', codigo], input=json.dumps(coleccion), capture_output=True,
+                                       text=True, encoding='utf-8', check=True).stdout)
+    curvas['features'] = [f for f in curvas['features'] if not f['properties'].get('prehistoria')]
+    return curvas
 
 
 class Rejilla:
@@ -597,7 +612,7 @@ class Vidas:
     def coinciden(self, v, minimo=0.0):
         """Índices de las versiones que se cruzan con v (por su caja) y viven a la vez que ella al menos `minimo` de la vida de v."""
         x0, y0, x1, y1 = v['forma'].bounds
-        hasta = v['hasta'] if v['hasta'] is not None else math.inf
+        hasta = fin_de(v)
         comun = np.minimum(self.hasta, hasta) - np.maximum(self.desde, v['desde'])
         vida = min(hasta, HOY) - v['desde']
         ok = (self.caja[:, 0] <= x1) & (self.caja[:, 2] >= x0) & (self.caja[:, 1] <= y1) & (self.caja[:, 3] >= y0)
@@ -605,8 +620,13 @@ class Vidas:
         return np.nonzero(ok)[0]
 
 
+def fin_de(pieza):
+    """Cuándo acaba una pieza. Sin fecha, nunca; 0 es una fecha (el final del 1 a. C.)."""
+    return math.inf if pieza['hasta'] is None else pieza['hasta']
+
+
 def se_solapan(a, b):
-    return a['desde'] < (b['hasta'] or math.inf) and b['desde'] < (a['hasta'] or math.inf)
+    return a['desde'] < fin_de(b) and b['desde'] < fin_de(a)
 
 
 def parte_cubierta(celdas, otras):
@@ -650,12 +670,12 @@ def etiquetas_por_tiempo(piezas):
     resultado = {}
     for j, menores in grupos.items():
         mayor = piezas[j]
-        fin = mayor['hasta'] if mayor['hasta'] is not None else math.inf
+        fin = fin_de(mayor)
         cortes = sorted({mayor['desde'], fin} | {t for k in menores for t in (piezas[k]['desde'], piezas[k]['hasta'])
                                                   if t is not None and mayor['desde'] < t < fin})
         lista = []
         for t0, t1 in zip(cortes, cortes[1:]):
-            activos = [piezas[k]['forma'] for k in menores if piezas[k]['desde'] < t1 and (piezas[k]['hasta'] or math.inf) > t0]
+            activos = [piezas[k]['forma'] for k in menores if piezas[k]['desde'] < t1 and fin_de(piezas[k]) > t0]
             if not activos:
                 continue
             resto = shapely.make_valid(mayor['forma'].difference(unary_union(activos)))
@@ -664,6 +684,27 @@ def etiquetas_por_tiempo(piezas):
         if lista:
             resultado[j] = lista
     return resultado
+
+
+def piezas_cosidas():
+    """
+    Las piezas de base/fronteras/cosidas.json (las fronteras del 3400 a. C. a
+    1800: ver coser_fronteras.py), si ya está: id, desde y hasta (años
+    astronómicos), nombre (en, es, de), precisión, color, etiqueta y si está
+    unida a un estado de otra fuente (entonces lleva el color de él).
+    """
+    ruta = SALIDA / 'cosidas.json'
+    if not ruta.exists():
+        return []
+    datos = json.loads(ruta.read_text(encoding='utf-8'))
+    q, unidas = datos['piezas'], set(datos['piezas']['unidas'])
+    return [{'id': q['id'][i], 'desde': q['d'][i], 'hasta': q['h'][i], 'nombre': datos['nombres'][q['n'][i]], 'precision': int(q['p'][i]), 'color': int(q['c'][i]),
+             'etiqueta': q['etiquetas'][i], 'unida': i in unidas} for i in range(len(q['id']))]
+
+
+def es_relleno(id_):
+    """Si una pieza cosida es de historical-basemaps («1500-castilla»), por su id."""
+    return not id_.startswith(('clio-', 'ohm-'))
 
 
 def colores_de_historical_basemaps():
@@ -676,13 +717,19 @@ def colores_de_historical_basemaps():
         return {}
     indice = json.loads((SALIDA / 'indice.json').read_text(encoding='utf-8'))
     colores = {}
-    for archivo in ('fronteras.topo.json', 'rellenos.topo.json'):
+
+    def de_un_topo(archivo):
         if not (SALIDA / archivo).exists():
-            continue
+            return
         topo = json.loads((SALIDA / archivo).read_text(encoding='utf-8'))
         for objeto in topo['objects'].values():
             for g in objeto['geometries']:
                 p = g.get('properties') or {}
                 if p.get('n', -1) >= 0 and 'c' in p:
                     colores.setdefault(indice['nombres'][p['n']][1], p['c'])
+    de_un_topo('fronteras.topo.json')
+    for p in piezas_cosidas():
+        if es_relleno(p['id']):
+            colores.setdefault(p['nombre'][1], p['color'])
+    de_un_topo('rellenos.topo.json')
     return colores

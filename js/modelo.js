@@ -12,6 +12,7 @@ import { csvToObjects } from './csv.js';
 import { leerFecha, periodo } from './fechas.js';
 import { momentosDeRuta } from './formas.js';
 import { calcularSpan, opacidadEn, seVe, seVeForma, SIEMPRE_ANTES, SIEMPRE_DESPUES } from './tiempo.js';
+import { esPequena, sitioInicial } from './etiquetas.js';
 import { puntoParaNombre } from './fronteras.js';
 import { kmDifusa } from './manchas.js';
 import { prepararZonas, restarGeometria } from './zonas.js';
@@ -421,10 +422,11 @@ export function geojsonGeometrias(modelo, cfg, soloSeleccion = new Map()) {
       const geometry = g.forma === 'difusa' ? suavizar(g.feature.geometry) : g.feature.geometry;
       features.push({ type: 'Feature', properties, geometry });
       // El nombre de un área va en un punto propio: si MapLibre lo pusiera en el polígono, al acercarse
-      // saldría una vez por cada tesela que toca el área.
+      // saldría una vez por cada tesela que toca el área. El de una forma pequeña lo coloca etiquetas.js (`pequena`).
       if (g.forma !== 'linea' && cfg.idiomas.some(i => properties[`etiqueta_${i.codigo}`])) {
-        const punto = puntoDelNombre(geometry);
-        if (punto) features.push({ type: 'Feature', properties: { ...properties, clave: `${g.id}#nombre` }, geometry: { type: 'Point', coordinates: punto.coordenadas } });
+        const pequena = esPequena(geometry) ? geometry : undefined;
+        const { ancla, punto } = pequena ? sitioInicial(geometry) : { ancla: 'center', punto: puntoDelNombre(geometry)?.coordenadas };
+        if (punto) features.push({ type: 'Feature', properties: { ...properties, clave: `${g.id}#nombre`, ancla }, geometry: { type: 'Point', coordinates: punto }, pequena });
       }
     }
   }

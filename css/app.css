@@ -546,6 +546,8 @@ svg.visor-imagen { width: 94vw; height: 84vh; height: 84dvh; padding: 12px; bord
 .aviso-bioma strong { border-left: 10px solid var(--color-bioma, transparent); padding-left: 6px; }
 .aviso-bioma small { color: var(--tinta-suave); }
 .aviso-bioma .aviso-altura { color: var(--tinta); }
+.aviso-sin-estado { color: var(--tinta-suave); font-size: 12px; line-height: 1.35; }
+.aviso-bioma > * + .aviso-sin-estado { margin-top: 4px; padding-top: 5px; border-top: 1px solid var(--borde); }
 .aviso-cercanos { font-size: 13px; }
 
 /* Controles del mapa por debajo de la barra superior en pantallas estrechas */

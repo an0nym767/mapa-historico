@@ -16,23 +16,28 @@ CARPETA suele ser skill/referencias/ del repositorio de datos. Escribe:
 - fronteras.csv: cada forma con nombre de las fronteras históricas, con su
   id, de dónde sale (el año del mapa de historical-basemaps, «relleno»,
   «clio», «clio-agrupacion» u «ohm»; las agrupaciones de Cliopatria, como el
-  Sacro Imperio, solo tienen nombre), desde cuándo se ve en la app y desde cuándo ya no (años
+  Sacro Imperio, solo tienen nombre), desde cuándo se ve en la app y desde
+  cuándo ya no (años
   como en los datos: negativos antes de Cristo, sin año 0), sus nombres, su
   precisión y el punto donde la app escribe el nombre, para corregirla,
   ocultarla o renombrarla desde base/propio/fronteras.geojson.
 
 Hay que volver a generarlas cada vez que cambie la capa base (después de
-importar_natural_earth.py, importar_aguas.py, importar_ohm.py,
-importar_cliopatria.py o importar_fronteras.py). Necesita node (para la curva
+importar_natural_earth.py, importar_aguas.py, importar_ohm.py o
+coser_fronteras.py). Necesita node (para la curva
 de los ríos) y shapely (pip install shapely).
 """
 
 import csv
 import json
 import math
-import subprocess
 import sys
 from pathlib import Path
+
+from shapely.geometry import LineString
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fronteras_comun import es_relleno, piezas_cosidas, rios_en_curva  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 
@@ -124,54 +129,35 @@ def fronteras(destino):
                 'nombre_es': es, 'nombre_en': en, 'nombre_de': de, 'precision': g['properties'].get('p', 1),
                 'lon_nombre': lon, 'lat_nombre': lat,
             })
-    # Rellenos de historical-basemaps (desde el 3400 a. C.): una fila por id (puede ser varias piezas en distintos años).
-    rellenos = json.loads((carpeta / 'rellenos.topo.json').read_text(encoding='utf-8'))
+    # Desde el 3400 a. C., una fila por id: puede ser de varias piezas, en distintos años (las de antes de 1800, en
+    # cosidas.json; y las de historical-basemaps y OpenHistoricalMap desde entonces, cada una en su archivo).
+    piezas = piezas_cosidas()
+    for archivo, objeto, ind, etiquetas in (('rellenos.topo.json', 'rellenos', indice, indice['rellenos']['etiquetas']), ('ohm.topo.json', 'ohm', *[json.loads(
+            (carpeta / 'ohm-indice.json').read_text(encoding='utf-8'))] * 2)):
+        geometrias = json.loads((carpeta / archivo).read_text(encoding='utf-8'))['objects'][objeto]['geometries']
+        for g, etiqueta in zip(geometrias, etiquetas if isinstance(etiquetas, list) else etiquetas['etiquetas']):
+            p = g['properties']
+            piezas.append({'id': g['id'], 'desde': p['d'], 'hasta': p.get('h'), 'nombre': ind['nombres'][p['n']], 'precision': p.get('p', 1), 'etiqueta': etiqueta})
     por_id = {}
-    for g, etiqueta in zip(rellenos['objects']['rellenos']['geometries'], indice['rellenos']['etiquetas']):
-        p = g['properties']
-        fila = por_id.setdefault(g['id'], {'id': g['id'], 'mapa': 'relleno', 'desde': p['d'], 'hasta': p.get('h'), 'n': p['n'],
-                                           'precision': p.get('p', 1), 'punto': etiqueta, 'tam': -1})
-        fila['desde'] = min(fila['desde'], p['d'])
-        fila['hasta'] = None if fila['hasta'] is None or p.get('h') is None else max(fila['hasta'], p['h'])
-        if etiqueta and etiqueta[3] > fila['tam']:
-            fila['punto'], fila['tam'] = etiqueta, etiqueta[3]
+    for p in piezas:
+        fila = por_id.setdefault(p['id'], {**p, 'tam': -1})
+        fila['desde'] = min(fila['desde'], p['desde'])
+        fila['hasta'] = None if fila['hasta'] is None or p['hasta'] is None else max(fila['hasta'], p['hasta'])
+        if p['etiqueta'] and p['etiqueta'][3] > fila['tam']:
+            fila['etiqueta'], fila['tam'] = p['etiqueta'], p['etiqueta'][3]
     for fila in por_id.values():
-        en, es, de = indice['nombres'][fila['n']]
-        filas.append({'id': fila['id'], 'mapa': 'relleno', 'desde': fecha_texto(fila['desde']), 'hasta': fecha_texto(fila['hasta']),
-                      'nombre_es': es, 'nombre_en': en, 'nombre_de': de, 'precision': fila['precision'],
-                      'lon_nombre': fila['punto'][0] if fila['punto'] else '', 'lat_nombre': fila['punto'][1] if fila['punto'] else ''})
-    # Cliopatria, del 3400 a. C. a 1800: una fila por fila de Cliopatria.
-    clio = json.loads((carpeta / 'clio.topo.json').read_text(encoding='utf-8'))
-    indice_clio = json.loads((carpeta / 'clio-indice.json').read_text(encoding='utf-8'))
-    for g, etiqueta in zip(clio['objects']['clio']['geometries'], indice_clio['etiquetas']):
-        p = g['properties']
-        en, es, de = indice_clio['nombres'][p['n']]
-        filas.append({'id': g['id'], 'mapa': 'clio', 'desde': fecha_texto(p['d']), 'hasta': fecha_texto(p.get('h')),
-                      'nombre_es': es, 'nombre_en': en, 'nombre_de': de, 'precision': p.get('p', 1),
-                      'lon_nombre': etiqueta[0] if etiqueta else '', 'lat_nombre': etiqueta[1] if etiqueta else ''})
+        en, es, de = fila['nombre']
+        punto = fila['etiqueta'] or ('', '')
+        filas.append({'id': fila['id'], 'mapa': 'relleno' if es_relleno(fila['id']) else fila['id'].split('-')[0], 'desde': fecha_texto(fila['desde']),
+                      'hasta': fecha_texto(fila['hasta']), 'nombre_es': es, 'nombre_en': en, 'nombre_de': de, 'precision': fila['precision'],
+                      'lon_nombre': punto[0], 'lat_nombre': punto[1]})
     # Los nombres de las agrupaciones de Cliopatria (el Sacro Imperio, las taifas…): no tienen forma propia (la cubren
     # sus miembros), pero con su id se pueden renombrar u ocultar.
-    for desde, hasta, n, lon, lat, _z, _tam, id_grupo in (g for g in indice_clio.get('agrupaciones', []) if len(g) > 7):
-        en, es, de = indice_clio['nombres'][n]
+    cosidas = json.loads((carpeta / 'cosidas.json').read_text(encoding='utf-8'))
+    for desde, hasta, n, lon, lat, _z, _tam, id_grupo in cosidas['agrupaciones']:
+        en, es, de = cosidas['nombres'][n]
         filas.append({'id': id_grupo, 'mapa': 'clio-agrupacion', 'desde': fecha_texto(desde), 'hasta': fecha_texto(hasta),
                       'nombre_es': es, 'nombre_en': en, 'nombre_de': de, 'precision': '', 'lon_nombre': lon, 'lat_nombre': lat})
-    # OpenHistoricalMap, desde 1800: una fila por versión (si una versión quedó partida en el tiempo, la primera y la última fecha).
-    ohm = json.loads((carpeta / 'ohm.topo.json').read_text(encoding='utf-8'))
-    indice_ohm = json.loads((carpeta / 'ohm-indice.json').read_text(encoding='utf-8'))
-    por_id = {}
-    for g, etiqueta in zip(ohm['objects']['ohm']['geometries'], indice_ohm['etiquetas']):
-        p = g['properties']
-        fila = por_id.get(g['id'])
-        if fila is None:
-            por_id[g['id']] = {'id': g['id'], 'desde': p['d'], 'hasta': p.get('h'), 'n': p['n'], 'precision': p.get('p', 3), 'punto': etiqueta}
-        else:
-            fila['desde'] = min(fila['desde'], p['d'])
-            fila['hasta'] = None if fila['hasta'] is None or p.get('h') is None else max(fila['hasta'], p['h'])
-    for fila in sorted(por_id.values(), key=lambda f: (f['desde'], f['id'])):
-        en, es, de = indice_ohm['nombres'][fila['n']]
-        filas.append({'id': fila['id'], 'mapa': 'ohm', 'desde': fecha_texto(fila['desde']), 'hasta': fecha_texto(fila['hasta']),
-                      'nombre_es': es, 'nombre_en': en, 'nombre_de': de, 'precision': fila['precision'],
-                      'lon_nombre': fila['punto'][0] if fila['punto'] else '', 'lat_nombre': fila['punto'][1] if fila['punto'] else ''})
     escribir(destino / 'fronteras.csv', ['id', 'mapa', 'desde', 'hasta', 'nombre_es', 'nombre_en', 'nombre_de', 'precision', 'lon_nombre', 'lat_nombre'], filas)
     return len(filas)
 
@@ -184,16 +170,11 @@ def escribir(ruta, columnas, filas):
 
 
 def rios(destino):
-    """Los ríos como los dibuja la app: con la misma función (js/curvas.js), y con menos puntos."""
-    from shapely.geometry import LineString
-    coleccion = json.loads((RAIZ / 'base' / 'aguas' / 'rios.geojson').read_text(encoding='utf-8'))
-    codigo = f"""import {{ enCurva }} from {json.dumps((RAIZ / 'js' / 'curvas.js').as_uri())};
-let texto = ''; for await (const trozo of process.stdin) texto += trozo; process.stdout.write(JSON.stringify(enCurva(JSON.parse(texto))));"""
-    curvas = json.loads(subprocess.run(['node', '--input-type=module', '-e', codigo], input=json.dumps(coleccion), capture_output=True,
-                                       text=True, encoding='utf-8', check=True).stdout)
+    """Los ríos como los dibuja la app, con menos puntos."""
+    curvas = rios_en_curva()
+
     def simple(linea):
         return [[round(x, 4), round(y, 4)] for x, y in LineString(linea).simplify(0.0015).coords] if len(linea) > 1 else linea
-    curvas['features'] = [f for f in curvas['features'] if not f['properties'].get('prehistoria')]
     for f in curvas['features']:
         g = f['geometry']
         g['coordinates'] = simple(g['coordinates']) if g['type'] == 'LineString' else [simple(linea) for linea in g['coordinates']]

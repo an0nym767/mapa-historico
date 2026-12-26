@@ -245,6 +245,7 @@ export class Deslizador {
     const regla = this.el.regla;
     regla.addEventListener('pointerdown', e => {
       try { regla.setPointerCapture(e.pointerId); } catch { /* sin captura */ }
+      if (e.isPrimary) this.punteros.clear(); // empieza un gesto: si quedaba otro dedo apuntado, su final se perdió
       this.punteros.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (this.punteros.size === 1) {
         this.inicioX = this.ultimoX = e.clientX;
