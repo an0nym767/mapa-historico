@@ -350,14 +350,40 @@ export const colorDeForma = (cfg, elemento, forma) => forma.color || colorDeElem
 
 const momentos = span => ({ vDesde: span.vDesde, nInicio: span.nInicio, nFin: span.nFin, vHasta: span.vHasta });
 
+/** Lo que crece el radio de un icono con cada punto de impacto, en píxeles (`icon-size`, en mapa.js), y el margen normal. */
+const POR_IMPACTO = 1.9, MARGEN_ICONO = 2;
+/** Dos elementos más cerca que esto (en grados, unos 5 km) son el mismo sitio visto de lejos. */
+const MISMO_SITIO = 0.045;
+
+/**
+ * El margen de cada icono al que otro más importante del mismo sitio le gana (el
+ * cementerio de una ciudad): { id: píxeles }. Su icono es más pequeño, y donde
+ * el de la ciudad chocaba por un píxel con el nombre de un vecino, él cabía y
+ * se quedaba en su lugar. Con el margen que le falta, chocan los dos.
+ */
+function margenesDeIcono(elementos) {
+  const margenes = new Map(), porLat = [...elementos].sort((a, b) => a.lat - b.lat);
+  for (const [i, a] of porLat.entries()) {
+    for (let j = i + 1; j < porLat.length && porLat[j].lat - a.lat < MISMO_SITIO; j++) {
+      const b = porLat[j];
+      if (a.impacto === b.impacto || Math.abs(a.lon - b.lon) * Math.cos(a.lat * Math.PI / 180) > MISMO_SITIO) continue;
+      if (a.span.nInicio > b.span.nFin || b.span.nInicio > a.span.nFin) continue; // nunca coinciden
+      const [menor, mayor] = a.impacto < b.impacto ? [a, b] : [b, a];
+      margenes.set(menor.id, Math.max(margenes.get(menor.id) ?? 0, MARGEN_ICONO + 3 + POR_IMPACTO * (mayor.impacto - menor.impacto)));
+    }
+  }
+  return margenes;
+}
+
 /** Un punto por elemento, con lo que necesitan su símbolo y su etiqueta. */
 export function geojsonElementos(modelo, cfg) {
+  const margenes = margenesDeIcono(modelo.elementos.values());
   return {
     type: 'FeatureCollection',
     features: [...modelo.elementos.values()].map(el => ({
       type: 'Feature',
       properties: {
-        id: el.id, tipo: el.tipo, impacto: el.impacto, icono: `${el.categoria}|${el.tipo}`,
+        id: el.id, tipo: el.tipo, impacto: el.impacto, icono: `${el.categoria}|${el.tipo}`, margen: margenes.get(el.id) ?? MARGEN_ICONO,
         ...Object.fromEntries(cfg.idiomas.map(i => [`titulo_${i.codigo}`, el.fila[`titulo_${i.codigo}`] || ''])),
       },
       geometry: { type: 'Point', coordinates: [el.lon, el.lat] },

@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.21.1 · 27 de diciembre de 2026
+
+- **Cada trozo suelto de un territorio lleva su nombre.** Un estado o un pueblo lo escribía una sola vez, en su parte mayor: los trozos de Sicilia que eran de Cartago parecían otro estado, y las tramas de Córcega y Cerdeña no decían de quién eran. Ahora, al acercarse a un trozo, sale el nombre en él, desde que cabe y sin quedar pegado a otro igual; de lejos sigue habiendo uno solo. También en tus correcciones.
+- **Tierras que desaparecían bajo el mar.** A algunos zooms, el mar tapaba trozos de tierra: en el 5, Cuba, Jamaica, La Española, Honduras y Nicaragua; en otros, la península del Labrador o parte de Célebes. Pasaba en unas 130 teselas del mapa, hasta el zoom 9.
+- **Las etiquetas de lo muy pequeño** (las casas de un poblado, los hornos de un taller) no salen hasta que lo que nombran se distingue: con el zoom 5 había un «Fogones y hornos» flotando sobre media región.
+- **Lo secundario ya no se cuela en el sitio de lo principal.** Si el icono de una ciudad no cabía por un píxel (chocaba con el nombre de un vecino), salía en su lugar el de su templo o su cementerio, que es más pequeño. Ahora, en el mismo sitio, o sale el más importante o ninguno, y el «+N» los cuenta.
+- **Al llegar por un enlace a una tumba o a un edificio,** el mapa se acerca hasta que se ve bien (antes se quedaba a cientos de metros).
+- **Lo que se exporta para Claude** dice la dirección de la app, para que el skill pueda abrirla con el paquete puesto y mirar cómo queda antes de dártelo.
+
 ## 0.21.0 · 27 de diciembre de 2026
 
 - **Solo los estados llevan línea y color.** Las fuentes mezclan estados con pueblos, culturas de la arqueología, imperios de las estepas y zonas de influencia, y todos parecían tener fronteras. Se han revisado uno a uno los unos 3000 nombres, de todas las épocas. Lo que no era un estado lleva ahora una trama fina de rayas que se apaga hacia su borde y deja ver el bioma; hacia el mar o hacia un estado no se apaga, porque ahí se sabe hasta dónde llegaba. Los nombres de los pueblos, las culturas y las ciudades sin un gobierno común van en cursiva, a lo largo de su territorio, y en el globo se tuercen con él.

@@ -100,7 +100,7 @@ export async function atender({ n, base, geojson, tolerancia = 0 }) {
       .filter(([exterior]) => exterior);
   }
   const coleccion = (type, coordinates) => ({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type, coordinates } }] });
-  const [mar, costa] = [coleccion('MultiPolygon', poligonos), coleccion('MultiLineString', lineasDeCosta(poligonos))];
+  const [mar, costa] = [{ ...coleccion('MultiPolygon', poligonos), mar: true }, coleccion('MultiLineString', lineasDeCosta(poligonos))]; // la marca: ver cortar-mar.js
   const blob = x => new Blob([JSON.stringify(x)], { type: 'application/json' });
   return geojson ? { mar, costa } : { mar: blob(mar), costa: blob(costa) };
 }

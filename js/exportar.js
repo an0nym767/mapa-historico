@@ -89,7 +89,7 @@ export async function exportarElementos(elementos, { modelo, fuente, datos, cfg,
     { clave: 'elemento', valor: ids.join('|') }, { clave: 'fecha', valor: fecha }, { clave: 'version_app', valor: version },
     { clave: 'esquema', valor: cfg.ajuste('esquema.version', '') }, { clave: 'idiomas', valor: suyos.join('|') },
   ]));
-  archivos.set('LEEME.md', leeme({ elementos, idiomas: suyos, todos: idiomas, fecha, nombre, pendiente: pendiente.length, sinSubir: Boolean(sinSubir), paquetes }));
+  archivos.set('LEEME.md', leeme({ elementos, idiomas: suyos, todos: idiomas, fecha, nombre, pendiente: pendiente.length, sinSubir: Boolean(sinSubir), paquetes, version }));
   return { nombre, blob: await escribirZip(archivos) };
 }
 
@@ -107,8 +107,12 @@ function porTraducir(elemento, idiomas) {
   ];
 }
 
+/** Desde qué app se ha exportado: con su dirección, el skill la abre con el paquete puesto y mira cómo queda. */
+const deLaApp = version => `- **La app**: \`${new URL('./', location.href).href}\`, versión ${version}. Con esa dirección, \`scripts/ver.py\` del skill abre ahí tu paquete y te enseña cómo se ve, antes de entregarlo.
+`;
+
 /** La explicación para Claude (en español, como el skill). */
-function leeme({ elementos, idiomas, todos, fecha, nombre, pendiente, sinSubir, paquetes }) {
+function leeme({ elementos, idiomas, todos, fecha, nombre, pendiente, sinSubir, paquetes, version }) {
   const nombres = { es: 'español', en: 'inglés', de: 'alemán' };
   const uno = elementos.length === 1 ? elementos[0] : null;
   const titulo = el => idiomasDeFila(el.fila, todos).map(i => el.fila[`titulo_${i}`])[0] || el.id;
@@ -130,7 +134,7 @@ ${paquetes.length ? `- **${uno ? 'Viene' : 'Alguno viene'} en un paquete que el 
 - Una página con \`origen\` = \`usuario\` la escribió el usuario, y una con \`retocado\`, tú (Claude), pero la cambió él: no deshagas lo que cambió.
 - Las imágenes no van, solo sus filas en \`imagenes.csv\`${sinSubir ? ' (las que acaba de añadir, sí: en `sin_subir/imagenes/`)' : ''}: si hace falta una, pídesela al usuario.
 - Para comprobar el paquete: \`python3 scripts/paquete.py comprobar PAQUETE.zip --datos ${nombre}\` (lo que el paquete enlace de otros elementos sale como aviso, porque no están aquí).
-`;
+${deLaApp(version)}`;
 }
 
 /**
@@ -211,7 +215,7 @@ export async function exportarIndice({ modelo, fuente, cfg, version, sinSubir = 
     { clave: 'esquema', valor: cfg.ajuste('esquema.version', '') }, { clave: 'idiomas', valor: idiomas.join('|') },
     { clave: 'elementos', valor: String(elementos.length) }, { clave: 'geografia', valor: String(geografia.length) },
   ]));
-  archivos.set('LEEME.md', leemeIndice(fecha, elementos.length, paquetes));
+  archivos.set('LEEME.md', leemeIndice(fecha, elementos.length, paquetes, version));
   return { nombre: `indice_${fecha}.zip`, blob: await escribirZip(archivos) };
 }
 
@@ -225,7 +229,7 @@ function caja(geometria) {
   return [oeste, sur, este, norte];
 }
 
-function leemeIndice(fecha, n, paquetes) {
+function leemeIndice(fecha, n, paquetes, version) {
   return `# Índice de los datos del mapa histórico
 
 La app lo ha exportado («Exportar el índice para Claude», en los ajustes) el ${fecha}: es la lista de lo que hay en el repositorio de datos del usuario (${n} elementos), **sin textos ni formas**. **No es un paquete**: no se sube a \`paquetes/entrada/\`.
@@ -236,7 +240,7 @@ Con el skill \`mapa-historico\`, sirve para:
 - **No duplicar**: antes de añadir un elemento, mira si ya está (por título, fechas y lugar).
 - **Cambiar o borrar**: un paquete con \`cambio\` o \`baja\` y las ids de aquí (elementos, geometrías, \`fronteras.csv\` = base/propio/fronteras.geojson, \`lugares.csv\`, \`nombres.csv\`, \`geografia.csv\` = base/propio/geografia.geojson, con las zonas de geografía y las áreas de bioma, y \`relieve.csv\`, las regiones con relieve detallado). La baja de un elemento se lleva todo lo suyo. Para cambiar un texto o una forma hace falta el elemento entero: pídele al usuario que lo exporte («Exportar para Claude», en su panel).
 - **Comprobar el paquete contra el índice**: \`python3 scripts/paquete.py comprobar PAQUETE.zip --datos indice_${fecha}.zip\`.
-${paquetes.length ? `
+${deLaApp(version)}${paquetes.length ? `
 **Ojo:** el índice lleva también lo que traen ${paquetes.length > 1 ? 'unos paquetes' : 'un paquete'} que el usuario tiene solo en su dispositivo, sin subir: ${paquetes.map(p => `\`${p}\``).join(', ')}. Sus elementos están marcados en \`sin_subir\`; sus fronteras, lugares, nombres y geografía, no. Un paquete que cambie algo de ahí solo se podrá aplicar después: pregúntale antes si lo va a subir.
 ` : ''}
 Columnas que no están en los datos: \`paneles\` y \`formas\` en \`elementos.csv\` (las ids de sus paneles y de sus geometrías, separadas por \`|\`) y \`sin_subir\` (\`nuevo\` o \`cambiado\`: el usuario lo ha hecho o cambiado en la app y aún no está en su repositorio; uno \`nuevo\` se puede enlazar, pero un \`cambio\` o una relación con él se rechazaría hasta que lo suba), \`forma\` en \`geometrias.csv\` (linea, area, difusa o ruta), \`con_forma\` en \`fronteras.csv\` (si la corrección trae un polígono) y \`lon\`, \`lat\` y \`caja\` (oeste sur este norte) en \`geografia.csv\`.
@@ -318,7 +322,7 @@ export async function exportarZona({ fronteras, costas, nombres, relieve, zona, 
     ...(alturas ? { alturas: { paso: +alturas.paso.toFixed(6), relieve_detallado: alturas.regiones } } : {}),
     fecha, version_app: version, esquema: cfg.ajuste('esquema.version', ''),
   }, null, 1));
-  archivos.set('LEEME.md', leemeZona(fecha, anios, zona, franja, formas.features.length, archivos.has('correcciones.geojson'), archivos.has('mares_prehistoria.geojson'), alturas));
+  archivos.set('LEEME.md', leemeZona(fecha, anios, zona, franja, formas.features.length, archivos.has('correcciones.geojson'), archivos.has('mares_prehistoria.geojson'), alturas, version));
   const [lon, lat] = [(zona[0] + zona[2]) / 2, (zona[1] + zona[3]) / 2];
   const h = historico(Math.floor(anio));
   const nombre = `zona_${h < 0 ? `${-h}ac` : h}_${Math.abs(lat).toFixed(1)}${lat < 0 ? 'S' : 'N'}_${Math.abs(lon).toFixed(1)}${lon < 0 ? 'W' : 'E'}.zip`;
@@ -332,7 +336,7 @@ function rejillaAsc({ columnas, filas, paso, oeste, sur, alturas }) {
   return `${lineas.join('\n')}\n`;
 }
 
-function leemeZona(fecha, [desde, hasta, antes, despues], zona, franja, n, conCorrecciones, conMares, alturas) {
+function leemeZona(fecha, [desde, hasta, antes, despues], zona, franja, n, conCorrecciones, conMares, alturas, version) {
   const cajaTexto = c => `${c[0].toFixed(2)}–${c[2].toFixed(2)}° E, ${c[1].toFixed(2)}–${c[3].toFixed(2)}° N`;
   return `# Zona del mapa histórico para redibujar
 
@@ -350,7 +354,7 @@ La app la ha exportado («Exportar esta zona para Claude», en el menú del mapa
 - \`correcciones.geojson\`${conCorrecciones ? '' : ' (aquí no hay)'}: las correcciones del usuario que tocan la franja, enteras, de cualquier año. Entre ellas, las **zonas que ya redibujó** (\`zona\` = si) y sus formas: en sus años, lo que dibuja la app ahí son ellas, no la capa base, y con ellas hay que empalmar. \`scripts/region.py\` lo tiene en cuenta. \`geografia.geojson\` (si hay): su geografía de detalle de ahí, con las **zonas de geografía** que ya tiene (\`tipo\` = zona): en sus años, la costa, los ríos y los lagos que dibuja la app ahí son los suyos. \`scripts/geografia.py\` lo tiene en cuenta. También las **áreas de bioma** (\`tipo\` = bioma).
 - \`alturas.asc\`${alturas ? '' : ' (esta vez no se ha podido)'}: la altura del terreno (m) en la zona y un poco más, en una rejilla de grados (Esri ASCII)${alturas ? `: ${alturas.regiones.length ? `del relieve detallado que el usuario tiene ahí (${alturas.regiones.join(', ')}) y, fuera de él, del de la app` : 'del relieve de la app (GEBCO, con unos 4 km de detalle)'}` : ''}. Un recorte de GEBCO a 15″ que dé el usuario es mejor.
 - \`zona.json\`: lo mismo en números (cajas en oeste, sur, este, norte; años históricos; \`anio\` es el del deslizador).
-`;
+${deLaApp(version)}`;
 }
 
 /**

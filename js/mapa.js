@@ -37,10 +37,12 @@ import { ZonasGeografia } from './zonas-geografia.js';
 import { RelievePropio } from './relieve-propio.js';
 import { Hielo } from './hielo.js';
 import { Costas } from './costas.js';
+import { PROTOCOLOS_DEL_MAR, direccionDelMar, leerMar } from './cortar-mar.js';
 import { Escala } from './escala.js';
 import { usarHighpEnRaster } from './precision.js';
 import { aplazarMascaras } from './mascaras.js';
 import { mercX, mercY } from './rejilla.js';
+import { ZOOM_REPETIDOS } from './trozos.js';
 import { Rios } from './rios.js';
 
 // Fuentes del mapa con las fronteras de la capa base (las arma fronteras-cliente.js).
@@ -350,14 +352,20 @@ const SOLO_LINEAS = ['fronteras-frente-linea', 'fronteras-rio', 'fronteras-frent
 /** Una línea discontinua: los bordes contra tierra sin estado (con otros trazos, las fronteras que van por un río). */
 const DISCONTINUA = trazos => ({ 'line-color': COLOR.fronteraFuerte, 'line-width': 1.3, 'line-dasharray': trazos, 'line-opacity': 0.8 });
 
+/** Un valor por cada nivel de zoom en los que van saliendo los nombres de las fronteras, hasta el de los trozos sueltos más pequeños. */
+const porNivel = valor => ['step', ['zoom'], valor(1), ...Array.from({ length: ZOOM_REPETIDOS - 1 }, (_, i) => i + 2).flatMap(z => [z, valor(z)])];
+
+/** El nombre de un trozo suelto (`otra`: su zoom, ver trozos.js), solo desde que no queda pegado a otro igual. */
+const YA_SE_REPITE = ['<=', ['coalesce', ['get', 'otra'], 0], ['zoom']];
+
 /**
  * Tamaño de los nombres de las fronteras: según el tamaño del estado y solo
- * desde el zoom en que caben (z, que calcula el importador; 0 = no se escribe).
+ * desde el zoom en que caben (z: el del nombre principal lo calcula el
+ * importador, y el de los trozos sueltos, trozos.js; 0 = no se escribe).
  */
 function tamanoNombreFrontera() {
   const tamano = ['interpolate', ['linear'], ['get', 'tam'], 100, 9.5, 1500, 12, 4000, 14];
-  const desde = z => ['case', ['<=', ['get', 'z'], z], tamano, 0];
-  return ['step', ['zoom'], desde(1), 2, desde(2), 3, desde(3), 4, desde(4), 5, desde(5), 6, desde(6), 7, tamano];
+  return porNivel(z => ['case', ['<=', ['get', 'z'], z], tamano, 0]);
 }
 
 /**
@@ -373,17 +381,16 @@ function capaNombresPueblos(cfg, propios = false) {
   const LETRA_MEDIA = 0.54, RENGLON = 7, letras = ['max', 2, ['length', nombre]], natural = ['*', LETRA_MEDIA, letras];
   const sitio = z => ['/', ['*', ['get', 'largo'], 512 * 2 ** (z + 0.4)], tamano];
   const separacion = z => ['max', 0.02, ['min', 0.55, ['-', ['/', ['*', 0.6, sitio(z)], letras], LETRA_MEDIA]]];
-  const porZoom = valor => ['step', ['zoom'], valor(1), ...[2, 3, 4, 5, 6, 7, 8, 9].flatMap(z => [z, valor(z)])];
   return {
     id: propios ? 'fronteras-nombre-pueblo-propio' : 'fronteras-nombre-pueblo', type: 'symbol', source: propios ? 'fronteras-nombres-propios' : 'fronteras-nombres',
-    filter: propios ? ['all', ['has', 'giro'], filtroBase('fronteras')] : ['has', 'giro'],
+    filter: ['all', ['has', 'giro'], YA_SE_REPITE, ...(propios ? [filtroBase('fronteras')] : [])],
     layout: {
       'text-field': nombre, 'text-font': ['Noto Sans Italic'], 'text-rotate': ['get', 'giro'], 'text-padding': 3, 'symbol-sort-key': ['-', 0, ['get', 'tam']],
       'text-rotation-alignment': 'map', 'text-pitch-alignment': 'map', // tumbados en el globo: hacia los lados se tuercen con él, en vez de salirse
-      'text-size': porZoom(z => ['case', ['>=', ['*', 1.15, sitio(z)], ['min', natural, RENGLON]], tamano, 0]),
-      'text-letter-spacing': porZoom(separacion),
+      'text-size': porNivel(z => ['case', ['>=', ['*', 1.15, sitio(z)], ['min', natural, RENGLON]], tamano, 0]),
+      'text-letter-spacing': porNivel(separacion),
       // En una línea, si cabe; si no, en varias.
-      'text-max-width': porZoom(z => ['case', ['>=', ['*', 1.15, sitio(z)], natural], 60, RENGLON]),
+      'text-max-width': porNivel(z => ['case', ['>=', ['*', 1.15, sitio(z)], natural], 60, RENGLON]),
     },
     paint: { 'text-color': COLOR.textoPueblo, 'text-halo-color': 'rgba(251, 247, 238, 0.55)', 'text-halo-width': 1.1 },
   };
@@ -415,12 +422,14 @@ function campoIdioma(cfg, prefijo) {
   return expr;
 }
 
+/** La forma de una etiqueta ya se distingue: las pequeñas, desde el zoom que dice etiquetas.js. */
+const SE_DISTINGUE = ['<=', ['coalesce', ['get', 'zoom_min'], 0], ['zoom']];
 /** Filtro de las etiquetas de geometrías: las que tienen texto en algún idioma y se ven en este año. */
 function filtroEtiqueta(cfg, tipo) {
   const formas = tipo === 'linea' ? ['linea'] : ['area', 'difusa'];
   // Las áreas se nombran en su punto (lo añade geojsonGeometrias), no en el polígono.
   const geometria = tipo === 'linea' ? ['!=', ['geometry-type'], 'Point'] : ['==', ['geometry-type'], 'Point'];
-  return ['all', ['in', ['get', 'forma'], ['literal', formas]], geometria, ['!=', campoIdioma(cfg, 'etiqueta'), ''], FILTRO_VE, ...(tipo === 'linea' ? [] : [ALCANZABLE])];
+  return ['all', ['in', ['get', 'forma'], ['literal', formas]], geometria, ['!=', campoIdioma(cfg, 'etiqueta'), ''], FILTRO_VE, ...(tipo === 'linea' ? [] : [ALCANZABLE, SE_DISTINGUE])];
 }
 
 /** La etiqueta de un área va en su punto; la de una forma pequeña, a un lado de ella (`ancla`, `orden`: ver etiquetas.js). */
@@ -523,7 +532,7 @@ function estilo(cfg, anio) {
     sources: {
       tierra: { type: 'geojson', data: `${base}base/fisica/tierra.geojson` },
       // El mar de encima: el de hoy o, hace más de unos 7000 años, el de la época (js/costas.js).
-      oceano: { type: 'geojson', data: `${base}base/fisica/oceano.geojson` },
+      oceano: { type: 'geojson', data: direccionDelMar(`${base}base/fisica/oceano.geojson`) },
       // Alturas para el relieve sombreado (base/relieve/, ver herramientas/importar_relieve.py): teselas de 512
       // píxeles hasta el zoom 4; más cerca, MapLibre las interpola.
       relieve: { type: 'raster-dem', tiles: [`${base}base/relieve/{z}/{x}/{y}.webp`], tileSize: 512, maxzoom: 4, encoding: 'terrarium', attribution: ATRIBUCION_RELIEVE },
@@ -678,8 +687,8 @@ function estilo(cfg, anio) {
       // los del contenido.
       capaNombresPueblos(cfg),
       capaNombresPueblos(cfg, true),
-      ...[['fronteras-nombre', 'fronteras-nombres', ['!', ['has', 'giro']]], ['fronteras-nombre-propio', 'fronteras-nombres-propios', ['all', ['!', ['has', 'giro']], filtroBase('fronteras')]]].map(([id, source, filter]) => ({
-        id, type: 'symbol', source, filter,
+      ...[['fronteras-nombre', 'fronteras-nombres', []], ['fronteras-nombre-propio', 'fronteras-nombres-propios', [filtroBase('fronteras')]]].map(([id, source, suyo]) => ({
+        id, type: 'symbol', source, filter: ['all', ['!', ['has', 'giro']], YA_SE_REPITE, ...suyo],
         layout: {
           'text-field': campoIdioma(cfg, 'nombre'), 'text-font': ['Noto Sans Regular'], 'text-transform': 'uppercase',
           'text-letter-spacing': 0.14, 'text-max-width': 8, 'text-padding': 4,
@@ -717,7 +726,7 @@ function estilo(cfg, anio) {
         id: 'elementos', type: 'symbol', source: 'elementos', filter: FILTRO_VE,
         layout: {
           'icon-image': ['get', 'icono'],
-          'icon-size': ['interpolate', ['linear'], ['get', 'impacto'], 1, 0.6, 5, 1.05],
+          'icon-size': ['interpolate', ['linear'], ['get', 'impacto'], 1, 0.6, 5, 1.05], 'icon-padding': ['get', 'margen'], // (modelo.js)
           // Los de más impacto se colocan primero: si dos chocan, se queda el más importante.
           // El seleccionado va siempre delante, para que se vea aunque choque con otro.
           'symbol-sort-key': ['case', ['==', ['get', 'id'], ['global-state', 'seleccion']], 0, ['-', 6, ['get', 'impacto']]],
@@ -790,6 +799,7 @@ export class Mapa {
     // Que los hilos de MapLibre lean ellos mismos los datos grandes (ver maplibre-hilo.mjs).
     const hilos = maplibregl.importScriptInWorkers(new URL('./maplibre-hilo.mjs', import.meta.url).href)
       .catch(error => console.warn('Los hilos de MapLibre no han cargado lo de la app; lo hace el principal', error));
+    for (const protocolo of PROTOCOLOS_DEL_MAR) maplibregl.addProtocol(protocolo, async ({ url }, { signal }) => ({ data: await leerMar(url, signal) }));
     this.map = new maplibregl.Map({
       container: this.contenedor,
       style: estilo(this.cfg, anio),
@@ -1466,7 +1476,7 @@ export class Mapa {
    * se queda en el zoom 6 mientras ahí se distinga, para ver también lo que tiene alrededor.
    */
   encuadrar(geometria, margen = {}, cerca = false) {
-    let oeste = 540, sur = 90, este = -540, norte = -90;
+    let oeste = 540, sur = 90, este = -540, norte = -90; // hasta 540: una forma puede seguir más allá del meridiano 180
     const recorrer = c => {
       if (typeof c[0] === 'number') { oeste = Math.min(oeste, c[0]); este = Math.max(este, c[0]); sur = Math.min(sur, c[1]); norte = Math.max(norte, c[1]); }
       else c.forEach(recorrer);
@@ -1475,9 +1485,7 @@ export class Mapa {
     const caja = [[oeste, sur], [este, norte]];
     const relleno = this.hueco(margen, 40, 8), MINIMO = 100; // una forma de menos de 100 píxeles apenas se distingue: se acerca
     if (this.seVe(caja, relleno || rellenoDe(margen), MINIMO)) return;
-    // Lo que mide en el zoom 0. Una muy pequeña (el plano de un edificio) se acerca hasta que se vea bien.
-    const lado = Math.max(1e-9, mercX(este) - mercX(oeste), mercY(sur) - mercY(norte)) * 512;
-    const maxZoom = cerca ? 20 : lado * 2 ** 6 >= MINIMO ? 6 : Math.log2(2.5 * MINIMO / lado);
+    const maxZoom = cerca ? 20 : zoomEnQueMide(caja, MINIMO) <= 6 ? 6 : zoomEnQueMide(caja, BIEN_VISTA);
     this.map.fitBounds(caja, { padding: relleno || TODO_EL_MAPA, maxZoom: Math.min(20, maxZoom), duration: 900 });
   }
 
@@ -1697,8 +1705,9 @@ export class Mapa {
    * Lleva la vista a un elemento al que se llega por un enlace (o el primero
    * de un paquete en vista previa), con el zoom que le toca: sus áreas y rutas
    * de ese año, encuadradas; si no tiene, su punto, a un zoom según su
-   * importancia (zoomPorImpacto: de cerca lo pequeño, de lejos lo grande). Acerca
-   * o aleja; si la vista ya es parecida, solo lo trae al hueco libre.
+   * importancia (zoomPorImpacto: de cerca lo pequeño, de lejos lo grande). El
+   * plano de un edificio se acerca lo que haga falta para verlo. Acerca o aleja;
+   * si la vista ya es parecida, solo lo trae al hueco libre.
    */
   irAElemento(el, margen = {}, anio = this.anio) {
     const relleno = rellenoDe(margen), padding = this.hueco(margen, 40) || TODO_EL_MAPA;
@@ -1706,7 +1715,7 @@ export class Mapa {
     const caja = cajaDeFormas(el, anio);
     let camara;
     if (caja) {
-      camara = this.map.cameraForBounds(caja, { padding, maxZoom: zoomImpacto + 3 });
+      camara = this.map.cameraForBounds(caja, { padding, maxZoom: Math.min(20, Math.max(zoomImpacto + 3, zoomEnQueMide(caja, BIEN_VISTA))) });
       if (!camara) { this.mostrarPunto(el.lon, el.lat, margen); return; }
       // Ya encuadrada (entera y a un zoom parecido): no se mueve.
       if (this.seVe(caja, relleno, 0) && Math.abs(this.map.getZoom() - camara.zoom) < 0.75) return;
@@ -1741,6 +1750,11 @@ function rellenoDe(margen, holgura = 40) {
   const de = lado => holgura + (margen[lado] || 0);
   return { top: 60 + Math.min(10, holgura) + (margen.top || 0), bottom: de('bottom'), left: de('left'), right: de('right') };
 }
+
+/** Lo que mide en la pantalla (en píxeles) una forma pequeña cuando el mapa se acerca a ella. */
+const BIEN_VISTA = 250;
+/** El zoom en el que el lado mayor de una caja [[oeste, sur], [este, norte]] mide esos píxeles. */
+const zoomEnQueMide = ([[oeste, sur], [este, norte]], pixeles) => Math.log2(pixeles / (512 * Math.max(1e-12, mercX(este) - mercX(oeste), mercY(sur) - mercY(norte))));
 
 /** El relleno para encuadrar algo sin contar con lo que tapa el mapa. */
 const TODO_EL_MAPA = 20;

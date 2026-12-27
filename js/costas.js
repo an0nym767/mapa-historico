@@ -30,6 +30,7 @@
  * parar, la de verdad.
  */
 
+import { direccionDelMar } from './cortar-mar.js';
 import { atender } from './costas-armar.js';
 import { cajaDeGeometria } from './encuadre.js';
 import { Hilo } from './hilo.js';
@@ -210,7 +211,7 @@ export class Costas {
     // Con zonas de geografía (zonas-geografia.js), el mar y la costa pasan antes por ellas, que los ponen.
     if (this.salida) this.salida(k < 0 ? 'hoy' : `epoca-${armada.clave}${armada.urls ? '' : '-sin-blobs'}`, mar, costa);
     else {
-      this.map.getSource('oceano')?.setData(mar);
+      this.map.getSource('oceano')?.setData(direccionDelMar(mar));
       this.map.getSource('costa')?.setData(costa);
     }
     // Con las costas de hoy, el fondo es el mar (y la tierra, una capa); con las antiguas, el fondo es la tierra y el

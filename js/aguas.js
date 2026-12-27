@@ -115,7 +115,10 @@ export class Aguas {
     return {};
   }
 
-  async capa(capa) { return { blob: comoBlob(await this.resto(capa)) }; }
+  async capa(capa) {
+    const queda = await this.resto(capa);
+    return { blob: comoBlob(capa.clave.startsWith('oceano#') ? { ...queda, mar: true } : queda) }; // la marca: ver cortar-mar.js
+  }
 
   async rios(capa) { return { blob: comoBlob((await this.riosBase(capa)).dibujo) }; }
 

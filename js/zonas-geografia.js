@@ -31,6 +31,7 @@
  */
 
 import { hiloDeAguas } from './aguas.js';
+import { direccionDelMar } from './cortar-mar.js';
 import { cajaDeGeometria } from './encuadre.js';
 import { Ultimo } from './ultimo.js';
 
@@ -159,7 +160,8 @@ export class ZonasGeografia {
     for (const { fuente, ...pedida } of capas) {
       if (this.puesto[fuente] === pedida.clave) continue;
       try {
-        nuevas.push([fuente, pedida.clave, fuente === 'rios' || pedida.zonas.length ? await this.recortada(fuente, pedida) : pedida.datos]);
+        const entera = fuente === 'oceano' ? direccionDelMar(pedida.datos) : pedida.datos;
+        nuevas.push([fuente, pedida.clave, fuente === 'rios' || pedida.zonas.length ? await this.recortada(fuente, pedida) : entera]);
       } catch (error) {
         console.warn(`Zonas de geografía: no se pudo preparar «${fuente}»; se queda como estaba`, error); // y las demás, como toca
       }

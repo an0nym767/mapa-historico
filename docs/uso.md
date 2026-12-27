@@ -80,6 +80,7 @@ Mientras algo se está preparando (las fronteras, los biomas, la costa de la pre
 - **Solo los estados llevan línea y color.** Las fuentes mezclan estados con pueblos y con culturas de la arqueología, y dibujados todos igual parecía que los fineses o la cultura de La Tène tenían fronteras. Lo que no era un estado lleva una trama fina de rayas que se apaga poco a poco hacia su borde y deja ver el bioma de debajo; hacia el mar o hacia un estado no se apaga, porque ahí sí se sabe hasta dónde llegaba. Los nombres de los pueblos, las culturas y los grupos de ciudades o reinos pequeños sin un gobierno común van en cursiva, a lo largo de su territorio (en el globo, tumbados sobre él); los de los imperios de las estepas y las zonas de influencia, como los de los estados. Un clic (o un toque) dice qué era cada cosa y de qué fuente sale. Qué era cada nombre se ha revisado uno a uno, y algunos son discutibles (la lista, en `herramientas/clases.csv`): si no estás de acuerdo con alguno, se cambia en tus datos con `clase` (díselo a Claude).
 - **Los pueblos de la Antigüedad** (galos, britanos, íberos, ilirios, germanos, sármatas, bereberes, árabes…), unos 350, están donde los sitúa el Barrington Atlas (por Pleiades) o, si ahí no están, donde se sabe que vivían. Hasta dónde llegaba cada uno es aproximado: se le da la tierra que le queda más cerca que a sus vecinos.
 - **Antes de 1800, todas las fronteras cierran.** En las fuentes, los contornos de dos vecinos casi nunca casan. La app los trae ya encajados: los huecos estrechos se reparten entre los vecinos, cada estado llega justo hasta la costa de su época, las fronteras que siguen a un río grande (el Rin y el Danubio de los romanos) van por él, a trazos encima del agua en el mapa de solo líneas, y las líneas de Cliopatria ya no van a escalones. Para eso una línea se mueve unos pocos km, menos de lo que valen los datos de esas épocas; las de OpenHistoricalMap no se tocan. Los huecos grandes se quedan: ahí ninguna fuente tiene un estado, y un clic lo dice (con el nombre de las fuentes). Puede ser tierra sin estado o que a ellas les falte. Cómo está hecho, en `base/fronteras/FUENTES-COSIDAS.md`.
+- **Un territorio en varios trozos lleva su nombre en cada uno**: el estado que está a los dos lados del mar (Cartago, en África y en Sicilia) o el pueblo que vive en varias islas. De lejos se lee una vez; al acercarte a un trozo, sale también en él, en cuanto cabe.
 - Las fronteras fijadas son líneas nítidas; las aproximadas (en la Antigüedad y la Edad Media, casi todas), difuminadas. Donde un estado limita con tierra sin estado, su color se desvanece hacia ese borde (con solo líneas, el borde es discontinuo); si el límite es un río, el color llega hasta él. El mismo estado conserva su color en todas las épocas, y las colonias llevan el de su imperio.
 - **Un área difusa de un elemento puede ocupar el lugar del mapa político** mientras se ve: el Imperio Antiguo de Egipto de los datos de ejemplo es una mancha a lo largo del Nilo, y las formas de Egipto de Cliopatria de esos años, con sus bordes, no se dibujan (los vecinos se desvanecen hacia ella como hacia tierra sin estado). El panel del elemento lo dice: «Mientras se ve su mancha, el mapa político no dibuja: …». Solo mientras el área se ve entera: fuera de sus años, mientras aparece o se desvanece, y cuando no se ve porque su elemento no está seleccionado, el mapa político se ve como siempre. Claude solo lo pone si se lo pides, o te pregunta antes; en el editor lo pones tú (ver *Las formas del mapa*).
 - Con solo líneas, cada estado queda rodeado por las suyas o por las de sus vecinos. Desde 1800, donde dos vecinos dibujaron cada uno su frontera, a pocos km la una de la otra, se ve una sola. Las fronteras por un lago no se dibujan: se ve el agua.
@@ -95,7 +96,7 @@ Mientras algo se está preparando (las fronteras, los biomas, la costa de la pre
 - Donde el modelo no tenía tierra pero con las costas de la prehistoria la había (sobre todo en plataformas muy llanas, como la del norte de Siberia), los biomas se extienden con los de alrededor, en manchas. Un clic ahí dice el bioma, pero no el tipo exacto.
 - De cerca (desde el zoom 4,5, más o menos), encima de los colores salen unos signos que dicen qué vegetación es: árboles, matas, arbustos, dunas… Son un adorno: su sitio exacto no significa nada. Se apagan en ⚙ → *Texturas de los biomas al acercarse*.
 - **Vegas y cultivos.** El modelo no ve la vega de un río en el desierto, ni sabe de agricultura. Tus datos pueden decirlo con **áreas de bioma**: la *llanura inundable* (con papiros y juncos) y la *tierra de cultivo* (con parcelas que de cerca parecen las de una imagen de satélite; su sitio exacto tampoco significa nada), o cualquier otro bioma. De cerca, el borde de la vega se difumina en el paisaje de alrededor, y el de los cultivos va en escalones, de parcela en parcela. Los cultivos pueden extenderse poco a poco: al mover el deslizador aparecen parcela a parcela. Un clic dice qué hay, desde cuándo y de dónde sale la forma.
-- Para hacer las de un valle, exporta la zona (botón derecho o mantener pulsado → *Exportar esta zona para Claude*) y dásela al skill. Mejor con un recorte de GEBCO de la región (ver «El relieve»): el valle sale más preciso, y el skill puede redibujar además el río por donde va de verdad, para toda la historia (en la capa base se desvía hasta varios kilómetros).
+- Para hacer las de un valle, exporta la zona (botón derecho o mantener pulsado → *Exportar esta zona para Claude*) y dásela al skill. Mejor con un recorte de GEBCO de la región (ver «El relieve»): el valle sale más preciso, y el skill puede redibujar además el río por donde va de verdad, en los mismos años que la vega (en la capa base se desvía hasta varios kilómetros).
 - El hielo no es parte de los biomas: es su propia capa (ver abajo). Con los biomas, un clic en el hielo dice de qué época es su mapa.
 - Con los biomas, las fronteras automáticas pasan a solo líneas, para que se vea el paisaje.
 - Los datos (algo más de 1 MB) se descargan la primera vez que se encienden y desde entonces funcionan sin conexión.
@@ -241,7 +242,7 @@ Los avisos de arriba (también los de error) se cierran con su ✕.
 
 ## Exportar para Claude
 
-En el panel de cualquier elemento, *Exportar para Claude* descarga un archivo `exportado_<id>.zip` (en un móvil cuyo navegador deje compartir archivos .zip, abre la hoja de compartir; en Android normalmente no, y queda en las descargas) con el elemento tal como está: sus filas, sus textos en cada idioma, sus líneas y áreas, sus relaciones y sus fuentes (las imágenes no, solo de qué son). Dáselo a Claude con el skill del mapa histórico y dile qué quieres: cambiar algo, añadir páginas o traducirlo. Claude te devuelve un paquete normal. Si el elemento tiene cambios tuyos sin subir, van también en el archivo, y Claude los mete en su paquete. El archivo exportado no es un paquete: no lo subas a `paquetes/entrada/` (se rechazaría sin tocar nada).
+En el panel de cualquier elemento, *Exportar para Claude* descarga un archivo `exportado_<id>.zip` (en un móvil cuyo navegador deje compartir archivos .zip, abre la hoja de compartir; en Android normalmente no, y queda en las descargas) con el elemento tal como está: sus filas, sus textos en cada idioma, sus líneas y áreas, sus relaciones y sus fuentes (las imágenes no, solo de qué son). Dáselo a Claude con el skill del mapa histórico y dile qué quieres: cambiar algo, añadir páginas o traducirlo. Claude te devuelve un paquete normal. Si el elemento tiene cambios tuyos sin subir, van también en el archivo, y Claude los mete en su paquete. El archivo exportado no es un paquete: no lo subas a `paquetes/entrada/` (se rechazaría sin tocar nada). Todo lo que se exporta dice también la dirección y la versión de la app (desde la 0.21.1): el skill la abre con el paquete puesto y mira cómo queda antes de dártelo.
 
 **Lo que falta por traducir:** ⚙ → *Para Claude* → *Exportar lo que falta por traducir* (ver *Los idiomas*, más arriba).
 
@@ -277,6 +278,26 @@ Un paquete añadido así se ve como si ya estuviera en tus datos, también sin c
 ## Sin conexión y varios dispositivos
 
 Cada dispositivo, y cada navegador, guarda su propia copia: la app (unos 44 MB, con el mapa, las fronteras, los ríos y lagos de cada época y las letras; unos 14 MB de descarga, porque viajan comprimidos; los biomas, algo más de 1 MB, solo si se encienden) en cuanto se abre con internet, y tus datos al conectarlos. Sin internet, la app abre con la última copia y lo avisa arriba. Con internet, cada vez que se abre pregunta a GitHub y descarga solo lo que cambió.
+
+Cuánto ocupa cada parte (versión 0.21.1; entre paréntesis, lo que se descarga):
+
+| Parte | En el dispositivo | Cuándo |
+| --- | --- | --- |
+| Fronteras de todas las épocas | 26,8 MB (8,5) | siempre |
+| Mermaid, la biblioteca de los esquemas | 5,8 MB (1,7) | siempre |
+| Costas y tierra de hoy | 3,3 MB (1,0) | siempre |
+| Ríos, lagos y costas locales | 2,1 MB (0,5) | siempre |
+| MapLibre, la biblioteca del mapa | 1,7 MB (0,5) | siempre |
+| Letras de los nombres del mapa | 1,5 MB (1,5) | siempre |
+| El código de la app | 1,3 MB (0,4) | siempre |
+| Hielo | 0,8 MB (0,2) | siempre |
+| Lo demás (configuración, iconos, bibliotecas pequeñas) | 0,3 MB (0,1) | siempre |
+| **Todo lo de siempre** | **43,5 MB (14,3)** | |
+| Costas de la prehistoria | 21,1 MB (7,7) | cada época (unos 0,4 MB), al pasar por ella |
+| Relieve | 15,7 MB (15,7) | cada trozo del mapa, al verlo |
+| Biomas | 1,3 MB (1,3) | al encenderlos |
+
+Con todo visto, unos 82 MB. Tus datos van aparte: depende sobre todo de las imágenes y del relieve detallado que añadas.
 
 Los dispositivos no hablan entre sí: todos leen el mismo repositorio de datos, así que lo que añadas allí llega a cada uno la próxima vez que se abra con internet. Solo leen; el único que escribe, si le das un token que puede, es el dispositivo desde el que subes tus cambios, y lo hace como cualquier paquete (un archivo nuevo en `paquetes/entrada/`, que aplica la Action). Lo que cambias en la app y no subes se queda en ese dispositivo (ver *Dónde se guarda*).
 

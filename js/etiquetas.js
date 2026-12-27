@@ -13,14 +13,18 @@
  * símbolos hay alrededor lo dice MapLibre. Fuera, la etiqueta se ata al borde de
  * la forma, así que al acercarse o alejarse sigue pegada a él. Si no hay ningún
  * sitio libre se queda debajo, y MapLibre, que coloca antes los iconos y los
- * nombres, no la dibuja.
+ * nombres, no la dibuja. Y mientras la forma misma no se distingue, su etiqueta
+ * tampoco sale: «casas» encima de medio Egipto no dice nada.
  */
 
 import { puntoParaNombre } from './fronteras.js';
 import { cajaDe, poligonosDe, puntoEnPoligonos } from './recorte.js';
+import { mercX, mercY } from './rejilla.js';
 
 /** Las formas de menos de estos km de lado son pequeñas. */
 const PEQUENA_KM = 5;
+/** Lo que tiene que medir en la pantalla (en píxeles) una forma pequeña para que salga su etiqueta. */
+const SE_DISTINGUE = 12;
 /** Cómo se escriben (los mismos valores van en la capa: ver mapa.js): el tamaño y, en emes, el ancho máximo, la separación entre letras y entre líneas. */
 export const LETRA = { tamano: 12, ancho: 9, separacion: 0.12, linea: 1.2 };
 /** Lo que se separa del borde de la forma, en emes. */
@@ -88,7 +92,9 @@ export class Etiquetas {
       this.suyas.set(clave, { poligonos, caja, area: (x1 - x0) * (y1 - y0), centro, properties: f.properties });
       const sitio = antes.get(clave) || sitioInicial(f.pequena);
       this.puestas.set(clave, sitio);
-      Object.assign(f.properties, { ancla: sitio.ancla, orden: 1 - (x1 - x0) * (y1 - y0) }); // orden: las de las grandes (0), antes; después, de mayor a menor
+      const lado = 512 * Math.max(1e-9, mercX(x1) - mercX(x0), mercY(y0) - mercY(y1)); // en píxeles, en el zoom 0
+      // orden: las de las grandes (0), antes; después, de mayor a menor. zoom_min: desde el que se distingue (lo mira el filtro de la capa).
+      Object.assign(f.properties, { ancla: sitio.ancla, orden: 1 - (x1 - x0) * (y1 - y0), zoom_min: Math.log2(SE_DISTINGUE / lado) });
       f.geometry = { type: 'Point', coordinates: sitio.punto };
       delete f.pequena;
     }
@@ -133,6 +139,7 @@ export class Etiquetas {
       if (!texto) continue;
       const [ancho, alto] = this.medida(texto), hueco = HUECO * LETRA.tamano;
       const anillos = anillosDe.get(clave), [x0, y0, x1, y1] = cajaDe(anillos);
+      if (Math.max(x1 - x0, y1 - y0) < SE_DISTINGUE) continue; // aún no sale
       const medio = [(x0 + x1) / 2, (y0 + y1) / 2];
       const sitios = [];
       if (this.cabe(map.project(centro), ancho, alto, poligonos, anillos, [x0, y0, x1, y1])) {

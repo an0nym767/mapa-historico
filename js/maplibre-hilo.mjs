@@ -15,7 +15,11 @@
  * MapLibre da un error y la app pasa a darle el GeoJSON tal cual (ver el
  * manejador de errores de mapa.js); y si esto no llega a cargarse, lo hace todo
  * el principal, como antes.
+ *
+ * El mar se corta además en trozos, para que no tape la tierra (cortar-mar.js).
  */
+
+import { PROTOCOLOS_DEL_MAR, cortarMar, leerMar } from './cortar-mar.js';
 
 async function leer(direccion, control) {
   const respuesta = await fetch(direccion, { signal: control?.signal });
@@ -29,5 +33,11 @@ const sinVuelta = datos => {
 };
 
 if (self.addProtocol) {
-  for (const protocolo of ['blob:http', 'blob:https']) self.addProtocol(protocolo, async ({ url }, control) => sinVuelta(await leer(url, control)));
+  for (const protocolo of ['blob:http', 'blob:https']) {
+    self.addProtocol(protocolo, async ({ url }, control) => {
+      const datos = await leer(url, control);
+      return sinVuelta(datos?.mar ? cortarMar(datos) : datos);
+    });
+  }
+  for (const protocolo of PROTOCOLOS_DEL_MAR) self.addProtocol(protocolo, async ({ url }, control) => sinVuelta(await leerMar(url, control?.signal)));
 }

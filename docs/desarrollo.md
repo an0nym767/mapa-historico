@@ -29,6 +29,15 @@ Abre la app con `?api=http://localhost:8766` y conecta en los ajustes el reposit
 
 Para lo que se sube desde el editor y los paquetes subidos desde la vista previa, el servidor acepta también subidas (`PUT /contents/…`, cada una un commit), lecturas de un archivo y listas de una carpeta (`GET /contents/…`). Con `--aplicar ../mapa-historico-datos/herramientas/aplicar_paquete.py`, después de cada subida a `paquetes/entrada/` hace lo que haría la GitHub Action (aplicar los paquetes y hacer el commit), a los `--retraso` segundos (2 por defecto); con `--token-lectura OTRO`, ese token puede leer pero no escribir, como uno de solo lectura. El repositorio local tiene que estar en el esquema de la app (14 desde la 0.19.2).
 
+### Lo que usa el skill
+
+`skill/scripts/ver.py`, en el repositorio de datos, abre esta app en un Chromium sin ventana, con un paquete en vista previa, para que Claude vea cómo queda antes de entregarlo. Si cambias algo de lo que usa, cámbialo también allí:
+
+- `window.mapaHistorico`: `deslizador` (`irA`, `k`, `anio`, `aniosPorPixel`), `mapa` (`map`, `alDia()`, `signos.listo`, `manchas`, `seleccionar()`, `resaltarForma()`), `modelo` (`elementos`, `formas`, `avisos`) y `paneles` (`abrir`, `cerrar`); y `enCurso()`, de `js/ocupado.js`, y `opacidadEn()`, de `js/tiempo.js`;
+- en la página: `?datos=RUTA`, `#carga`, `input[name="paquete"]` y `#vista-previa`;
+- en el mapa: la capa `elementos` (los símbolos); en `localStorage`: `mapa-historico.idioma` y `mapa-historico.paisaje`;
+- la dirección y la versión de la app, que `exportar.js` escribe en el `LEEME.md` de lo que exporta (`deLaApp`); de ella sale el repositorio de GitHub del que descarga la app.
+
 ### El service worker
 
 Los archivos de la lista `ESENCIALES` de `sw.js` se sirven desde la caché, así que un cambio en ellos no se ve al recargar. Mientras desarrollas, en las herramientas del navegador (F12 → Application → Service workers) marca *Update on reload*. Al publicar una versión, sube `VERSION` en `sw.js` y en `js/app.js`, y añade a `ESENCIALES` cualquier archivo nuevo que la app necesite para arrancar (los módulos de `js/`, a `MODULOS`; `herramientas/comprobar_sw.py` dice si falta o sobra alguno).
