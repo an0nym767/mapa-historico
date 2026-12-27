@@ -76,6 +76,7 @@ Austronesians,Austronesios,Austronesier
 Avars,Ávaros,Awaren
 Awsa,Aussa,Aussa
 Axum,Aksum,Aksum
+Aymara,Aimaras,Aymara
 Aymara kingdoms,Reinos aimaras,Aymara-Reiche
 Azandes,Azande,Azande
 Azerbaijan,Azerbaiyán,Aserbaidschan
@@ -133,13 +134,14 @@ British Guiana,Guayana Británica,Britisch-Guayana
 British Protectorate,Protectorado británico,Britisches Protektorat
 British Raj,Raj británico,Britisch-Indien
 British Somaliland,Somalilandia Británica,Britisch-Somaliland
+Bronze Age cultures of China,Culturas de la Edad del Bronce de China,Bronzezeitkulturen Chinas
 Brunei,Brunéi,Brunei
 Brunswick,Brunswick,Braunschweig
 Brushed Pottery culture,Cultura de la cerámica estriada,Strichkeramik-Kultur
 Bukara Khanate,Kanato de Bujará,Khanat Buchara
 Bulgar Khanate,Kanato búlgaro,Bulgarisches Khanat
 Bulgaria,Bulgaria,Bulgarien
-Bulgars,Búlgaros,Bulgaren
+Bulgars,Protobúlgaros,Protobulgaren
 Burgandy,Borgoña,Burgund
 Burgundians,Burgundios,Burgunden
 Burma,Birmania,Birma
@@ -169,6 +171,7 @@ Castille,Castilla,Kastilien
 Catacomb culture,Cultura de las catacumbas,Katakombengrabkultur
 Caucasian Alans,Alanos del Cáucaso,Kaukasische Alanen
 Caucasian Albania,Albania del Cáucaso,Kaukasisches Albanien
+Caucasian Avars,Ávaros del Cáucaso,Awaren des Kaukasus
 Cayenne,Cayena,Cayenne
 Celtiberians,Celtíberos,Keltiberer
 Celtic kingdoms,Reinos celtas,Keltische Königreiche
@@ -258,11 +261,14 @@ Durdzuks,Durdzukos,Durdzuken
 Dutch Brazil,Brasil neerlandés,Niederländisch-Brasilien
 Dutch East Indies,Indias Orientales Neerlandesas,Niederländisch-Indien
 Dutch Formosa,Formosa neerlandesa,Niederländisch-Formosa
+Dutch Gold Coast,Costa de Oro neerlandesa,Niederländische Goldküste
 Dutch Guiana,Guayana Neerlandesa,Niederländisch-Guayana
 Dutch Guinea,Guinea neerlandesa,Niederländisch-Guinea
 Dutch Republic,República de las Provincias Unidas,Republik der Sieben Vereinigten Provinzen
 Dutch settlements,Asentamientos neerlandeses,Niederländische Siedlungen
 Early combware,Cerámica de peine temprana,Frühe Kammkeramik
+Early farmers and herders of sub-Saharan Africa,Primeros agricultores y pastores del África subsahariana,Frühe Bauern und Hirten Afrikas südlich der Sahara
+Early Kalachuris,Kalachuris de Mahishmati,Kalachuri von Mahishmati
 East Francia,Francia Oriental,Ostfrankenreich
 East Germany,Alemania Oriental,DDR
 East Getaes,Getas orientales,Östliche Geten
@@ -271,6 +277,7 @@ East Prussia,Prusia Oriental,Ostpreußen
 Eastern Masurian culture,Cultura de Masuria oriental,Ostmasurische Kultur
 Eastern North American hunter-gatherers,Cazadores-recolectores del este de Norteamérica,Jäger und Sammler im Osten Nordamerikas
 Eastern Roman Empire,Imperio romano de Oriente,Oströmisches Reich
+Eastern steppe pastoralists,Pastores de la estepa oriental,Hirten der östlichen Steppe
 Egypt,Egipto,Ägypten
 El Paraiso,El Paraíso,El Paraíso
 Electoral Hesse,Hesse electoral,Kurhessen
@@ -286,6 +293,7 @@ Enets,Enets,Enzen
 England,Inglaterra,England
 England and Ireland,Inglaterra e Irlanda,England und Irland
 English territory,Territorio inglés,Englisches Gebiet
+Epi-Jōmon culture,Cultura epi-Jōmon,Epi-Jōmon-Kultur
 Equatorial Guinea,Guinea Ecuatorial,Äquatorialguinea
 Eritrea (Italy),Eritrea (Italia),Eritrea (Italien)
 Estonia,Estonia,Estland
@@ -301,7 +309,7 @@ Fezzan (Frech Lybia),Fezzán (Libia francesa),Fessan (Französisch-Libyen)
 Fiji,Fiyi,Fidschi
 Finland,Finlandia,Finnland
 Finno-Ugric taiga hunter-gatherers,Cazadores-recolectores fino-ugrios de la taiga,Finno-ugrische Jäger und Sammler der Taiga
-Finns,Finlandeses,Finnen
+Finns,Fineses,Finnen
 First Samori Empire,Primer imperio de Samori,Erstes Samori-Reich
 Florence,Florencia,Florenz
 Florida (Spain),Florida (España),Florida (Spanien)
@@ -323,9 +331,11 @@ Funj,Funj,Fundsch
 Funnel-Beaker,Cultura de los vasos de embudo,Trichterbecherkultur
 Futa Jalon,Futa Yallon,Futa Djallon
 Gabon,Gabón,Gabun
+Gaelic kingdoms of Ireland,Reinos gaélicos de Irlanda,Gälische Königreiche Irlands
 "Gambia, The",Gambia,Gambia
 Gandhara grave culture,Cultura de las tumbas de Gandhara,Gandhara-Grabkultur
 Gandhāra,Gandhara,Gandhara
+Gauda Kingdom,Reino de Gauda,Gauda-Königreich
 Geats,Gautas,Gauten
 Geneva,Ginebra,Genf
 Genoa,Génova,Genua
@@ -341,6 +351,7 @@ Germany (France),Alemania (Francia),Deutschland (Frankreich)
 Germany (Soviet),Alemania (URSS),Deutschland (Sowjetunion)
 Germany (UK),Alemania (Reino Unido),Deutschland (Vereinigtes Königreich)
 Germany (USA),Alemania (EE. UU.),Deutschland (USA)
+Ghana Empire,Imperio de Ghana,Reich von Ghana
 Ghaznavid Emirate,Emirato gaznávida,Ghaznawiden-Emirat
 Gilbert and Ellice Islands,Islas Gilbert y Ellice,Gilbert- und Ellice-Inseln
 Glades Culture,Cultura de los Glades,Glades-Kultur
@@ -363,11 +374,13 @@ Greenland,Groenlandia,Grönland
 Grenada,Granada,Grenada
 Griqualand West,Griqualandia Occidental,Griqualand-West
 Guadeloupe,Guadalupe,Guadeloupe
+Guanahatabey,Guanahatabeyes,Guanahatabey
 Guanches,Guanches,Guanchen
 Guiana,Guayana,Guayana
 Guinea-Bissau,Guinea-Bisáu,Guinea-Bissau
 Guinea-Bissau (Portugal),Guinea-Bisáu (Portugal),Guinea-Bissau (Portugal)
 Gupta Empire,Imperio gupta,Gupta-Reich
+Gupta successor states,Estados sucesores de los Gupta,Nachfolgestaaten der Gupta
 Guyana (Netherlands),Guayana (Países Bajos),Guayana (Niederlande)
 Göktürks,Göktürks,Göktürken
 Habsburg Netherlands,Países Bajos de los Habsburgo,Habsburgische Niederlande
@@ -378,8 +391,8 @@ Hamburg,Hamburgo,Hamburg
 Han Empire,Imperio Han,Han-Reich
 Hanover,Hannover,Hannover
 Harapunchai,Haripunjaya,Haripunchai
-Haripunjaya,Haripunjaya,Haripunchai
 Harer (Egypt),Harar (Egipto),Harar (Ägypten)
+Haripunjaya,Haripunjaya,Haripunchai
 Hausa States,Estados hausa,Hausa-Staaten
 Hejaz,Hiyaz,Hedschas
 Helvetic Republic,República Helvética,Helvetische Republik
@@ -401,9 +414,12 @@ Huari Empire,Imperio huari,Wari-Reich
 Hungary,Hungría,Ungarn
 Hunnic Empire,Imperio huno,Hunnenreich
 Huns,Hunos,Hunnen
+Hunter-gatherers and herders of sub-Saharan Africa,Cazadores-recolectores y pastores del África subsahariana,"Jäger, Sammler und Hirten Afrikas südlich der Sahara"
 Hunters-gatherers,Cazadores-recolectores,Jäger und Sammler
 Huron,Hurones,Huronen
 Hurrian Kingdoms,Reinos hurritas,Hurritische Königreiche
+Hushu culture,Cultura de Hushu,Hushu-Kultur
+Hövsgöl Nuur,Jövsgöl,Chöwsgöl
 Ibadites,Ibadíes,Ibaditen
 Iceland,Islandia,Island
 Icelandic Commonwealth,Estado Libre Islandés,Isländischer Freistaat
@@ -440,8 +456,11 @@ Japan (Warring States),Japón (período Sengoku),Japan (Sengoku-Zeit)
 Jin Empire,Imperio Jin,Jin-Reich
 Jordan,Jordania,Jordanien
 Judea,Judea,Judäa
+Jōmon,Cultura Jōmon,Jōmon-Kultur
 Kadambas,Kadambas,Kadamba
 Kakheti-Hereti,Kajetia-Hereti,Kachetien-Heretien
+Kalachuris,Kalachuris,Kalachuri
+Kalinago (Island Carib),Kalinago (caribes insulares),Kalinago (Inselkariben)
 Kalmar Union,Unión de Kalmar,Kalmarer Union
 Kamerun,Camerún,Kamerun
 Kara Khitai Khaganate,Kara Kitai,Kara Kitai
@@ -449,8 +468,9 @@ Karakalpaks,Karakalpakos,Karakalpaken
 Karasuk culture,Cultura de Karasuk,Karassuk-Kultur
 Karelians,Carelios,Karelier
 Karkhanids,Karajánidas,Karachaniden
-Karluks,Karluks,Karluken
+Karluks,Carlucos,Karluken
 Kashmir and Ladakh,Cachemira y Ladakh,Kaschmir und Ladakh
+Kashtik,Kashtik,Kashtik
 Kazakhstan,Kazajistán,Kasachstan
 Kazan Khanate,Kanato de Kazán,Khanat Kasan
 Kelteminar,Cultura de Kelteminar,Kelteminar-Kultur
@@ -460,10 +480,11 @@ Khanate of Sibir,Kanato de Siberia,Khanat Sibir
 Khanate of the Golden Horde,Horda de Oro,Goldene Horde
 Khanty,Janty,Chanten
 Khazars,Jázaros,Chasaren
-Khitans,Kitán,Kitan
+Khitans,Kitanes,Kitan
 Khiva Khanate,Kanato de Jiva,Khanat Chiwa
 Khmer Empire,Imperio jemer,Khmer-Reich
 Khwarazmian dynasty,Corasmios,Choresm-Schahs
+Khwarezm,Corasmia,Choresmien
 Kievan Rus,Rus de Kiev,Kiewer Rus
 Kimek-Kipchak khaganate,Kaganato kimek-kipchak,Kimek-Kiptschak-Khaganat
 Kingdom of Antigonus,Reino de Antígono,Reich des Antigonos
@@ -473,12 +494,15 @@ Kingdom of France,Reino de Francia,Königreich Frankreich
 Kingdom of Gala,Reino de Gala,Königreich Gala
 Kingdom of Georgia,Reino de Georgia,Königreich Georgien
 Kingdom of Hawaii,Reino de Hawái,Königreich Hawaii
+Kingdom of Hejaz,Reino del Hiyaz,Königreich Hedschas
 Kingdom of Hungary,Reino de Hungría,Königreich Ungarn
 Kingdom of Ireland,Reino de Irlanda,Königreich Irland
 Kingdom of Italy,Reino de Italia,Königreich Italien
+Kingdom of Kannauj,Reino de Kannauj,Königreich Kannauj
 Kingdom of Kapisa,Reino de Kapisa,Königreich Kapisa
 Kingdom of Kashmir,Reino de Cachemira,Königreich Kaschmir
 Kingdom of Kassander,Reino de Casandro,Reich des Kassander
+Kingdom of Kongo,Reino del Congo,Königreich Kongo
 Kingdom of Lysimachus,Reino de Lisímaco,Reich des Lysimachos
 Kingdom of Norway,Reino de Noruega,Königreich Norwegen
 Kingdom of Pagan,Reino de Pagan,Reich von Pagan
@@ -488,6 +512,7 @@ Kingdom of Sukhotai,Reino de Sukhothai,Königreich Sukhothai
 Kingdom of Syphax,Reino de Sifax,Reich des Syphax
 Kingdom of the Two Sicilies,Reino de las Dos Sicilias,Königreich beider Sizilien
 Kingdom of Zunbil,Reino de Zunbil,Zunbil-Reich
+Kingdoms of Yunnan,Reinos de Yunnan,Reiche von Yunnan
 Koguryo,Goguryeo,Goguryeo
 Kong Empire,Imperio de Kong,Kong-Reich
 Korea,Corea,Korea
@@ -509,6 +534,7 @@ Kushites,Kushitas,Kuschiten
 Kwarezm,Corasmia,Choresmien
 Kyivan Rus,Rus de Kiev,Kiewer Rus
 Kyrgyzstan,Kirguistán,Kirgisistan
+Kō Hawaiʻi Paeʻāina (Hawaiian Kingdom),Kō Hawaiʻi Paeʻāina (Reino de Hawái),Kō Hawaiʻi Paeʻāina (Königreich Hawaii)
 La Almagra culture,Cultura de La Almagra,La-Almagra-Kultur
 La Tène culture,Cultura de La Tène,Latènekultur
 Lake Segozerskoye,Lago Segózero,Segosero-See
@@ -520,6 +546,7 @@ Laurel complex,Complejo Laurel,Laurel-Komplex
 Lebanon,Líbano,Libanon
 Lesotho,Lesoto,Lesotho
 Levantine Corridor (Neolithic Farmers),Corredor levantino (agricultores neolíticos),Levantinischer Korridor (neolithische Bauern)
+Lezgins,Lezguinos,Lesgier
 Libya,Libia,Libyen
 Libya (IT),Libia (Italia),Libyen (Italien)
 Lithuania,Lituania,Litauen
@@ -532,9 +559,6 @@ Luisiana,Luisiana,Louisiana
 Lusatian culture,Cultura lusaciana,Lausitzer Kultur
 Luxembourg,Luxemburgo,Luxemburg
 M?ori,Maoríes,Māori
-Maori,Maoríes,Māori
-Maoris,Maoríes,Māori
-Māori,Maoríes,Māori
 Macedon and Hellenic League,Macedonia y Liga Helénica,Makedonien und Hellenischer Bund
 Macedonia,Macedonia,Makedonien
 Madagascar,Madagascar,Madagaskar
@@ -546,6 +570,7 @@ Maize farmers,Agricultores de maíz,Maisbauern
 Makkura,Makuria,Makuria
 Malacca,Malaca,Malakka
 Malagasy,Malgaches,Madagassen
+Malagasy kingdoms,Reinos malgaches,Madagassische Reiche
 Malawi,Malaui,Malawi
 Malay,Malayos,Malaien
 Malays,Malayos,Malaien
@@ -556,8 +581,11 @@ Mamluke Sultanate,Sultanato mameluco,Mamlukensultanat
 Manchu Empire,Imperio manchú,Mandschu-Reich
 Manchuria,Manchuria,Mandschurei
 Mandatory Palestine (GB),Mandato británico de Palestina,Völkerbundsmandat für Palästina
+Mande peoples,Pueblos mandé,Mande-Völker
 Mandes,Mandingas,Mande
 Manioc farmers,Agricultores de mandioca,Maniokbauern
+Maori,Maoríes,Māori
+Maoris,Maoríes,Māori
 Maratha,Maratas,Marathen
 Maratha Confederacy,Confederación maratha,Marathenreich
 Marksville Culture,Cultura Marksville,Marksville-Kultur
@@ -565,6 +593,7 @@ Martinique,Martinica,Martinique
 Martinique (France),Martinica (Francia),Martinique (Frankreich)
 Mascat,Mascate,Maskat
 Maskat,Mascate,Maskat
+Maskut,Maskut,Maskut
 Massachusetts Bay,Bahía de Massachusetts,Massachusetts Bay
 Mauretania,Mauritania,Mauretanien
 Mauri,Mauros,Mauren
@@ -582,7 +611,9 @@ Merinides,Benimerines,Meriniden
 Mesoamerican city-states and chiefdoms,Ciudades-estado y jefaturas mesoamericanas,Mesoamerikanische Stadtstaaten und Häuptlingstümer
 Mesoamerican hunter-gatherers and maïze farmers,Cazadores-recolectores y agricultores de maíz mesoamericanos,"Mesoamerikanische Jäger, Sammler und Maisbauern"
 Mesopotamia (GB),Mesopotamia (Reino Unido),Mesopotamien (Vereinigtes Königreich)
+Mesopotamian city-states,Ciudades-estado de Mesopotamia,Mesopotamische Stadtstaaten
 Mexico,México,Mexiko
+Mexihcah (Triple Alliance),Mexicas (Triple Alianza),Mexica (Aztekischer Dreibund)
 Middag Kingdom,Reino de Middag,Middag-Reich
 Milan,Milán,Mailand
 Milano (Austria),Milán (Austria),Mailand (Österreich)
@@ -618,12 +649,15 @@ Mossi States,Estados mossi,Mossi-Reiche
 Mozambique,Mozambique,Mosambik
 Mozambique (Portugal),Mozambique (Portugal),Mosambik (Portugal)
 Mughal Empire,Imperio mogol,Mogulreich
+Muisca,Muiscas,Muisca
 Muscat,Mascate,Maskat
 Muscat and Oman,Mascate y Omán,Maskat und Oman
 Mwenemutapa,Monomotapa,Monomotapa
 Mysore (Indian princely state),Mysore (estado principesco indio),Mysore (indischer Fürstenstaat)
+Māori,Maoríes,Māori
 N. European Bronze Age cultures,Culturas de la Edad del Bronce del norte de Europa,Nordeuropäische Bronzezeitkulturen
 Nabatean Kingdom,Reino nabateo,Nabatäerreich
+Namazga culture,Cultura de Namazga,Namazga-Kultur
 Nan Chao,Nanzhao,Nanzhao
 Nan-Yue,Nanyue,Nanyue
 Nan-Zhao,Nanzhao,Nanzhao
@@ -637,7 +671,9 @@ Neanderthal,Neandertales,Neandertaler
 Nejd,Néyed,Nadschd
 Neman culture,Cultura del Niemen,Neman-Kultur
 Nenets,Nenets,Nenzen
+Neolithic cultures of China,Culturas neolíticas de China,Neolithische Kulturen Chinas
 Neolithic Farmers,Agricultores neolíticos,Neolithische Bauern
+Nepalese kingdoms,Reinos de Nepal,Königreiche Nepals
 Netherlands,Países Bajos,Niederlande
 Netherlands Antilles,Antillas Neerlandesas,Niederländische Antillen
 Netherlands Indies,Indias Neerlandesas,Niederländisch-Indien
@@ -658,15 +694,18 @@ Northern Liang,Liang del Norte,Nördliche Liang
 Northern Paiute,Paiute del norte,Nördliche Paiute
 Northern Rhodesia,Rodesia del Norte,Nordrhodesien
 Northern Territory (UK),Territorio del Norte (Reino Unido),Northern Territory (Vereinigtes Königreich)
+Northern Tutchone,Tutchone del norte,Nördliche Tutchone
 Northmen,Nórdicos,Nordmänner
 Norway,Noruega,Norwegen
 Novgorod,Nóvgorod,Nowgorod
 Novgorod-Seversky,Nóvgorod-Síverski,Nowgorod-Sewerski
 Numidia,Numidia,Numidien
 Nyasaland,Nyasalandia,Njassaland
+"Obotrites, Pomeranians and Prussians","Obotritas, pomeranios y prusianos","Abodriten, Pomoranen und Prußen"
 Odrysian Kingdom,Reino odrisio,Odrysenreich
 Oghuz,Oguzos,Oghusen
 Oghuz Turks,Turcos oguzos,Oghusen
+Ohlone,Ohlone,Ohlone
 Oirat Confederation,Confederación oirate,Oiraten-Bund
 Okhotsk culture,Cultura de Ojotsk,Ochotsk-Kultur
 Oldenburg,Oldemburgo,Oldenburg
@@ -679,6 +718,7 @@ Other Rus Principalities,Otros principados de la Rus,Andere Fürstentümer der R
 Otomies,Otomíes,Otomí
 Ottoman Empire,Imperio otomano,Osmanisches Reich
 Ottoman Sultanate,Sultanato otomano,Osmanisches Sultanat
+Oxus civilization,Civilización del Oxus,Oxus-Zivilisation
 Paekche,Baekje,Baekje
 Pakistan,Pakistán,Pakistan
 Palas,Imperio Pala,Pala-Reich
@@ -701,8 +741,10 @@ Papuans,Papúes,Papua
 Parhae,Balhae,Balhae
 Parthia,Partia,Parthien
 Parthian Empire,Imperio parto,Partherreich
+Pashalik of Timbuktu,Pachalato de Tombuctú,Paschalik Timbuktu
 Patagonian shellfish and marine mammal hunters,Mariscadores y cazadores de mamíferos marinos de la Patagonia,Muschelsammler und Meeressäugerjäger Patagoniens
 Pechenegs,Pechenegos,Petschenegen
+Peoples of the Philippines,Pueblos de Filipinas,Völker der Philippinen
 Pergamon,Pérgamo,Pergamon
 Permians,Permios,Permier
 Persia,Persia,Persien
@@ -772,6 +814,7 @@ Rome (Constantinus),Roma (Constantino),Rom (Konstantin)
 Rome (Diocletianus),Roma (Diocleciano),Rom (Diokletian)
 Rome (Galerius),Roma (Galerio),Rom (Galerius)
 Rome (Maximian),Roma (Maximiano),Rom (Maximian)
+"Rong, Di and Hu peoples","Pueblos rong, di y hu","Völker der Rong, Di und Hu"
 Ruanruan,Rouran,Rouran
 Rupert's Land,Tierra de Rupert,Ruperts Land
 Rus' Khaganate,Kaganato de la Rus,Rus-Khaganat
@@ -790,6 +833,7 @@ Safavid Empire,Imperio safávida,Safawidenreich
 Saffarids,Safáridas,Saffariden
 Saharan Nomadic Tribes,Tribus nómadas del Sáhara,Nomadenstämme der Sahara
 Saharan pastoral nomads,Pastores nómadas del Sáhara,Hirtennomaden der Sahara
+Sahelian cereal farmers,Agricultores de cereales del Sahel,Getreidebauern der Sahelzone
 Saint Barthelemy,San Bartolomé,Saint-Barthélemy
 Saint Kitts and Nevis,San Cristóbal y Nieves,St. Kitts und Nevis
 Saint Kitts and Nevis (UK),San Cristóbal y Nieves (Reino Unido),St. Kitts und Nevis (Vereinigtes Königreich)
@@ -799,11 +843,13 @@ Saint Vincent and the Grenadines,San Vicente y las Granadinas,St. Vincent und di
 Saka Kingdom,Reino saka,Saka-Reich
 Sakhalin,Sajalín,Sachalin
 Sakhalin (RU),Sajalín (Rusia),Sachalin (Russland)
+Salish & Kootenai,Salish y kootenai,Salish und Kootenai
 Samanid Empire,Imperio samánida,Samanidenreich
 Sambian-Nothangian culture,Cultura sambio-natangia,Sambisch-natangische Kultur
 Sami,Sami,Samen
 Samis,Sami,Samen
 Samnites,Samnitas,Samniten
+Samoyeds,Samoyedos,Samojeden
 Samoyèdes,Samoyedos,Samojeden
 Santo Domingo (Spain),Santo Domingo (España),Santo Domingo (Spanien)
 Sardinia,Cerdeña,Sardinien
@@ -812,6 +858,7 @@ Sarmates,Sármatas,Sarmaten
 Sasanian dependencies,Dependencias sasánidas,Sassanidische Vasallen
 Sasanian Empire,Imperio sasánida,Sassanidenreich
 Satavahanihara,Satavahanas,Satavahana
+Satsumon culture,Cultura Satsumon,Satsumon-Kultur
 Saudi Arabia,Arabia Saudí,Saudi-Arabien
 Saugeen Complex,Complejo Saugeen,Saugeen-Komplex
 Savanna hunter-gatherers,Cazadores-recolectores de la sabana,Jäger und Sammler der Savanne
@@ -822,6 +869,7 @@ Scotland,Escocia,Schottland
 Scots,Escotos,Skoten
 Scythians,Escitas,Skythen
 Second Samori Empire,Segundo imperio de Samori,Zweites Samori-Reich
+Second Turkic Khaganate,Segundo Jaganato göktürk,Zweites Göktürken-Khaganat
 Segu,Segú,Ségou
 Seleucid Kingdom,Imperio seléucida,Seleukidenreich
 Seljuk Caliphate,Califato selyúcida,Seldschukisches Kalifat
@@ -847,6 +895,7 @@ Sinhalese kingdom,Reino cingalés,Singhalesisches Königreich
 Sinhalese kingdoms,Reinos cingaleses,Singhalesische Königreiche
 Sinic,Sínicos,Sinitische Kultur
 Sintashta,Cultura de Sintashta,Sintaschta-Kultur
+Sivuqaq (St. Lawrence Island) Yupik,Sivuqaq (isla de San Lorenzo) Yupik,Sivuqaq (St.-Lorenz-Insel) Yupik
 Sixteen Kingdoms,Dieciséis Reinos,Sechzehn Reiche
 Skirii,Esciros,Skiren
 Slavic tribes,Tribus eslavas,Slawische Stämme
@@ -866,6 +915,7 @@ South Sudan,Sudán del Sur,Südsudan
 Southern Cameroon,Camerún meridional,Südkamerun
 Southern Paiute,Paiute del sur,Südliche Paiute
 Southern Rhodesia,Rodesia del Sur,Südrhodesien
+Southern Tutchone,Tutchone del sur,Südliche Tutchone
 Southern Xiongnu,Xiongnu del sur,Südliche Xiongnu
 Spain,España,Spanien
 Spanish Guinea,Guinea Española,Spanisch-Guinea
@@ -874,8 +924,10 @@ Spanish Sahara,Sáhara español,Spanisch-Sahara
 Srivijaya Empire,Imperio Srivijaya,Srivijaya-Reich
 state societies,Sociedades estatales,Staatliche Gesellschaften
 state societies and Aramaean kingdoms,Sociedades estatales y reinos arameos,Staatliche Gesellschaften und aramäische Königreiche
+States of the Malay Archipelago,Estados del archipiélago malayo,Staaten des Malaiischen Archipels
 Stentinello culture,Cultura de Stentinello,Stentinello-Kultur
 Steppe Mesolithic Hunter-Foragers,Cazadores-recolectores mesolíticos de la estepa,Mesolithische Jäger und Sammler der Steppe
+Strathclyde,Strathclyde,Strathclyde
 Subarctic forest hunter-gatherers,Cazadores-recolectores de los bosques subárticos,Jäger und Sammler der subarktischen Wälder
 Sudan,Sudán,Sudan
 Suebi,Suevos,Sueben
@@ -889,11 +941,12 @@ Suomi,Finlandeses,Finnen
 Suren Kingdom,Reino suren,Suren-Reich
 Surinam,Surinam,Suriname
 Suriname,Surinam,Suriname
+Suteans and Ahlamu,Suteos y ahlamu,Sutäer und Ahlamu
 Swabia,Suabia,Schwaben
 Swaziland,Suazilandia,Swasiland
 Sweden,Suecia,Schweden
 Sweden–Norway,Suecia-Noruega,Schweden-Norwegen
-Swedes,Suecos,Schweden
+Swedes,Suiones,Svear
 Swedes and Goths,Suecos y godos,Schweden und Goten
 Swift Creek Culture,Cultura Swift Creek,Swift-Creek-Kultur
 Swiss Confederation,Confederación Suiza,Schweizerische Eidgenossenschaft
@@ -902,11 +955,14 @@ Syria,Siria,Syrien
 Syria (France),Siria (Francia),Syrien (Frankreich)
 Syunik,Siunia,Sjunik
 Sámi,Sami,Samen
+Tai-Kadai and Tibeto-Burman peoples,Pueblos tai-kadai y tibetano-birmanos,Tai-Kadai- und tibetobirmanische Völker
 Taino,Taínos,Taíno
 Taiwan,Taiwán,Taiwan
 Taiwanese Tribes,Tribus de Taiwán,Taiwanische Stämme
 Tajikistan,Tayikistán,Tadschikistan
 Takrur,Tekrur,Takrur
+Tamaulipeco tribes,Tribus tamaulipecas,Tamaulipeken-Stämme
+Tamien,Tamien,Tamien
 Tang Empire,Imperio Tang,Tang-Reich
 "Tanzania, United Republic of",Tanzania,Tansania
 Tasmanian hunter-gatherers,Cazadores-recolectores de Tasmania,Jäger und Sammler Tasmaniens
@@ -949,11 +1005,14 @@ Tupis,Tupíes,Tupí
 Turcik tribes,Tribus túrquicas,Turkstämme
 Turingians,Turingios,Thüringer
 Turkey,Turquía,Türkei
+Turkic tribes,Tribus túrquicas,Turkstämme
 Turkish Cypriot-administered area,Zona administrada por turcochipriotas,Türkisch-zyprisch verwaltetes Gebiet
 Turkmenistan,Turkmenistán,Turkmenistan
 Turks and Caicos Islands,Islas Turcas y Caicos,Turks- und Caicosinseln
 Tuscany,Toscana,Toskana
 Tuʻi Tonga Empire,Imperio Tuʻi Tonga,Tuʻi-Tonga-Reich
+Türgesh,Türgesh,Türgesch
+Tʼatsaotʼine (Yellowknives),Tʼatsaotʼine (Yellowknives),Tʼatsaotʼine (Yellowknives)
 Ubaid,Cultura de El Obeid,Obed-Kultur
 Ukraine,Ucrania,Ukraine
 Umayyad Caliphate,Califato omeya,Umayyaden-Kalifat
@@ -965,6 +1024,7 @@ United Provinces of the Río de la Plata,Provincias Unidas del Río de la Plata,
 United States,Estados Unidos,Vereinigte Staaten
 United States of America,Estados Unidos,Vereinigte Staaten
 United States Virgin Islands,Islas Vírgenes de los Estados Unidos,Amerikanische Jungferninseln
+Urhobo,Urhobos,Urhobo
 Urnfield cultures,Culturas de los campos de urnas,Urnenfelderkulturen
 Uruk period,Periodo de Uruk,Uruk-Zeit
 USSR,URSS,Sowjetunion
@@ -989,6 +1049,7 @@ Visigothic Kingdom,Reino visigodo,Westgotenreich
 Visigoths,Visigodos,Westgoten
 Volga Bulgars,Búlgaros del Volga,Wolgabulgaren
 Volga-Kamm,Cultura Volga-Kama,Wolga-Kama-Kultur
+Wabanaki (Dawnland Confederacy),Wabanaki (Confederación del Alba),Wabanaki (Dawnland-Konföderation)
 Wadai,Imperio de Wadai,Wadai-Reich
 Wadai Empire,Imperio de Wadai,Wadai-Reich
 Walbis Bay,Walvis Bay,Walvis Bay
@@ -1013,11 +1074,13 @@ White Russia,Rusia Blanca,Weißrussland
 Xinjiang,Sinkiang,Xinjiang
 Xixia,Xia Occidental,Westliche Xia
 Yamnaya culture,Cultura Yamna,Jamnaja-Kultur
+Yayoi,Cultura Yayoi,Yayoi-Kultur
 Yemen,Yemen,Jemen
 Yemen (UK),Yemen (Reino Unido),Jemen (Vereinigtes Königreich)
 Yugoslavia,Yugoslavia,Jugoslawien
 Yukagir,Yukaguiros,Jukagiren
 Zacatecs,Zacatecos,Zacateken
+Zachlumia,Zahumlia,Zahumlje
 Zaire (Belgium),Zaire (Bélgica),Zaire (Belgien)
 Zambia,Zambia,Sambia
 Zanzibar,Zanzíbar,Sansibar
@@ -1028,13 +1091,6 @@ Zhangzhung Kingdom,Reino de Zhangzhung,Zhangzhung-Reich
 Zhou states,Estados Zhou,Zhou-Staaten
 Zimbabwe,Zimbabue,Simbabwe
 Zulu,Zulúes,Zulu
+Zulu Kingdom,Reino zulú,Königreich der Zulu
 Zululand,Zululandia,Zululand
 Únětice,Cultura de Únětice,Aunjetitzer Kultur
-Mexihcah (Triple Alliance),Mexicas (Triple Alianza),Mexica (Aztekischer Dreibund)
-Kalinago (Island Carib),Kalinago (caribes insulares),Kalinago (Inselkariben)
-Kō Hawaiʻi Paeʻāina (Hawaiian Kingdom),Kō Hawaiʻi Paeʻāina (Reino de Hawái),Kō Hawaiʻi Paeʻāina (Königreich Hawaii)
-Wabanaki (Dawnland Confederacy),Wabanaki (Confederación del Alba),Wabanaki (Dawnland-Konföderation)
-Tamaulipeco tribes,Tribus tamaulipecas,Tamaulipeken-Stämme
-Sivuqaq (St. Lawrence Island) Yupik,Sivuqaq (isla de San Lorenzo) Yupik,Sivuqaq (St.-Lorenz-Insel) Yupik
-Hövsgöl Nuur,Jövsgöl,Chöwsgöl
-Kashtik,Kashtik,Kashtik

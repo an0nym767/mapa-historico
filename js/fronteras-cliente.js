@@ -7,7 +7,8 @@
  * mismo otra vez (MapLibre copia los datos para su propio hilo). Así, el
  * deslizador iba a tirones cada vez que cambiaba una frontera. Ahora el
  * GeoJSON se arma en otro hilo, que lo deja en blobs, y aquí solo se le pasa
- * a MapLibre su dirección: lo lee su hilo, sin pasar por este.
+ * a MapLibre su dirección: lo lee su hilo, sin pasar por este. Ese hilo pinta
+ * también las teselas de la trama de lo que no era un estado (trama.js).
  *
  * Si el navegador no puede (sin hilos, o MapLibre no puede leer esos blobs),
  * el otro hilo devuelve el GeoJSON tal cual; y si tampoco hay hilo, se arma
@@ -107,12 +108,26 @@ export class ClienteFronteras {
   /**
    * El GeoJSON del año t para las fuentes de MapLibre: {formas, lineas,
    * nombres}, cada uno como objeto o como la dirección de un blob (las dos
-   * cosas valen para setData).
+   * cosas valen para setData); y `trama`, la versión de la de ese año (0, si no
+   * hay nada que pintar), para pedir sus teselas.
    */
   async mapa(t, idiomas) {
     if (this.local) return this.local.mapa(t, idiomas);
-    const r = await this.pedir({ tipo: 'mapa', t, idiomas, urls: this.urls });
-    return r.datos;
+    const { datos, trama } = await this.pedir({ tipo: 'mapa', t, idiomas, urls: this.urls });
+    return { ...datos, trama };
+  }
+
+  /**
+   * Una tesela de la trama (ver Fronteras.tesela), como ImageBitmap. De una en
+   * una, para que las que dejan de hacer falta mientras esperan (`senal`) no
+   * lleguen a pintarse y el siguiente año no tenga que esperarlas.
+   */
+  tesela(cual, senal) {
+    this.teselas = (this.teselas || Promise.resolve()).catch(() => {}).then(async () => {
+      senal?.throwIfAborted();
+      return this.local ? this.local.tesela(cual) : (await this.pedir({ tipo: 'tesela', ...cual })).tesela;
+    });
+    return this.teselas;
   }
 
   /** Las formas de la capa base de una caja en [desde, hasta), recortadas (para «Exportar esta zona para Claude»). */
@@ -127,10 +142,10 @@ export class ClienteFronteras {
     return (await this.pedir({ tipo: 'estado', punto, t })).estado;
   }
 
-  /** Si en un punto en el año t ninguna fuente tiene un estado, los nombres de esas fuentes (ver Fronteras.sinEstadoEn); si no, null. */
+  /** Qué había en un punto [lon, lat] en el año t si no era un estado (ver Fronteras.sinEstadoEn); si lo había, null. */
   async sinEstadoEn(punto, t) {
     if (this.local) return this.local.sinEstadoEn(punto, t);
-    return (await this.pedir({ tipo: 'sin-estado', punto, t })).fuentes;
+    return (await this.pedir({ tipo: 'sin-estado', punto, t })).lugar;
   }
 
   /** Los nombres de las formas de cada patrón de `sustituye`. */

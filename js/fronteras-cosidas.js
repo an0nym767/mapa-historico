@@ -41,12 +41,12 @@ export class Cosidas {
     this.desde = datos.desde;
     this.hasta = datos.hasta;
     // Las piezas, en el orden de sus pistas: la pista i son las piezas de pistas[i] a pistas[i + 1].
-    const { id, d, h, n, p, c, etiquetas, porTiempo } = datos.piezas;
-    const sinNombre = new Set(datos.piezas.sinNombre);
+    const { id, d, h, n, p, c, clases, etiquetas, porTiempo } = datos.piezas;
+    const [sinNombre, aMano] = [datos.piezas.sinNombre, datos.piezas.aMano].map(lista => new Set(lista));
     this.pistas = Int32Array.from(datos.pistas);
     this.piezas = id.map((suya, i) => ({
-      id: suya, desde: d[i], hasta: h[i], n: n[i], p: Number(p[i]), c: Number(c[i]), i,
-      etiqueta: etiquetas[i], porTiempo: porTiempo[i], sinNombre: sinNombre.has(i),
+      id: suya, desde: d[i], hasta: h[i], n: n[i], p: Number(p[i]), c: Number(c[i]), clase: Number(clases[i]), i,
+      etiqueta: etiquetas[i], porTiempo: porTiempo[i], sinNombre: sinNombre.has(i), aMano: aMano.has(i),
     }));
     // Los tramos: [arco, pista a la izquierda, a la derecha (MAR o SIN_ESTADO si no hay ninguna), primer corte, último (sin él)].
     const total = datos.usos.reduce((suma, u) => suma + u.length / 4, 0);
@@ -67,6 +67,8 @@ export class Cosidas {
     this.deRio = marcas(datos.rios);
     this.numerarPuntas();
     this.armadas = new Map(); // corte → sus formas (las últimas)
+    this.deAntes = new Map(); // pieza → sus líneas (cuántas y una huella) y su forma, en el último corte que se armó
+    this.lista = { corte: null, lineas: null }; // las líneas del último corte que se ha pedido
   }
 
   /** Un número por sitio en que empieza o acaba alguna línea, para enlazarlas deprisa. */
@@ -108,11 +110,17 @@ export class Cosidas {
 
   /** Las líneas del año t: llama a `ver(arco, izquierda, derecha)` con la pieza que hay a cada lado, o SIN_ESTADO o MAR. */
   enElAnio(t, ver) {
-    const { tramos } = this, j = this.corte(t), pieza = this.piezasEn(t);
-    const de = pista => (pista < 0 ? pista : pieza[pista]);
-    for (let k = 0; k < tramos.length; k += 5) {
-      if (tramos[k + 3] <= j && j < tramos[k + 4]) ver(tramos[k], de(tramos[k + 1]), de(tramos[k + 2]));
+    const { tramos, lista } = this, j = this.corte(t);
+    if (lista.corte !== j) { // para armar un año se recorren varias veces: se buscan una
+      const pieza = this.piezasEn(t), lineas = [];
+      const de = pista => (pista < 0 ? pista : pieza[pista]);
+      for (let k = 0; k < tramos.length; k += 5) {
+        if (tramos[k + 3] <= j && j < tramos[k + 4]) lineas.push(tramos[k], de(tramos[k + 1]), de(tramos[k + 2]));
+      }
+      Object.assign(lista, { corte: j, lineas });
     }
+    const { lineas } = lista;
+    for (let k = 0; k < lineas.length; k += 3) ver(lineas[k], lineas[k + 1], lineas[k + 2]);
   }
 
   /** Los puntos de una línea; `alReves`, del final al principio. */
@@ -122,7 +130,11 @@ export class Cosidas {
     return alReves ? salida.reverse() : salida;
   }
 
-  /** Las formas del año t: pieza → sus polígonos ([[borde, agujero, …], …]). */
+  /**
+   * Las formas del año t: pieza → sus polígonos ([[borde, agujero, …], …]). De un
+   * corte al siguiente, casi todas siguen igual: esas son las mismas listas, sin
+   * armarlas otra vez.
+   */
   formas(t) {
     const j = this.corte(t);
     if (this.armadas.has(j)) return this.armadas.get(j);
@@ -130,11 +142,20 @@ export class Cosidas {
     const suyas = new Map();
     const poner = (pieza, linea) => {
       if (pieza < 0) return;
-      if (!suyas.has(pieza)) suyas.set(pieza, []);
-      suyas.get(pieza).push(linea);
+      let suya = suyas.get(pieza);
+      if (!suya) suyas.set(pieza, suya = { lineas: [], huella: 0 });
+      suya.lineas.push(linea);
+      suya.huella = Math.imul(suya.huella ^ linea, 16777619) + 1;
     };
     this.enElAnio(t, (arco, izquierda, derecha) => { poner(izquierda, arco); poner(derecha, ~arco); });
-    const formas = new Map([...suyas].map(([pieza, lineas]) => [pieza, this.enPoligonos(this.enAnillos(lineas))]));
+    const formas = new Map(), ahora = new Map();
+    for (const [pieza, { lineas, huella }] of suyas) {
+      const antes = this.deAntes.get(pieza), igual = antes?.huella === huella && antes.cuantas === lineas.length;
+      const poligonos = igual ? antes.poligonos : this.enPoligonos(this.enAnillos(lineas));
+      formas.set(pieza, poligonos);
+      ahora.set(pieza, { huella, cuantas: lineas.length, poligonos });
+    }
+    this.deAntes = ahora;
     this.armadas.set(j, formas);
     if (this.armadas.size > 4) this.armadas.delete(this.armadas.keys().next().value);
     return formas;

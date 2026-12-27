@@ -5,12 +5,12 @@
 - Qué es: 59 mapas del mundo, del 123000 a. C. a 2012, uno cada uno o varios siglos. El propio autor advierte de que son aproximados, pensados para la escala de un continente.
 - Generado con `herramientas/importar_fronteras.py`:
   - 5 mapas se ven tal cual, hasta el 3400 a. C., cuando empieza Cliopatria (`FUENTES-CLIOPATRIA.md`).
-  - Desde ahí, los «rellenos» (10033 piezas): año a año, las partes de los estados de historical-basemaps que no cubre ningún estado de la fuente principal (Cliopatria hasta 1800; OpenHistoricalMap desde entonces, ver `FUENTES-OHM.md`). Los de antes de 1800 se encajan después con Cliopatria (`cosidas.json`: ver `FUENTES-COSIDAS.md`); los de 1800 en adelante están en `rellenos.topo.json`. Antes de 1800, un estado de historical-basemaps ocupado en más de un 30 % por Cliopatria no rellena nada: su mapa es de otra época y lo que quedara de él sería un resto anacrónico. Los bordes de los de 1800 en adelante que van por una línea de OpenHistoricalMap (costuras) se parten donde empiezan y acaban de ir por ella; la app solo los dibuja si esa línea no se dibuja (es costa, la tapa otro estado o no existe en ese año), para que el contorno del relleno no quede abierto.
-  - El mismo estado con otra extensión (`herramientas/rellenos_mismo_estado.csv`, parejas revisadas a mano): lo que sobra de un estado de historical-basemaps junto a ese mismo estado en la fuente principal no se dibuja como un estado aparte, con su propio color y una frontera entre los dos. En 111 parejas manda la fuente principal y lo que sobra junto a ella se quita: el Egipto de Cliopatria es el valle del Nilo y el delta, y los desiertos de los lados que historical-basemaps le añade quedan sin estado; otros ejemplos: Axum junto a Kingdom of Axum, Carthaginian Empire junto a Carthage, Elam junto a Elam. Las partes que no tocan al estado principal se quedan (Groenlandia, junto al reino de Noruega hacia el 1000). En 3, a la fuente principal le falta ese territorio y se queda con el nombre y el color de su estado: Egypt → Khedivate of Egypt; Ottoman Empire → Ottoman Empire; Russian Empire → Russian Empire.
+  - Desde ahí, los «rellenos» (11546 piezas): año a año, las partes de los estados de historical-basemaps que no cubre ningún estado de la fuente principal (Cliopatria hasta 1800; OpenHistoricalMap desde entonces, ver `FUENTES-OHM.md`). Los de antes de 1800 se encajan después con Cliopatria (`cosidas.json`: ver `FUENTES-COSIDAS.md`); los de 1800 en adelante están en `rellenos.topo.json`. Antes de 1800, un estado de historical-basemaps ocupado en más de un 30 % por Cliopatria no rellena nada: su mapa es de otra época y lo que quedara de él sería un resto anacrónico (un pueblo o una cultura, en más de un 70 %: la gente sigue viviendo donde no hay ningún estado). Los bordes de los de 1800 en adelante que van por una línea de OpenHistoricalMap (costuras) se parten donde empiezan y acaban de ir por ella; la app solo los dibuja si esa línea no se dibuja (es costa, la tapa otro estado o no existe en ese año), para que el contorno del relleno no quede abierto.
+  - El mismo estado con otra extensión (`herramientas/rellenos_mismo_estado.csv`, parejas revisadas a mano): lo que sobra de un estado de historical-basemaps junto a ese mismo estado en la fuente principal no se dibuja como un estado aparte, con su propio color y una frontera entre los dos. En 101 parejas manda la fuente principal y lo que sobra junto a ella se quita: el Egipto de Cliopatria es el valle del Nilo y el delta, y los desiertos de los lados que historical-basemaps le añade quedan sin estado; otros ejemplos: Axum junto a Kingdom of Axum, Carthaginian Empire junto a Carthage, Elam junto a Elam. Las partes que no tocan al estado principal se quedan. En 3, a la fuente principal le falta ese territorio y se queda con el nombre y el color de su estado: Egypt → Khedivate of Egypt; Ottoman Empire → Ottoman Empire; Russian Empire → Russian Empire.
   - Costas: la tierra junto a la costa que queda fuera de todo estado (las costas del original son más toscas que las del mapa) pasa al estado más cercano, hasta unos 30 km de él; los huecos pequeños y vacíos dentro de un estado (lagos dibujados más grandes) se tapan.
   - Rendijas entre vecinos: muchas fronteras están dibujadas dos veces, una por cada lado, y no casan. Los solapes pasan al estado menor; los huecos sin estado de menos de unos 30 km de ancho entre dos o más estados se reparten entre ellos por cercanía; y en las uniones en T (el vértice donde se juntan tres estados que falta en el contorno del tercero) se añade el vértice. Así los vecinos comparten una sola frontera.
   - Todas las formas de todos los mapas van en una sola topología (cada frontera y cada costa se guarda una vez; antes se juntan los vértices casi iguales), simplificadas a unos 500 m y con las coordenadas a unos 40 m.
-- Nombres: 2957, en inglés en el original; 1034 traducidos al español y al alemán con `herramientas/fronteras_nombres.csv`. Los demás (casi siempre nombres propios de pueblos) se escriben igual en los tres idiomas. Además, 2 de la fuente principal, ya en los tres idiomas, para los rellenos que se quedan con el nombre de uno de sus estados.
+- Nombres: 3006, en inglés en el original; 1084 traducidos al español y al alemán con `herramientas/fronteras_nombres.csv`. Los demás (casi siempre nombres propios de pueblos) se escriben igual en los tres idiomas. Además, 2 de la fuente principal, ya en los tres idiomas, para los rellenos que se quedan con el nombre de uno de sus estados.
 - Descartado al importar:
   - corregidas a mano: no se usan: 18 formas.
   - lagos: 3 formas.
@@ -33,13 +33,13 @@
   - `4000ac-bantues`: no se usa. Por qué: la expansión bantú empieza en el III milenio a. C., desde el oeste de Camerún.
   - `5000ac-cultura-de-kelteminar`: no se usa. Por qué: es Nueva Zelanda, que no se pobló hasta hacia el 1300 d. C.; la cultura de Kelteminar es de Asia central (y ahí está, en otra forma).
   - `5000ac-nemay`: se llama «Neman culture». Por qué: «Nemay» es una errata: es la cultura del Niemen, del Neolítico de Lituania y Bielorrusia.
-  - `5000ac-cultura-de-los-vasos-de-embudo`: se ve desde el 4300 a. C.. Por qué: la cultura de los vasos de embudo empieza hacia el 4300 a. C.
-  - `5000ac-ghassul`: se ve desde el 4400 a. C.. Por qué: el gasuliense (Ghassul) empieza hacia el 4400 a. C.
+  - `5000ac-cultura-de-los-vasos-de-embudo`: se ve desde el 4300 a. C. Por qué: la cultura de los vasos de embudo empieza hacia el 4300 a. C.
+  - `5000ac-ghassul`: se ve desde el 4400 a. C. Por qué: el gasuliense (Ghassul) empieza hacia el 4400 a. C.
   - `5000ac-nagada-i`: no se usa. Por qué: Nagada I empieza hacia el 4000 a. C., cuando ya se ve el mapa siguiente.
   - `5000ac-norte-chico`: no se usa. Por qué: la civilización de Norte Chico (Caral) empieza hacia el 3500 a. C.
-  - `4000ac-norte-chico`: se ve desde el 3500 a. C.. Por qué: la civilización de Norte Chico (Caral) empieza hacia el 3500 a. C.
+  - `4000ac-norte-chico`: se ve desde el 3500 a. C. Por qué: la civilización de Norte Chico (Caral) empieza hacia el 3500 a. C.
   - `5000ac-valdivia`: no se usa. Por qué: la cultura Valdivia empieza hacia el 3500 a. C.
-  - `4000ac-valdivia`: se ve desde el 3500 a. C.. Por qué: la cultura Valdivia empieza hacia el 3500 a. C.
+  - `4000ac-valdivia`: se ve desde el 3500 a. C. Por qué: la cultura Valdivia empieza hacia el 3500 a. C.
   - `5000ac-reinos-hurritas`: no se usa. Por qué: los primeros reinos hurritas son de finales del III milenio a. C.
   - `4000ac-reinos-hurritas`: no se usa. Por qué: los primeros reinos hurritas son de finales del III milenio a. C.
   - `5000ac-elam`: no se usa. Por qué: Elam (el protoelamita) empieza hacia el 3200 a. C.
@@ -47,7 +47,7 @@
   - `4000ac-kerma`: no se usa. Por qué: la cultura de Kerma empieza hacia el 2500 a. C.
   - `4000ac-minoicos`: no se usa. Por qué: la civilización minoica empieza hacia el 3100 a. C.; antes, Creta está en el Neolítico.
   - `4000ac-cultura-cicladica`: no se usa. Por qué: la cultura cicládica, de la Edad del Bronce, empieza hacia el 3200 a. C.
-  - `4000ac-civilizacion-del-valle-del-indo`: se ve desde el 3700 a. C.. Por qué: la fase más antigua de la civilización del valle del Indo (la de Ravi, en Harappa) empieza hacia el 3700 a. C.
+  - `4000ac-civilizacion-del-valle-del-indo`: se ve desde el 3700 a. C. Por qué: la fase más antigua de la civilización del valle del Indo (la de Ravi, en Harappa) empieza hacia el 3700 a. C.
   - `4000ac-egipto`: se llama «Predynastic Egypt». Por qué: Egipto se unifica hacia el 3100 a. C.; antes es el Egipto predinástico.
   - `4000ac-ur`: se llama «Uruk period». Por qué: en el 4000 a. C., el sur de Mesopotamia está en el periodo de Uruk; Ur todavía no es un estado que la abarque.
   - `1500ac-arameos`: no se usa. Por qué: arameos en el 1500 a. C., unos cuatro siglos antes de que aparezcan en las fuentes.
@@ -58,6 +58,251 @@
   - `1500ac-sociedades-estatales-y-reinos-arameos-2`: se llama «state societies». Por qué: en el Zagros hubo sociedades con Estado, pero no reinos arameos.
   - `1000ac-sociedades-estatales-y-reinos-arameos-2`: se llama «state societies». Por qué: en el Zagros hubo sociedades con Estado, pero no reinos arameos.
   - `700ac-sociedades-estatales-y-reinos-arameos-2`: se llama «state societies». Por qué: en el Zagros hubo sociedades con Estado, pero no reinos arameos.
+- Fechas de cada nombre (`herramientas/fronteras_fechas.csv`): los mapas están a uno o varios siglos unos de otros y cada uno se ve hasta el siguiente, así que muchas culturas salían siglos antes de empezar o después de acabar. En todos los mapas, estos nombres solo se ven en sus años (fuera de ellos, ahí no se dibuja nada):
+  - Hittites: del 2000 a. C. al 1650 a. C., se llama «Anatolian tribes». Por qué: el reino hitita empieza hacia el 1650 a. C.; antes hay en Anatolia ciudades y pueblos hatti, luvitas e hititas.
+  - Hittites: del 1650 a. C. al 1180 a. C. Por qué: el Imperio hitita se hunde hacia el 1180 a. C.; después vienen los estados neohititas.
+  - Saba: desde el 1000 a. C. Por qué: el reino de Saba se conoce desde principios del I milenio a. C.
+  - Phrygians: desde el 1200 a. C. Por qué: los frigios llegan a Anatolia hacia el 1200 a. C.
+  - Urnfield cultures: del 1300 a. C. al 700 a. C. Por qué: los campos de urnas van más o menos del 1300 al 750 a. C. (en el noreste de Iberia, algo más).
+  - Cimerians: del 1000 a. C. al 640 a. C. Por qué: los cimerios desaparecen de las estepas hacia el 700 a. C., con los escitas, y de Anatolia hacia el 640 a. C.; en el 1500 a. C. no se conocen.
+  - Illyrians: del 1000 a. C. al 500 a. C. Por qué: antes del 1000 a. C. no se puede hablar de ilirios; desde el 500 a. C., sus pueblos van uno por uno (pueblos.csv).
+  - Berbers: hasta el 500 a. C. Por qué: del 500 a. C. al 640 d. C., los pueblos del norte de África van uno por uno (pueblos.csv).
+  - Berbers: desde el 640. Por qué: del 500 a. C. al 640 d. C., los pueblos del norte de África van uno por uno (pueblos.csv).
+  - Poverty point culture: del 1700 a. C. al 1100 a. C. Por qué: Poverty Point (Luisiana) se abandona hacia el 1100 a. C.
+  - Guanches: desde el 100. Por qué: los primeros bereberes llegan a Canarias hacia los siglos I a III d. C. (Santana y otros, PNAS, 2024).
+  - Urartu: desde el 860 a. C. Por qué: el reino de Urartu se forma hacia el 860 a. C.; antes, los textos asirios hablan de muchos pequeños.
+  - Chavin: del 900 a. C. al 200 a. C. Por qué: la cultura Chavín va más o menos del 900 al 200 a. C.
+  - Milograd culture: del 700 a. C. al 100. Por qué: la cultura de Milograd acaba en el siglo I d. C.
+  - Bell-shaped burials culture: del 400 a. C. al 50 a. C. Por qué: las tumbas en campana son de los siglos IV a I a. C.
+  - Pomeranian culture: del 650 a. C. al 100 a. C. Por qué: la cultura pomerania va más o menos del 650 al 100 a. C.
+  - Magadha: hasta el 321 a. C. Por qué: desde el 321 a. C., Magadha es el centro del Imperio maurya; después ya no es un estado con ese nombre.
+  - Damot: no se usa. Por qué: en el 300 a. C. el reino de D'mt ya había desaparecido (hacia el 400 a. C.); el Damot de Etiopía es medieval.
+  - Teotihuacan: del 100 a. C. al 600. Por qué: Teotihuacán crece desde el 100 a. C. y se hunde hacia el 550–600.
+  - Mascat: no se usa. Por qué: en el siglo I no hay noticia de un estado en Mascate.
+  - Tuʻi Tonga Empire: desde el 950. Por qué: la dinastía de los tuʻi tonga empieza, según la tradición, hacia el 950.
+  - Huari Empire: del 600 al 1000. Por qué: Huari se abandona hacia el 1000.
+  - Tiahuanaco Empire: del 500 al 1000. Por qué: Tiahuanaco se abandona hacia el 1000.
+  - Mali: desde el 1235. Por qué: el Imperio de Malí empieza con Sundiata, hacia el 1235.
+  - Hunnic Empire: hasta el 469. Por qué: el imperio de los hunos se deshace tras la batalla de Nedao (454), y los últimos, con la muerte de Dengizich, en el 469.
+  - Western Gokturk Khaganate: del 700 al 766, se llama «Türgesh». Por qué: el janato turco occidental cayó en el 657; desde el 699 mandan ahí los türgesh.
+  - Toltec Empire: del 900 al 1170. Por qué: Tula, la ciudad de los toltecas, va más o menos del 900 al 1170.
+  - Proto-Altaic pastoralists: se llama «Eastern steppe pastoralists». Por qué: la familia «altaica» no se acepta hoy; son los pastores de las estepas orientales.
+  - Koreans: se llama «Paleo-Koreans». Por qué: en el 2000 a. C., como en los mapas siguientes.
+  - Ainu: del 3000 a. C. al 300 a. C., se llama «Jōmon». Por qué: la cultura ainu se forma hacia los siglos XII y XIII; hasta el 300 a. C., Hokkaido es de la cultura Jōmon.
+  - Ainu: del 300 a. C. al 700, se llama «Epi-Jōmon culture». Por qué: la cultura ainu se forma hacia los siglos XII y XIII; del 300 a. C. al 700, en Hokkaido sigue la tradición Jōmon (Zoku-Jōmon).
+  - Ainu: del 700 al 1200, se llama «Satsumon culture». Por qué: la cultura ainu se forma hacia los siglos XII y XIII, a partir de la cultura Satsumon.
+  - Ainu: desde el 1200. Por qué: la cultura ainu se forma hacia los siglos XII y XIII.
+  - Indus valley civilization: hasta el 1700 a. C. Por qué: las ciudades del Indo se abandonan hacia el 1900 a. C. y su cultura acaba hacia el 1700.
+  - Norte Chico: hasta el 1800 a. C. Por qué: las ciudades de Norte Chico (Caral) se abandonan hacia el 1800 a. C.
+  - El Paraiso: no se usa. Por qué: El Paraíso (Lima) es de entre el 3500 y el 1800 a. C.; en estos mapas ya no existe.
+  - Chinchoros: no se usa. Por qué: la cultura Chinchorro acaba hacia el 1500 a. C.
+  - Chorrera: del 1300 a. C. al 300 a. C. Por qué: la cultura Chorrera va más o menos del 1300 al 300 a. C.
+  - Karasuk culture: hasta el 800 a. C. Por qué: la cultura de Karasuk acaba hacia el 800 a. C.
+  - Afanasevo: hasta el 2500 a. C. Por qué: la cultura de Afanásievo acaba hacia el 2500 a. C.
+  - Yamnaya culture: hasta el 2600 a. C. Por qué: la cultura yamna acaba hacia el 2600 a. C.
+  - Sintashta: hasta el 1750 a. C. Por qué: la cultura de Sintashta acaba hacia el 1750 a. C.
+  - Catacomb culture: hasta el 1700 a. C. Por qué: la cultura de las catacumbas acaba hacia el 1700 a. C.
+  - Únětice: hasta el 1600 a. C. Por qué: la cultura de Únětice acaba hacia el 1600 a. C.
+  - Beaker: hasta el 1800 a. C. Por qué: el vaso campaniforme acaba hacia el 1800 a. C.
+  - Dapenkeng culture: del 4000 a. C. al 2200 a. C. Por qué: la cultura de Dapenkeng (Taiwán) va más o menos del 4000 al 2200 a. C.
+  - Dakapeng culture: no se usa. Por qué: la cultura de Dapenkeng (Taiwán) acaba hacia el 2200 a. C.
+  - Thule: del 1000 al 1300. Por qué: la cultura Thule sale de Alaska hacia el 1000; desde el 1300, sus descendientes, los inuit, con pueblos.csv.
+  - Adena: no se usa. Por qué: la cultura Adena es de entre el 500 a. C. y el 100 d. C., no de 1492.
+  - Hopewell: no se usa. Por qué: la cultura Hopewell es de entre el 100 a. C. y el 500 d. C., no de 1492.
+  - Hohokam: no se usa. Por qué: la cultura Hohokam acaba hacia el 1450; en 1492, allí viven ya los oʼodham.
+  - Africa: no se usa. Por qué: no es ni un estado ni un pueblo: es lo que el mapa no sabe de quién es.
+  - Celts: hasta el 200 a. C. Por qué: desde el 200 a. C., los pueblos celtas van uno por uno (pueblos.csv).
+  - Boii: no se usa. Por qué: va en pueblos.csv, en Bohemia.
+  - Sabini: no se usa. Por qué: va en pueblos.csv.
+  - Sabines: no se usa. Por qué: va en pueblos.csv.
+  - Samnites: no se usa. Por qué: va en pueblos.csv.
+  - Dumonii: no se usa. Por qué: va en pueblos.csv.
+  - Boihaenum: no se usa. Por qué: es el reino de los marcomanos en Bohemia; van en pueblos.csv.
+  - Dacians: no se usa. Por qué: va en pueblos.csv.
+  - Sarmates: no se usa. Por qué: los pueblos sármatas van uno por uno (pueblos.csv).
+  - Scythians: no se usa. Por qué: desde el siglo II a. C. solo quedan escitas en Crimea y el bajo Dniéper; van en pueblos.csv.
+  - Germanic tribes: no se usa. Por qué: los pueblos germanos van uno por uno (pueblos.csv); antes del cambio de era, la cultura de Jastorf.
+  - Alans: desde el 372. Por qué: antes del 372, en su sitio de entonces (pueblos.csv).
+  - Alamans: no se usa. Por qué: va en pueblos.csv.
+  - Blemmyes: desde el 300 a. C. Por qué: los blemios aparecen en las fuentes en el siglo III a. C.
+  - Italy: no se usa. Por qué: en el 275 a. C. no hay nada que se llame Italia más allá de Roma y sus aliados.
+  - Senegal: hasta el 1895. Por qué: hasta la colonia francesa, los reinos wólof y sereres.
+  - Senegal: del 1895 al 1960, se llama «Senegal (FR)». Por qué: en los mapas de historical-basemaps desde 1900 es la colonia francesa; antes, los reinos wólof y sereres.
+  - Hejaz: del 1916 al 1934, se llama «Kingdom of Hejaz». Por qué: el reino del Hiyaz (1916–1932, desde 1926 unido al Nechd en la persona de Ibn Saúd).
+  - Papua New Guinea: desde el 1884. Por qué: desde el reparto colonial de 1884.
+  - Papua New Guinea: hasta el 1884, se llama «Papuans». Por qué: antes del reparto colonial de 1884, los papúes: el nombre del país es de 1971.
+  - Zulu: hasta el 1816. Por qué: antes de Shaka, un pueblo pequeño.
+  - Zulu: del 1816 al 1887, se llama «Zulu Kingdom». Por qué: el reino zulú, desde Shaka hasta que los británicos lo anexionan.
+  - La Tène culture: no se usa. Por qué: va en pueblos.csv; historical-basemaps la pone en el 700 a. C., cuando era la de Hallstatt, y al revés en el 400 a. C.
+  - Hallstatt culture: no se usa. Por qué: va en pueblos.csv; historical-basemaps la pone en el 400 a. C., cuando ya era la de La Tène.
+  - Seminole: desde el 1700. Por qué: los seminolas se forman en Florida en el siglo XVIII.
+  - Garífuna: desde el 1650. Por qué: los garífunas aparecen en la isla de San Vicente en el siglo XVII, y en Honduras en 1797.
+  - Matawai: no se usa. Por qué: son cimarrones de Surinam, del siglo XVIII.
+  - Kriol: no se usa. Por qué: son los criollos de Belice, del siglo XVIII.
+  - Lumbee: no se usa. Por qué: el nombre es del siglo XX, de una comunidad que se forma después de 1700.
+  - Akaitcho: se llama «Tʼatsaotʼine (Yellowknives)». Por qué: Akaitcho fue un jefe de principios del siglo XIX; el pueblo son los tʼatsaotʼine.
+  - Nunavik: se llama «Inuit». Por qué: es el nombre que tiene la región desde los años 80.
+  - Nunatsiavut: se llama «Inuit». Por qué: es el nombre de una región autónoma de hoy (2005).
+  - NunatuKavut: se llama «Inuit». Por qué: es el nombre de una organización de hoy.
+  - Eeyou Istchee: se llama «Cree». Por qué: es el nombre de una región autónoma de hoy; el pueblo son los cree.
+  - Teslin Tlingit Council (BC): se llama «Lingít Aaní (Tlingit)». Por qué: es el nombre de un gobierno de hoy; el pueblo son los tlingit.
+  - Teslin Tlingit Council (Yukon): se llama «Lingít Aaní (Tlingit)». Por qué: es el nombre de un gobierno de hoy; el pueblo son los tlingit.
+  - Selkirk: se llama «Northern Tutchone». Por qué: es el nombre de un gobierno de hoy, por un fuerte del siglo XIX.
+  - Champagne & Aishihik: se llama «Southern Tutchone». Por qué: es el nombre de un gobierno de hoy.
+  - Confederated Villages of Lisjan: se llama «Ohlone». Por qué: es el nombre de una organización de hoy.
+  - Tamien Nation: se llama «Tamien». Por qué: es el nombre de una organización de hoy.
+  - Salish & Kootenai Tribes: se llama «Salish & Kootenai». Por qué: es el nombre de un gobierno de hoy.
+  - Peshemegs: no se usa. Por qué: los pechenegos se ponen con pueblos.csv: el mapa del 1000 los lleva hasta el mar de Azov y el Danubio, y Cliopatria cubre una parte.
+  - Khazars: hasta el 969. Por qué: Sviatoslav de Kiev acaba con el Jaganato jázaro hacia el 965-969.
+  - Magyars: desde el 1000. Por qué: antes del 1000 los magiares son los de Cliopatria (en la estepa hasta el 895 y después en Hungría); el mapa del 900 los deja todavía en Etelköz.
+  - Zhoa: hasta el 1046 a. C., se llama «Bronze Age cultures of China». Por qué: los Zhou vencen a los Shang hacia el 1046 a. C.; antes, fuera de los Shang, hay varias culturas de la Edad del Bronce.
+  - Zhoa: desde el 1046 a. C., se llama «Zhou states». Por qué: «Zhoa» es una errata de Zhou: son los estados vasallos de los Zhou.
+  - Wu: hasta el 1000 a. C., se llama «Hushu culture». Por qué: el estado de Wu nace hacia el siglo XI a. C. sobre la cultura de Hushu.
+  - Wu: desde el 1000 a. C. Por qué: el estado de Wu nace hacia el siglo XI a. C. sobre la cultura de Hushu.
+  - Thai: hasta el 1500 a. C., se llama «Neolithic cultures of China». Por qué: el mapa del 2000 a. C. llama «Thai» a toda China; entonces hay culturas neolíticas (Longshan, Liangzhu tardío, Qijia…).
+  - Thai: desde el 1500 a. C., se llama «Tai-Kadai and Tibeto-Burman peoples». Por qué: del Yunnan al Tíbet oriental viven sobre todo pueblos tai-kadai y tibetano-birmanos; los tais llegan a Tailandia mucho después.
+  - Proto-Thai cultures: se llama «Rong, Di and Hu peoples». Por qué: el mapa del 400 a. C. dibuja con este nombre el norte de China, de Gansu a Manchuria: es el país de los rong, los di y los hu.
+  - Burmese: hasta el 500 a. C., se llama «Tibeto-Burmanese». Por qué: los birmanos llegan a Birmania en los siglos IX-X; antes solo se puede hablar de pueblos tibetano-birmanos.
+  - Burmese: desde el 500 a. C. Por qué: los birmanos llegan a Birmania en los siglos IX-X; antes solo se puede hablar de pueblos tibetano-birmanos.
+  - Tibetans: hasta el 500 a. C., se llama «Proto-Tibetan cultures». Por qué: en el II milenio a. C. no se puede hablar todavía de tibetanos.
+  - Tibetans: desde el 500 a. C. Por qué: en el II milenio a. C. no se puede hablar todavía de tibetanos.
+  - Bantu: hasta el 2500 a. C., se llama «Hunter-gatherers and herders of sub-Saharan Africa». Por qué: estos mapas llaman «Bantu» a toda el África subsahariana; los bantúes empiezan a extenderse desde Camerún hacia el 3000-1500 a. C.
+  - Bantu: del 2500 a. C. al 1500 a. C., se llama «Early farmers and herders of sub-Saharan Africa». Por qué: el mijo perla se cultiva en el Sahel desde mediados del III milenio a. C.; los bantúes todavía están cerca de Camerún.
+  - West African cereal farmers: se llama «Sahelian cereal farmers». Por qué: el mapa los dibuja del Atlántico al mar Rojo, no solo en África occidental.
+  - Ur: hasta el 3100 a. C., se llama «Uruk period». Por qué: entre el 4000 y el 3100 a. C. es el período de Uruk; Ur es una ciudad más.
+  - Ur: desde el 3100 a. C., se llama «Mesopotamian city-states». Por qué: Ur no manda en toda Mesopotamia hasta su III dinastía (2112-2004 a. C.), que dibuja Cliopatria.
+  - Kingdom of David and Solomon: del 1000 a. C. al 732 a. C., se llama «Arameans». Por qué: el mapa llega hasta Palmira y el Éufrates, y Cliopatria ya dibuja Israel, Judá y Fenicia: lo que queda son los reinos arameos (Damasco, Hama), hasta que los conquista Asiria en el 732 a. C.
+  - Celtiberians: no se usa. Por qué: los mapas del 1500 al 700 a. C. los extienden por toda la península; los pueblos de Iberia van uno por uno (pueblos.csv).
+  - Shaskanka: hasta el 625, se llama «Gauda Kingdom». Por qué: es el reino de Gauda del rey Shashanka, que muere hacia el 625.
+  - Palas: desde el 750. Por qué: los Pala empiezan con Gopala hacia el 750.
+  - Mataram: desde el 732. Por qué: el reino de Mataram empieza con Sanjaya en el 732.
+  - Ifat: no se usa. Por qué: el sultanato de Ifat empieza en el 1285, y el mapa del 1200 le da toda Etiopía.
+  - Gupta Empire: del 320 al 550. Por qué: el Imperio gupta va del 320 a mediados del siglo VI.
+  - Gupta Empire: desde el 550, se llama «Gupta successor states». Por qué: el Imperio gupta va del 320 a mediados del siglo VI; en la zona del mapa del 500 mandan después los maukharis, los Gupta tardíos, los maitrakas y los hunos.
+  - Vakataka: hasta el 510. Por qué: los Vakataka desaparecen a principios del siglo VI.
+  - Vakataka: del 550 al 620, se llama «Early Kalachuris». Por qué: en Maharashtra y Malwa mandan del 550 al 620 los kalachuris de Mahishmati.
+  - Vijayanagara: hasta el 1646. Por qué: la caída de Vellore en el 1646 acaba con Vijayanagara.
+  - Golkonda: hasta el 1687. Por qué: Aurangzeb conquista Golconda en el 1687.
+  - Astrakhan Khanate: hasta el 1556. Por qué: Iván IV conquista Astracán en el 1556.
+  - Pratiharas: hasta el 1036. Por qué: el último rey pratihara de Kannauj se conoce hasta el 1036.
+  - Ostrogoths: hasta el 455. Por qué: en el mapa del 400 están junto al mar Negro; desde el 455 viven en Panonia, después en los Balcanes y desde el 493 en Italia.
+  - Ostrogoths: del 500 al 553. Por qué: el reino ostrogodo de Italia va del 493 al 553.
+  - Gepids: hasta el 455. Por qué: en el mapa del 400 están en Galitzia; desde el 455 mandan en la llanura del Tisza, con Cliopatria.
+  - Arakan: del 300 al 1785. Por qué: antes de la dinastía de Dhanyawadi (siglo IV) no se conoce ningún estado en Arakán; Birmania lo conquista en el 1785.
+  - Arakan: del 1785 al 1826, se llama «Burma». Por qué: Birmania conquista Arakán en el 1785 y lo pierde ante los británicos en el 1826.
+  - Maan: no se usa. Por qué: es el reino mineo (Maín), que Cliopatria dibuja en su sitio, en el Yemen.
+  - Kanem-Bornu: hasta el 1385. Por qué: del 1385 en adelante lo dibuja Cliopatria (Bornu); de estos mapas solo quedaban la isla de Bioko y las orillas.
+  - Kanem-Bornu: desde el 1783. Por qué: desde el 1800 lo que no cubre OpenHistoricalMap sale otra vez de estos mapas.
+  - Great Zimbabwe: del 1100 al 1450. Por qué: la Gran Zimbabue se construye entre los siglos XI y XV y se abandona hacia el 1450.
+  - Great Zimbabwe: del 1450 al 1492, se llama «Mwenemutapa». Por qué: después de la Gran Zimbabue, el reino de Mutapa (hacia el 1430-1450).
+  - Denmark-Norway: no se usa. Por qué: en el mapa del 1000 es toda Groenlandia, hasta el extremo norte, y el interior de Escandinavia; los nórdicos de Groenlandia vivían en dos comarcas del suroeste, que dibuja Cliopatria.
+  - Denmark-Norway: desde el 1380. Por qué: Dinamarca y Noruega se unen en el 1380.
+  - Kalmar Union: no se usa. Por qué: la dibuja Cliopatria; de estos mapas solo quedaba toda Groenlandia, que no controlaba.
+  - Maori: se llama «Māori». Por qué: variante del mismo nombre: va igual que en los demás mapas.
+  - Maoris: se llama «Māori». Por qué: variante del mismo nombre: va igual que en los demás mapas.
+  - Saami: se llama «Sámi». Por qué: variante del mismo nombre: va igual que en los demás mapas.
+  - Sami: se llama «Sámi». Por qué: variante del mismo nombre: va igual que en los demás mapas.
+  - Samis: se llama «Sámi». Por qué: variante del mismo nombre: va igual que en los demás mapas.
+  - Malay: se llama «Malays». Por qué: variante del mismo nombre: va igual que en los demás mapas.
+  - Ainus: se llama «Ainu». Por qué: variante del mismo nombre: va igual que en los demás mapas.
+  - Mayas: se llama «Maya». Por qué: variante del mismo nombre: va igual que en los demás mapas.
+  - Berber Tribes: se llama «Berbers». Por qué: variante del mismo nombre: va igual que en los demás mapas.
+  - Tuareg Nomadic Tribes: se llama «Tuaregs». Por qué: variante del mismo nombre: va igual que en los demás mapas.
+  - Sinhalese kingdom: se llama «Sinhalese kingdoms». Por qué: variante del mismo nombre: va igual que en los demás mapas.
+  - Hindu states: se llama «Hindu kingdoms». Por qué: variante del mismo nombre: va igual que en los demás mapas.
+  - Empire of Ghana: se llama «Ghana Empire». Por qué: variante del mismo nombre: va igual que en los demás mapas.
+  - Ghana: hasta el 1240, se llama «Ghana Empire». Por qué: el Imperio de Ghana (Wagadu), que cae hacia el 1240; el país de hoy se llama así desde el 1957.
+  - Ghana: desde el 1957. Por qué: el Imperio de Ghana (Wagadu), que cae hacia el 1240; el país de hoy se llama así desde el 1957.
+  - Touareg: no se usa. Por qué: el mapa del 1279 llama tuareg a todo el Sáhara, hasta el Atlántico: los tuaregs, los moros y los tubus, con pueblos.csv.
+  - Mongol Empire: hasta el 1206, se llama «Mongols». Por qué: Gengis Kan une a los mongoles en el 1206.
+  - Mongol Empire: desde el 1206. Por qué: Gengis Kan une a los mongoles en el 1206.
+  - Morocco: desde el 1800. Por qué: hasta el 1800 lo dibuja Cliopatria; el mapa del 1650 lo lleva hasta Tombuctú y el Níger.
+  - Elam: hasta el 646 a. C. Por qué: Asurbanipal destruye Susa en el 646 a. C.; el mapa del 700 a. C. lo extiende hasta Kermán.
+  - Philippines: hasta el 1565, se llama «Peoples of the Philippines». Por qué: el nombre es del siglo XVI; los españoles se instalan en el 1565.
+  - Philippines: desde el 1565. Por qué: el nombre es del siglo XVI; los españoles se instalan en el 1565.
+  - Dutch East Indies: desde el 1800. Por qué: antes del 1800, la Compañía Neerlandesa solo tenía puertos y partes de Java y las Molucas, que dibuja Cliopatria; el mapa del 1650 le da todo el archipiélago.
+  - British Guiana: hasta el 1815, se llama «Dutch Guiana». Por qué: en los mapas del 1783 y el 1800 está donde Surinam, que era neerlandés.
+  - British Guiana: desde el 1815. Por qué: en los mapas del 1783 y el 1800 está donde Surinam, que era neerlandés.
+  - Senas: no se usa. Por qué: el mapa los pone al este del Meghna (Tripura, Chittagong y Manipur), donde no mandaban; Cliopatria los dibuja en Bengala.
+  - Songhai: hasta el 1591. Por qué: Marruecos conquista el Níger medio en el 1591; el pachalato de Tombuctú va aparte, con la forma de Cliopatria.
+  - Songhai: desde el 1650. Por qué: Marruecos conquista el Níger medio en el 1591; después queda el reino songhai de Dendi, río abajo.
+  - Merina Kingdom: hasta el 1500, se llama «Malagasy». Por qué: hasta que Andrianampoinimerina une Imerina a finales del siglo XVIII, en Madagascar hay muchos reinos (sakalava, betsimisaraka, antemoro, merina…); el mapa le da toda la isla al merina desde el 1000.
+  - Merina Kingdom: del 1500 al 1792, se llama «Malagasy kingdoms». Por qué: hasta que Andrianampoinimerina une Imerina a finales del siglo XVIII, en Madagascar hay muchos reinos (sakalava, betsimisaraka, antemoro, merina…); el mapa le da toda la isla al merina desde el 1000.
+  - Merina Kingdom: desde el 1792. Por qué: hasta que Andrianampoinimerina une Imerina a finales del siglo XVIII, en Madagascar hay muchos reinos (sakalava, betsimisaraka, antemoro, merina…); el mapa le da toda la isla al merina desde el 1000.
+  - Uyghurs: hasta el 848. Por qué: los kirguises acaban con el Jaganato uigur en el 840; los uigures se van a Gansu y al Tarim, y en Mongolia quedan los zubu y los tártaros.
+  - Kwarezm: se llama «Khwarezm». Por qué: es Corasmia (Jorezm).
+  - Han Zhao: desde el 304. Por qué: Liu Yuan funda Han Zhao en el 304.
+  - Congo: hasta el 1914, se llama «Kingdom of Kongo». Por qué: antes de las colonias es el reino del Congo, que Portugal suprime en el 1914.
+  - Congo: desde el 1914. Por qué: antes de las colonias es el reino del Congo, que Portugal suprime en el 1914.
+  - Netherlands: hasta el 1783, se llama «Dutch Gold Coast». Por qué: el mapa del 1715 solo llama así a los fuertes neerlandeses de la Costa de Oro.
+  - Netherlands: desde el 1783. Por qué: el mapa del 1715 solo llama así a los fuertes neerlandeses de la Costa de Oro.
+  - Sotho: hasta el 1884, se llama «Urhobo». Por qué: en estos mapas está en el delta del Níger: son los urhobos («sobo» en los mapas antiguos), no los sotho del sur de África.
+  - Sotho: desde el 1884. Por qué: en estos mapas está en el delta del Níger: son los urhobos («sobo» en los mapas antiguos), no los sotho del sur de África.
+  - Klachuris: se llama «Kalachuris». Por qué: errata del mapa.
+  - Bega: se llama «Beja people». Por qué: errata del mapa.
+  - Chelmia: se llama «Zachlumia». Por qué: es Zahumlia (Hum), entre Dubrovnik y el Neretva.
+  - Leks: se llama «Lezgins». Por qué: el pueblo de los legos o lak(z) del sur de Daguestán: los lezguinos.
+  - Khundzi: se llama «Caucasian Avars». Por qué: así llaman los georgianos a los ávaros del Cáucaso (Sarir).
+  - Kanauj: se llama «Kingdom of Kannauj». Por qué: errata del mapa; no es un pueblo, sino el reino de Kannauj.
+  - Thai Kingdoms: se llama «Kingdoms of Yunnan». Por qué: en estos mapas (600 y 700) está en el Yunnan, donde mandan los Cuan y los seis zhao; los reinos tais son del siglo XIII.
+  - Prussians: hasta el 1100. Por qué: el mapa del 1100 llama prusianos también a los obotritas y a los pomeranios.
+  - Prussians: desde el 1100, se llama «Obotrites, Pomeranians and Prussians». Por qué: el mapa del 1100 llama prusianos también a los obotritas y a los pomeranios.
+  - Malaysian Islamic states: se llama «States of the Malay Archipelago». Por qué: va de Sumatra a las Molucas, y no todos eran musulmanes.
+  - Göktürks: hasta el 630. Por qué: el Primer Jaganato oriental cae en el 630 ante los Tang; el Segundo va del 682 al 744.
+  - Göktürks: del 682 al 744, se llama «Second Turkic Khaganate». Por qué: el Primer Jaganato oriental cae en el 630 ante los Tang; el Segundo va del 682 al 744.
+  - Irlanda: se llama «Gaelic kingdoms of Ireland». Por qué: en la Irlanda de esos siglos hay varios reinos (Munster, Leinster, los Uí Néill…).
+  - Celtic kingdoms: hasta el 1000, se llama «Strathclyde». Por qué: en los mapas del 800 y el 900 es Strathclyde.
+  - Celtic kingdoms: desde el 1000, se llama «Gaelic kingdoms of Ireland». Por qué: en los mapas del 1000 al 1200 es sobre todo Irlanda.
+  - Kushites: se llama «Cushites». Por qué: en el mapa del 700 está en Somalia: son pueblos cusitas, no los kushitas de Nubia.
+  - Suomi: se llama «Finns». Por qué: el mismo nombre en inglés que en los demás mapas.
+  - Samoyèdes: se llama «Samoyeds». Por qué: el mismo nombre en inglés que en los demás mapas.
+  - Turcik tribes: se llama «Turkic tribes». Por qué: errata del mapa.
+  - Kurs: se llama «Curonians». Por qué: son los curonios de Curlandia, no los kurdos.
+  - Maskat: se llama «Maskut». Por qué: en el mapa del 1100 está en el Cáucaso, junto a Derbent: es Maskut, no Mascate.
+  - Arma: se llama «Pashalik of Timbuktu». Por qué: los arma son los descendientes de los soldados marroquíes que gobiernan Tombuctú desde el 1591.
+  - central Asian khanates: desde el 1783. Por qué: hasta el 1783, Cliopatria dibuja los janatos uno por uno, y de estos mapas solo quedaba Nueva Zembla.
+  - Arameans: hasta el 1100 a. C., se llama «Suteans and Ahlamu». Por qué: los arameos se conocen desde el 1100 a. C.; antes, los nómadas del desierto sirio son los suteos y los ahlamu.
+  - Arameans: desde el 1100 a. C. Por qué: los arameos se conocen desde el 1100 a. C.; antes, los nómadas del desierto sirio son los suteos y los ahlamu.
+  - Oxus: hasta el 1700 a. C., se llama «Oxus civilization». Por qué: la civilización del Oxus (Bactria-Margiana) va más o menos del 2300 al 1700 a. C.
+  - Namazga: se llama «Namazga culture». Por qué: nombre completo.
+  - Mandes: se llama «Mande peoples». Por qué: nombre completo.
+  - Greek city-states: hasta el 300 a. C. Por qué: desde el siglo III a. C., las ciudades griegas son las de Cliopatria; el mapa del 300 a. C. pone ese nombre también en Etruria y en el valle del Po.
+  - Kingdom of Kassander: hasta el 294 a. C. Por qué: Casandro muere en el 297 a. C., y su dinastía pierde Macedonia en el 294.
+  - Florida: no se usa. Por qué: de 1706 a 1709 solo asoma donde Cliopatria se deja la Florida española.
+  - Florida (Spain): no se usa. Por qué: en 1600 lleva la Florida española a toda la península; ahí vivían los calusas, los timucuas y los apalaches.
+  - Saharan Nomadic Tribes: se llama «Saharan pastoral nomads». Por qué: los mismos nómadas que en los mapas de antes.
+  - Nepal: hasta el 1482. Por qué: de 1482, cuando muere Yaksha Malla, a 1768, Nepal estuvo dividido en muchos reinos.
+  - Nepal: del 1482 al 1768, se llama «Nepalese kingdoms». Por qué: de 1482, cuando muere Yaksha Malla, a 1768, Nepal estuvo dividido en muchos reinos.
+  - Nepal: desde el 1768. Por qué: de 1482, cuando muere Yaksha Malla, a 1768, Nepal estuvo dividido en muchos reinos.
+- En los Andes, los mapas del 1000 al 1200 siguen poniendo a los huari y a Tiahuanaco, que ya habían caído: ahí se usa el del 1279 (estados y jefaturas, reinos aimaras). Y los de 1715, 1783 y 1800 se olvidan del reino de Benín, que duró hasta 1897: ahí sigue el de 1700.
+- En América, el mapa de 1500 no se usa: sigue el de 1492. El de 1492 tiene cientos de pueblos, uno por uno (historical-basemaps no dice de dónde; por los nombres, seguramente de [Native Land Digital](https://native-land.ca), que recoge los territorios que hoy cuentan como suyos esos pueblos, no fronteras de la época), y el de 1530 también en Norteamérica; el de 1500, entre los dos, volvía a «cazadores-recolectores del este» y parecidos.
+- Pueblos que siguen: los mapas son de manos distintas, y un pueblo falta a veces en uno o en varios seguidos sin que en su sitio haya nadie; al mover el tiempo, se iba y volvía. Si está en un mapa y en otro posterior, con menos de 700 años sin él, sigue ahí en los de en medio: en la tierra que ocupa en los dos y no es de nadie (si queda libre al menos un trozo de 5000 km² y 40 km de ancho). Y unos pocos siguen siempre, y hasta 1800, porque esos mapas los olvidan durante siglos o dejan de dibujarlos en 1530, cuando en África, Arabia y Siberia solo traen estados (árabes, pueblos bantúes, khoisan, malayos, papúes, pastores nómadas del sáhara, siberianos). Eso no está en historical-basemaps, es una interpolación:
+  - Agricultores de maíz: en los mapas de 323 a. C., 300 a. C.
+  - Bejas: en el mapa de 800.
+  - Bereberes: en los mapas de 1000, 1100.
+  - Carlucos: en el mapa de 800.
+  - Cazadores-recolectores amazónicos: en los mapas de 1492, 1500.
+  - Cazadores-recolectores de la sabana: en los mapas de 1492, 1500.
+  - Cazadores-recolectores del este de Norteamérica: en los mapas de 100 a. C., 1 a. C., 100, 200, 300, 400.
+  - Cultura Yayoi: en los mapas de 323 a. C., 300 a. C., 200 a. C., 100 a. C., 1 a. C.
+  - Culturas austroasiáticas del arroz: en el mapa de 500 a. C.
+  - Culturas pampeanas: en los mapas de 1492, 1500.
+  - Culturas prototibetanas: en el mapa de 500 a. C.
+  - Havasupai: en los mapas de 1650, 1700, 1715.
+  - Paleoinuit: en los mapas de 323 a. C., 300 a. C., 200 a. C., 100 a. C.
+  - Pima: en los mapas de 1650, 1700.
+  - Tuaregs: en los mapas de 1000, 1100.
+  - Walapai: en los mapas de 1650, 1700, 1715.
+  - Xiongnu: en los mapas de 323 a. C., 300 a. C.
+  - Zuni: en los mapas de 1650, 1700.
+  - Khoisan: en los mapas de 1530, 1600, 1650, 1700, 1715, 1783.
+  - Malayos: en los mapas de 100 a. C., 1 a. C., 100, 200, 300, 400, 500, 600, 700, 1000, 1100, 1279, 1300, 1400, 1530, 1600, 1650, 1700, 1715, 1783.
+  - Papúes: en los mapas de 100 a. C., 1 a. C., 100, 200, 300, 400, 500, 600, 700, 1000, 1100, 1279, 1300, 1400.
+  - Pastores nómadas del Sáhara: en los mapas de 100 a. C., 1 a. C., 100, 200, 300, 400, 500, 600, 800, 1000, 1100, 1279, 1300, 1400, 1492, 1500, 1530, 1600, 1650, 1700, 1715, 1783.
+  - Pueblos bantúes: en los mapas de 1530, 1600, 1650, 1700, 1715, 1783.
+  - Siberianos: en los mapas de 1530, 1600, 1650, 1700.
+  - Árabes: en los mapas de 100 a. C., 1 a. C., 100, 200, 300, 400, 500, 600, 700, 1000, 1100, 1200, 1279, 1300, 1400, 1530, 1600, 1650, 1700, 1715, 1783.
+- Qué era cada entidad (`herramientas/clases.csv`, revisado a mano nombre a nombre y comparado con lo que dice Wikidata de cada uno; las dudosas, con el motivo): un estado, una confederación o imperio de las estepas, una zona de influencia, un pueblo, una cultura arqueológica o varias ciudades sin gobierno común. Solo los estados llevan línea y color; lo demás va con una trama fina que se apaga hacia el borde, porque sus límites no se conocen o no existían. Lo que no está en esa lista es un pueblo.
 - Homo sapiens en el mapa del 123000 a. C. (`herramientas/fronteras_poblamiento.csv`): ese mapa se ve hasta el del 10 000 a. C. y solo pone a Homo sapiens en el norte y el este de África y en el sur de Arabia (el resto del mundo, sin nombre, salvo los neandertales y Homo erectus). Para que encaje con lo que se sabe, Homo sapiens llega a cada región en su época: las formas sin nombre se parten por regiones (cada parte, por su punto interior, a la primera zona cuya caja lo contiene) y, desde la llegada, son Homo sapiens; los territorios de los neandertales y de Homo erectus tienen una copia que es Homo sapiens desde la llegada. Las fechas son redondeadas, de los yacimientos o fósiles más antiguos aceptados de cada región, y se cuentan en años antes del presente (1950):
   - Madagascar y comoras: sin nombre (no llega antes del mapa siguiente). Por qué: a Madagascar llegan humanos mucho después del 10 000 a. C. (hace unos 2000 años, quizá algo antes).
   - Islas atlanticas: sin nombre (no llega antes del mapa siguiente). Por qué: a Canarias y Madeira llegan humanos hace unos 2500 años o después, y a Santo Tomé y Príncipe en el siglo XV.

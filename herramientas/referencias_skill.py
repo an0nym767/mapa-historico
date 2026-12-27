@@ -15,12 +15,12 @@ CARPETA suele ser skill/referencias/ del repositorio de datos. Escribe:
   áreas que sigan un río (el valle del Nilo) y comprobar que lo cubren;
 - fronteras.csv: cada forma con nombre de las fronteras históricas, con su
   id, de dónde sale (el año del mapa de historical-basemaps, «relleno»,
-  «clio», «clio-agrupacion» u «ohm»; las agrupaciones de Cliopatria, como el
-  Sacro Imperio, solo tienen nombre), desde cuándo se ve en la app y desde
-  cuándo ya no (años
-  como en los datos: negativos antes de Cristo, sin año 0), sus nombres, su
-  precisión y el punto donde la app escribe el nombre, para corregirla,
-  ocultarla o renombrarla desde base/propio/fronteras.geojson.
+  «clio», «clio-agrupacion», «pueblo» u «ohm»; las agrupaciones de Cliopatria,
+  como el Sacro Imperio, solo tienen nombre), desde cuándo se ve en la app y
+  desde cuándo ya no (años como en los datos: negativos antes de Cristo, sin
+  año 0), sus nombres, qué era (su clase: un estado, un pueblo…), su precisión y
+  el punto donde la app escribe el nombre, para corregirla, ocultarla o
+  renombrarla desde base/propio/fronteras.geojson.
 
 Hay que volver a generarlas cada vez que cambie la capa base (después de
 importar_natural_earth.py, importar_aguas.py, importar_ohm.py o
@@ -37,7 +37,7 @@ from pathlib import Path
 from shapely.geometry import LineString
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fronteras_comun import es_relleno, piezas_cosidas, rios_en_curva  # noqa: E402
+from fronteras_comun import CLASES, es_relleno, piezas_cosidas, rios_en_curva  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 
@@ -126,7 +126,7 @@ def fronteras(destino):
                 'id': g['id'], 'mapa': anio_texto(inst['anio']),
                 'desde': fecha_texto(p['d']) if p.get('d') is not None else anio_texto(inst['anio']),
                 'hasta': fecha_texto(p['h']) if p.get('h') is not None else siguiente,
-                'nombre_es': es, 'nombre_en': en, 'nombre_de': de, 'precision': g['properties'].get('p', 1),
+                'nombre_es': es, 'nombre_en': en, 'nombre_de': de, 'clase': CLASES[int(indice['clases'][n])], 'precision': g['properties'].get('p', 1),
                 'lon_nombre': lon, 'lat_nombre': lat,
             })
     # Desde el 3400 a. C., una fila por id: puede ser de varias piezas, en distintos años (las de antes de 1800, en
@@ -137,7 +137,15 @@ def fronteras(destino):
         geometrias = json.loads((carpeta / archivo).read_text(encoding='utf-8'))['objects'][objeto]['geometries']
         for g, etiqueta in zip(geometrias, etiquetas if isinstance(etiquetas, list) else etiquetas['etiquetas']):
             p = g['properties']
-            piezas.append({'id': g['id'], 'desde': p['d'], 'hasta': p.get('h'), 'nombre': ind['nombres'][p['n']], 'precision': p.get('p', 1), 'etiqueta': etiqueta})
+            piezas.append({'id': g['id'], 'desde': p['d'], 'hasta': p.get('h'), 'nombre': ind['nombres'][p['n']], 'precision': p.get('p', 1), 'etiqueta': etiqueta,
+                           'clase': int(ind['clases'][p['n']]) if objeto == 'rellenos' else 0})
+    # Los pueblos de la Antigüedad no traen etiqueta (la pone la app en lo que se ve de ellos): el centro de su eje.
+    with open(Path(__file__).with_name('pueblos.csv'), encoding='utf-8') as f:
+        ejes = {p['id']: [[float(x) for x in punto.split()] for punto in p['eje'].split(';')] for p in csv.DictReader(f)}
+    for p in piezas:
+        if p['etiqueta'] is None and p['id'] in ejes:
+            eje = ejes[p['id']]
+            p['etiqueta'] = [round(sum(q[k] for q in eje) / len(eje), 2) for k in (0, 1)] + [0, 0]
     por_id = {}
     for p in piezas:
         fila = por_id.setdefault(p['id'], {**p, 'tam': -1})
@@ -149,16 +157,16 @@ def fronteras(destino):
         en, es, de = fila['nombre']
         punto = fila['etiqueta'] or ('', '')
         filas.append({'id': fila['id'], 'mapa': 'relleno' if es_relleno(fila['id']) else fila['id'].split('-')[0], 'desde': fecha_texto(fila['desde']),
-                      'hasta': fecha_texto(fila['hasta']), 'nombre_es': es, 'nombre_en': en, 'nombre_de': de, 'precision': fila['precision'],
-                      'lon_nombre': punto[0], 'lat_nombre': punto[1]})
+                      'hasta': fecha_texto(fila['hasta']), 'nombre_es': es, 'nombre_en': en, 'nombre_de': de, 'clase': CLASES[fila['clase']],
+                      'precision': fila['precision'], 'lon_nombre': punto[0], 'lat_nombre': punto[1]})
     # Los nombres de las agrupaciones de Cliopatria (el Sacro Imperio, las taifas…): no tienen forma propia (la cubren
     # sus miembros), pero con su id se pueden renombrar u ocultar.
     cosidas = json.loads((carpeta / 'cosidas.json').read_text(encoding='utf-8'))
     for desde, hasta, n, lon, lat, _z, _tam, id_grupo in cosidas['agrupaciones']:
         en, es, de = cosidas['nombres'][n]
         filas.append({'id': id_grupo, 'mapa': 'clio-agrupacion', 'desde': fecha_texto(desde), 'hasta': fecha_texto(hasta),
-                      'nombre_es': es, 'nombre_en': en, 'nombre_de': de, 'precision': '', 'lon_nombre': lon, 'lat_nombre': lat})
-    escribir(destino / 'fronteras.csv', ['id', 'mapa', 'desde', 'hasta', 'nombre_es', 'nombre_en', 'nombre_de', 'precision', 'lon_nombre', 'lat_nombre'], filas)
+                      'nombre_es': es, 'nombre_en': en, 'nombre_de': de, 'clase': '', 'precision': '', 'lon_nombre': lon, 'lat_nombre': lat})
+    escribir(destino / 'fronteras.csv', ['id', 'mapa', 'desde', 'hasta', 'nombre_es', 'nombre_en', 'nombre_de', 'clase', 'precision', 'lon_nombre', 'lat_nombre'], filas)
     return len(filas)
 
 

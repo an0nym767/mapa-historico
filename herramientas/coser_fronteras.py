@@ -1,6 +1,6 @@
 """Encaja las fronteras de antes de 1800 en un solo mosaico: base/fronteras/cosidas.json.
 
-Uso (después de los tres importadores; ver docs/desarrollo.md):
+Uso (después de los importadores; ver docs/desarrollo.md):
     python3 herramientas/importar_ohm.py CARPETA_OHM --antes
     python3 herramientas/coser_fronteras.py [--procesos 2]
 
@@ -32,11 +32,13 @@ qué estado hay a cada lado (js/fronteras-cosidas.js arma las formas). Al final
 comprueba que todas cierren.
 
 Lee de tmp/ lo que dejan los importadores: clio.topo.json y clio-indice.json
-(importar_cliopatria.py), rellenos.topo.json y rellenos-indice.json
-(importar_fronteras.py) y ohm-antes.pkl (importar_ohm.py --antes). Escribe
-base/fronteras/cosidas.json y FUENTES-COSIDAS.md. Con dos procesos tarda una
-media hora y usa unos 4 GB de memoria. Necesita gcc (las partes que más se
-repiten están en coser.c), node (los ríos), numpy y shapely 2.
+(importar_cliopatria.py), pueblos.pkl (importar_pueblos.py), rellenos.topo.json
+y rellenos-indice.json (importar_fronteras.py) y ohm-antes.pkl (importar_ohm.py
+--antes). Escribe base/fronteras/cosidas.json y FUENTES-COSIDAS.md. Con dos
+procesos tarda unos tres cuartos de hora y usa unos 4 GB de memoria. Necesita
+gcc (las partes que más se repiten están en coser.c), node (los ríos), numpy y
+shapely 2. Si solo han cambiado nombres, colores o clases, --solo-nombres los pone en el
+cosidas.json que ya hay, en medio minuto.
 """
 
 import argparse
@@ -60,7 +62,7 @@ import shapely
 import shapely.ops
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fronteras_comun import arcos_topojson, bitset, colorear, cuantizar, punto_para_nombre, rios_en_curva  # noqa: E402
+from fronteras_comun import CLASES, arcos_topojson, bitset, clase_de, colorear, cuantizar, punto_para_nombre, rios_en_curva  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 SALIDA = RAIZ / 'base' / 'fronteras'
@@ -73,6 +75,7 @@ ANCHO = 50                # km: la tierra sin estado más estrecha que esto entr
 CERCA = 35                # …si está a menos de estos km de un estado
 CHICO = 12000             # km²: y las bolsas más pequeñas que esto pegadas a un estado
 RESTO = 100               # km²: los trozos sueltos más pequeños que esto (restos de dibujos que se cruzan) pasan al de al lado
+RESTO_PUEBLO = 0.15, 10000  # y los de un pueblo antiguo que tapa un estado, si son menos que esta parte de su territorio, y que estos km²
 MAR_ADENTRO = 15          # km: cada estado sigue mar adentro hasta aquí (lo tapa el mar), para que llegue siempre a la orilla
 LAGO_GRANDE = 3000        # km²: los lagos mayores que esto cuentan como mar
 RENDIJA = 8               # km: entre dos formas exactas (OHM), que no crecen, solo se reparten las rendijas de menos que esto
@@ -80,10 +83,14 @@ JUNTO_A_EXACTA = 90, 70   # km: junto a una forma exacta, lo mismo que ANCHO y C
 VASALLO = 12              # km: un vasallo dentro de una forma exacta llega hasta el borde de ella si está a menos del doble de esto
 SUAVE = 7                 # km: la anchura (sigma) de la media con que se quitan los escalones
 TOPE = 6.5                # km: ningún punto se mueve más que esto
+CELDAS = 260              # km²: un trozo suelto de Cliopatria más pequeño que esto son unas pocas celdas de su rejilla (de 6 × 7 km): se deja en un óvalo
+MOTA = 30                 # km²: un anillo más pequeño que esto entre dos trozos de tierra (unos pocos píxeles) es un resto de la rejilla: se quita
 RIO_CERCA = 16            # km: una frontera que va a menos de esto de un río grande…
 RIO_LARGO = 60            # …durante al menos estos km…
 RIO_DESVIO = 7, 10        # …y que de media (con su signo y sin él) no se aparta de él más que esto, va por el río
 RIO_HUECO = 40, 400       # km: y si entre dos tramos así, con el mismo estado en una orilla, se aleja hasta 40 durante menos de 400, también ahí
+CALLADO = 12, 5000        # años y km²: un sitio que las fuentes dejan sin nadie menos que esos años, entre uno que lo tenía y el siguiente, sigue siendo del primero, si no es más pequeño que eso
+GRUESO = 8                # y para buscarlos, una rejilla con píxeles de tantos de los otros (22 km en el ecuador)
 TESELA = 64               # píxeles: de un año a otro solo se cose otra vez a menos de 3 teselas de aquellas en las que cambia algo
 FINO = 64                 # partes de un píxel a las que se redondean los puntos ya suaves (unos 40 m)
 
@@ -195,9 +202,12 @@ def leer_piezas(fuentes=TMP):
     Las formas que se ven antes de HASTA, de mayor a menor: las de Cliopatria,
     los rellenos de historical-basemaps y, desde que OHM manda en Europa, las
     suyas en lugar de las de Cliopatria de los mismos estados. Cada una:
-    fuente, id, años [d, h), nombre (en, es, de), precisión, color, etiqueta y
-    forma (en píxeles); las de OHM, `exacta`; un vasallo que va encima de una
-    de ellas, `dentro_de`: los nombres de las que puede tapar.
+    fuente, id, años [d, h), nombre (en, es, de), clase (su número en CLASES),
+    precisión, color, etiqueta y forma (en píxeles); las de OHM, `exacta`; un
+    vasallo que va encima de una de ellas, `dentro_de`: los nombres de las que
+    puede tapar. Y los pueblos de la Antigüedad de importar_pueblos.py, cada uno
+    con su territorio aproximado (sin etiqueta: la pone la app, en lo que se ve
+    de él).
     """
     leer = lambda a: json.loads((fuentes / a).read_text(encoding='utf-8'))  # noqa: E731
     clio, ind_clio, rell, ind = leer('clio.topo.json'), leer('clio-indice.json'), leer('rellenos.topo.json'), leer('rellenos-indice.json')
@@ -210,14 +220,88 @@ def leer_piezas(fuentes=TMP):
             if forma is None:
                 continue
             etiqueta = rotulos['etiquetas'][i]
-            piezas.append({'fuente': fuente, 'id': g['id'], 'd': p['d'], 'h': HASTA if p.get('h') is None else min(p['h'], HASTA), 'nombre': tuple(indice['nombres'][p['n']]), 'p': p.get('p', 1), 'c': p.get('c', 0),
+            clase = clase_de('cliopatria', indice['nombres'][p['n']][0]) if fuente == 'clio' else ind['clases'][p['n']]
+            piezas.append({'fuente': fuente, 'clase': clase, 'id': g['id'], 'd': p['d'], 'h': HASTA if p.get('h') is None else min(p['h'], HASTA), 'nombre': tuple(indice['nombres'][p['n']]), 'p': p.get('p', 1), 'c': p.get('c', 0),
                            'etiqueta': etiqueta, 'tam': (etiqueta or [0] * 4)[3], 'forma': forma, 'por_tiempo': (rotulos.get('etiquetasPorTiempo') or {}).get(str(i)),
                            'sin_nombre': fuente == 'clio' and i in set_de(ind_clio, 'sinNombre'), 'unida': 'mismo' in p, 'exacta': False, 'dentro_de': ()})
     if (fuentes / 'ohm-antes.pkl').exists():
         piezas = con_ohm(piezas, pickle.loads((fuentes / 'ohm-antes.pkl').read_bytes()))
-    piezas.sort(key=lambda p: (bool(p['dentro_de']), p['exacta'], -p['tam']))  # en el orden en que se pintan
+    for p in pickle.loads((fuentes / 'pueblos.pkl').read_bytes()):
+        tam = punto_para_nombre(p['forma'])[3]
+        piezas.append({'fuente': 'pueblo', 'clase': CLASES.index(p['clase']), 'id': p['id'], 'd': p['desde'], 'h': p['hasta'], 'nombre': tuple(p['nombre']), 'p': 1, 'c': None, 'etiqueta': None, 'tam': tam,
+                       'forma': a_anillos(shapely.transform(p['forma'], a_pixeles)), 'por_tiempo': None, 'sin_nombre': False, 'a_mano': not p['pleiades'], 'exacta': False, 'dentro_de': ()})
+    ordenar(piezas)
+    piezas += llenar_callados(piezas)
+    ordenar(piezas)
     poner_pistas(piezas)
     return piezas
+
+
+def ordenar(piezas):
+    """
+    En el orden en que se pintan: debajo, lo que llena los años sueltos sin nadie;
+    después, lo que no es un estado (lo de historical-basemaps, los pueblos y lo de
+    Cliopatria); encima, los estados: una trama solo se ve donde no hay ninguno.
+    """
+    nivel = lambda p: -1 if p.get('callada') else 3 if p['clase'] == 0 else {'relleno': 0, 'pueblo': 1}.get(p['fuente'], 2)  # noqa: E731
+    piezas.sort(key=lambda p: (bool(p['dentro_de']), p['exacta'], nivel(p), -p['tam']))
+
+
+def llenar_callados(piezas):
+    """
+    Las fuentes van por fechas sueltas, y entre una y la siguiente dejan a veces
+    un territorio sin nadie: un estado acaba en el 850 y el que viene empieza en
+    el 851. Si son como mucho CALLADO años, el sitio sigue siendo del que lo
+    tenía hasta que llega el siguiente. Devuelve las piezas que hacen falta:
+    copias de la de antes en esos años, solo en lo que se queda sin nadie y
+    después es de alguien. Como van debajo de todas, no le quitan nada a nadie.
+    """
+    alto, ancho = -(-ALTURA // GRUESO), ANCHURA // GRUESO
+    km2 = np.repeat((km_por_pixel((np.arange(alto) + 0.5) * GRUESO) * GRUESO) ** 2, ancho)
+    formas = [(np.ascontiguousarray(p['forma'][0] / GRUESO), p['forma'][1]) for p in piezas]
+    antes = np.full(alto * ancho, VACIO, np.int16)  # de qué pieza es cada píxel…
+    de, desde = antes.copy(), np.full(alto * ancho, -1, np.int32)  # …y, si se queda sin nadie, de quién era y desde qué corte
+    callados = collections.defaultdict(list)  # (pieza, desde) → [(hasta, píxeles)]
+    cortes = sorted({x for p in piezas for x in (p['d'], p['h']) if x < HASTA})
+    anios = np.array(cortes)
+    for j, t in enumerate(cortes):
+        hoja = np.full((alto, ancho), VACIO, np.int16)
+        for k, p in enumerate(piezas):
+            if p['d'] <= t < p['h'] and not p['dentro_de']:  # un vasallo solo se ve dentro de la forma en la que va
+                pintar(hoja, formas[k], k)
+        hoy = hoja.ravel()
+        llegan = np.flatnonzero((antes < 0) & (hoy >= 0) & (de >= 0) & (t - anios[desde] <= CALLADO[0]))
+        for k, i in {*zip(de[llegan].tolist(), desde[llegan].tolist())}:
+            suyos = llegan[(de[llegan] == k) & (desde[llegan] == i)]
+            if km2[suyos].sum() >= CALLADO[1] and not piezas[k]['exacta']:
+                callados[k, cortes[i]].append((t, suyos))
+        se_van = (antes >= 0) & (hoy < 0)
+        de[se_van], desde[se_van] = antes[se_van], j
+        de[hoy >= 0] = VACIO
+        antes = hoy
+    nuevas, ids = [], {p['id'] for p in piezas}
+    for (k, a), tramos in sorted(callados.items()):
+        p, entera = piezas[k], None
+        for i, (b, _) in enumerate(tramos):  # de un tramo al siguiente queda menos sin nadie
+            pixeles = np.concatenate([x for _, x in tramos[i:]])
+            x, y = pixeles % ancho, pixeles // ancho
+            bultos = shapely.union_all(shapely.box(x, y, x + 1, y + 1))
+            bultos = shapely.MultiPolygon([g for g in getattr(bultos, 'geoms', [bultos]) if not g.buffer(-0.7).is_empty])  # sin tiras de un píxel
+            entera = a_forma(p['forma']) if entera is None else entera
+            forma = shapely.intersection(entera, shapely.transform(bultos.buffer(1, join_style='mitre'), lambda c: c * GRUESO))
+            anillos = a_anillos(forma)
+            if bultos.is_empty or anillos is None:
+                continue
+            d = tramos[i - 1][0] if i else a
+            etiqueta = punto_para_nombre(shapely.transform(forma, a_grados))
+            id_, n = f"{p['id']}-sigue", 1
+            while id_ in ids:
+                n += 1
+                id_ = f"{p['id']}-sigue-{n}"
+            ids.add(id_)
+            nuevas.append({**p, 'id': id_, 'd': d, 'h': b, 'forma': anillos, 'etiqueta': etiqueta, 'tam': etiqueta[3], 'por_tiempo': None, 'callada': True,
+                           'sin_nombre': p['sin_nombre'] or any(o['nombre'] == p['nombre'] and o['d'] < b and d < o['h'] for o in piezas)})
+    return nuevas
 
 
 def poner_pistas(piezas):
@@ -285,7 +369,7 @@ def con_ohm(piezas, ohm):
         forma = shapely.intersection(f['forma'], cajas_de(f['zona'])) if f['zona'] else f['forma']
         etiqueta = punto_para_nombre(forma)
         en_pixeles = shapely.transform(forma, lambda c: np.round(a_pixeles(c) * FINO) / FINO)  # como quedan los puntos de todas las líneas
-        pieza = {'fuente': 'ohm', 'id': f['id'], 'd': f['desde'], 'h': f['hasta'], 'nombre': nombre_de[f['estado']] if f['estado'] else (f['nombre'], f['es'], f['de']), 'p': 3,
+        pieza = {'fuente': 'ohm', 'clase': 0, 'id': f['id'], 'd': f['desde'], 'h': f['hasta'], 'nombre': nombre_de[f['estado']] if f['estado'] else (f['nombre'], f['es'], f['de']), 'p': 3,
                  'c': color_de.get(f['color'] or f['estado']), 'etiqueta': etiqueta, 'tam': etiqueta[3], 'forma': a_anillos(en_pixeles), 'por_tiempo': None, 'sin_nombre': False, 'exacta': True, 'dentro_de': (),
                  'zona': f['zona'], 'poligono': shapely.make_valid(en_pixeles)}
         nuevas.append(pieza)
@@ -511,6 +595,25 @@ class Anios:
         self.primera = True
         for p in piezas:
             p['sueltas'] = partes_pequenas(p['forma'])
+            if p['fuente'] == 'pueblo':
+                xy = p['forma'][0]
+                (x0, y0), (x1, y1) = np.maximum(np.floor(xy.min(axis=0)), 0).astype(int), np.ceil(xy.max(axis=0)).astype(int) + 1
+                hoja = np.zeros((y1 - y0, x1 - x0), np.int16)
+                pintar(hoja, p['forma'], 1, x0, y0)
+                p['ventana'], p['pixeles'] = np.s_[y0:y1, x0:x1], int(hoja.sum())
+                p['resto'] = min(RESTO_PUEBLO[0] * p['pixeles'], RESTO_PUEBLO[1] / float(km_por_pixel((y0 + y1) / 2)) ** 2)  # en píxeles
+
+    @staticmethod
+    def quitar_restos(crudo, p):
+        """
+        El territorio de un pueblo antiguo es aproximado: cuando un estado lo
+        ocupa, a veces asoman tiras de él en la costa o por la frontera.
+        """
+        hoja = crudo[p['ventana']]
+        suyo = hoja == p['pista']
+        if 0 < suyo.sum() < p['pixeles']:
+            n, parte, _ = partes(np.ascontiguousarray(suyo).astype(np.int16))
+            hoja[suyo & (np.bincount(parte.ravel(), minlength=n)[parte] < p['resto'])] = VACIO
 
     def en(self, t):
         """El año t, cosido: (rejilla con la pista de cada pieza, mar, cuántos bloques se han rehecho)."""
@@ -531,6 +634,9 @@ class Anios:
             pintar(crudo, p['forma'], p['pista'])
             if p['exacta']:
                 pintar(exactas, p['forma'], p['pista'])
+        for k in visibles:
+            if self.piezas[k]['fuente'] == 'pueblo':
+                self.quitar_restos(crudo, self.piezas[k])
         cambia = np.ones((ALTURA, ANCHURA), bool) if self.primera or otro_mar else crudo != self.antes
         self.primera, self.antes = False, crudo
         alto, ancho = -(-ALTURA // TESELA), -(-ANCHURA // TESELA)
@@ -893,6 +999,8 @@ class Cadenas:
     def __init__(self):
         self.numero, self.xy, self.agua, self.cerrada, self.fija, self.usos = {}, [], [], [], [], []
         self.rios = {}  # río → cuándo va por él alguna frontera: [(año, km, desvío medio, entre qué dos pistas), …]
+        self.de_celdas = set()  # las cerradas con una forma de Cliopatria dentro (ver suavizar())
+        self.ovalos = 0
 
     def reservar(self, puntos=8_000_000, cadenas=200_000):
         self.b = {'xy': np.empty((puntos, 2), np.int32), 'agua': np.empty(puntos, np.uint8), 'fin': np.empty(cadenas, np.int64), 'izq': np.empty(cadenas, np.int16),
@@ -970,6 +1078,18 @@ class Cadenas:
         self.usos += [(numero, orden[c], i, d) for numero, c, i, d in otra.usos]
         for nombre, veces in otra.rios.items():
             self.rios.setdefault(nombre, []).extend(veces)
+
+
+    def buscar_celdas(self, piezas):
+        """Qué contornos cerrados tienen dentro una forma de Cliopatria."""
+        de_clio = np.zeros(max(p['pista'] for p in piezas) + 3, bool)  # por pista; los dos últimos, MAR y VACIO (-2 y -1)
+        de_clio[[p['pista'] for p in piezas if p['fuente'] == 'clio']] = True
+        cerrada = np.array(self.cerrada, bool)
+        # Con lo de dentro a la izquierda, el área sale negativa: en la rejilla, la y crece hacia el sur.
+        dentro_izq = np.array([c and float(np.sum(p[:-1, 0] * p[1:, 1] - p[1:, 0] * p[:-1, 1])) < 0 for c, p in zip(cerrada, self.xy)])
+        for _, cs, izq, der in self.usos:
+            suyas = cerrada[cs] & de_clio[np.where(dentro_izq[cs], izq, der)]
+            self.de_celdas.update(cs[suyas].tolist())
 
 
 class Red:
@@ -1309,6 +1429,32 @@ def mezclar(x):
     return x ^ (x >> np.uint64(31))
 
 
+def ovalo(p, km):
+    """
+    Un contorno cerrado (en píxeles), como una elipse de su misma superficie, en
+    su mismo sitio y con su misma orientación, no más de 1,6 veces más larga que
+    ancha.
+    """
+    x, y = p[:-1, 0], p[:-1, 1]
+    x1, y1 = p[1:, 0], p[1:, 1]
+    cruz = x * y1 - x1 * y
+    doble = cruz.sum()
+    centro = np.array([((x + x1) * cruz).sum(), ((y + y1) * cruz).sum()]) / (3 * doble)
+    dx, dy, dx1, dy1 = x - centro[0], y - centro[1], x1 - centro[0], y1 - centro[1]
+    cruz = dx * dy1 - dx1 * dy
+    xx, yy = ((dx * dx + dx * dx1 + dx1 * dx1) * cruz).sum(), ((dy * dy + dy * dy1 + dy1 * dy1) * cruz).sum()
+    xy = ((dx * dy1 + 2 * dx * dy + 2 * dx1 * dy1 + dx1 * dy) * cruz).sum() / 2
+    valores, ejes = np.linalg.eigh(np.array([[xx, xy], [xy, yy]]) / doble)
+    largo = min(1.6, math.sqrt(max(valores[1], 1e-9) / max(valores[0], 1e-9)))  # el eje mayor es el segundo
+    radio = math.sqrt(abs(doble) / 2 / math.pi)
+    n = len(p) - 1
+    angulo = np.arange(n) * 2 * math.pi / n
+    puntos = centro + np.column_stack([np.cos(angulo) * radio / math.sqrt(largo), np.sin(angulo) * radio * math.sqrt(largo)]) @ ejes.T
+    if (np.sum(puntos[:, 0] * np.roll(puntos[:, 1], -1) - np.roll(puntos[:, 0], -1) * puntos[:, 1]) > 0) != (doble > 0):
+        puntos = puntos[::-1]  # en el sentido del contorno
+    return np.vstack([puntos, puntos[:1]])
+
+
 def suavizar(cadenas):
     """Los puntos de todas las cadenas, uno detrás de otro, sin escalones; dónde acaba cada una y qué bordes van por el agua."""
     xy, agua = np.ascontiguousarray(np.concatenate(cadenas.xy)), np.concatenate(cadenas.agua)
@@ -1325,6 +1471,14 @@ def suavizar(cadenas):
     factor[fija > 0] = 0
     sal = np.empty((len(xy), 2))
     C.suavizar(dir_(xy), dir_(fin), len(fin), dir_(cerrada), dir_(SUAVE / km), dir_(factor), dir_(TOPE / km), ALTURA + 1, dir_(sal))
+    # Un trozo suelto de unas pocas celdas de la rejilla de Cliopatria tiene la forma que dejan las celdas (casi siempre
+    # una L), y no dice nada: solo que ahí había algo pequeño. Tierra adentro, se deja en un óvalo.
+    for c in np.nonzero((cerrada > 0) & (fija == 0))[0].tolist():
+        p = cadenas.xy[c].astype(np.float64)
+        area = abs(float(np.sum(p[:-1, 0] * p[1:, 1] - p[1:, 0] * p[:-1, 1]))) / 2 * km[int(p[0, 1])] ** 2
+        if area < CELDAS and c in cadenas.de_celdas and not cadenas.agua[c].any():
+            sal[fin[c] - len(p):fin[c]] = ovalo(p, km)
+            cadenas.ovalos += 1
     oculto = np.empty(len(xy), np.uint8)
     C.tapar(dir_(agua), dir_(fin), len(fin), 6, 3, dir_(oculto))
     en = np.repeat(fija, np.diff(np.r_[0, fin]))
@@ -1485,6 +1639,89 @@ def comprobar(arcos, usos, cortes):
     return [(cortes[j], k, n) for j, k, n in sueltas.tolist()]
 
 
+def tabla_de_nombres():
+    """(la tabla, una función que da el número de un nombre y lo añade si no está)."""
+    nombres, numero = [], {}
+
+    def num(n):
+        if n not in numero:
+            numero[n] = len(nombres)
+            nombres.append(list(n))
+        return numero[n]
+    return nombres, num
+
+
+def leer_agrupaciones():
+    indice = json.loads((TMP / 'clio-indice.json').read_text(encoding='utf-8'))
+    return [[g[0], g[1], tuple(indice['nombres'][g[2]]), *g[3:]] for g in indice['agrupaciones']]
+
+
+def quitar_motas(datos):
+    """
+    Los anillos de menos de MOTA km² en tierra: donde el contorno de una fuente
+    casi se cierra sobre sí mismo o dos se cruzan, en la rejilla queda dentro de
+    un estado un trozo de otro de unos pocos píxeles. No los de OpenHistoricalMap
+    (son enclaves de verdad) ni los que son todo el territorio de alguien. Deja
+    esas líneas sin usar en `datos` y devuelve cuántas son.
+    """
+    arcos, usos, pistas, ids = arcos_topojson(datos), datos['usos'], datos['pistas'], datos['piezas']['id']
+    exacta = [any(ids[i].startswith('ohm-') for i in range(a, b)) for a, b in zip(pistas, pistas[1:])]
+    de_pista = collections.defaultdict(list)  # pista → sus líneas, con los cortes en que se ven
+    for a, u in enumerate(usos):
+        for k in range(0, len(u), 4):
+            for lado in u[k:k + 2]:
+                de_pista[lado].append((a, u[k + 2], u[k + 2] + u[k + 3]))
+    motas = []
+    for a, u in enumerate(usos):
+        c = arcos[a]
+        if not u or tuple(c[0]) != tuple(c[-1]) or 0 in {u[i] for k in range(0, len(u), 4) for i in (k, k + 1)}:
+            continue
+        x, y = c[:, 0] * np.cos(np.radians(c[0, 1])), c[:, 1]
+        if abs(np.dot(x[:-1], y[1:]) - np.dot(x[1:], y[:-1])) / 2 * 111.32 ** 2 >= MOTA:
+            continue
+        lados = {(u[k + j], corte) for k in range(0, len(u), 4) for j in (0, 1) if u[k + j] > 1 for corte in (u[k + 2], u[k + 2] + u[k + 3] - 1)}
+        if any(exacta[q - 2] for q, _ in lados):
+            continue
+        if all(any(otra != a and desde <= corte < hasta for otra, desde, hasta in de_pista[q]) for q, corte in lados):
+            motas.append(a)
+    for a in motas:
+        usos[a] = []
+    return len(motas)
+
+
+def solo_nombres(piezas, destino):
+    """
+    Los nombres, las ids, los colores y las clases de ahora en un cosidas.json ya
+    hecho, sin coser otra vez. Cada fila se reconoce por su id y sus años o, si la id ha
+    cambiado con el nombre, por sus años y por dónde va su nombre.
+    """
+    datos = json.loads(destino.read_text(encoding='utf-8'))
+    filas = datos['piezas']
+    por_id = {(p['id'], p['d'], p['h']): p for p in piezas}
+    suyas = [por_id.pop((id_, d, h), None) for id_, d, h in zip(filas['id'], filas['d'], filas['h'])]
+    por_sitio = {(p['d'], p['h'], *p['etiqueta'][:2]): p for p in por_id.values() if p['etiqueta']}
+    suyas = [p or por_sitio.pop((d, h, *(e or [0, 0])[:2]), None) for p, d, h, e in zip(suyas, filas['d'], filas['h'], filas['etiquetas'])]
+    if None in suyas or len(suyas) != len(piezas):
+        sys.exit(f'Hay filas nuevas o que ya no están ({suyas.count(None)} sin encontrar, {len(piezas)} ahora y {len(suyas)} antes): hay que coser (sin --solo-nombres)')
+    otras = [filas['id'][i] for i, p in enumerate(suyas) if filas['clases'][i] != str(p['clase'])]
+    colores = ''.join(antes if p['c'] is None else str(p['c']) for p, antes in zip(suyas, filas['c']))  # sin color en la fuente: el que se le puso al coser
+    de_color = [p['id'] for p, a, b in zip(suyas, filas['c'], colores) if a != b]
+    nombres, num = tabla_de_nombres()
+    agrupaciones = leer_agrupaciones()
+    for g in agrupaciones:
+        g[2] = num(tuple(g[2]))
+    cambian = sum(tuple(datos['nombres'][n]) != p['nombre'] for n, p in zip(filas['n'], suyas))
+    filas.update(id=[p['id'] for p in suyas], n=[num(p['nombre']) for p in suyas], c=colores, clases=''.join(str(p['clase']) for p in suyas), aMano=[i for i, p in enumerate(suyas) if p.get('a_mano')])
+    datos.update(nombres=nombres, agrupaciones=agrupaciones)
+    motas = quitar_motas(datos)
+    destino.write_text(json.dumps(datos, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    fuentes = SALIDA / 'FUENTES-COSIDAS.md'
+    fuentes.write_text(''.join(frase_clases(piezas) + '\n' if linea.startswith('- **Qué era cada cosa.**') else linea for linea in fuentes.read_text(encoding='utf-8').splitlines(True)), encoding='utf-8')
+    decir(f'{cambian} filas con otro nombre, {len(de_color)} con otro color y {len(otras)} con otra clase', *otras[:20], f'; {motas} motas quitadas' if motas else '')
+    if otras:
+        decir('Donde una de esas se pisa con otra forma, cuál queda encima depende de la clase: eso solo cambia cosiendo otra vez')
+
+
 def guardar(piezas, tiempos, cadenas, agrupaciones, destino):
     """base/fronteras/cosidas.json: ver docs/arquitectura.md."""
     arcos, ocultos, tipos, usos = topologia(cadenas)
@@ -1502,28 +1739,31 @@ def guardar(piezas, tiempos, cadenas, agrupaciones, destino):
     por_arco = np.split(tramos_, np.flatnonzero(np.diff(u[ini, 0])) + 1)
     menos = [a_grados(c) for c in simplificar(arcos, ocultos, tipos)]
     transform, arcs = cuantizar(menos)
-    nombres, numero = [], {}
-
-    def num(n):
-        if n not in numero:
-            numero[n] = len(nombres)
-            nombres.append(list(n))
-        return numero[n]
+    nombres, num = tabla_de_nombres()
     for g in agrupaciones:
         g[2] = num(tuple(g[2]))
     datos = {
         'desde': tiempos[0], 'hasta': HASTA, 'cortes': tiempos,
         'piezas': {'id': [p['id'] for p in suyas], 'd': [p['d'] for p in suyas], 'h': [p['h'] for p in suyas], 'n': [num(p['nombre']) for p in suyas],
-                   'p': ''.join(str(p['p']) for p in suyas), 'c': ''.join(str(p['c']) for p in suyas),
+                   'p': ''.join(str(p['p']) for p in suyas), 'c': ''.join(str(p['c']) for p in suyas), 'clases': ''.join(str(p['clase']) for p in suyas),
                    'etiquetas': [p['etiqueta'] for p in suyas], 'porTiempo': {str(i): p['por_tiempo'] for i, p in enumerate(suyas) if p['por_tiempo']},
-                   'sinNombre': [i for i, p in enumerate(suyas) if p['sin_nombre']], 'unidas': [i for i, p in enumerate(suyas) if p.get('unida')]},
+                   'sinNombre': [i for i, p in enumerate(suyas) if p['sin_nombre']], 'unidas': [i for i, p in enumerate(suyas) if p.get('unida')],
+                   'aMano': [i for i, p in enumerate(suyas) if p.get('a_mano')]},
         'pistas': pistas.tolist(), 'nombres': nombres, 'agrupaciones': agrupaciones,
         'transform': transform, 'arcs': arcs, 'usos': [x.ravel().tolist() for x in por_arco], 'ocultos': base64.b64encode(bitset(ocultos)).decode('ascii'),
         'rios': base64.b64encode(bitset(tipos == 2)).decode('ascii'),
     }
+    motas = quitar_motas(datos)
     destino.write_text(json.dumps(datos, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
-    decir(f'{destino.name}: {destino.stat().st_size / 1e6:.1f} MB; {sum(len(a) for a in arcs)} puntos; {len(tramos_)} tramos; {len(pistas) - 1} pistas; sin color antes: {len(nuevos)}')
+    decir(f'{destino.name}: {destino.stat().st_size / 1e6:.1f} MB; {sum(len(a) for a in arcs)} puntos; {len(tramos_)} tramos; {len(pistas) - 1} pistas; {motas} motas quitadas; sin color antes: {len(nuevos)}')
     return {'lineas': len(arcs), 'sueltas': sueltas, 'colores_nuevos': nuevos}
+
+
+def frase_clases(piezas):
+    """El punto de FUENTES-COSIDAS.md sobre qué era cada cosa."""
+    por_clase = collections.Counter(CLASES[clase] for _, clase in {(p['nombre'], p['clase']) for p in piezas})
+    dudosas = sum(f['duda'] == 'si' for f in leer_csv('clases.csv'))
+    return f"""- **Qué era cada cosa.** Las fuentes mezclan estados con pueblos y con culturas de la arqueología. `herramientas/clases.csv` dice qué era cada nombre, revisados uno a uno a mano y comparados con lo que dice Wikidata de cada uno: un estado ({por_clase['estado']}), una confederación o un imperio de las estepas ({por_clase['confederacion']}), una zona de influencia ({por_clase['influencia']}), un pueblo ({por_clase['pueblo']}), una cultura ({por_clase['cultura']}) o varias ciudades o reinos pequeños sin un gobierno común ({por_clase['ciudades']}). Los {dudosas} dudosos de todas las épocas llevan `duda = si` y el motivo. La app solo da línea y color a los estados; lo demás va con una trama que se apaga hacia el borde. Donde coinciden un estado y algo que no lo era, manda el estado."""
 
 
 def escribir_fuentes(piezas, tiempos, cadenas, datos):
@@ -1533,6 +1773,7 @@ def escribir_fuentes(piezas, tiempos, cadenas, datos):
     legible = {f['properties'].get('id'): f['properties'].get('nombre_es') for f in json.loads((RAIZ / 'base' / 'aguas' / 'rios.geojson').read_text(encoding='utf-8'))['features']}
     rios = ', '.join(legible[n] for n, _, _ in por_rio[:12] if legible.get(n))
     es = {p['nombre'][0]: p['nombre'][1] for p in piezas}
+    pueblos = leer_csv('pueblos.csv')
     solo_ohm = sorted({f['es'] for f in leer_csv('ohm_antes_de_1800.csv') if not f['estado']})
     encima = '\n'.join(f"  - {es[f['estado']]}, dentro de {' o '.join(es[x] for x in f['dentro_de'].split('|'))}: {f['motivo'].rstrip('.')}." for f in leer_csv('encima_de_ohm.csv'))
     (SALIDA / 'FUENTES-COSIDAS.md').write_text(f"""# Fronteras del 3400 a. C. a 1800, cosidas
@@ -1542,13 +1783,19 @@ def escribir_fuentes(piezas, tiempos, cadenas, datos):
   - **Cliopatria** ({cuantas['clio']} piezas: sus filas, algunas partidas desde 1649 donde OpenHistoricalMap ocupa su sitio solo unos años): ver `FUENTES-CLIOPATRIA.md`.
   - **historical-basemaps** ({cuantas['relleno']} piezas), donde Cliopatria no tiene nada: ver `FUENTES.md`.
   - **OpenHistoricalMap** ({cuantas['ohm']} versiones de {len({p['nombre'] for p in piezas if p['fuente'] == 'ohm'})} estados), de 1649 a 1800 y solo en Europa: ver `FUENTES-OHM.md`.
-- Licencia: como `cosidas.json` es obra derivada de historical-basemaps, se distribuye con la **GPL-3.0** (ver `LICENSE.txt`), y hay que citar también a Cliopatria (CC BY 4.0, ver `LICENSE-CLIOPATRIA.txt`). OpenHistoricalMap es de dominio público.
+  - **Los pueblos de la Antigüedad** ({len(pueblos)}: galos, britanos, íberos, ilirios, germanos, sármatas, bereberes, árabes…), de `herramientas/pueblos.csv`. {sum(bool(f['pleiades']) for f in pueblos)} están donde los sitúa [Pleiades](https://pleiades.stoa.org) (CC BY 3.0), que toma su situación del Barrington Atlas; los demás, puestos a mano a partir de lo que se sabe de ellos (la columna `pleiades`, vacía). Sus años y sus kilómetros son también aproximados y puestos a mano.
+- Licencia: como `cosidas.json` es obra derivada de historical-basemaps, se distribuye con la **GPL-3.0** (ver `LICENSE.txt`), y hay que citar también a Cliopatria (CC BY 4.0, ver `LICENSE-CLIOPATRIA.txt`) y a Pleiades (CC BY 3.0). OpenHistoricalMap es de dominio público.
 
 ## Qué se ha hecho
 
-- **Coser.** En las fuentes, muchos contornos no casan: entre dos vecinos hay un hueco o se pisan. Cada año en que cambia algo se pintan todas las formas, de mayor a menor, en una rejilla de Mercator de {PX} píxeles por grado (2,8 km en el ecuador, 1,8 a 50° de latitud), y se reparte lo que queda entre ellas: la tierra sin estado de menos de {ANCHO} km de ancho entre dos estados, o entre uno y el mar, pasa al más cercano (si está a menos de {CERCA} km), y también las bolsas de menos de {CHICO // 1000} 000 km² que tocan a alguno. Los trozos sueltos de menos de {RESTO} km² que quedan donde se cruzan dos contornos pasan a lo que tengan al lado, salvo los que ya venían sueltos (una ciudad, una isla). Las líneas se trazan después en la rejilla, así que entre dos vecinos hay siempre una sola y todas cierran. Los huecos más grandes se quedan: ahí ninguna fuente tiene un estado.
+- **Coser.** En las fuentes, muchos contornos no casan: entre dos vecinos hay un hueco o se pisan. Cada año en que cambia algo se pintan todas las formas, de mayor a menor, en una rejilla de Mercator de {PX} píxeles por grado (2,8 km en el ecuador, 1,8 a 50° de latitud), y se reparte lo que queda entre ellas: la tierra sin estado de menos de {ANCHO} km de ancho entre dos estados, o entre uno y el mar, pasa al más cercano (si está a menos de {CERCA} km), y también las bolsas de menos de {CHICO // 1000} 000 km² que tocan a alguno. Los trozos sueltos de menos de {RESTO} km² que quedan donde se cruzan dos contornos pasan a lo que tengan al lado, salvo los que ya venían sueltos (una ciudad, una isla). Y al final se quitan los anillos de menos de {MOTA} km² que quedan en tierra (unos pocos píxeles, donde un contorno casi se cierra sobre sí mismo), menos los de OpenHistoricalMap, que son enclaves de verdad. Las líneas se trazan después en la rejilla, así que entre dos vecinos hay siempre una sola y todas cierran. Los huecos más grandes se quedan: ahí ninguna fuente tiene un estado.
+{frase_clases(piezas)}
+- **Un territorio para cada pueblo antiguo** (`herramientas/importar_pueblos.py`). De un pueblo se sabe más o menos dónde vivía, no hasta dónde llegaba. A cada uno se le da la tierra que le queda más cerca que a sus vecinos de la misma época, contando la distancia en proporción a su tamaño, y sin saltar brazos de mar. Ese borde no es un dato: por eso no se dibuja, y cuando un estado ocupa casi todo el territorio, lo que asoma (trozos de menos del {RESTO_PUEBLO[0]:.0%} de él) se quita. Sustituyen a lo que historical-basemaps tiene ahí (`herramientas/fronteras_fechas.csv`, con los motivos): a veces, culturas de otra época o de otro sitio.
+- **Años sueltos sin nadie.** Las fuentes van por fechas sueltas, y entre una y la siguiente dejan a veces un territorio vacío: un estado acaba en el 850 y el que viene empieza en el 851. Si son como mucho {CALLADO[0]} años y después es de alguien, sigue siendo del que lo tenía hasta que llega el siguiente ({sum(bool(p.get('callada')) for p in piezas)} veces; las ids de esas filas acaban en `-sigue`). Los huecos más largos, o los que se sabe de quién eran, se han mirado uno por uno (`herramientas/cliopatria_copias.csv`), y los demás se quedan.
 - **Costa.** La de Natural Earth, con los cambios de cada época (`../aguas/FUENTES.md`): cada estado llega justo hasta el mar.
 - **Suavizar.** Las formas de Cliopatria salen de imágenes con píxeles de unos 8 km, y sus líneas van a escalones. Cada línea se suaviza con una media de Gauss de {SUAVE} km; ningún punto se mueve más de {str(TOPE).replace('.', ',')} km, menos de lo que mide uno de esos píxeles. Los sitios donde se juntan tres estados no se mueven. Las de OpenHistoricalMap no se suavizan nunca.
+- **Territorios de unas pocas celdas.** Un trozo suelto de Cliopatria de menos de {CELDAS} km² son dos, tres o cuatro celdas de su rejilla (de 6 × 7 km), casi siempre en forma de L: dice que ahí había algo pequeño, no qué forma tenía. Tierra adentro, se deja en un óvalo de la misma superficie y en el mismo sitio ({cadenas.ovalos} líneas). Pasa sobre todo en el Sacro Imperio.
+- **Austria Anterior.** Los territorios sueltos de los Habsburgo en Suabia, de 1305 a 1799, son en Cliopatria trozos de tres celdas. Se han comparado con la situación de 33 de sus ciudades: 11 de los 13 caen en una posesión de verdad o a menos de 10 km. Se han quitado los que no corresponden a ninguna y se han puesto con la forma de OpenHistoricalMap (relación 2830626, CC0) los que ahí están bien: la Baja Hohenberg (Rottenburg y Horb), Oberndorf con Schramberg y Villingen. Está en `herramientas/cliopatria_partes.csv`.
 - **Ríos.** Una frontera que va a menos de {RIO_CERCA} km de un río de la capa base durante al menos {RIO_LARGO} km (y de media, con su signo, a menos de {RIO_DESVIO[0]}) pasa a ir por él; y entre dos tramos así, también donde se aparta hasta {RIO_HUECO[0]} km, si en una orilla sigue el mismo estado. No, si en las dos orillas acaba habiendo lo mismo: entonces el estado ocupa una franja a lo largo del río, como en el valle del Nilo. La app dibuja esas líneas encima del río, y el color del estado llega hasta él aunque en la otra orilla no haya ninguno. Pasa en {len(por_rio)} ríos; en los que más años, {rios}.
 - **OpenHistoricalMap en Europa, de 1649 a 1800.** Sus líneas son exactas y van tal cual; lo que se adapta a ellas es lo que tienen al lado. Está en `herramientas/ohm_antes_de_1800.csv`, con los motivos. Fuera de Europa no se usa antes de 1800, porque ahí tiene estados con uno o dos siglos de adelanto (el reino de Imerina en todo Madagascar en 1650, territorios británicos en el Ártico) y otros con fronteras que nadie controlaba (un virreinato del Perú de 14 millones de km²). Los miembros del Sacro Imperio siguen siendo los de Cliopatria. Los estados que también están en Cliopatria llevan su nombre y su color; solo de OpenHistoricalMap son: {', '.join(solo_ohm)}.
 - **Encima de OpenHistoricalMap**, con la forma de Cliopatria (`herramientas/encima_de_ohm.csv`), los que ahí no están separados:
@@ -1569,11 +1816,14 @@ def parte(piezas, tiempos, numeros, rios, destino):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--procesos', type=int, default=2, help='cuántos a la vez (cada uno usa unos 2 GB de memoria)')
+    parser.add_argument('--solo-nombres', action='store_true', help='no coser: poner en cosidas.json los nombres, los colores y las clases de ahora (después de repetir los importadores), si las formas son las mismas')
     args = parser.parse_args()
-    faltan = [a for a in ('clio.topo.json', 'clio-indice.json', 'rellenos.topo.json', 'rellenos-indice.json', 'ohm-antes.pkl') if not (TMP / a).exists()]
+    faltan = [a for a in ('clio.topo.json', 'clio-indice.json', 'rellenos.topo.json', 'rellenos-indice.json', 'ohm-antes.pkl', 'pueblos.pkl') if not (TMP / a).exists()]
     if faltan:
-        sys.exit(f'Faltan en tmp/: {", ".join(faltan)}. Los dejan importar_cliopatria.py, importar_fronteras.py e importar_ohm.py --antes')
+        sys.exit(f'Faltan en tmp/: {", ".join(faltan)}. Los dejan importar_cliopatria.py, importar_pueblos.py, importar_fronteras.py e importar_ohm.py --antes')
     piezas = leer_piezas()
+    if args.solo_nombres:
+        return solo_nombres(piezas, SALIDA / 'cosidas.json')
     tiempos = cortes_de(piezas, Mares())
     decir(len(piezas), 'piezas;', len(tiempos), 'fechas en que cambia algo')
     rios = Rios()
@@ -1593,10 +1843,9 @@ def main():
     cadenas = pickle.loads(archivos[0].read_bytes())
     for archivo in archivos[1:]:
         cadenas.juntar(pickle.loads(archivo.read_bytes()))
+    cadenas.buscar_celdas(piezas)
 
-    indice = json.loads((TMP / 'clio-indice.json').read_text(encoding='utf-8'))
-    agrupaciones = [[g[0], g[1], tuple(indice['nombres'][g[2]]), *g[3:]] for g in indice['agrupaciones']]
-    datos = guardar(piezas, tiempos, cadenas, agrupaciones, SALIDA / 'cosidas.json')
+    datos = guardar(piezas, tiempos, cadenas, leer_agrupaciones(), SALIDA / 'cosidas.json')
     escribir_fuentes(piezas, tiempos, cadenas, datos)
     if datos['sueltas']:
         sys.exit(f'¡Ojo! Hay líneas que no cierran: {datos["sueltas"][:10]} (lo calculado sigue en tmp/cosidas-parte-*.pkl)')

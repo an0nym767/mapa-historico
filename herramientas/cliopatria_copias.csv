@@ -1,0 +1,241 @@
+fila,desde,hasta,zona,entidad,huecos,motivo
+clio-middle-kingdom-of-egypt-1800ac,-1550,-1501,*,New Kingdom of Egypt,,"Ahmose echa a los hicsos y empieza el Imperio Nuevo hacia el 1550 a. C. (Shaw, The Oxford History of Ancient Egypt, 2000); Cliopatria empieza en el 1500, ya con Nubia y Siria"
+clio-twenty-second-dynasty-of-egypt-900ac,-818,-747,*,Twenty-third Dynasty of Egypt,,"la dinastía XXII manda en el delta (Tanis y Bubastis) y la XXIII, en el sur; Cliopatria las pone al revés y deja fuera el valle del Nilo desde Tebas"
+clio-twenty-second-dynasty-of-egypt-900ac,-746,-717,24 23 36 29.3,Twenty-fifth Dynasty of Egypt,,"la dinastía XXV, de los reyes de Kush, manda en Tebas desde Pianjy (hacia el 747 a. C.) y en todo Egipto del 716 al 664; los asirios la echan del norte en el 671, y Tebas la reconoce hasta el 656 (Shaw, The Oxford History of Ancient Egypt, 2000)"
+clio-twenty-second-dynasty-of-egypt-900ac,-716,-672,*,Twenty-fifth Dynasty of Egypt,,"la dinastía XXV, de los reyes de Kush, manda en Tebas desde Pianjy (hacia el 747 a. C.) y en todo Egipto del 716 al 664; los asirios la echan del norte en el 671, y Tebas la reconoce hasta el 656 (Shaw, The Oxford History of Ancient Egypt, 2000)"
+clio-twenty-second-dynasty-of-egypt-900ac,-671,-657,24 23 36 27.6,Twenty-fifth Dynasty of Egypt,,"la dinastía XXV, de los reyes de Kush, manda en Tebas desde Pianjy (hacia el 747 a. C.) y en todo Egipto del 716 al 664; los asirios la echan del norte en el 671, y Tebas la reconoce hasta el 656 (Shaw, The Oxford History of Ancient Egypt, 2000)"
+clio-twenty-second-dynasty-of-egypt-900ac,-664,-657,24 27.6 36 32,Twenty-sixth Dynasty of Egypt,,"la dinastía XXVI (664–525 a. C.) manda en todo Egipto desde el 656 y acaba con la conquista persa del 525 (Shaw, The Oxford History of Ancient Egypt, 2000)"
+clio-thirtieth-dynasty-of-egypt-383ac,-404,-381,*,Twenty-eighth and Twenty-ninth Dynasties of Egypt,,"Egipto se independiza de Persia en el 404 a. C. con Amirteo (dinastías XXVIII y XXIX) (Shaw, The Oxford History of Ancient Egypt, 2000)"
+clio-neo-assyrian-empire-615ac,-608,-601,*,Neo-Babylonian Empire,,Nabopolasar se hace rey de Babilonia en el 626 a. C. y el último rey asirio cae en Harrán en el 609
+clio-kingdom-of-urartu-600ac,-589,-551,*,Median Kingdom,,"Urartu, con su capital en Van, sigue siendo un reino hasta que cae ante los medos hacia el 590 a. C. (Wikipedia y Wikidata)"
+clio-vandals-417,429,438,*,Western Roman Empire,,los visigodos acaban con los alanos en el 418 y los vándalos pasan a África en mayo del 429; toman Cartago en el 439
+clio-alans-414,419,438,*,Western Roman Empire,,los visigodos acaban con los alanos en el 418 y los vándalos pasan a África en mayo del 429; toman Cartago en el 439
+clio-vandal-kingdom-443,439,442,5 30 19 38,Vandal Kingdom,,"los vándalos toman Cartago en el 439 y dejan Mauritania; Roma la saquean dos semanas, en junio del 455"
+clio-southern-wu-911,937,946,*,Southern Tang,,"las dinastías chinas cambian en años conocidos: los Liu Song en el 420, los Sui en el 581 (y el sur en el 589), los Tang en el 618, los Zhou Posteriores en el 951, los Tang del Sur en el 937, los Song del Sur en el 1127 y los Ming en el 1368"
+clio-aquitaine-674,661,673,*,Aquitaine,,"los reyes merovingios seguían mandando al norte del Loira; Aquitania, con Félix y Lupo, solo se separó en el sur"
+clio-umayyad-caliphate-674,683,691,*,Zubayrid Caliphate,,"del 683 al 692, Abd Allah ibn al-Zubayr es califa en La Meca, y lo reconocen el Hiyaz, Irak y, unos meses, Egipto; Cliopatria deja sin nadie todo lo que no era de los omeyas"
+clio-mughal-empire-1529,1534,1546,"60 28, 69.5 28, 70 32.5, 71.8 34, 71.8 39, 60 39",Mughal Empire,,"Kabul y Kandahar siguieron en manos de Kamran y Askari, los hermanos de Humayun"
+clio-achaemenid-empire-450ac,-404,-331,57 24 73 35,,si,"Aracosia, Drangiana y Gedrosia son satrapías persas hasta Alejandro; Cliopatria las deja sin nadie desde el 404 a. C."
+clio-macedonian-empire-326ac-2,-330,-327,57 24 73 35,,si,Alejandro conquista el este de Irán en el 330 a. C.
+clio-maurya-empire-256ac,-225,-185,60 20 80 38,,si,"el noroeste es de los Maurya hasta el final de la dinastía, en el 185 a. C.; después lo toman los grecobactrianos"
+clio-greco-bactrian-kingdom-170ac,-184,-171,60 20 80 38,,si,"el noroeste es de los Maurya hasta el final de la dinastía, en el 185 a. C.; después lo toman los grecobactrianos"
+clio-indo-greeks-110ac,-91,-67,74 26 80 31,,si,"entre los indogriegos y los indoescitas, Cliopatria deja sin nadie Mathura y el alto Yamuna"
+clio-babylonia-1100ac,-1000,-901,42 28 51 36,,si,Babilonia sigue siendo un reino entre los siglos XI y VIII a. C.; Tiglatpileser III la toma en el 729
+clio-babylonia-900ac,-800,-730,42 28 51 36,,si,Babilonia sigue siendo un reino entre los siglos XI y VIII a. C.; Tiglatpileser III la toma en el 729
+clio-neo-assyrian-empire-700ac,-729,-701,42 28 51 36,,si,Babilonia sigue siendo un reino entre los siglos XI y VIII a. C.; Tiglatpileser III la toma en el 729
+clio-kingdom-of-urartu-750ac,-800,-751,39 37 47 42,,si,Urartu es ya un reino grande con Menua y Argishti I (hacia el 810-756 a. C.)
+clio-hittites-1220ac,-1179,-1151,34 35 40 41,Neo-Hittite states,si,"después del Imperio hitita, Melid y Karkemish siguen con reyes de la misma familia"
+clio-qin-dynasty-210ac,-206,-203,109 23 118 32,Eighteen Kingdoms,si,entre los Qin y los Han (206-202 a. C.) mandan los dieciocho reinos de Xiang Yu
+clio-kingdom-of-pontus-87ac,-84,-78,32 36 40 40,Kingdom of Cappadocia,si,"por la paz de Dárdano (85 a. C.), Mitrídates devuelve Capadocia a Ariobarzanes"
+clio-han-dynasty-30,23,29,98 18 126 44,,si,"al caer Wang Mang en el 23, el trono vuelve a los Han: primero Gengshi y, desde el 25, Guangwu"
+clio-yaudheya-republic-306,270,305,72 26 80 32,,si,los yaudheyas se rebelan contra los kushanes en el siglo III
+clio-gupta-empire-347,270,346,70 18 95 34,Kingdoms and republics of northern India,si,"entre los kushanes y los Gupta, el norte de la India está repartido entre los nagas, los yaudheyas, los malavas y otros"
+clio-satavahana-dynasty-215,224,325,77.5 13 84 19,Andhra Ikshvakus,si,los ikshvakus de Nagarjunakonda suceden a los satavahanas en Andhra (hacia el 225-325)
+clio-satavahana-dynasty-215,224,344,73 12 77.5 19,Chutus,si,"los chutus de Banavasi suceden a los satavahanas en Karnataka, hasta los kadambas (345)"
+clio-vakataka-kingdom-260,250,259,72 17 84 25,,si,los vakatakas empiezan hacia el 250
+clio-caucasian-albania-387,287,386,46 38 50.5 43,,si,"la Albania caucásica sigue siendo un reino, vasallo de los sasánidas"
+clio-xia-426,420,425,104 32 113 39,,si,Helian Bobo toma Chang'an en el 418
+clio-visigothic-kingdom-458,439,457,-7 35 2 43,Western Roman Empire,si,"Cliopatria deja sin nadie el sureste de Hispania, romano hasta los visigodos"
+clio-western-roman-empire-469,476,492,5 35 20 48,Kingdom of Odoacer,si,"Odoacro es rey de Italia del 476 al 493, cuando lo mata Teodorico; Cliopatria deja Italia sin nadie"
+clio-ostrogothic-kingdom-500,493,499,5 35 20 48,,si,Teodorico es rey de Italia desde el 493
+clio-liang-dynasty-546,561,580,99 23 113 30,Northern Zhou,si,"Sichuan y Ningzhou pasan de los Liang a los Wei Occidentales en el 553, y de ellos a los Zhou del Norte y a los Sui"
+clio-sui-dynasty-592,581,588,99 23 113 30,,si,"Sichuan y Ningzhou pasan de los Liang a los Wei Occidentales en el 553, y de ellos a los Zhou del Norte y a los Sui"
+clio-vakataka-kingdom-490,555,619,70 14 82 26,Early Kalachuris,si,en Malwa y Maharashtra mandan del 550 al 620 los kalachuris de Mahishmati
+clio-chalukya-dynasty-626,620,622,70 14 82 26,,si,Pulakeshin II vence a los kalachuris hacia el 620
+clio-maukhari-dynasty-555,612,646,79 24 90 31,Harsha's Empire,si,Harsha hereda el reino de los maukharis (606-647)
+clio-ghassanids-602,617,628,33 27 42 35,Sasanian Empire,si,los sasánidas ocupan Siria y Palestina del 613 al 628
+clio-maitraka-dynasty-656,647,655,72 21 80 28,,si,"al deshacerse el imperio de Harsha (647), Malwa pasa a los maitrakas"
+clio-umayyad-caliphate-674,682,682,5 10 50 40,,si,Cliopatria deja un año sin nadie
+clio-balhae-741,698,740,118 38 136 48,,si,Balhae se funda en el 698
+clio-harsha-s-empire-633,732,771,79 24 90 31,Kannauj-Varman Dynasty,si,los varmanes de Kannauj (Yashovarman y sus sucesores) mandan en el Ganges medio
+clio-maitraka-dynasty-656,732,749,68 19 80 26,,si,los maitrakas siguen en Guyarat y Malwa hasta mediados del siglo VIII
+clio-umayyad-caliphate-741,750,760,2.5 30.5 15 38,Kharijites,si,"después de la revuelta bereber (740-743), el Magreb central es de los jariyíes; Tahert se funda en el 761"
+clio-rustamid-dynasty-778,761,777,-6 28 16 38,,si,"después de la revuelta bereber (740-743), el Magreb central es de los jariyíes; Tahert se funda en el 761"
+clio-tibetan-empire-732,750,756,69 33 82 42,,si,"Cliopatria deja unos años sin nadie el Pamir y Gilgit, tibetanos o chinos"
+clio-pala-empire-778,783,787,78 20 92 29,,si,"Dharmapala y Devapala (hacia el 770-850) mandan en Bengala, Bihar y el Ganges medio"
+clio-pala-empire-830,788,824,78 20 92 29,,si,"Dharmapala y Devapala (hacia el 770-850) mandan en Bengala, Bihar y el Ganges medio"
+clio-late-pallava-empire-772,806,897,76 10 82 16,,si,los pallavas siguen en Kanchipuram hasta que los vencen los cholas en el 897
+clio-pala-empire-825,830,899,70 27 81 35,Gurjara-Pratihara Dynasty,si,Mihira Bhoja (836-885) extiende el reino pratihara por el Punyab
+clio-qocho-kingdom-860,850,859,72 34 100 48,,si,los uigures se instalan en el Tarim y en Gansu después de la caída de su jaganato (840) y del Imperio tibetano
+clio-ganzhou-kingdom-860,850,859,94 34 106 44,,si,los uigures se instalan en el Tarim y en Gansu después de la caída de su jaganato (840) y del Imperio tibetano
+clio-nanzhao-860,866,902,98 21 108 28,,si,"el este de Yunnan sigue siendo de Nanzhao hasta su final (902); después mandan Dachanghe, Dayining y, desde el 937, Dali"
+clio-nanzhao-860,903,936,97 20 108 30,Dachanghe and Dayining,si,"el este de Yunnan sigue siendo de Nanzhao hasta su final (902); después mandan Dachanghe, Dayining y, desde el 937, Dali"
+clio-kingdom-of-dali-947,937,946,97 20 110 30,,si,"el este de Yunnan sigue siendo de Nanzhao hasta su final (902); después mandan Dachanghe, Dayining y, desde el 937, Dali"
+clio-western-xia-990,911,989,103 35 114 43,Dingnan,si,"los tanguts de Xiazhou (la prefectura de Dingnan) mandan en el Ordos desde el 881, antes de fundar Xia Occidental"
+clio-gurjara-pratihara-dynasty-926,936,947,68 20 81 28,,si,los paramaras se hacen independientes en Malwa hacia el 948
+clio-paramara-dynasty-980,948,979,70 20 81 28,,si,los paramaras se hacen independientes en Malwa hacia el 948
+clio-pala-empire-900,947,1071,83 20 93 29,,si,los pala (y los kamboja-pala) siguen en Bengala y Bihar hasta el siglo XII
+clio-ghaznavid-empire-1018,980,1017,69 28 79 36,Hindu Shahis,si,los shahis hindúes resisten en el Punyab hasta que Mahmud de Gazni lo toma entero (1021)
+clio-qarmatians-970,980,1071,46 22 57 30,,si,los cármatas siguen en Bahréin y el este de Arabia hasta el 1077
+clio-caliphate-of-cordoba-1010,1015,1069,-10 29 2 37,Maghrawa,si,"los magrawa gobiernan Fez, en nombre de Córdoba y después por su cuenta, hasta los almorávides (1069-1070)"
+clio-kingdom-of-poland-1028,1034,1039,17 48 25 54,,si,"Cliopatria deja unos años sin nadie el sureste de Polonia, durante la revuelta pagana"
+clio-hammadid-dynasty-1056,1066,1151,-2 33 7 38,,si,los hammadíes gobiernan desde Bugía hasta que los vencen los almohades en el 1152
+clio-fatimid-caliphate-1094,1099,1170,33 16 46 32,,si,el Hiyaz y el Sinaí reconocen a los fatimíes casi hasta su final (1171)
+clio-ayyubid-sultanate-1177,1171,1173,33 16 46 32,,si,Saladino acaba con los fatimíes en el 1171
+clio-liao-dynasty-1046,1126,1205,"103.5 40, 117 40, 117 43.6, 112 42.4, 103.5 41.9",Great Jin,si,la estepa del sur del Gobi pasa de los Liao a los Jin en el 1125
+clio-pala-empire-1152,1169,1193,82 23 89 28,Gahadavala Dynasty,si,los gahadavala gobiernan Benarés y Bihar hasta el 1194
+clio-ghaznavid-empire-1152,1177,1185,70 26 80 34,,si,los gaznavíes siguen en Lahore hasta el 1186
+clio-ghurid-dynasty-1192,1186,1191,70 26 80 34,,si,los guríes toman Lahore en el 1186
+clio-yadava-dynasty-1260,1188,1259,71 14 82 24,,si,los yadava se hacen independientes de los chalukyas en el 1187
+clio-mamluk-dynasty-1236,1210,1235,60 18 95 34,,si,"Qutb al-Din Aibak funda el sultanato de Delhi en el 1206; Multan, Sind y Bengala se le someten en el 1227-1228"
+clio-great-jin-1206,1216,1232,121 38 143 55,Eastern Xia,si,"Puxian Wannu, general de los Jin, funda en Manchuria la Xia Oriental (1215-1233)"
+clio-mongol-empire-1227,1236,1293,101 50 113 59,,si,"Cliopatria deja sin nadie el sur del Baikal, mongol desde Gengis Kan"
+clio-novgorod-republic-1236,1241,1284,*,,,Nóvgorod no fue conquistada: pagó tributo a los mongoles y siguió con su propio gobierno
+clio-mongol-empire-1285,1294,1309,21 42 30 48,Golden Horde,si,la llanura del bajo Danubio es de la Horda de Oro hasta que nace Valaquia (hacia el 1310)
+clio-principality-of-wallachia-1314,1310,1313,21 42 30 48,,si,la llanura del bajo Danubio es de la Horda de Oro hasta que nace Valaquia (hacia el 1310)
+clio-chaulukya-dynasty-1236,1250,1304,67 19 76 27,Vaghela Dynasty,si,los vaghela suceden a los chaulukya en Guyarat (1244-1304)
+clio-yadava-dynasty-1236,1260,1316,71 19 80 24,,si,"los yadava siguen en Devagiri, desde el 1307 como vasallos de Delhi, hasta el 1317"
+clio-mamluk-dynasty-1260,1294,1313,66 20 92 34,Khalji Dynasty,si,"los jalyíes toman el sultanato de Delhi en el 1290, con todo su territorio"
+clio-kakatiya-dynasty-1260,1326,1346,76 14 85 23,Tughlaq Dynasty,si,los Tughlaq conquistan Warangal en el 1323; los bahmaníes se separan en el 1347
+clio-yadava-dynasty-1294,1326,1346,76 14 85 23,Tughlaq Dynasty,si,los Tughlaq conquistan Warangal en el 1323; los bahmaníes se separan en el 1347
+clio-bahmani-sultanate-1352,1347,1351,72 14 85 24,,si,los Tughlaq conquistan Warangal en el 1323; los bahmaníes se separan en el 1347
+clio-sultanate-of-bengal-1352,1344,1351,85 20 94 28,,si,Bengala es independiente desde el 1338-1342
+clio-tughlaq-dynasty-1344,1352,1393,78 23 88 31,,si,Awadh y Jaunpur son de los Tughlaq hasta el 1394
+clio-ilkhanate-1333,1344,1357,50 25 55 30,Injuids,si,los injuíes gobiernan Fars hasta el 1357
+clio-ilkhanate-1333,1344,1384,50 25 61.5 34.5,Muzaffarids,si,"los muzafaríes gobiernan Kerman desde el 1340 y Fars desde el 1357, hasta Tamerlán"
+clio-ilkhanate-1333,1344,1384,60 28.5 64 33,Mihrabanids,si,los mihrabaníes gobiernan Sistán (1236-1537)
+clio-ilkhanate-1333,1344,1384,61 24 72 35,Negüderis,si,"Kandahar, Quetta y Makrán están entonces en manos de los negüderíes, mongoles sin kan propio"
+clio-chagatai-khanate-1344,1352,1369,58 31 76 45,,si,"Transoxiana sigue siendo del kanato de Chagatai, con emires como Qazaghan, hasta que Tamerlán toma el poder en el 1370"
+clio-timurid-empire-1375,1370,1374,58 31 76 45,,si,"Transoxiana sigue siendo del kanato de Chagatai, con emires como Qazaghan, hasta que Tamerlán toma el poder en el 1370"
+clio-yuan-dynasty-1363,1368,1381,97 20 110 29.5,Northern Yuan,si,Yunnan sigue con un príncipe mongol hasta que lo conquistan los Ming en el 1382
+clio-ming-dynasty-1402,1382,1401,97 20 110 29.5,,si,Yunnan sigue con un príncipe mongol hasta que lo conquistan los Ming en el 1382
+clio-yuan-dynasty-1363,1368,1371,88 32 108 42,Northern Yuan,si,los Ming conquistan Gansu en el 1372
+clio-ming-dynasty-1402,1372,1401,88 32 108 42,,si,los Ming conquistan Gansu en el 1372
+clio-yuan-dynasty-1363,1368,1386,116 39 143 55,Northern Yuan,si,"Naghachu manda en Manchuria en nombre de los Yuan del Norte hasta el 1387; después quedan los yurchen, a los que los Ming organizan en el 1411"
+clio-yuan-dynasty-1363,1387,1615,116 39 143 55,Jurchens,si,"Naghachu manda en Manchuria en nombre de los Yuan del Norte hasta el 1387; después quedan los yurchen, hasta que Nurhaci los une en el 1616"
+clio-lodi-dynasty-1453,1407,1452,71 26 80 34,Sayyid Dynasty,si,"Khizr Khan, el primer Sayyid, gobierna el Punyab desde el 1405, y su dinastía, Delhi del 1414 al 1451"
+clio-lodi-dynasty-1497,1482,1496,78 23 88 30,,si,los Lodi conquistan Jaunpur en el 1479-1483
+clio-timurid-empire-1468,1475,1511,68 33 76 40,,si,Badajshán y el alto Amu Daria siguen con los timuríes
+clio-timurid-empire-1526,1500,1525,69 28 76 36,Lodi Dynasty,si,el Punyab es del sultanato de Delhi (Lodi) hasta Babur
+clio-timurid-empire-1502,1507,1509,55 23 67 38,Khanate of Bukhara,si,"los uzbekos toman Herat en el 1507 y los safavíes, en el 1510"
+clio-safavid-dynasty-1556,1510,1555,55 23 66 38,,si,"los uzbekos toman Herat en el 1507 y los safavíes, en el 1510"
+clio-timurid-empire-1502,1507,1521,63 24 72 36,Arghun Dynasty,si,"los arghunes gobiernan Kandahar hasta el 1522 y Sind y Sibi desde el 1520 (desde el 1554, los tarkhanes), hasta que Akbar los conquista en el 1591"
+clio-timurid-empire-1502,1522,1590,66 24 71 31,Arghun Dynasty,si,"los arghunes gobiernan Kandahar hasta el 1522 y Sind y Sibi desde el 1520 (desde el 1554, los tarkhanes), hasta que Akbar los conquista en el 1591"
+clio-sind-samma-dynasty-1507,1521,1590,65 22 72 30,Arghun Dynasty,si,"los arghunes gobiernan Kandahar hasta el 1522 y Sind y Sibi desde el 1520 (desde el 1554, los tarkhanes), hasta que Akbar los conquista en el 1591"
+clio-mughal-empire-1595,1591,1594,64 22 72 32,,si,Akbar conquista Sind en el 1591 y Sibi y Kandahar en el 1595
+clio-lodi-dynasty-1497,1519,1525,76 23 88 30,,si,los Lodi gobiernan Delhi y Jaunpur hasta la batalla de Panipat (1526)
+clio-mughal-empire-1529,1526,1528,76 23 88 30,,si,Babur toma Delhi en el 1526
+clio-tughlaq-dynasty-1333,1352,1393,66.5 20 80 31,,si,"al deshacerse el sultanato de Delhi, después del saqueo de Tamerlán (1398), Guyarat, Malwa, Khandesh y los reinos rajputs son independientes, hasta que Akbar los conquista (Malwa en el 1562, Guyarat en el 1573, Khandesh en el 1601)"
+clio-tughlaq-dynasty-1333,1394,1572,"68 23.9, 68 21.9, 68.9 20.5, 71 20.5, 72.6 21, 72.6 20, 73.6 20.3, 74 21.6, 74.3 22.8, 73.4 24.2, 72.4 24.7, 71 24.6, 69.8 24.2",Gujarat Sultanate,si,"al deshacerse el sultanato de Delhi, después del saqueo de Tamerlán (1398), Guyarat, Malwa, Khandesh y los reinos rajputs son independientes, hasta que Akbar los conquista (Malwa en el 1562, Guyarat en el 1573, Khandesh en el 1601)"
+clio-tughlaq-dynasty-1333,1394,1561,"74 21.6, 74.3 22.8, 74.2 24, 75.2 24.9, 76.6 25.2, 78.2 25.2, 79 24.2, 78.8 22.8, 77.5 22, 76 21.8",Malwa Sultanate,si,"al deshacerse el sultanato de Delhi, después del saqueo de Tamerlán (1398), Guyarat, Malwa, Khandesh y los reinos rajputs son independientes, hasta que Akbar los conquista (Malwa en el 1562, Guyarat en el 1573, Khandesh en el 1601)"
+clio-tughlaq-dynasty-1333,1382,1600,"73.8 20.9, 74 21.6, 76 21.9, 77 21.7, 76.6 20.9, 75.2 20.4, 74.2 20.5",Khandesh Sultanate,si,"al deshacerse el sultanato de Delhi, después del saqueo de Tamerlán (1398), Guyarat, Malwa, Khandesh y los reinos rajputs son independientes, hasta que Akbar los conquista (Malwa en el 1562, Guyarat en el 1573, Khandesh en el 1601)"
+clio-tughlaq-dynasty-1333,1394,1571,"69.5 27.9, 72.9 30.2, 75.5 30, 76.5 28.2, 78 27, 76.5 24.5, 74.3 23.2, 72.4 24.6, 70.4 24.6",Rajputana,si,"al deshacerse el sultanato de Delhi, después del saqueo de Tamerlán (1398), Guyarat, Malwa, Khandesh y los reinos rajputs son independientes, hasta que Akbar los conquista (Malwa en el 1562, Guyarat en el 1573, Khandesh en el 1601)"
+clio-sultanate-of-bengal-1529,1534,1537,83 20 91 27,,si,Sher Shah conquista Bengala en el 1538
+clio-sultanate-of-bengal-1529,1538,1555,83 20 91 27,Sur Empire,si,Sher Shah conquista Bengala en el 1538
+clio-mughal-empire-1595,1556,1594,68 21 88 37,,si,Akbar vence a los Sur en Panipat en noviembre del 1556 y somete a casi todos los rajputs hacia el 1570
+clio-vijayanagara-empire-1547,1572,1646,74 7 81 17,,si,"después de Talikota (1565), la dinastía Aravidu gobierna desde Penukonda, Chandragiri y Vellore hasta el 1646"
+clio-ayutthaya-kingdom-1564,1572,1587,96 5 104 17,,si,"Ayutthaya, vasalla de Birmania del 1569 al 1584, conserva sus provincias"
+clio-khanate-of-sibir-1582,1588,1597,55 50 95 62.5,,si,el kan Kuchum resiste a los rusos hasta el 1598
+clio-tsardom-of-russia-1609,1598,1608,55 50 95 75,,si,el kan Kuchum resiste a los rusos hasta el 1598
+clio-songhai-empire-1564,1595,1599,-9 11 4 20,,si,Cliopatria deja unos años sin nadie el Níger medio
+clio-tsardom-of-russia-1602,1609,1611,30 48 62 62,,si,"en el Período Tumultuoso, los polacos ocupan Moscú y sitian Smolensk, pero Rusia no desaparece"
+clio-ming-dynasty-1642,1645,1647,96 20 119 35,Southern Ming,si,"el suroeste sigue con los Ming del Sur (y Sichuan, con Zhang Xianzhong hasta el 1647)"
+clio-bijapur-sultanate-1662,1670,1685,72 9 82 20,,si,Aurangzeb conquista Bijapur en el 1686 y Golconda en el 1687
+clio-mughal-empire-1691,1686,1690,72 9 85 20,,si,Aurangzeb conquista Bijapur en el 1686 y Golconda en el 1687
+clio-kingdom-of-kongo-1579,1670,1708,11 -10 18 -3,,si,"el reino del Congo sigue después de la batalla de Ambuila (1665), dividido entre varias familias"
+clio-safavid-dynasty-1709,1713,1717,56 23 68 34,,si,Sistán y Baluchistán son safavíes hasta la invasión hotakí
+clio-safavid-dynasty-1713,1721,1735,53 33 68 43,,si,"Jorasán es de los safavíes, con Tahmasp II, hasta que Nadir se hace sah en el 1736"
+clio-afsharid-iran-1738,1736,1737,53 33 68 43,,si,"Jorasán es de los safavíes, con Tahmasp II, hasta que Nadir se hace sah en el 1736"
+clio-mughal-empire-1738,1741,1747,65 22 73 33,Afsharid Iran,si,Nadir Sah se queda con lo que hay al oeste del Indo en el 1739
+clio-durrani-empire-1763,1748,1761,60 22 73 38,,si,Ahmad Sah funda el Imperio durrani en el 1747
+clio-afsharid-iran-1744,1748,1756,60.5 24 80 40,Durrani Empire,si,Ahmad Sah funda el Imperio durrani en el 1747
+clio-afsharid-iran-1744,1748,1750,54 24 62 34,,si,Karim Khan Zand se hace con Irán desde el 1751
+clio-zand-dynasty-1757,1751,1756,54 24 62 34,,si,Karim Khan Zand se hace con Irán desde el 1751
+clio-durrani-empire-1763,1757,1761,71 28 81 38,,si,"el Punyab y Cachemira son de los durraníes, salvo la invasión maratha del 1758-1759"
+clio-maratha-empire-1762,1744,1761,72 14 90 29,,si,"los marathas dominan Malwa desde el 1738 y Berar, Nagpur y Odisha, entre el 1739 y el 1751"
+clio-ethiopian-empire-1636,1769,1799,33 5 45 18,,si,en la Era de los Príncipes (1769-1855) sigue habiendo emperador en Gondar
+clio-british-colonial-empire-1772,1775,1775,-92 24 -60 50,,si,los Estados Unidos se declaran independientes en julio del 1776
+clio-byzantine-empire-644,647,655,-8 29 12 38,,si,los árabes vencen en Sufetula en el 647 y se retiran con un tributo; la conquista de África es del 670 al 698
+clio-saadi-sultanate-1600,1670,1799,-8 28 0 34.5,Sharifian Empire,si,"el Tafilalt, al este del Atlas, es la tierra de origen de los alauíes"
+clio-timurid-empire-1402,1407,1444,70 28.5 76 35,Sayyid Dynasty,si,"Khizr Khan, el primer Sayyid, gobierna el Punyab desde el 1405, y su dinastía, Delhi del 1414 al 1451"
+clio-timurid-empire-1402,1445,1499,70 28.5 76 35,Langah Sultanate,si,los langah gobiernan Multán del 1445 al 1526
+clio-chalukya-dynasty-626,620,626,71 14 84 24,,si,Pulakeshin II vence a los kalachuris hacia el 620
+clio-chalukya-dynasty-633,623,632,71 14 84 24,,si,Pulakeshin II vence a los kalachuris hacia el 620
+clio-balhae-741,674,697,120 39 134 46,Tang Dynasty,si,"después de la caída de Goguryeo (668), el Protectorado de Andong, de los Tang"
+clio-eastern-ganga-kingdom-1352,1440,1541,79 15 89 24,Gajapati Empire,si,los gajapati suceden a los ganga en Odisha (1434-1541)
+clio-saadi-sultanate-1595,1600,1737,-9 11 5 20,Pashalik of Timbuktu,si,"los gobernadores marroquíes (los arma) mandan en Tombuctú, Yenné y Gao desde el 1591, y desde el 1660 por su cuenta, hasta que los vencen los tuaregs en el 1737"
+clio-gupta-empire-451,555,599,66 19 93 34,Gupta successor states,si,"al caer los Gupta (hacia el 550) mandan en su lugar los maukharis, los Gupta tardíos, los maitrakas, los hunos del Punyab y otros"
+clio-vandal-kingdom-469,480,492,11.8 36 15.9 38.6,Kingdom of Odoacer,si,los vándalos ceden Sicilia a Odoacro en el 476-477
+clio-kievan-rus-887,896,899,*,,,Kiev es de la Rus desde el 882
+clio-qin-315ac,-1046,-771,106.5 33.9 110.8 35.2,Zhou Dynasty,si,"la capital de los Zhou Occidentales estaba junto a Xi'an, en el valle del Wei, que Cliopatria deja fuera por unos 30 km"
+clio-qin-315ac,-770,-316,106.5 33.9 110.8 35.2,Qin,si,el valle del Wei es de los Qin desde que los Zhou se van al este (771 a. C.)
+clio-asuka-japan-540,300,539,129 30.5 139.8 37.8,Yamato,si,"los reyes de Yamato, en la época de los kofun (hacia el 250-538), extienden su poder por el oeste y el centro del Japón"
+clio-goryeo-1227,1260,1362,*,,,"Goryeo, vasallo de los mongoles desde el 1259, conserva a su rey y su gobierno"
+clio-ethiopian-empire-1272,1137,1271,*,Zagwe Dynasty,si,la dinastía zagüe gobierna las tierras altas de Etiopía hasta el 1270
+clio-pro-habsburg-spain-1706,1709,1713,0.2 40.5 4.6 42.95,,,Barcelona es la corte del archiduque Carlos desde el 1705 hasta que se rinde en el 1714
+clio-pro-habsburg-spain-1706,1709,1714,1 38.4 3.7 40.1,,,Barcelona es la corte del archiduque Carlos desde el 1705 hasta que se rinde en el 1714; Mallorca aguanta hasta el 1715
+clio-domain-of-rhodes-1206,1310,1522,*,Knights Hospitaller,,los hospitalarios gobiernan Rodas del 1310 al 1522
+clio-republic-of-genoa-1529,1540,1563,*,,,"Génova es una república aliada de España, no una parte de ella"
+clio-ilkhanate-1294,1305,1343,31 38.8 35 41,,si,Ankara es de los iljánidas y después de los eretnidas hasta que la toman los otomanos en el 1362
+clio-ilkhanate-1294,1344,1361,31 38.8 35 41,Eretnids,si,Ankara es de los iljánidas y después de los eretnidas hasta que la toman los otomanos en el 1362
+clio-kingdom-of-spain-1519,1530,1797,14 35.7 14.7 36.2,Knights Hospitaller,,los hospitalarios gobiernan Malta del 1530 al 1798
+clio-maurya-empire-256ac,-184,-77,67 20.5 78 30.5,Kingdoms and republics of northern India,si,"entre los Maurya y los indoescitas, el oeste de la India se reparte entre repúblicas (malavas, yaudheyas) y reyes indogriegos"
+clio-seleucid-empire-301ac,-291,-164,57 24 67 32.5,,si,Drangiana y el oeste de Gedrosia son seléucidas hasta que se las quedan los partos
+clio-achaemenid-empire-450ac,-163,-127,57 24 67 32.5,Parthian Empire,si,Drangiana y el oeste de Gedrosia son seléucidas hasta que se las quedan los partos
+clio-achaemenid-empire-450ac,-326,-307,64 36 73.5 42,Macedonian Empire,si,"el este de Sogdiana es de Alejandro, de los seléucidas y, desde mediados del siglo III a. C., de los grecobactrianos"
+clio-achaemenid-empire-450ac,-306,-248,64 36 73.5 42,Seleucid Empire,si,"el este de Sogdiana es de Alejandro, de los seléucidas y, desde mediados del siglo III a. C., de los grecobactrianos"
+clio-greco-bactrian-kingdom-197ac,-247,-204,64 36 73.5 42,,si,"el este de Sogdiana es de Alejandro, de los seléucidas y, desde mediados del siglo III a. C., de los grecobactrianos"
+clio-hephthalites-490,306,489,54.5 40 63.5 44,Khwarezm,si,los afrigíes gobiernan Corasmia (hacia el 305-995)
+clio-hephthalites-490,561,699,54.5 40 63.5 44,Khwarezm,si,los afrigíes gobiernan Corasmia (hacia el 305-995)
+clio-tibetan-empire-840,851,1005,74 35.3 82.5 39.6,Kingdom of Khotan,si,el reino de Jotán es independiente desde el 851 hasta que lo conquistan los karajánidas en el 1006
+clio-pagan-kingdom-1241,1294,1428,91.5 17.3 95.2 23.6,Arakan,si,"Arakán es un reino aparte (Launggyet), hasta que lo sucede Mrauk U en el 1429"
+clio-tibet-1683,1363,1682,88 26.8 98.5 30.6,,si,el sur del Tíbet (Lhoka y Kongpo) sigue siendo tibetano después de los Yuan
+clio-spanish-empire-1659,1540,1658,-76 -1 -70 11.6,,si,"el Nuevo Reino de Granada (Bogotá, Tunja, Pamplona) es español desde el 1538"
+clio-peloponnesian-league-550ac,-480,-451,*,,si,la Liga del Peloponeso sigue durante las guerras médicas
+clio-greek-city-states-500ac,-480,-479,"23.42 37.9, 23.42 38.17, 23.6 38.22, 23.72 38.34, 23.6 38.42, 23.2 38.62, 22.95 38.85, 22.8 39, 23 39.15, 23.5 39.1, 24.7 38.4, 24.7 37.9, 24.3 37.55, 23.6 37.55",,si,"en la segunda guerra médica (480-479 a. C.) Atenas, Eubea y Beocia siguen siendo ciudades, que Cliopatria se deja"
+clio-greek-city-states-500ac,-480,-451,"21.8 38.35, 22.9 38.1, 23.2 38.05, 23.37 38.17, 23.6 38.22, 23.72 38.34, 23.6 38.42, 23.2 38.62, 22.95 38.85, 22.6 38.95, 21.8 39.1",,,"Beocia, la Fócide y la Lócride no eran de la Liga de Delos; Cliopatria se las deja del 480 al 450 a. C."
+clio-greek-city-states-500ac,-478,-405,"23.42 37.9, 23.42 38.17, 23.6 38.22, 23.72 38.34, 23.6 38.42, 23.2 38.62, 22.95 38.85, 22.8 39, 23 39.15, 23.5 39.1, 24.7 38.4, 24.7 37.9, 24.3 37.55, 23.6 37.55",Delian League,si,"después de Platea y Mícala (479 a. C.), Persia pierde Tracia y la costa del Egeo; sus ciudades y las islas se unen en la Liga de Delos, dirigida por Atenas (478-404 a. C.), que Cliopatria no tiene"
+clio-greek-city-states-404ac,-478,-451,"22.95 35.85, 26.6 35.85, 26.6 35.2, 29.4 35.2, 29.4 41.3, 22.95 41.3",Delian League,si,"después de Platea y Mícala (479 a. C.), Persia pierde Tracia y la costa del Egeo; sus ciudades y las islas se unen en la Liga de Delos, dirigida por Atenas (478-404 a. C.), que Cliopatria no tiene"
+clio-greek-city-states-404ac,-450,-405,"22.95 41.3, 22.95 40, 23.6 39.7, 23.4 39.2, 22.8 39.05, 22.8 38.8, 23.3 38.5, 23.3 37.6, 23.9 35.85, 26.6 35.85, 26.6 35.2, 29.4 35.2, 29.4 41.3",Delian League,,"después de Platea y Mícala (479 a. C.), Persia pierde Tracia y la costa del Egeo; sus ciudades y las islas se unen en la Liga de Delos, dirigida por Atenas (478-404 a. C.), que Cliopatria no tiene"
+clio-roman-republic-337ac,-753,-510,12.25 41.7 12.75 42.05,Roman Kingdom,,"la Roma de los reyes (753-509 a. C., según la tradición) es una ciudad con sus campos, junto al Tíber"
+clio-roman-republic-337ac,-509,-396,12.2 41.62 12.85 42.1,,,la República empieza en el 509 a. C.; hasta que toma Veyes (396) y vence a los latinos (338) es un territorio pequeño junto al Tíber
+clio-roman-republic-337ac,-395,-338,11.95 41.55 13.05 42.3,,,la República empieza en el 509 a. C.; hasta que toma Veyes (396) y vence a los latinos (338) es un territorio pequeño junto al Tíber
+clio-kingdom-of-england-1588,1177,1602,-10.8 51.2 -5.2 55.6,Gaelic kingdoms of Ireland,si,"fuera del dominio inglés, Irlanda sigue siendo de reyes y señores gaélicos hasta que se rinde el Úlster en el 1603"
+clio-inca-empire-1497,1463,1496,-76.6 -19.2 -66.5 -13.3,,si,"la cuenca del Titicaca y la costa sur del Perú son incas desde Pachacútec y Túpac Yupanqui (hacia 1450-1476), no desde 1497"
+clio-inca-empire-1497,1475,1496,-74.5 -36.5 -61.5 -17,,si,"Túpac Yupanqui (hacia 1471-1493) lleva el imperio al sur del altiplano, al noroeste argentino y a Chile, hasta el río Maule"
+clio-mongol-empire-1220,1206,1219,85 42 121 57,,si,"en 1206 Gengis Kan ha reunido ya a los pueblos de Mongolia (keraítas, naimanos, merkitas), y en 1207 se le someten los de los bosques del norte"
+clio-second-turkic-khaganate-692,682,691,80 40 121 55,,si,Ilterish Kagan se independiza de los Tang en el 682
+clio-kara-khanids-1010,1006,1009,74 35 88 41,,si,los karajánidas conquistan Jotán en el 1006
+clio-principality-of-hungary-922,911,921,13 45 19 49,,si,los magiares dominan Panonia y el este de la actual Austria desde la batalla de Presburgo (907)
+clio-kingdom-of-england-1609,1603,1608,-10.8 53 -5.3 55.5,,si,toda Irlanda queda bajo la Corona inglesa al acabar la guerra de los Nueve Años (1603)
+clio-antigonid-macedonia-271ac,-279,-278,19 38.5 24.6 42,Kingdom of Macedon,si,"muerto Ptolomeo Cerauno (279 a. C.), se suceden en Macedonia varios reyes sin poder, durante la invasión de los gálatas, hasta Antígono Gónatas (277)"
+clio-qin-dynasty-208ac,-206,-204,104.5 33.5 115.5 41,Eighteen Kingdoms,si,"la dinastía Qin cae a finales del 207 a. C., y Xiang Yu reparte China en dieciocho reinos (206)"
+clio-greek-city-states-500ac,-450,-448,"22.75 38.2, 23.15 38.1, 23.37 38.17, 23.6 38.22, 23.72 38.34, 23.6 38.42, 23.3 38.6, 22.95 38.65, 22.7 38.5",,,"Beocia tenía su propia liga (447-386 a. C.), que solo fue aliada de Esparta en la guerra del Peloponeso"
+clio-greek-city-states-500ac,-447,-405,"22.75 38.2, 23.15 38.1, 23.37 38.17, 23.6 38.22, 23.72 38.34, 23.6 38.42, 23.3 38.6, 22.95 38.65, 22.7 38.5",Boeotian League,,"Beocia tenía su propia liga (447-386 a. C.), que solo fue aliada de Esparta en la guerra del Peloponeso"
+clio-gupta-empire-451,600,731,66 19 93 34,Hindu kingdoms,si,"en el norte y el oeste de la India siguen mandando varios reyes (los gurjaras de Mandor y de Bhinmal, los del Punyab y otros), que Cliopatria no tiene"
+clio-macedonian-empire-326ac-2,-330,-327,19 23 69.5 45,,,"Alejandro toma Babilonia, Susa y Persépolis entre octubre del 331 y enero del 330 a. C., y Darío III muere en julio del 330; Cliopatria deja en el este al Imperio aqueménida hasta el 326"
+clio-kingdom-of-armenia-326ac,-330,-327,*,,,"Armenia, con los oróntidas, no fue de Alejandro"
+clio-middle-kingdom-of-egypt-1800ac,-1650,-1581,32 23.9 33.7 25.3,Sixteenth Dynasty of Egypt,si,Elefantina (Asuán) es la frontera sur del reino de Tebas en el Segundo Periodo Intermedio
+clio-middle-kingdom-of-egypt-1800ac,-1580,-1551,32 23.9 33.7 25.3,Seventeenth Dynasty of Egypt,si,Elefantina (Asuán) es la frontera sur del reino de Tebas en el Segundo Periodo Intermedio
+clio-middle-kingdom-of-egypt-1800ac,-1650,-1551,28.5 20 34.5 23.95,Kerma,si,"los reyes de Kerma ocupan la Baja Nubia y los fuertes egipcios de la segunda catarata (Semna, Buhen) en el Segundo Periodo Intermedio"
+clio-parthian-empire-144ac,-126,-111,58 25 67.5 31.9,,si,"Sistán y Gedrosia siguen siendo de los partos, con los sacas recién llegados"
+clio-gorkha-kingdom-1588,1500,1587,80 26.2 88.4 30.6,Nepalese kingdoms,si,"muerto Yaksha Malla (1482), Nepal se reparte entre los tres reinos del valle de Katmandú y muchos otros al oeste (los Baise y los Chaubise)"
+clio-parthian-empire-91ac,-126,-92,62.5 25 67.5 29.2,,si,"Sistán y Gedrosia siguen siendo de los partos, con los sacas recién llegados"
+clio-satavahana-dynasty-50ac,-31,160,82.5 17.2 88.3 23,Kalinga,si,"los reyes de Kalinga (Kharavela y los demás Mahameghavahana), que Cliopatria no tiene y los otros mapas solo a ratos"
+clio-kanva-dynasty-31ac,-27,160,82 17.2 88.3 26,Kalinga,si,"los reyes de Kalinga (Kharavela y los demás Mahameghavahana), que Cliopatria no tiene y los otros mapas solo a ratos"
+clio-neo-assyrian-empire-700ac,-720,-701,34.6 31.8 36.1 33.6,,si,Sargón II convierte el reino de Israel en la provincia asiria de Samaria (720 a. C.)
+clio-assyria-1800ac,-2000,-1801,42.6 35 44 36.2,,si,"la ciudad-estado de Asur, en la época de sus mercaderes de Kanesh (hacia el 2000-1800 a. C.)"
+clio-median-kingdom-615ac,-2000,-1001,51.6 28.6 53.7 31,Elam,si,"Anshan (Tall-e Malyan), la otra capital de Elam, que en Cliopatria queda justo fuera"
+clio-gojoseon-197ac,-323,-198,*,,,"Gojoseon existe desde antes del siglo IV a. C. hasta el 108 a. C.; Cliopatria empieza en el 197, con Wiman"
+clio-korean-jin-197ac,-323,-198,*,,,"el estado de Jin, al sur de Gojoseon, se conoce desde el siglo IV o III a. C."
+clio-greek-city-states-350ac,-337,-324,20 36 24.9 39.7,League of Corinth,si,"tras Queronea (338 a. C.), Filipo reúne a las ciudades griegas, menos Esparta, en la Liga de Corinto, bajo la hegemonía de Macedonia"
+clio-second-athenian-league-350ac,-337,-324,20 36 24.9 39.7,League of Corinth,si,"tras Queronea (338 a. C.), Filipo reúne a las ciudades griegas, menos Esparta, en la Liga de Corinto, bajo la hegemonía de Macedonia"
+clio-boeotian-league-350ac,-337,-324,20 36 24.9 39.7,League of Corinth,si,"tras Queronea (338 a. C.), Filipo reúne a las ciudades griegas, menos Esparta, en la Liga de Corinto, bajo la hegemonía de Macedonia"
+clio-brythons-439,410,438,*,,si,"al irse los romanos (410), Britania queda en manos de los britanos hasta que llegan los anglosajones"
+clio-aztec-triple-alliance-1453,-50,704,-99.25 19.5 -98.45 20.1,Teotihuacan,,"la ciudad misma, que en Cliopatria queda justo fuera"
+clio-aztec-triple-alliance-1453,900,1168,-99.8 19.7 -98.9 20.5,Toltec,,"Tula, la capital de los toltecas"
+clio-nabataeans-164ac,-331,-301,*,,si,los nabateos de Petra resisten a Antígono en el 312 a. C.
+clio-gupta-empire-451,732,1192,"74.5 24.5, 84.6 24.5, 84.6 28.6, 78.6 31, 77 33, 73.2 34.2, 72.3 32.4, 73.6 30, 74.5 27.5",Hindu kingdoms,si,"en el norte de la India mandan varios reinos (los tomaras de Delhi, los rashtrakutas de Kannauj, los kachchhapaghatas de Gwalior), que Cliopatria no tiene"
+clio-satavahana-dynasty-50ac,732,787,83 18.3 88 22.5,Hindu kingdoms,si,en Odisha gobiernan los Bhauma-Kara y los Somavamshi
+clio-satavahana-dynasty-50ac,840,899,83 18.3 88 22.5,Hindu kingdoms,si,en Odisha gobiernan los Bhauma-Kara y los Somavamshi
+clio-middle-kingdom-of-egypt-1800ac,-1500,-1070,32 22.9 34.3 25.7,New Kingdom of Egypt,si,"el valle del Nilo entre Esna y la segunda catarata (Edfu, Asuán, Amada), que en Cliopatria queda justo fuera del Imperio Nuevo"
+clio-hittites-1500ac,-1400,-1301,33.6 39.4 36 41,,,"Hattusa, la capital, que en Cliopatria queda justo fuera"
+clio-hittites-1500ac,-1300,-1180,33.6 39.4 36 41,,,"Hattusa, la capital, que en Cliopatria queda justo fuera"
+clio-macedonian-empire-315ac,-303,-185,"63.8 30, 70.8 30, 71.6 35.6, 68 35.6, 66 33.6, 63.8 32.4",Maurya Empire,si,"por el tratado del 303 a. C., Seleuco cede a Chandragupta la Aracosia y el Hindu Kush: en Kandahar hay edictos de Ashoka"
+clio-qin-277ac-247ac,-497,-404,111.2 37.2 113.6 38.9,Jin,si,"Taiyuan (Jinyang) es de los Zhao, primero dentro de Jin y después como reino, hasta que la toma Qin en el 247 a. C."
+clio-qin-277ac-247ac,-403,-327,111.2 37.2 113.6 38.9,Zhao,si,"Taiyuan (Jinyang) es de los Zhao, primero dentro de Jin y después como reino, hasta que la toma Qin en el 247 a. C."
+clio-qin-222ac,-1046,-227,115.2 39 117.1 40.6,Yan,,"la capital de Yan era Ji (Pekín), del siglo XI a. C. hasta que la toma Qin en el 226 a. C.; en Cliopatria queda justo fuera"
+clio-qin-dynasty-212ac,-91,5,115.2 39.5 117.4 40.7,Han Dynasty,,"Pekín es de los Han todo el tiempo (la provincia de You); en Cliopatria, del 91 a. C. al 23 queda justo fuera"
+clio-qin-dynasty-212ac,6,22,115.2 39.5 117.4 40.7,Xin Dynasty,,"Pekín es de los Han todo el tiempo (la provincia de You); en Cliopatria, del 91 a. C. al 23 queda justo fuera"
+clio-aztec-triple-alliance-1429,1440,1449,-99.7 18.9 -98.6 20,,,"Tenochtitlan, la capital, que esos años queda justo fuera"
+clio-spanish-empire-1775,1582,1771,-59.6 -35.3 -57.4 -33.7,,,Buenos Aires se funda por segunda vez en 1580

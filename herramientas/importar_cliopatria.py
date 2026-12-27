@@ -50,6 +50,7 @@ import collections
 import csv
 import io
 import json
+import math
 import pickle
 import re
 import subprocess
@@ -73,6 +74,7 @@ TMP = RAIZ / 'tmp'
 REPOSITORIO = 'https://github.com/Seshat-Global-History-Databank/cliopatria.git'
 HASTA = 1800                 # desde aquí, OpenHistoricalMap
 PRECISA_DESDE = 1500         # antes, las fronteras se dibujan como aproximadas (difuminadas)
+MIN_LIBRE, MIN_ANCHO_LIBRE = 3000, 12  # km² y km de ancho medio de un trozo sin nadie que se da a una copia (cliopatria_copias.csv, `huecos`)
 # Nombres que Cliopatria da a una fila de otra entidad: el Imperio neoasirio de 650 a 616 a. C.,
 # con Egipto, sale como «Assyrian Egypt» (con la misma id de Wikidata que el imperio).
 ALIAS = {'Assyrian Egypt': 'Neo-Assyrian Empire'}
@@ -101,23 +103,39 @@ def leer_correcciones():
 
 def leer_partes():
     """
-    Partes de filas que eran de otra entidad (herramientas/cliopatria_partes.csv):
+    Filas, o partes de filas, que eran de otra entidad (herramientas/cliopatria_partes.csv):
     [{filas, desde, hasta, zona, entidad, motivo}], con los años en astronómicos
     ([desde, hasta), como las filas) y la zona como forma de shapely. `filas` es
-    una id o el principio de varias acabado en «*»; `zona`, una caja («lon0 lat0
-    lon1 lat1») o un polígono («lon lat, lon lat, …»).
+    una id o «clio-<nombre>-*», todas las de esa entidad; `zona`, ver leer_zona();
+    `entidad`, la que es en realidad, o «-» si no era de nadie (se quita).
     """
-    partes = []
-    with open(Path(__file__).with_name('cliopatria_partes.csv'), encoding='utf-8') as f:
-        for fila in csv.DictReader(f):
-            numeros = [float(x) for x in re.split(r'[\s,]+', fila['zona'].strip())]
-            if len(numeros) == 4:
-                zona = shapely.box(*numeros)
-            else:
-                zona = shapely.Polygon(list(zip(numeros[::2], numeros[1::2])))
-            partes.append({'filas': fila['filas'], 'desde': astronomico(int(fila['desde'])), 'hasta': astronomico(int(fila['hasta'])) + 1,
-                           'años': (int(fila['desde']), int(fila['hasta'])), 'zona': zona, 'entidad': fila['entidad'], 'motivo': fila['motivo']})
-    return partes
+    return leer_zonas('cliopatria_partes.csv', 'filas')
+
+
+def leer_copias():
+    """
+    Filas cuya forma vale también en otros años (herramientas/cliopatria_copias.csv),
+    donde Cliopatria no tiene a esa entidad: [{fila, desde, hasta, zona, entidad,
+    huecos, motivo}], como en leer_partes(). `entidad`, vacía si es la misma; con
+    `huecos`, solo donde entonces no hay nadie: así se llenan los años sueltos
+    en los que un territorio conocido se quedaba sin estado.
+    """
+    return leer_zonas('cliopatria_copias.csv', 'fila')
+
+
+def leer_zonas(archivo, columna):
+    with open(Path(__file__).with_name(archivo), encoding='utf-8') as f:
+        return [{columna: fila[columna], 'desde': astronomico(int(fila['desde'])), 'hasta': astronomico(int(fila['hasta'])) + 1,
+                 'años': (int(fila['desde']), int(fila['hasta'])), 'zona': leer_zona(fila['zona']), 'entidad': fila['entidad'].strip(),
+                 'huecos': fila.get('huecos') == 'si', 'motivo': fila['motivo']} for fila in csv.DictReader(f)]
+
+
+def leer_zona(texto):
+    """Una caja («lon0 lat0 lon1 lat1»), un polígono («lon lat, lon lat, …») o, si es «*», None: en todas partes."""
+    if texto.strip() == '*':
+        return None
+    numeros = [float(x) for x in re.split(r'[\s,]+', texto.strip())]
+    return shapely.box(*numeros) if len(numeros) == 4 else shapely.Polygon(list(zip(numeros[::2], numeros[1::2])))
 
 
 def historico(anio):
@@ -131,18 +149,23 @@ def aplicar_partes(filas, partes):
     corrección, en sus años: si la fila dura más, se parte en el tiempo (antes
     y después sigue igual). El resto de la fila conserva su id en sus años (o
     la id con el año en que empieza, si la fila se partió); la parte es una
-    fila nueva con la id del resto y el nombre de la entidad. Devuelve las
-    filas y cuántas filas cambió cada corrección.
+    fila nueva con la id del resto y el nombre de la entidad, o, si pasa la fila
+    entera, con la id que tendría una fila de esa entidad. Devuelve las filas y
+    cuántas filas cambió cada corrección.
     """
     cuantas = collections.Counter()
     for k, parte in enumerate(partes):
         patron = parte['filas']
-        coincide = (lambda i: i.startswith(patron[:-1])) if patron.endswith('*') else (lambda i: i == patron)
-        plantilla = next((f for f in filas if f['nombre_en'] == parte['entidad']), None)
-        nuevas = []
+        # «clio-yan-*»: las filas de «Yan», no las de «Yan Kingdom». Y ninguna que ya haya pasado a otra entidad.
+        coincide = ((lambda f: f['id'].startswith(patron[:-1]) and f'clio-{slug(f["nombre_en"])}-*' == patron) if patron.endswith('*')
+                    else (lambda f: f['origen'] == (patron, f['nombre_en'])))
+        plantilla = la_mas_cercana(filas, parte['entidad'], parte['desde'])
+        nuevas, ids = [], {f['id'] for f in filas}
         for fila in filas:
             a, b = max(fila['desde'], parte['desde']), min(fila['hasta'], parte['hasta'])
-            trozo = solo_poligonos(fila['geo'].intersection(parte['zona'])) if coincide(fila['id']) and a < b else None
+            trozo = None
+            if a < b and coincide(fila):
+                trozo = fila['geo'] if parte['zona'] is None else solo_poligonos(fila['geo'].intersection(parte['zona']))
             if trozo is None or trozo.is_empty or trozo.area < 1e-6:
                 nuevas.append(fila)
                 continue
@@ -151,19 +174,144 @@ def aplicar_partes(filas, partes):
             if b < fila['hasta']:
                 nuevas.append({**fila, 'desde': b, 'anio': historico(b), 'id': f"{fila['id']}-{etiqueta_anio(historico(b))}"})
             id_resto = fila['id'] if fila['desde'] >= a else f"{fila['id']}-{etiqueta_anio(historico(a))}"
-            resto = solo_poligonos(fila['geo'].difference(parte['zona']))
-            if not resto.is_empty:
+            resto = None if parte['zona'] is None else solo_poligonos(fila['geo'].difference(parte['zona']))
+            entera = resto is None or resto.area < 1e-6
+            if not entera:
                 nuevas.append({**fila, 'desde': a, 'hasta': b, 'anio': historico(a), 'id': id_resto, 'geo': resto})
-            nuevas.append({
-                **fila, 'original': parte['entidad'], 'nombre_en': parte['entidad'], 'desde': a, 'hasta': b, 'anio': historico(a),
-                'id': f"{id_resto}-{slug(parte['entidad'])}", 'geo': trozo,
-                'miembro_de': list(plantilla['miembro_de']) if plantilla else [], 'wikidata': plantilla['wikidata'] if plantilla else '',
-            })
+            if parte['entidad'] != '-':
+                nuevas.append({
+                    **fila, 'original': parte['entidad'], 'nombre_en': parte['entidad'], 'desde': a, 'hasta': b, 'anio': historico(a),
+                    'id': id_libre(parte['entidad'], a, ids) if entera else f"{id_resto}-{slug(parte['entidad'])}", 'geo': trozo,
+                    # Una entidad que solo cambia de nombre sigue siendo parte de lo mismo (del Sacro Imperio), menos de una
+                    # agrupación que se llama como se llamaba ella.
+                    'miembro_de': list(plantilla['miembro_de'] if plantilla else [g for g in fila['miembro_de'] if visible(g) != fila['nombre_en']] if entera else []),
+                    'wikidata': plantilla['wikidata'] if plantilla else '',
+                })
             cuantas[k] += 1
-        filas = nuevas
+        # Dos partes de una misma fila que pasan a la misma entidad en los mismos años, juntas.
+        juntas = {}
+        for fila in nuevas:
+            clave = (fila['id'], fila['nombre_en'], fila['desde'], fila['hasta'])
+            if clave in juntas:
+                juntas[clave]['geo'] = solo_poligonos(juntas[clave]['geo'].union(fila['geo']))
+            else:
+                juntas[clave] = fila
+        filas = list(juntas.values())
     ids = [f['id'] for f in filas]
     assert len(ids) == len(set(ids)), 'cliopatria_partes.csv: dos filas con la misma id'
     return filas, cuantas
+
+
+def la_mas_cercana(filas, entidad, desde):
+    """La fila de una entidad más cercana en el tiempo (de ella salen las agrupaciones de una nueva), o None."""
+    return min((f for f in filas if f['nombre_en'] == entidad), key=lambda f: max(f['desde'] - desde, desde + 1 - f['hasta'], 0), default=None)
+
+
+def id_libre(entidad, desde, ids):
+    """La id de una fila nueva de una entidad («clio-lydia-700ac», con -2 si ya hay una), que se apunta en `ids`."""
+    base = id_ = f'clio-{slug(entidad)}-{etiqueta_anio(historico(desde))}'
+    veces = 1
+    while id_ in ids:
+        veces += 1
+        id_ = f'{base}-{veces}'
+    ids.add(id_)
+    return id_
+
+
+def libre(geo, desde, hasta, filas):
+    """
+    Lo que no tiene nadie de `geo` entre esos años: [(desde, hasta, geo), …], un
+    tramo cada vez que cambia algo a su alrededor. Los trozos que solo son el
+    roce de dos contornos que no casan no cuentan.
+    """
+    cerca = [f for f in filas if f['desde'] < hasta and f['hasta'] > desde and f['geo'].intersects(geo)]
+    cortes = sorted({desde, hasta} | {t for f in cerca for t in (f['desde'], f['hasta']) if desde < t < hasta})
+    tramos, anteriores = [], None
+    for a, b in zip(cortes, cortes[1:]):
+        vivas = [f for f in cerca if f['desde'] < b and f['hasta'] > a]
+        if anteriores == [f['id'] for f in vivas] and tramos and tramos[-1][1] == a:
+            tramos[-1][1] = b
+            continue
+        anteriores = [f['id'] for f in vivas]
+        resto = solo_poligonos(geo.difference(shapely.union_all([f['geo'] for f in vivas]))) if vivas else geo
+        buenas = []
+        for p in getattr(resto, 'geoms', [resto]):
+            grado = 111.32 * math.cos(math.radians(p.centroid.y)) if not p.is_empty else 0
+            if p.area * 111.32 * grado >= MIN_LIBRE and 2 * p.area / max(p.length, 1e-9) * grado >= MIN_ANCHO_LIBRE:
+                buenas.append(p)
+        if buenas:
+            tramos.append([a, b, shapely.MultiPolygon(buenas)])
+        else:
+            anteriores = None
+    return tramos
+
+
+def aplicar_copias(filas, copias):
+    """
+    Añade las filas de cliopatria_copias.csv: la forma de una (o lo que cae en
+    la zona), en otros años y quizá con otro nombre. Con `huecos`, solo lo que
+    entonces no tiene nadie.
+    """
+    por_id, ids, nuevas = {f['id']: f for f in filas}, {f['id'] for f in filas}, []
+    for copia in copias:
+        if copia['fila'] not in por_id:
+            sys.exit(f"cliopatria_copias.csv: no hay ninguna fila «{copia['fila']}»")
+        fila = por_id[copia['fila']]
+        entidad = copia['entidad'] or fila['nombre_en']
+        plantilla = la_mas_cercana(filas, entidad, copia['desde'])
+        geo = fila['geo'] if copia['zona'] is None else solo_poligonos(fila['geo'].intersection(copia['zona']))
+        tramos = libre(geo, copia['desde'], copia['hasta'], filas + nuevas) if copia['huecos'] else [(copia['desde'], copia['hasta'], geo)]
+        if geo.is_empty or not tramos:
+            sys.exit(f"cliopatria_copias.csv: «{copia['fila']}» no tiene nada{' libre' if copia['huecos'] else ''} en la zona de {copia['años']}")
+        for desde, hasta, forma in tramos:
+            nuevas.append({
+                'original': entidad, 'nombre_en': entidad, 'desde': desde, 'hasta': hasta, 'anio': historico(desde),
+                'id': id_libre(entidad, desde, ids), 'geo': forma,
+                'miembro_de': list(plantilla['miembro_de']) if plantilla else [], 'wikidata': plantilla['wikidata'] if plantilla else '',
+            })
+    return filas + nuevas
+
+
+def juntar(filas):
+    """
+    Una sola fila por entidad y año. Con las correcciones puede haber dos a la
+    vez (una parte que pasa a una entidad que ya tenía la suya): se unen, y si
+    no duran lo mismo, se parten en el tiempo. La fila junta lleva la id de la
+    mayor. Devuelve las filas y cuántas entidades ha tocado.
+    """
+    por_entidad = collections.defaultdict(list)
+    for f in filas:
+        por_entidad[f['nombre_en']].append(f)
+    ids, cambian = {f['id'] for f in filas}, {}
+    for entidad, suyas in por_entidad.items():
+        en_orden = sorted(suyas, key=lambda f: (f['desde'], f['hasta']))
+        if all(a['hasta'] <= b['desde'] for a, b in zip(en_orden, en_orden[1:])):
+            continue
+        cortes, nuevas, dadas = sorted({x for f in suyas for x in (f['desde'], f['hasta'])}), [], set()
+        for a, b in zip(cortes, cortes[1:]):
+            vivas = [f for f in en_orden if f['desde'] <= a and b <= f['hasta']]
+            de = {f['id'] for f in vivas}
+            if not vivas:
+                continue
+            if nuevas and nuevas[-1]['hasta'] == a and nuevas[-1]['de'] == de:
+                nuevas[-1]['hasta'] = b
+                continue
+            mayor = max(vivas, key=lambda f: f['geo'].area)
+            geo = mayor['geo'] if len(vivas) == 1 else solo_poligonos(shapely.make_valid(shapely.union_all([f['geo'] for f in vivas])))
+            id_ = mayor['id'] if mayor['id'] not in dadas else id_libre(entidad, a, ids)
+            dadas.add(id_)
+            nuevas.append({**mayor, 'desde': a, 'hasta': b, 'anio': historico(a), 'geo': geo, 'id': id_, 'de': de})
+        cambian[entidad] = nuevas
+    salida, puestas = [], set()
+    for f in filas:
+        if f['nombre_en'] not in cambian:
+            salida.append(f)
+        elif f['nombre_en'] not in puestas:
+            puestas.add(f['nombre_en'])
+            salida.extend(cambian[f['nombre_en']])
+    ids = [f['id'] for f in salida]
+    assert len(ids) == len(set(ids)), 'juntar: dos filas con la misma id'
+    return salida, len(cambian)
 
 
 def colores_previos(filas):
@@ -283,6 +431,7 @@ def main():
             base = f'clio-{"grupo-" if nombre.startswith("(") else ""}{slug(fila["nombre_en"])}-{etiqueta_anio(p["FromYear"])}'
             usadas[base] += 1
             fila['id'] = base if usadas[base] == 1 else f'{base}-{usadas[base]}'
+            fila['origen'] = (fila['id'], fila['nombre_en'])  # aunque la fila se parta en el tiempo (ver aplicar_partes)
             (agrupaciones if nombre.startswith('(') else filas).append(fila)
         print(f'{len(filas)} filas de {len({f["nombre_en"] for f in filas})} entidades y {len(agrupaciones)} de agrupaciones, '
               f'del {min(f["anio"] for f in filas)} al {HASTA}')
@@ -299,13 +448,20 @@ def main():
         sin_fila = sorted(set(correcciones) - {f['id'] for f in filas})
         if sin_fila:
             sys.exit(f'cliopatria_correcciones.csv: no hay ninguna fila {sin_fila}')
-        # Partes de filas que eran de otra entidad (Ática y Beocia no eran de la Corona de Aragón después de 1388).
+        # Filas, o partes, que eran de otra entidad (Ática y Beocia no eran de la Corona de Aragón después de 1388), y
+        # las que valen también en otros años (el reino de Judá, hasta que cae Jerusalén).
         partes = leer_partes()
         filas, cuantas = aplicar_partes(filas, partes)
         for k, parte in enumerate(partes):
             if not cuantas[k]:
-                sys.exit(f"cliopatria_partes.csv: «{parte['filas']}» no tiene ninguna fila con algo en su zona en {parte['años']}")
+                sys.exit(f"cliopatria_partes.csv: «{parte['filas']}» no tiene ninguna fila con algo en su zona en {parte['años']} («{parte['entidad']}»)")
         print(f'  partes pasadas a otra entidad: {sum(cuantas.values())} filas')
+        copias = leer_copias()
+        filas, juntadas = juntar(aplicar_copias(filas, copias))
+        print(f'  {len(copias)} filas copiadas a otros años; {juntadas} entidades con dos filas a la vez, juntadas')
+        antes, agrupaciones = agrupaciones, con_miembros(agrupaciones, filas)
+        if len(antes) != len(agrupaciones) or any((a['desde'], a['hasta']) != (b['desde'], b['hasta']) for a, b in zip(antes, agrupaciones)):
+            print(f'  agrupaciones sin miembros en algunos años: de {len(antes)} filas quedan {len(agrupaciones)}')
 
         # 2. Topología: todas las filas en un TopoJSON con las fronteras compartidas, simplificado a unos 500 m.
         capa = tmp / 'clio.geojson'
@@ -401,11 +557,36 @@ def main():
     with open(TMP / 'clio-formas.pkl', 'wb') as fp:
         pickle.dump({'formas': [{'id': f['id'], 'desde': f['desde'], 'hasta': f['hasta'], 'nombre': nombres[f['n']], 'forma': f['forma'],
                                  'celdas': f['celdas']} for f in filas]}, fp)
-    escribir_fuentes(version, fecha, filas, agrupaciones, len(nombres), traducidos, descartadas, len(arcos), partes, cuantas)
+    escribir_fuentes(version, fecha, filas, agrupaciones, len(nombres), traducidos, descartadas, len(arcos), partes, cuantas, copias)
     print(f'{len(filas)} filas, {len(nombres)} nombres ({traducidos} traducidos)')
     sin = sorted({n[0] for n in nombres if n[1] == n[0] and n[2] == n[0] and re.search(r'[a-z]', n[0])})
     if sin:
         print(f'  sin traducir ({len(sin)}): ' + ', '.join(sin[:20]) + (' …' if len(sin) > 20 else ''))
+
+
+def con_miembros(agrupaciones, filas):
+    """
+    Las agrupaciones, solo en los años en que tienen algún miembro. Si el único
+    que tenían ha cambiado de nombre con una corrección (el Imperio macedonio de
+    antes de Alejandro, que es el Reino de Macedonia), no ponen el viejo.
+    """
+    miembros = collections.defaultdict(list)
+    for f in filas:
+        for g in f['miembro_de']:
+            miembros[visible(g)].append((f['desde'], f['hasta']))
+    salida = []
+    for g in agrupaciones:
+        cortes = sorted({g['desde'], g['hasta']} | {t for par in miembros[g['nombre_en']] for t in par if g['desde'] < t < g['hasta']})
+        tramos = []
+        for a, b in zip(cortes, cortes[1:]):
+            if any(d <= a and b <= h for d, h in miembros[g['nombre_en']]):
+                if tramos and tramos[-1][1] == a:
+                    tramos[-1][1] = b
+                else:
+                    tramos.append([a, b])
+        for k, (a, b) in enumerate(tramos):
+            salida.append({**g, 'desde': a, 'hasta': b, 'id': g['id'] if not k else f"{g['id']}-{etiqueta_anio(historico(a))}"})
+    return salida
 
 
 def quitar_z(c):
@@ -414,19 +595,32 @@ def quitar_z(c):
 
 
 def zona_legible(zona):
-    """«la caja 21.5–24.4° E, 37.5–39.2° N» (o el polígono, si no es una caja)."""
+    """«la caja 21.5–24.4° E, 37.5–39.2° N» (o el polígono, si no es una caja; o toda la fila, si no hay zona)."""
+    if zona is None:
+        return 'todo'
     x0, y0, x1, y1 = zona.bounds
     caja = f'{x0:g}–{x1:g}° E, {y0:g}–{y1:g}° N'
     return f'la caja {caja}' if zona.equals(shapely.box(x0, y0, x1, y1)) else f'un polígono dentro de {caja}'
 
 
-def escribir_fuentes(version, fecha, filas, agrupaciones, n_nombres, traducidos, descartadas, n_arcos, partes, cuantas):
+def escribir_fuentes(version, fecha, filas, agrupaciones, n_nombres, traducidos, descartadas, n_arcos, partes, cuantas, copias):
     lineas = '\n'.join(f'  - {motivo}: {n} filas.' for motivo, n in descartadas.items())
     años = lambda d, h: f'{"desde el " + str(d) if d is not None else ""}{" " if d is not None and h is not None else ""}{"hasta el " + str(h) if h is not None else ""}'  # noqa: E731
     años_corregidos = '\n'.join(f'  - `{id_}`: {años(d, h)} (años históricos: el negativo, antes de Cristo), porque {motivo}'
                                  for id_, (d, h, motivo) in leer_correcciones().items())
-    partes_corregidas = '\n'.join(f"  - `{p['filas']}`, de {p['años'][0]} a {p['años'][1]}: lo que cae en {zona_legible(p['zona'])} pasa a «{p['entidad']}» "
-                                   f"({cuantas[k]} {'fila' if cuantas[k] == 1 else 'filas'}), porque {p['motivo']}" for k, p in enumerate(partes))
+    # Las correcciones con el mismo motivo, juntas.
+    por_motivo = collections.OrderedDict()
+    for k, p in enumerate(partes):
+        por_motivo.setdefault(p['motivo'], []).append((p, cuantas[k]))
+    partes_corregidas = '\n'.join('  - ' + '; '.join(
+        f"`{p['filas']}`, de {p['años'][0]} a {p['años'][1]}: {zona_legible(p['zona'])} → {'nadie' if p['entidad'] == '-' else '«' + p['entidad'] + '»'} "
+        f"({n} {'fila' if n == 1 else 'filas'})" for p, n in suyas) + f'. Porque {motivo}.' for motivo, suyas in por_motivo.items())
+    def lista_copias(cuales):
+        por_motivo = collections.OrderedDict()
+        for c in cuales:
+            cuando = f"en {c['años'][0]}" if c['años'][0] == c['años'][1] else f"de {c['años'][0]} a {c['años'][1]}"
+            por_motivo.setdefault(c['motivo'], []).append(f"`{c['fila']}`, {cuando}: {zona_legible(c['zona'])}{' → «' + c['entidad'] + '»' if c['entidad'] else ''}")
+        return '\n'.join(f"  - {'; '.join(suyas)}. Porque {motivo}." for motivo, suyas in por_motivo.items())
     (SALIDA / 'FUENTES-CLIOPATRIA.md').write_text(f"""# Fronteras del 3400 a. C. a 1800: Cliopatria
 
 - Fuente: [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria), del Seshat Global History Databank, versión {version or '¿?'} ({fecha or 'fecha desconocida'}). Descripción: Bennett, J. S. et al. (2025), «Cliopatria – A geospatial database of world-wide political entities from 3400BCE to 2024CE», *Scientific Data* 12, 247.
@@ -436,8 +630,12 @@ def escribir_fuentes(version, fecha, filas, agrupaciones, n_nombres, traducidos,
 - Agrupaciones (nombres entre paréntesis, como «(Holy Roman Empire)»): {len(agrupaciones)} filas. Sus miembros las cubren enteras, así que no se pintan: ponen su nombre y, las que son un mismo estado o imperio (lista en el script), el color de sus miembros.
 - Corregido al importar: el Imperio neoasirio de 650 a 616 a. C. viene como «Assyrian Egypt»; se le da su nombre. Y los años de estas filas (`herramientas/cliopatria_correcciones.csv`; la id no cambia):
 {años_corregidos}
-- Y estas partes de filas, que eran de otra entidad (`herramientas/cliopatria_partes.csv`; la fila se parte en el tiempo si hace falta, y la parte es una fila nueva con la id del resto y el nombre de la entidad):
+- Filas, o partes de filas, con el nombre de otra entidad o donde no había ninguna (`herramientas/cliopatria_partes.csv`; la fila se parte en el tiempo si hace falta). Salen de comparar dónde y cuándo pone Cliopatria cada estado con lo que dicen Wikipedia y Wikidata (las fichas de unos 1100 estados y 900 pueblos, bajadas el 25 de diciembre de 2026), con el mapa de historical-basemaps de esos años y con lo que cuentan los manuales (quién mandaba en cada época en unas 300 ciudades); solo están los errores claros, no las fronteras discutibles:
 {partes_corregidas}
+- Filas cuya forma vale también en otros años (`herramientas/cliopatria_copias.csv`), donde Cliopatria se salta a esa entidad:
+{lista_copias(c for c in copias if not c['huecos'])}
+- Y las que llenan años en blanco: territorios conocidos que entre un estado y el siguiente se quedaban sin nadie. Ahí la forma es la de una fila de antes o de después, y solo la parte que en esos años no tiene ningún otro estado:
+{lista_copias(c for c in copias if c['huecos'])}
 - Colores: cada fila conserva el de la importación anterior (si no, el reparto en cadena los cambiaría al volver a importar); las nuevas, distinto del de sus vecinas.
 - Descartado:
 {lineas}

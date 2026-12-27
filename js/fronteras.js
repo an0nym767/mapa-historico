@@ -26,8 +26,8 @@
  *
  * Correcciones propias (base/propio/fronteras.geojson del repositorio de
  * datos): una forma con la id de una de aquí la sustituye; con ocultar = si,
- * la quita; sin geometría, solo le cambia el nombre o el color; con una id
- * nueva, se añade en sus fechas.
+ * la quita; sin geometría, solo le cambia el nombre, el color o la clase; con
+ * una id nueva, se añade en sus fechas.
  *
  * Sustituciones: la mancha de un elemento puede decir que representa a unas
  * formas de aquí (propiedad «sustituye» de sus geometrías). Mientras la mancha
@@ -44,23 +44,44 @@
  * Los bordes contra tierra sin estado van además como puntos, cada
  * PASO_FRENTE_KM: el mapa político los dibuja como un mapa de calor del color
  * de la tierra, que desvanece el color del estado hacia el borde (js/mapa.js).
+ *
+ * Lo que no era un estado (pueblos, culturas, ciudades sin gobierno común,
+ * imperios de las estepas, zonas de influencia: la `clase` de cada pieza, ver
+ * CLASES) no lleva ni línea ni color, sino una trama que se apaga hacia su borde
+ * (trama.js, en teselas que se pintan aquí). Para los estados que tiene al lado,
+ * es tierra sin estado. Una forma propia puede llevar también su `clase`.
  */
 
+import { mezclar } from './colores.js';
 import { cajaDeGeometria, listaDeCambios } from './encuadre.js';
 import { historico, leerFecha, periodo } from './fechas.js';
 import { Cosidas, MAR, SIN_ESTADO } from './fronteras-cosidas.js';
 import { SIEMPRE_ANTES, SIEMPRE_DESPUES } from './tiempo.js';
 import { cajasSeTocan, lineaFueraDe, poligonoEnCaja, poligonosDe, prepararZona, puntoEnPoligonos, puntoEnZona, tramoEnBorde } from './recorte.js';
+import { ejeParaNombre, pintarTrama, prepararTrama, prepararZonaDeTrama } from './trama.js';
 
 /** Paleta suave, a juego con el papel del mapa; los importadores reparten estos 8 colores. */
 // Sin azules: en tierra se confundirían con el mar.
 export const PALETA = ['#d9b38c', '#a9c4a0', '#c9a3b8', '#bcbd80', '#e0c47a', '#a9a5dc', '#d4a59a', '#9ccfc0'];
 
+/**
+ * Qué era una entidad (herramientas/clases.csv; las fuentes la guardan con su número en esta lista). El primero, el único
+ * con línea y color. El nombre de una confederación (o un imperio de las estepas) y el de una zona de influencia se
+ * escriben como el de un estado; los demás, en cursiva y a lo largo de su territorio.
+ */
+export const CLASES = ['estado', 'confederacion', 'influencia', 'pueblo', 'cultura', 'ciudades'];
+const ESTADO = 0, COMO_ESTADO = new Set([0, 1, 2]);
 const VACIO = { type: 'FeatureCollection', features: [] };
 const TODO_EL_MUNDO = [-180, -90, 180, 90];
 /** Columnas de la tabla de nombres: inglés (el original), español y alemán. Otros idiomas usan el inglés. */
 const COLUMNA = { en: 0, es: 1, de: 2 };
 const HB = 0, RELLENO = 1, OHM = 2, COSIDA = 3; // fuentes
+/** De qué color es la trama de lo que no era un estado: sobre los biomas, sepia; en el mapa político, el de su color, oscurecido. */
+const SEPIA = '#543a2b', TINTAS = PALETA.map(color => [mezclar(color, SEPIA, 0.5), 0.55]);
+/** Cuántas tramas se guardan: MapLibre puede estar pidiendo aún teselas de la de antes. */
+const GUARDAR_TRAMAS = 8;
+/** Con cuántos puntos por contorno, más o menos, se busca dónde escribir el nombre de un pueblo. */
+const PUNTOS_ROTULO = 120;
 
 /** Arcos de un TopoJSON cuantizado → un Float32Array con todos los puntos en grados y dónde empieza cada arco. */
 function decodificar(topo) {
@@ -102,7 +123,7 @@ function bits(base64) {
   return k => ((bytes[k >> 3] ?? 0) >> (k & 7)) & 1;
 }
 
-/** Si una pieza sale de historical-basemaps, para lo que otra fuente no tiene. */
+/** Si una pieza sale de historical-basemaps, para lo que otra fuente no tiene (o es uno de los pueblos de la Antigüedad). */
 const esRelleno = ({ fuente, id }) => fuente === RELLENO || (fuente === COSIDA && !/^(clio|ohm)-/.test(id));
 
 /** Índices de arco de una geometría de TopoJSON (sin el signo del sentido). */
@@ -122,11 +143,18 @@ export class Fronteras {
   constructor(base) {
     this.base = base;
     this.cache = new Map(); // épocas ya armadas (las últimas)
+    this.tramas = new Map(); // versión → lo que hace falta para pintar la trama de esos años (tramaDe)
+    this.rotulos = new Map(); // los nombres de los pueblos ya colocados (rotulo)
+    // De una forma que sigue igual de un año a otro (fronteras-cosidas.js devuelve la misma lista), sin repetir las cuentas:
+    this.rotulosDe = new WeakMap(); // dónde va su nombre
+    this.preparadas = new WeakMap(); // lo que hace falta para su trama
+    this.revision = 0; // cuántas veces se han puesto las correcciones propias
     this.propias = [];
     this.nombresPropios = [];
     this.ocultas = new Set();
     this.renombradas = new Map();
     this.recoloreadas = new Map();
+    this.reclasificadas = new Map();
     this.sustitucionesCrudas = [];
     this.sustituciones = []; // [{ids: Set, desde, hasta}]
     this.zonas = []; // [{id, desde, hasta, poligonos, lados, caja}] (ver recorte.js)
@@ -161,6 +189,7 @@ export class Fronteras {
     const desplazamiento = indice.nombres.length;
     const desplazamientoCosidas = desplazamiento + indiceOhm.nombres.length;
     this.etiquetasHb = indice.etiquetas;
+    const claseHb = n => (n === undefined ? ESTADO : Number(indice.clases[n]));
 
     // Todas las formas, con el intervalo en que se ven.
     this.piezas = [];
@@ -171,20 +200,20 @@ export class Fronteras {
         // Una corrección puede acortar las fechas de una forma (los neandertales del mapa del 123 000 a. C. no llegan
         // al 10 000 a. C.; ver herramientas/fronteras_correcciones.csv).
         const pr = g.properties;
-        this.piezas.push({ fuente: HB, g, id: g.id, desde: Math.max(inst.inicio, pr.d ?? inst.inicio), hasta: Math.min(hasta, pr.h ?? hasta), n: pr.n, p: pr.p, c: pr.c, objeto: inst.objeto });
+        this.piezas.push({ fuente: HB, g, id: g.id, desde: Math.max(inst.inicio, pr.d ?? inst.inicio), hasta: Math.min(hasta, pr.h ?? hasta), n: pr.n, p: pr.p, c: pr.c, clase: claseHb(pr.n), objeto: inst.objeto });
       }
     });
     this.indiceRelleno = []; // relleno i → su posición en this.piezas
     topoRellenos.objects.rellenos?.geometries.forEach((g, i) => {
       const pr = g.properties;
       this.indiceRelleno[i] = this.piezas.length;
-      this.piezas.push({ fuente: RELLENO, g, id: g.id, desde: pr.d, hasta: pr.h ?? SIEMPRE_DESPUES, n: pr.n, p: pr.p, c: pr.c, i, etiqueta: indice.rellenos.etiquetas[i] });
+      this.piezas.push({ fuente: RELLENO, g, id: g.id, desde: pr.d, hasta: pr.h ?? SIEMPRE_DESPUES, n: pr.n, p: pr.p, c: pr.c, clase: claseHb(pr.n), i, etiqueta: indice.rellenos.etiquetas[i] });
     });
     Object.values(topoOhm.objects)[0].geometries.forEach((g, i) => {
       const pr = g.properties;
       this.ohm.indice[i] = this.piezas.length;
       this.piezas.push({
-        fuente: OHM, g, id: g.id, desde: pr.d, hasta: pr.h ?? SIEMPRE_DESPUES, n: pr.n + desplazamiento, p: pr.p, c: pr.c, i,
+        fuente: OHM, g, id: g.id, desde: pr.d, hasta: pr.h ?? SIEMPRE_DESPUES, n: pr.n + desplazamiento, p: pr.p, c: pr.c, clase: ESTADO, i,
         etiqueta: indiceOhm.etiquetas[i], porTiempo: indiceOhm.etiquetasPorTiempo?.[i],
       });
     });
@@ -201,12 +230,13 @@ export class Fronteras {
       if (pieza.g) pieza.arcos = arcosDe(pieza.g);
       pieza.tam = pieza.etiqueta?.[3] ?? 0;
     }
+    // Las piezas que se ven, con su caja: a unas pocas las tapan otras del todo, y no la tienen.
+    const seVen = this.piezas.map(p => [p, this.cajaDePieza(p)]).filter(([, [oeste, , este]]) => oeste <= este);
     // Las épocas: entre dos de estos años no cambia nada (las sustituciones añaden los suyos: prepararPropias).
-    this.cortesBase = Float64Array.from(new Set([...this.piezas, ...this.agrupaciones].flatMap(p => [p.desde, p.hasta])
+    this.cortesBase = Float64Array.from(new Set([...seVen.map(([p]) => p), ...this.agrupaciones].flatMap(p => [p.desde, p.hasta])
       .filter(t => t > SIEMPRE_ANTES && t < SIEMPRE_DESPUES))).sort();
     this.cortes = this.cortesBase;
-    // Y dónde: cada pieza, en su caja (a unas pocas las tapan otras del todo, y no la tienen); el nombre de una agrupación, en su punto.
-    const seVen = this.piezas.map(p => [p, this.cajaDePieza(p)]).filter(([, [oeste, , este]]) => oeste <= este);
+    // Y dónde: cada pieza, en su caja; el nombre de una agrupación, en su punto.
     this.cambiosBase = [...seVen.flatMap(([p, caja]) => this.cambiosEn(p, caja)), ...this.agrupaciones.flatMap(g => this.cambiosEn(g, [g.lon, g.lat, g.lon, g.lat]))];
     this.cambios = listaDeCambios(this.cambiosBase.slice());
     // Dónde está cada id (una forma de OHM o un relleno pueden ser varias piezas, en distintos años).
@@ -280,6 +310,9 @@ export class Fronteras {
     return (pieza.caja = [x0, y0, x1, y1]);
   }
 
+  /** Qué era una pieza (su número en CLASES): lo que dice la capa base o, si la hay, una corrección propia. */
+  claseDe(pieza) { return this.reclasificadas.get(pieza.id) ?? pieza.clase; }
+
   /** Años [desde, hasta) en que se ve alguna pieza con esa id. */
   rango(id) {
     const piezas = this.piezasDeId.get(id).map(k => this.piezas[k]);
@@ -317,9 +350,10 @@ export class Fronteras {
   }
 
   /**
-   * GeoJSON del año t, para MapLibre: formas (con su color), líneas
-   * (fronteras nítidas, difusas y bordes contra tierra sin estado) y puntos
-   * para los nombres (en todos los idiomas).
+   * Lo que se ve en el año t: el GeoJSON de las formas (los estados, con su
+   * color), las líneas (fronteras nítidas, difusas y bordes contra tierra sin
+   * estado) y los puntos para los nombres (en todos los idiomas); y qué trama es
+   * la de lo que no era un estado, para pedir sus teselas (tramaDe, tesela).
    */
   mapa(t, idiomas) {
     const clave = this.epoca(t);
@@ -335,10 +369,18 @@ export class Fronteras {
       else if (!sustituidas.has(pieza.id)) visibles.push(k);
     });
 
+    // Lo que no era un estado va aparte, con su trama; para los estados que tiene al lado, ahí no hay ninguno.
+    const deEstado = k => this.claseDe(this.piezas[k]) === ESTADO, estados = visibles.filter(deEstado), demas = visibles.filter(k => !deEstado(k));
     // Formas: de mayor a menor, para que la menor quede encima si una cae dentro de otra (en OHM pasa: los Estados
     // Confederados dentro de los Estados Unidos, una ocupación, una reclamación…).
-    const formas = [], conArea = new Set();
-    for (const k of [...visibles].sort((a, b) => this.piezas[b].tam - this.piezas[a].tam)) {
+    const formas = [], conArea = new Set(), sinEstado = new Map(); // sinEstado: las formas de los demás
+    for (const k of demas) {
+      const geometry = this.geometria(this.piezas[k], t);
+      if (!geometry) continue;
+      conArea.add(k);
+      sinEstado.set(k, geometry);
+    }
+    for (const k of [...estados].sort((a, b) => this.piezas[b].tam - this.piezas[a].tam)) {
       const pieza = this.piezas[k];
       if (pieza.n === undefined) continue; // las tierras sin estado no se colorean
       const geometry = this.geometria(pieza, t);
@@ -347,7 +389,7 @@ export class Fronteras {
       formas.push({ type: 'Feature', properties: { id: pieza.id, c: this.recoloreadas.get(pieza.id) ?? pieza.c ?? 0, ...(pieza.fuente === COSIDA ? { cosida: true } : {}) }, geometry });
     }
 
-    const { nitidas, difusas, frentes, rios } = this.cosidas.tiene(t) ? this.lineasCosidas(t, visibles, ocultas) : this.lineasSueltas(visibles, ocultas);
+    const { nitidas, difusas, frentes, rios } = this.cosidas.tiene(t) ? this.lineasCosidas(t, estados, ocultas) : this.lineasSueltas(estados, ocultas);
     // Las zonas de este año: dentro, nada de la capa base (las líneas se recortan; los colores los tapa la máscara).
     const zonas = this.zonas.filter(z => z.desde <= t && t < z.hasta);
     const fuera = lista => (zonas.length ? lista.flatMap(l => lineaFueraDe(l, zonas)) : lista);
@@ -374,7 +416,9 @@ export class Fronteras {
     // Uno por estado (y por cada parte muy grande); si el mapa tiene formas con fechas propias, cada uno con los años
     // en que vale (d, h): Homo sapiens no se escribe en Europa antes de que llegue.
     for (const [lon, lat, n, z, tam, d, h] of this.etiquetasHb[objeto] || []) {
-      if (conForma.has(n) && (d === undefined || (d <= t && t < h))) puntos.push({ lon, lat, n, z, tam });
+      if (!conForma.has(n) || (d !== undefined && !(d <= t && t < h))) continue;
+      const suya = [...sinEstado].find(([k, g]) => this.piezas[k].n === n && puntoEnPoligonos(lon, lat, poligonosDe(g)));
+      puntos.push({ lon, lat, n, z, tam, ...(suya ? this.rotulo(...suya, [lon, lat]) : {}) });
     }
     const nombreEs = pieza => pieza.n === undefined ? null : this.nombres[pieza.n][1];
     const enPrincipal = new Set(visibles.filter(k => this.piezas[k].fuente !== HB && !esRelleno(this.piezas[k])).map(k => nombreEs(this.piezas[k])));
@@ -392,12 +436,13 @@ export class Fronteras {
       for (const alternativa of pieza.porTiempo || []) {
         if (alternativa[0] <= t && t < (alternativa[1] ?? SIEMPRE_DESPUES)) etiqueta = alternativa.length > 2 ? alternativa.slice(2) : null;
       }
-      if (etiqueta) puntos.push({ lon: etiqueta[0], lat: etiqueta[1], n: pieza.n, z: etiqueta[2], tam: etiqueta[3] });
+      const rotulo = sinEstado.has(k) ? this.rotulo(k, sinEstado.get(k), etiqueta) : {};
+      if (etiqueta || rotulo.z !== undefined) puntos.push({ lon: etiqueta?.[0], lat: etiqueta?.[1], n: pieza.n, z: etiqueta?.[2], tam: etiqueta?.[3], ...rotulo });
     }
-    const nombres = puntos.filter(({ lon, lat }) => !zonas.some(zona => puntoEnZona(lon, lat, zona))).map(({ lon, lat, n, z, tam, renombre }) => ({
+    const nombres = puntos.filter(({ lon, lat }) => !zonas.some(zona => puntoEnZona(lon, lat, zona))).map(({ lon, lat, n, z, tam, renombre, giro, largo }) => ({
       type: 'Feature',
       properties: {
-        z, tam,
+        z, tam, ...(giro === undefined ? {} : { giro, largo }),
         ...Object.fromEntries(idiomas.map(codigo => [`nombre_${codigo}`, this.nombres[n][COLUMNA[codigo] ?? 0]])),
         ...(renombres.get(n) || {}),
         ...(renombre || {}),
@@ -407,10 +452,128 @@ export class Fronteras {
 
     // La máscara de cada zona: tapa los colores de la capa base (debajo de los de las formas propias).
     for (const zona of zonas) formas.push({ type: 'Feature', properties: { mascara: true }, geometry: { type: 'MultiPolygon', coordinates: zona.poligonos } });
-    const resultado = { formas: { type: 'FeatureCollection', features: formas }, lineas, nombres: { type: 'FeatureCollection', features: nombres } };
+    const resultado = {
+      formas: { type: 'FeatureCollection', features: formas }, lineas, nombres: { type: 'FeatureCollection', features: nombres }, trama: this.tramaDe(t, sinEstado, visibles, ocultas, zonas, propias.pueblos),
+    };
     this.cache.set(clave, resultado);
     if (this.cache.size > 6) this.cache.delete(this.cache.keys().next().value);
     return resultado;
+  }
+
+  /**
+   * Cómo se escribe el nombre de lo que no era un estado: si no va como el de uno
+   * (COMO_ESTADO), a lo largo de su territorio: {lon, lat, giro, largo} (ver
+   * ejeParaNombre, en trama.js). Los pueblos de la Antigüedad no traen calculado
+   * dónde va: se busca aquí, en lo que se ve de cada uno ({…, z, tam}).
+   * @param {number} k  su posición en this.piezas
+   * @param {number[]|null} etiqueta  dónde va, si se sabe: [lon, lat, …]
+   */
+  rotulo(k, geometria, etiqueta) {
+    const clase = this.claseDe(this.piezas[k]);
+    if (etiqueta && COMO_ESTADO.has(clase)) return {};
+    const poligonos = poligonosDe(geometria), guardado = this.rotulosDe.get(poligonos);
+    if (guardado?.clase === clase && guardado.lon === etiqueta?.[0]) return guardado.rotulo;
+    const clave = `${k}|${clase}|${etiqueta?.[0]}|${poligonos.map(([borde]) => `${borde.length},${borde[0]},${borde[borde.length >> 1]}`).join(';')}`;
+    if (!this.rotulos.has(clave)) {
+      // Con los contornos aligerados: para un nombre sobra detalle, y son muchos.
+      const ligeros = poligonos.map(p => p.map(anillo => aligerar(anillo, PUNTOS_ROTULO)));
+      let punto = etiqueta, mas = {};
+      if (!punto) {
+        const { coordenadas, z, tam } = puntoParaNombre({ type: 'MultiPolygon', coordinates: ligeros }, null, true);
+        punto = coordenadas;
+        mas = { lon: punto[0], lat: punto[1], z, tam };
+      }
+      const suyo = !COMO_ESTADO.has(clase) && ligeros.find(p => puntoEnPoligonos(punto[0], punto[1], [p]));
+      if (this.rotulos.size > 2000) this.rotulos.clear();
+      this.rotulos.set(clave, { ...mas, ...(suyo ? ejeParaNombre(suyo, punto) : COMO_ESTADO.has(clase) ? {} : { giro: 0, largo: 0 }) });
+    }
+    const rotulo = this.rotulos.get(clave);
+    this.rotulosDe.set(poligonos, { clase, lon: etiqueta?.[0], rotulo });
+    return rotulo;
+  }
+
+  /**
+   * La trama del año t: lo que hace falta para pintar sus teselas (trama.js) se
+   * queda en this.tramas, y aquí se devuelve su versión, un número que solo
+   * cambia si cambia algo en ella (0: no hay nada que pintar).
+   *
+   * Cada uno se apaga hacia sus líneas contra tierra sin estado o contra otro que
+   * tampoco lo era, pero no contra un estado ni contra el mar, donde sí se sabe
+   * hasta dónde llegaba. Tampoco donde lo de al lado lo ha redibujado una
+   * corrección propia. `propios` son las formas propias que tampoco eran un
+   * estado, con sus bordes (lineasPropias).
+   */
+  tramaDe(t, sinEstado, visibles, ocultas, zonas, propios) {
+    if (!sinEstado.size && !propios.size) return 0;
+    const bordes = new Map([...sinEstado.keys()].map(k => [k, []]));
+    let version = 2166136261;
+    const apuntar = x => { version = Math.imul(version ^ x, 16777619) >>> 0; };
+    const seVen = new Set(visibles.filter(k => this.piezas[k].n !== undefined)), nombre = k => this.nombres[this.piezas[k].n][1];
+    const seApaga = (k, otros) => !otros.some(o => ocultas.has(o) || (seVen.has(o) && (!sinEstado.has(o) || nombre(o) === nombre(k))));
+    const huellas = new Map(); // de los bordes de cada uno
+    const poner = (k, fuente, arco, apaga) => {
+      const linea = 8 * arco + 2 * fuente + apaga;
+      apuntar(k); apuntar(linea);
+      huellas.set(k, Math.imul((huellas.get(k) || 0) ^ linea, 16777619) + 1);
+      if (apaga) bordes.get(k).push(this.arco(fuente, arco));
+    };
+    if (this.cosidas.tiene(t)) {
+      this.cosidas.enElAnio(t, (arco, ...lados) => {
+        const piezas = lados.map(i => (i >= 0 ? this.primeraCosida + i : i));
+        piezas.forEach((k, j) => {
+          if (!sinEstado.has(k)) return;
+          const otro = lados[1 - j];
+          poner(k, COSIDA, arco, otro !== MAR && !this.cosidas.oculta(arco) && seApaga(k, otro >= 0 ? [piezas[1 - j]] : []));
+        });
+      });
+    } else {
+      const deLinea = new Map(), clave = (fuente, arco) => 4 * arco + fuente; // línea → las formas que la tienen
+      for (const k of [...visibles, ...ocultas]) {
+        for (const a of this.piezas[k].arcos) {
+          const c = clave(this.piezas[k].fuente, a);
+          if (deLinea.has(c)) deLinea.get(c).push(k); else deLinea.set(c, [k]);
+        }
+      }
+      for (const k of sinEstado.keys()) {
+        const { fuente, arcos } = this.piezas[k];
+        for (const a of arcos) {
+          const deOhm = fuente === RELLENO ? (this.costuras.get(a) || []).flatMap(b => deLinea.get(clave(OHM, b)) || []) : [];
+          poner(k, fuente, a, !this.costa[fuente](a) && seApaga(k, [...deLinea.get(clave(fuente, a)).filter(o => o !== k), ...deOhm]));
+        }
+      }
+    }
+    for (const { id } of [...zonas, ...[...propios.keys()].map(f => f.properties)]) for (const letra of id) apuntar(letra.charCodeAt(0));
+    apuntar(this.revision); // las zonas, las formas propias y los colores cambian con las correcciones propias
+    version ||= 1;
+    if (!this.tramas.has(version)) {
+      // Lo de un pueblo que sigue igual que en el año de antes, tal como está.
+      const preparado = (k, poligonos) => {
+        const c = this.recoloreadas.get(this.piezas[k].id) ?? this.piezas[k].c ?? 0, huella = huellas.get(k), antes = this.preparadas.get(poligonos);
+        if (antes?.c === c && antes.huella === huella) return antes.trama;
+        const trama = prepararTrama(poligonos, bordes.get(k), c);
+        this.preparadas.set(poligonos, { c, huella, trama });
+        return trama;
+      };
+      this.tramas.set(version, {
+        pueblos: [...sinEstado].map(([k, geometria]) => preparado(k, poligonosDe(geometria))),
+        zonas: zonas.map(zona => prepararZonaDeTrama(zona.poligonos)),
+        propios: [...propios].map(([f, suyos]) => prepararTrama(poligonosDe(f.geometry), suyos, f.properties.c)),
+      });
+      if (this.tramas.size > GUARDAR_TRAMAS) this.tramas.delete(this.tramas.keys().next().value);
+    }
+    return version;
+  }
+
+  /**
+   * Una tesela de la trama, como ImageBitmap.
+   * @param {number} pedido.version  de qué año (lo que devolvió tramaDe)
+   * @param {string} pedido.estilo  'lineas' (sobre los biomas, todas del mismo sepia) o 'colores' (cada uno, del suyo, oscurecido)
+   * @param {number} pedido.escala  píxeles de la imagen por píxel del mapa
+   */
+  async tesela({ version, z, x, y, estilo, escala }) {
+    const trama = this.tramas.get(version), tinta = estilo === 'colores' ? c => TINTAS[c] : () => [SEPIA, 0.45];
+    const lienzo = trama && pintarTrama(trama, z, x, y, tinta, escala);
+    return lienzo?.transferToImageBitmap ? lienzo.transferToImageBitmap() : createImageBitmap(lienzo || new ImageData(1, 1));
   }
 
   /**
@@ -532,12 +695,15 @@ export class Fronteras {
    * sus contornos, sin el tramo que comparten dos formas del mismo estado ni,
    * en el borde de una zona, el que tiene fuera (en la capa base) el mismo
    * estado: ahí el mapa sigue sin costura. Los contornos por el mar los tapa el
-   * mar, como los de la capa base.
+   * mar, como los de la capa base. Las que no eran un estado no llevan línea,
+   * salvo donde lindan con uno: `pueblos` son ellas, cada una con los tramos
+   * hacia los que se apaga su trama (contra nada, o contra otra que tampoco).
    */
   lineasPropias(t, zonas, visibles) {
-    const salida = { nitidas: [], difusas: [] };
+    const salida = { nitidas: [], difusas: [], pueblos: new Map() };
     const activas = this.propias.filter(f => f.properties.desde <= t && t < f.properties.hasta);
     if (!activas.length) return salida;
+    for (const f of activas) if (f.properties.clase !== ESTADO) salida.pueblos.set(f, []);
     const clave = ([x, y]) => `${Math.round(x * 1e6)},${Math.round(y * 1e6)}`;
     const tramos = new Map(); // tramo (sus extremos, en orden) → [{forma, p, q}]
     activas.forEach((f, i) => {
@@ -554,7 +720,7 @@ export class Fronteras {
         }
       }
     });
-    // El estado de la capa base en un punto (la pieza visible más pequeña que lo contiene), para el borde de las zonas.
+    // Lo que hay en la capa base en un punto (la pieza visible más pequeña que lo contiene: {estado: su nombre, clase}), para el borde de las zonas.
     const poligonosDePieza = new Map();
     const estadoBase = (x, y) => {
       let mejor = null;
@@ -568,7 +734,7 @@ export class Fronteras {
       }
       if (mejor === null) return null;
       const pieza = this.piezas[mejor];
-      return this.renombradas.get(pieza.id)?.nombre_es || this.nombres[pieza.n][1];
+      return { estado: this.renombradas.get(pieza.id)?.nombre_es || this.nombres[pieza.n][1], clase: this.claseDe(pieza) };
     };
     // Lo que se ve justo fuera de una zona: una forma propia (de otra zona pegada a esta, o suelta) si la hay; si no,
     // la capa base, salvo dentro de otra zona (ahí la capa base no se ve: tierra sin estado).
@@ -580,13 +746,13 @@ export class Fronteras {
         const [x0, y0, x1, y1] = recorte.caja;
         if (x < x0 || x > x1 || y < y0 || y > y1 || !puntoEnZona(x, y, recorte)) continue;
         const area = (x1 - x0) * (y1 - y0);
-        if (!mejor || area < mejor.area) mejor = { area, estado: f.properties.estado };
+        if (!mejor || area < mejor.area) mejor = { area, estado: f.properties.estado, clase: f.properties.clase };
       }
-      if (mejor) return mejor.estado;
+      if (mejor) return mejor;
       return zonas.some(z => z !== zona && puntoEnZona(x, y, z)) ? null : estadoBase(x, y);
     };
     for (const lista of tramos.values()) {
-      const formas = [...new Set(lista.map(x => x.forma))].map(i => activas[i].properties);
+      const suyas = [...new Set(lista.map(x => x.forma))].map(i => activas[i]), formas = suyas.map(f => f.properties);
       const { p, q } = lista[0];
       // Entre dos formas propias: frontera si son estados distintos.
       if (formas.length > 1 && formas.every(f => f.estado && f.estado === formas[0].estado)) continue;
@@ -602,27 +768,32 @@ export class Fronteras {
       for (let i = 0; i < trozos; i++) {
         const [mx, my] = en((i + 0.5) / trozos);
         if (!this.enTierra(mx, my, t)) continue;
+        let fuera = null;
         if (zona) {
           const [ox, oy] = puntoEnZona(mx + nx, my + ny, zona) ? [mx - nx, my - ny] : [mx + nx, my + ny];
-          if (formas[0].estado && estadoFuera(ox, oy, zona) === formas[0].estado) continue;
+          fuera = estadoFuera(ox, oy, zona);
+          if (formas[0].estado && fuera?.estado === formas[0].estado) continue;
         }
-        destino.push([en(i / trozos), en((i + 1) / trozos)]);
+        const trozo = [en(i / trozos), en((i + 1) / trozos)];
+        if (formas.some(f => f.clase === ESTADO) || fuera?.clase === ESTADO) destino.push(trozo);
+        else for (const f of suyas) salida.pueblos.get(f).push(trozo);
       }
     }
     salida.nitidas = unirLineas(salida.nitidas);
     salida.difusas = unirLineas(salida.difusas);
+    for (const [f, trozos] of salida.pueblos) salida.pueblos.set(f, unirLineas(trozos));
     return salida;
   }
 
   /**
    * Para «Exportar esta zona para Claude»: las formas de la capa base que se
    * ven en algún momento de [desde, hasta) y tocan la caja ([oeste, sur, este,
-   * norte]), recortadas a ella, con su id, fuente, años, nombres, color y
-   * precisión, y si una corrección propia la cambia u oculta.
+   * norte]), recortadas a ella, con su id, fuente, años, nombres, qué era
+   * (CLASES), color y precisión, y si una corrección propia la cambia u oculta.
    */
   zona(caja, desde, hasta) {
     const FUENTE = ['historical-basemaps', 'relleno', 'openhistoricalmap'];
-    const fuenteDe = ({ fuente, id }) => (fuente !== COSIDA ? FUENTE[fuente] : id.startsWith('clio-') ? 'cliopatria' : id.startsWith('ohm-') ? FUENTE[OHM] : FUENTE[RELLENO]);
+    const fuenteDe = ({ fuente, id }) => (fuente !== COSIDA ? FUENTE[fuente] : id.startsWith('clio-') ? 'cliopatria' : id.startsWith('ohm-') ? FUENTE[OHM] : id.startsWith('pueblo-') ? 'pueblos' : FUENTE[RELLENO]);
     const anio = (t, fin) => (t <= SIEMPRE_ANTES || t >= SIEMPRE_DESPUES ? '' : String(historico(fin ? Math.ceil(t) - 1 : Math.floor(t))));
     const recortada = coordinates => poligonoEnCaja({ type: 'MultiPolygon', coordinates }, caja);
     const features = [];
@@ -642,7 +813,7 @@ export class Fronteras {
           type: 'Feature',
           properties: {
             id: pieza.id, fuente: fuenteDe(pieza), desde: anio(d, false), hasta: anio(h, true), desde_t: d, hasta_t: h,
-            ...nombres, ...(pieza.n === undefined ? { sin_estado: 'si' } : {}),
+            ...nombres, ...(pieza.n === undefined ? { sin_estado: 'si' } : { clase: CLASES[this.claseDe(pieza)] }),
             color: this.recoloreadas.get(pieza.id) ?? pieza.c ?? 0, precision: pieza.p ?? 1,
             ...(this.ocultas.has(pieza.id) ? { corregida: 'si' } : {}),
           },
@@ -684,18 +855,32 @@ export class Fronteras {
   }
 
   /**
-   * Si ninguna fuente tiene un estado en un punto en el año t, los nombres de
-   * las que hay para ese año; si alguna lo tiene (o lo de ahí lo ha cambiado una
-   * corrección propia), null.
+   * Qué había en un punto en el año t si no era un estado: {clase, nombres,
+   * fuentes: [la suya]}, o solo {fuentes}, las que hay para ese año, si ninguna
+   * tiene ahí nada. En vez de `fuentes`: `aMano`, si es un pueblo de la
+   * Antigüedad que no está en Pleiades; de una forma propia, `propia`, su
+   * `fuente` de los datos, en los idiomas en que esté. Si es un estado (o lo de
+   * ahí lo ha cambiado una corrección propia), null.
    */
   sinEstadoEn(punto, t) {
-    const propio = ({ desde, hasta }) => desde <= t && t < hasta;
-    if (this.zonas.some(z => propio(z) && puntoEnZona(...punto, z)) || this.propias.some(f => propio(f.properties) && puntoEnPoligonos(...punto, poligonosDe(f.geometry)))) return null;
-    if (this.piezaEn(punto, t, () => true)) return null;
-    const [HISTORICAL, OPEN] = ['historical-basemaps', 'OpenHistoricalMap'];
-    if (!this.cosidas.tiene(t)) return t < this.cosidas.desde ? [HISTORICAL] : [OPEN, HISTORICAL];
+    const enSusAnios = ({ desde, hasta }) => desde <= t && t < hasta;
+    const propia = this.propias.findLast(f => enSusAnios(f.properties) && puntoEnPoligonos(...punto, poligonosDe(f.geometry)))?.properties;
+    if (propia) {
+      if (propia.clase === ESTADO) return null;
+      const suyas = this.propiasCrudas.find(f => f.properties?.id === propia.id)?.properties || {};
+      return { clase: CLASES[propia.clase], nombres: this.nombresDePropias.get(propia.id) || {}, propia: Object.fromEntries(Object.entries(suyas).filter(([c]) => /^fuente(_|$)/.test(c))) };
+    }
+    if (this.zonas.some(z => enSusAnios(z) && puntoEnZona(...punto, z))) return null;
+    const [HISTORICAL, OPEN] = ['historical-basemaps', 'OpenHistoricalMap'], pieza = this.piezaEn(punto, t, () => true);
+    if (pieza) {
+      if (this.claseDe(pieza) === ESTADO || this.quitada(pieza.id, t)) return null;
+      const fuente = pieza.id.startsWith('clio-') ? 'Cliopatria' : pieza.id.startsWith('pueblo-') ? 'Barrington Atlas / Pleiades' : HISTORICAL;
+      const lugar = { clase: CLASES[this.claseDe(pieza)], nombres: { ...this.nombresDe(pieza.n), ...this.renombradas.get(pieza.id) } };
+      return pieza.aMano ? { ...lugar, aMano: true } : { ...lugar, fuentes: [fuente] };
+    }
+    if (!this.cosidas.tiene(t)) return { fuentes: t < this.cosidas.desde ? [HISTORICAL] : [OPEN, HISTORICAL] };
     const conOhm = this.cosidas.piezas.some(p => p.id.startsWith('ohm-') && p.desde <= t);
-    return ['Cliopatria', ...(conOhm ? [OPEN] : []), HISTORICAL];
+    return { fuentes: ['Cliopatria', ...(conOhm ? [OPEN] : []), HISTORICAL] };
   }
 
   /**
@@ -745,11 +930,13 @@ export class Fronteras {
     this.ocultas = new Set();
     this.renombradas = new Map(); // id de la capa base → nombres propios (sin cambiar su contorno)
     this.recoloreadas = new Map(); // id de la capa base → color propio
+    this.reclasificadas = new Map(); // id de la capa base → qué era, según los datos propios (su número en CLASES)
     this.propias = [];
     this.nombresPropios = [];
     this.zonas = [];
     this.avisos = []; // se ven en los ajustes, con los del resto de los datos
     this.cache.clear();
+    this.revision++;
     const archivo = 'base/propio/fronteras.geojson';
     for (const f of this.propiasCrudas || []) {
       const p = f.properties || {};
@@ -773,6 +960,8 @@ export class Fronteras {
       const deLaBase = this.piezasDeId.has(p.id) || grupo !== undefined;
       const nombresPropios = Object.fromEntries(Object.entries(p).filter(([c, v]) => c.startsWith('nombre_') && v));
       const color = /^\d+$/.test(String(p.color ?? '').trim()) ? Number(p.color) % PALETA.length : null;
+      const claseSuya = CLASES.indexOf(String(p.clase ?? '').trim());
+      if (p.clase && claseSuya < 0) this.avisos.push(`${archivo}: «${p.id}»: clase desconocida («${p.clase}»); vale una de: ${CLASES.join(', ')}`);
       // Las formas nuevas no deberían llevar una id como las de la capa base («1500-castilla», «ohm-2798835»,
       // «clio-lydia-699ac»): si la lleva y no existe, casi seguro es una errata y la forma que se quería cambiar sigue igual.
       if (!deLaBase && /^(\d+(ac)?|ohm|clio)-/.test(p.id)) {
@@ -782,9 +971,10 @@ export class Fronteras {
         this.avisos.push(`${archivo}: «${p.id}» es el nombre de una agrupación, que no tiene forma ni color propios; el color no cambia nada`);
       }
       if (deLaBase && !f.geometry && p.ocultar !== 'si') {
-        // Sin geometría: solo cambia el nombre o el color, y la forma de la capa base se queda.
+        // Sin geometría: solo cambia el nombre, el color o la clase, y la forma de la capa base se queda.
         if (Object.keys(nombresPropios).length) this.renombradas.set(p.id, nombresPropios);
         if (color !== null) this.recoloreadas.set(p.id, color);
+        if (claseSuya >= 0) this.reclasificadas.set(p.id, claseSuya);
         continue;
       }
       if (deLaBase) this.ocultas.add(p.id); // sustituida u oculta
@@ -807,17 +997,20 @@ export class Fronteras {
       const estado = nombresPropios.nombre_es || Object.values(nombresPropios)[0] || (original.n !== undefined ? this.nombres[original.n][1] : '');
       this.propias.push({
         type: 'Feature',
-        properties: { id: p.id, desde, hasta, exacta: (Number(p.precision) || original.p || 3) >= 3, c, estado },
+        properties: { id: p.id, desde, hasta, exacta: (Number(p.precision) || original.p || 3) >= 3, c, estado, clase: claseSuya >= 0 ? claseSuya : original.clase ?? ESTADO },
         geometry: f.geometry,
       });
       const anio = desde > SIEMPRE_ANTES ? desde : hasta < SIEMPRE_DESPUES ? hasta - 1 : 2000;
       const punto = Object.keys(nombres).length ? puntoParaNombre(f.geometry, this.tierra ? (x, y) => this.enTierra(x, y, anio) : null) : null;
       if (punto) {
+        // El de un pueblo, a lo largo de su territorio (ver rotulo).
+        const suyo = !COMO_ESTADO.has(this.propias.at(-1).properties.clase) && poligonosDe(f.geometry).find(pol => puntoEnPoligonos(...punto.coordenadas, [pol]));
+        const { lon, lat, ...eje } = suyo ? ejeParaNombre(suyo, punto.coordenadas) : {};
         this.nombresPropios.push({
           type: 'Feature',
           // Todos los idiomas presentes (vacíos si faltan), para que el mapa elija el nombre como en las demás capas.
-          properties: { id: p.id, desde, hasta, z: punto.z, tam: punto.tam, nombre_es: '', nombre_en: '', nombre_de: '', ...nombres },
-          geometry: { type: 'Point', coordinates: punto.coordenadas },
+          properties: { id: p.id, desde, hasta, z: punto.z, tam: punto.tam, ...eje, nombre_es: '', nombre_en: '', nombre_de: '', ...nombres },
+          geometry: { type: 'Point', coordinates: suyo ? [lon, lat] : punto.coordenadas },
         });
       }
     }
@@ -893,9 +1086,9 @@ export class Fronteras {
     return Object.fromEntries(Object.entries(COLUMNA).map(([codigo, columna]) => [`nombre_${codigo}`, this.nombres[n][columna]]));
   }
 
-  /** Formas propias (para su capa, que las filtra por año). */
+  /** Formas propias de los estados (para su capa, que las filtra por año); las demás van en la trama. */
   geojsonPropias() {
-    return { type: 'FeatureCollection', features: this.propias };
+    return { type: 'FeatureCollection', features: this.propias.filter(f => f.properties.clase === ESTADO) };
   }
 
   /** Un punto con el nombre de cada forma propia, como los de la capa base. */
@@ -1057,9 +1250,10 @@ function centroide(anillo) {
  * no acabe en una punta. Devuelve también el zoom desde el que cabe (z) y su
  * tamaño (tam), como los calcula el importador para la capa base. Con
  * `enTierra(x, y)`, cuenta solo la tierra (las formas de una zona pasan un
- * poco al mar): la parte con más tierra y un punto en tierra.
+ * poco al mar): la parte con más tierra y un punto en tierra. Con `aproximado`,
+ * con muchas menos muestras: para los pueblos, que son cientos y no tienen borde.
  */
-export function puntoParaNombre(geometria, enTierra = null) {
+export function puntoParaNombre(geometria, enTierra = null, aproximado = false) {
   const poligonos = geometria?.type === 'Polygon' ? [geometria.coordinates] : geometria?.type === 'MultiPolygon' ? geometria.coordinates : [];
   if (!poligonos.length) return null;
   let areas = poligonos.map(pol => areaKm2(pol[0]));
@@ -1098,10 +1292,11 @@ export function puntoParaNombre(geometria, enTierra = null) {
   const xs = mayor[0].map(p => p[0]), ys = mayor[0].map(p => p[1]);
   let mejor = [valor(...mayor[0][0]), ...mayor[0][0]];
   // Las tres mejores celdas de una rejilla de 24 × 24, y cada una se afina tres veces.
-  for (let candidata of rejilla(Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys), 24).slice(0, 3)) {
-    for (let ronda = 0; ronda < 3; ronda++) {
+  const [celdas, elegidas, rondas, finas] = aproximado ? [10, 2, 1, 5] : [24, 3, 3, 8];
+  for (let candidata of rejilla(Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys), celdas).slice(0, elegidas)) {
+    for (let ronda = 0; ronda < rondas; ronda++) {
       const [, x, y, dx, dy] = candidata;
-      candidata = [candidata, ...rejilla(x - dx, x + dx, y - dy, y + dy, 8)].sort((a, b) => b[0] - a[0])[0];
+      candidata = [candidata, ...rejilla(x - dx, x + dx, y - dy, y + dy, finas)].sort((a, b) => b[0] - a[0])[0];
     }
     if (candidata[0] > mejor[0]) mejor = candidata;
   }
@@ -1170,6 +1365,9 @@ const TROZO_BORDE = 0.01;
 
 /** La caja y los polígonos de cada forma propia (para el borde de las zonas), aparte: las formas van tal cual al mapa. */
 const RECORTES = new WeakMap();
+
+/** Un anillo con unos `n` puntos como mucho: uno de cada tantos, y el último, que lo cierra. */
+const aligerar = (anillo, n) => (anillo.length <= n ? anillo : [...anillo.slice(0, -1).filter((_, i) => i % Math.ceil(anillo.length / n) === 0), anillo[0]]);
 
 /** Un color de la paleta para una forma propia, siempre el mismo para la misma id. */
 function colorDe(id) {

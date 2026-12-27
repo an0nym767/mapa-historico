@@ -85,7 +85,7 @@ from shapely.geometry import LineString, MultiPolygon, Point, Polygon, mapping, 
 from shapely.ops import unary_union
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fronteras_comun import (Rejilla, arcos_topojson, bitset, buffer_km, colorear, densificar, es_relleno, fisica, km2, largos_km,  # noqa: E402
+from fronteras_comun import (Rejilla, arcos_topojson, bitset, buffer_km, clase_de, colorear, densificar, es_relleno, fisica, km2, largos_km, leer_clases,  # noqa: E402
                              partir_arcos, partir_topologia, piezas_cosidas, punto_para_nombre, rangos)
 import tierra_emergida  # noqa: E402
 
@@ -101,10 +101,22 @@ MIN_ANCHO_RELLENO = 8        # …y medir de ancho, de media, al menos 8 km (si 
 MIN_ANCHO_PEQUENO = 12       # uno pequeño (de 1 o 2 celdas, como la república de Cracovia), al menos 12 km
 MAX_HUECO = 5000             # los huecos vacíos de un estado de menos de estos km² se tapan
 ANCHO_RENDIJA = 30          # km: un hueco sin estado más estrecho que esto entre dos o más estados se reparte entre ellos
-MAX_CUBIERTO = 0.3          # antes de 1800, un estado de hb con más de esta parte ocupada por Cliopatria no rellena nada
+MAX_CUBIERTO = 0.3          # antes de 1800, un estado de hb con más de esta parte ocupada por Cliopatria no rellena nada…
+MAX_CUBIERTO_PUEBLO = 0.7   # …y un pueblo o una cultura, con más de esta: siguen viviendo donde no hay ningún estado
 FIN_CLIOPATRIA = 1800       # desde aquí, los rellenos son respecto a OHM (que no tiene esa regla)
 TOL_MISMO = 0.05            # grados (~5 km): una parte de un relleno a esta distancia de un estado principal lo toca
 SIN_NOMBRE = {'', '?'}
+# Mapas que en una región se dejan de lado y siguen con lo de otro: (el mapa, el que sigue, la región). El de 1492 tiene
+# en América cientos de pueblos, uno por uno, y el de 1530 en Norteamérica también; el de 1500, entre los dos, solo
+# «cazadores-recolectores del este» y parecidos. En los Andes, los del 1000 al 1200 siguen poniendo a los huari y a
+# Tiahuanaco, que ya habían caído. Y los de 1715 a 1800 se olvidan del reino de Benín, que siguió hasta 1897.
+SIGUE = [(1500, 1492, (-180, -60, -25, 84)), *((a, 1279, (-82, -27, -62, -2)) for a in (1000, 1100, 1200)), *((a, 1700, (4.6, 4.2, 7.2, 7.8)) for a in (1715, 1783, 1800))]
+MAX_SALTO = 700              # años: un pueblo que falta en unos mapas entre dos en los que está sigue ahí, si son menos que estos…
+MIN_SALTO = 5000, 40         # …y donde no hay nadie, si queda libre al menos esto (km², y km de ancho medio)
+# Pueblos que esos mapas dejan de dibujar sin que les pase nada (desde el de 1530, en África, Arabia y Siberia solo traen
+# estados, y a los árabes, los malayos, los papúes y los nómadas del Sáhara los olvidan siglos enteros): siguen, aunque
+# falten más de MAX_SALTO años, y hasta 1800, también solo donde no hay nadie. Tampoco se quitan (MAX_CUBIERTO_PUEBLO).
+SIGUEN = ('Arabs', 'Bantu peoples', 'Khoisan', 'Malays', 'Papuans', 'Saharan pastoral nomads', 'Siberians')
 POBLAMIENTO_MAPA = -123000   # el mapa al que se aplica fronteras_poblamiento.csv
 SAPIENS = 'Homo sapiens'
 # Lagos dibujados como si fueran estados: los dibuja ya la capa de lagos.
@@ -132,6 +144,59 @@ def leer_correcciones():
         return {fila['id']: {'nombre': fila['nombre'].strip(), 'desde': int(fila['desde']) if fila['desde'].strip() else None,
                              'hasta': int(fila['hasta']) if fila['hasta'].strip() else None, 'motivo': fila['motivo']}
                 for fila in csv.DictReader(f)}
+
+
+def leer_fechas():
+    """
+    Entre qué años vale un nombre de historical-basemaps, en todos sus mapas
+    (herramientas/fronteras_fechas.csv): nombre → [{'nuevo': el que se usa en
+    su lugar, '-' para no usarlo nunca o vacío para dejarlo; 'desde' y
+    'hasta': años astronómicos, sin límite si no hay; 'motivo'}, …]. Fuera de
+    esos años, la forma no se dibuja: esos mapas están a uno o varios siglos
+    unos de otros, y cada uno se ve hasta el siguiente. En el archivo, los
+    años son los de la historia (negativos, a. C.).
+    """
+    reglas = collections.defaultdict(list)
+    anio = lambda texto: astronomico(int(texto)) if texto.strip() else None  # noqa: E731
+    with open(Path(__file__).with_name('fronteras_fechas.csv'), encoding='utf-8') as f:
+        for fila in csv.DictReader(f):
+            reglas[fila['nombre']].append({'nuevo': fila['nuevo'].strip(), 'desde': anio(fila['desde']), 'hasta': anio(fila['hasta']), 'motivo': fila['motivo']})
+    return dict(reglas)
+
+
+def aplicar_fechas(formas, inicio, fin, reglas, numero_de, nombres, traducciones, etiqueta):
+    """
+    Las formas de un mapa (que se ve de `inicio` a `fin`) después de aplicar
+    fronteras_fechas.csv: una forma con varias reglas se reparte en varias, una
+    por cada tramo de años; la que cambia de nombre cambia también de id.
+    """
+    salida, usadas = [], {f['id'] for f in formas}
+    for f in formas:
+        suyas = reglas.get(nombres[f['n']][0]) if f['n'] >= 0 else None
+        if not suyas:
+            salida.append(f)
+            continue
+        for regla in suyas:
+            d, h = max(f.get('d', inicio), -math.inf if regla['desde'] is None else regla['desde']), min(f.get('h', fin), math.inf if regla['hasta'] is None else regla['hasta'])
+            if regla['nuevo'] == '-' or d >= h:
+                continue
+            nueva = dict(f)
+            if d > inicio:
+                nueva['d'] = d
+            if h < fin:
+                nueva['h'] = h
+            if regla['nuevo']:
+                nueva['n'] = numero_de(regla['nuevo'])
+                nueva['clave'] = traducciones.get(regla['nuevo'], (regla['nuevo'],) * 2)[0]
+                base = id_ = f'{etiqueta}-{slug(nombres[nueva["n"]][1])}'
+                veces = 1
+                while id_ in usadas:
+                    veces += 1
+                    id_ = f'{base}-{veces}'
+                usadas.add(id_)
+                nueva['id'] = id_
+            salida.append(nueva)
+    return salida
 
 
 def leer_mismos():
@@ -785,7 +850,67 @@ def vecinos_por_arcos(topo, clave_de, vecinos):
 
 # ── Rellenos: lo que historical-basemaps tiene y Cliopatria u OHM no ──────────
 
-def calcular_rellenos(mapas, principales, desde, rejilla, nombres=(), mismos=None, cuentas=None):
+def seguir_con_otro(mapas):
+    """Lo de SIGUE: en esa región, las formas de un mapa son las de otro. `mapas`: [(año, formas), …]; las cambia ahí mismo."""
+    de = dict(mapas)
+    for anio, otro, caja in SIGUE:
+        region = shapely.box(*caja)
+        dentro = lambda f: f['geo'].representative_point().within(region)  # noqa: E731
+        quedan = [f for f in de[anio] if not dentro(f)]
+        usadas = {f['id'] for f in quedan}
+        for f in de[otro]:
+            if not dentro(f) or 'h' in f:  # con «h», lo suyo acaba en su mapa
+                continue
+            id_ = f['id'].replace(etiqueta_anio(otro), etiqueta_anio(anio), 1)
+            quedan.append({**{k: v for k, v in f.items() if k != 'd'}, 'id': id_ if id_ not in usadas else f'{id_}-sigue'})
+        de[anio][:] = quedan
+
+
+def seguir_en_medio(mapas, nombres, rejilla):
+    """
+    Los mapas de historical-basemaps son de manos distintas, y un pueblo falta a
+    veces en uno o en varios seguidos sin que en su sitio haya nadie: al mover el
+    tiempo, se iba y volvía. Si está en un mapa y en otro posterior (y entre los
+    que faltan y ese no pasan más de MAX_SALTO años), sigue ahí: en lo que ocupa
+    en los dos y no es de nadie en el de en medio. Los de SIGUEN, siempre, y desde
+    el último mapa en el que están hasta 1800. Solo lo que no era un estado.
+    Añade las formas a cada mapa y devuelve {nombre: años de los mapas}.
+    """
+    pueblos = [collections.defaultdict(list) for _ in mapas]
+    for suyos, (_, formas) in zip(pueblos, mapas):
+        for f in formas:
+            clase = leer_clases().get(('historical-basemaps', nombres[f['n']][0])) if f['n'] >= 0 else None
+            if clase and clase != 'estado':
+                suyos[nombres[f['n']][1]].append(f)
+    hechos = collections.defaultdict(list)
+    siguen = {nombre for suyos in pueblos for nombre, formas in suyos.items() if nombres[formas[0]['n']][0] in SIGUEN}
+    for nombre in sorted(set().union(*pueblos), key=lambda n: (n in siguen, n)):  # los de SIGUEN, los últimos: son los más vagos
+        en = [i for i, suyos in enumerate(pueblos) if nombre in suyos]
+        saltos = [(i, j, pueblos[j][nombre]) for i, j in zip(en, en[1:])]
+        siempre = nombre in siguen
+        if siempre:
+            saltos.append((en[-1], sum(1 for a, _ in mapas if a < FIN_CLIOPATRIA), None))
+        for i, j, luego in saltos:
+            antes = pueblos[i][nombre]
+            if j <= i + 1 or any('h' in f for f in antes) or (luego and (not siempre and mapas[j][0] - mapas[i + 1][0] > MAX_SALTO or any('d' in f for f in luego))):
+                continue
+            comun = unary_union([f['geo'] for f in antes])
+            if luego:
+                comun = comun.intersection(unary_union([f['geo'] for f in luego]))
+            for k in range(i + 1, j):
+                anio, formas = mapas[k]
+                libre = comun.difference(unary_union([f['geo'] for f in formas if f['n'] >= 0 and f['geo'].intersects(comun)]))
+                buenas = [p for p in partes(solo_poligonos(libre)) if km2_hueco(p) > MIN_SALTO[0]
+                          and 2 * p.area / p.length * 111.32 * math.cos(math.radians(p.centroid.y)) > MIN_SALTO[1]]
+                if not buenas:
+                    continue
+                geo = solo_poligonos(MultiPolygon(buenas))
+                formas.append({'id': f'{etiqueta_anio(anio)}-{slug(nombre)}-sigue', 'n': antes[0]['n'], 'p': 1, 'clave': antes[0]['clave'], 'geo': geo, 'celdas': rejilla.celdas(geo)})
+                hechos[nombre].append(anio)
+    return dict(hechos)
+
+
+def calcular_rellenos(mapas, principales, desde, rejilla, nombres=(), mismos=None, cuentas=None, pueblos=0):
     """
     Año a año desde `desde`, las partes de cada estado del mapa de
     historical-basemaps de ese momento que no cubre ningún estado de la fuente
@@ -796,7 +921,9 @@ def calcular_rellenos(mapas, principales, desde, rejilla, nombres=(), mismos=Non
     estado de historical-basemaps que la fuente principal ya ocupa en más de
     MAX_CUBIERTO no rellena nada: su mapa es de otra época (los mapas de
     historical-basemaps están a uno o varios siglos), y lo que quedara de él
-    sería un resto anacrónico.
+    sería un resto anacrónico. Un pueblo aguanta más (MAX_CUBIERTO_PUEBLO). Los
+    últimos `pueblos` de los principales, que son los de importar_pueblos.py,
+    solo ocupan sitio para otros pueblos: un estado va por encima.
 
     Se calcula con la rejilla: los huecos son las celdas del estado que no
     tiene ningún estado principal, y el relleno es lo que queda del estado,
@@ -809,22 +936,25 @@ def calcular_rellenos(mapas, principales, desde, rejilla, nombres=(), mismos=Non
     El mismo estado con otra extensión (`mismos`, de leer_mismos(): por el
     nombre en inglés del estado, en `nombres`, y el del principal vecino): con
     'quitar', las partes del relleno que tocan ese estado principal se quitan
-    (las que no lo tocan, como Groenlandia junto al reino de Noruega, se
-    quedan); con 'unir', el relleno se queda y la pieza lleva `unir`, el
+    (las que no lo tocan se quedan); con 'unir', el relleno se queda y la pieza lleva `unir`, el
     índice de ese estado principal, para tomar su nombre y su color. En
     `cuentas` ({(nombre hb, nombre principal, acción): partes-año}) se anota
-    lo que se ha hecho, para FUENTES.md.
+    lo que se ha hecho, para FUENTES.md. Una forma con fechas propias ('d',
+    'h': ver aplicar_fechas()) solo cuenta en ellas.
     """
     desdes = np.array([f['desde'] for f in principales])
     hastas = np.array([f['hasta'] if f['hasta'] is not None else math.inf for f in principales])
     anios_mapas = [anio for anio, _ in mapas]
     cache, alrededores, piezas, abiertas = {}, {}, [], {}
+    es_pueblo = [leer_clases().get(('historical-basemaps', n[0])) in ('pueblo', 'cultura') for n in nombres]
+    tope = [(1 if n[0] in SIGUEN else MAX_CUBIERTO_PUEBLO) if pueblo else MAX_CUBIERTO for n, pueblo in zip(nombres, es_pueblo)]
     firma_anterior, del_anterior, del_anterior_cuentas = None, [], []
     for anio in range(desde, HASTA_ANIO + 1):
         indice_mapa = max(i for i, a in enumerate(anios_mapas) if a <= anio)
         mapa = mapas[indice_mapa][1]
         vivos = np.nonzero((desdes < anio + 1) & (hastas > anio))[0]
-        firma = (indice_mapa, anio < FIN_CLIOPATRIA, vivos.tobytes())
+        en_fecha = [f.get('d', -math.inf) <= anio < f.get('h', math.inf) for f in mapa]
+        firma = (indice_mapa, anio < FIN_CLIOPATRIA, vivos.tobytes(), tuple(en_fecha))
         if firma == firma_anterior:
             for pieza in del_anterior:
                 pieza['hasta'] = anio + 1
@@ -834,14 +964,18 @@ def calcular_rellenos(mapas, principales, desde, rejilla, nombres=(), mismos=Non
             continue
         firma_anterior, del_anterior, del_anterior_cuentas = firma, [], []
         # Qué estado principal tiene cada celda este año (todo el año: los que existen en algún momento).
-        dueno = np.full(len(rejilla.xs), -1, np.int64)
-        for k in vivos:
-            dueno[principales[k]['celdas']] = k
-        for f in mapa:
-            if f['n'] < 0 or not len(f['celdas']):
+        sin_pueblos = np.full(len(rejilla.xs), -1, np.int64)
+        for k in vivos[vivos < len(principales) - pueblos]:
+            sin_pueblos[principales[k]['celdas']] = k
+        con_pueblos = sin_pueblos.copy()
+        for k in vivos[vivos >= len(principales) - pueblos]:
+            con_pueblos[principales[k]['celdas']] = k
+        for f, vale in zip(mapa, en_fecha):
+            if not vale or f['n'] < 0 or not len(f['celdas']):
                 continue
+            dueno = con_pueblos if es_pueblo[f['n']] else sin_pueblos
             ocupadas = dueno[f['celdas']] >= 0
-            if anio < FIN_CLIOPATRIA and ocupadas.mean() > MAX_CUBIERTO:
+            if anio < FIN_CLIOPATRIA and ocupadas.mean() > tope[f['n']]:
                 continue
             hueco = f['celdas'][~ocupadas]
             if not len(hueco):
@@ -1044,10 +1178,13 @@ def main():
     correcciones = leer_correcciones()
     poblamiento = leer_poblamiento()
     mismos = leer_mismos()
+    fechas = leer_fechas()
     if not (TMP / 'ohm-formas.pkl').exists() or not (SALIDA / 'ohm.topo.json').exists():
         sys.exit('Falta la importación de OpenHistoricalMap: ejecuta antes herramientas/importar_ohm.py')
     if any(not (TMP / a).exists() for a in ('clio-formas.pkl', 'clio.topo.json', 'clio-indice.json')):
         sys.exit('Falta la importación de Cliopatria: ejecuta antes herramientas/importar_cliopatria.py')
+    if not (TMP / 'pueblos.pkl').exists():
+        sys.exit('Faltan los pueblos de la Antigüedad: ejecuta antes herramientas/importar_pueblos.py')
     # Las fuentes principales: Cliopatria hasta 1800 y OHM desde entonces (no se pisan en el tiempo).
     clio = pickle.loads((TMP / 'clio-formas.pkl').read_bytes())['formas']
     ohm = pickle.loads((TMP / 'ohm-formas.pkl').read_bytes())['formas']
@@ -1084,6 +1221,10 @@ def main():
         if reusar:
             topo = json.loads((TMP / 'hb-todo.topojson').read_text(encoding='utf-8'))
             mapas, objeto_de, nombres[:], descartadas, extendidos = pickle.loads((TMP / 'hb-mapas.pkl').read_bytes())
+            indice_nombre.update({n[0]: i for i, n in enumerate(nombres)})
+            # Las traducciones pueden haber cambiado desde entonces (las ids de las formas siguen siendo las guardadas).
+            for n in nombres:
+                n[1:] = [legible(t) for t in traducciones.get(n[0], n[1:])]
             archivos = []
         # Las costas de la prehistoria: las entidades de los mapas de esas épocas se extienden por la tierra que entonces
         # estaba al aire y hoy es mar (ver tierra_emergida.py).
@@ -1126,6 +1267,17 @@ def main():
             TMP.mkdir(exist_ok=True)
             shutil.copy(tmp / 'todo.topojson', TMP / 'hb-todo.topojson')
             (TMP / 'hb-mapas.pkl').write_bytes(pickle.dumps((mapas, objeto_de, nombres, descartadas, extendidos)))
+        # Entre qué años vale cada nombre (fronteras_fechas.csv). En la topología, la forma que se reparte en varias, también.
+        anios = [astronomico(anio) for anio, _ in mapas] + [math.inf]
+        for i, (anio, formas) in enumerate(mapas):
+            quedan = aplicar_fechas(formas, anios[i], anios[i + 1], fechas, numero_de, nombres, traducciones, etiqueta_anio(anio))
+            if len(quedan) == len(formas) and all(a is b for a, b in zip(quedan, formas)):
+                continue
+            de_id = {g['id']: g for g in topo['objects'][objeto_de[anio]]['geometries']}
+            de_forma = {id(f['geo']): de_id[f['id']] for f in formas}
+            topo['objects'][objeto_de[anio]]['geometries'] = [
+                {**de_forma[id(f['geo'])], 'id': f['id'], 'properties': {'id': f['id'], 'n': f['n'], 'p': f['p'], **{k: f[k] for k in ('d', 'h') if k in f}}} for f in quedan]
+            mapas[i] = (anio, quedan)
         claves = {f['id']: f['clave'] for _, formas in mapas for f in formas if f['clave']}
 
         # 2. Los mapas desde el primer año de Cliopatria, ya simplificados, sirven para los rellenos; los anteriores
@@ -1142,9 +1294,16 @@ def main():
                 geo = forma_de(g, arcos)
                 simplificadas.append({**f, 'geo': geo, 'celdas': rejilla.celdas(geo)})
             posteriores.append((anio, simplificadas))
+        seguir_con_otro(posteriores)
+        siguen = seguir_en_medio([(a, fs) for a, fs in posteriores if a <= FIN_CLIOPATRIA], nombres, rejilla)
+        claves.update({f['id']: f['clave'] for _, formas in posteriores for f in formas if f['clave']})
+        print(f'Siguen en {sum(map(len, siguen.values()))} mapas en los que faltaban {len(siguen)} pueblos: '
+              + ', '.join(f'{n} ({", ".join(map(str, a))})' for n, a in siguen.items()))
         cuentas = collections.Counter()
-        rellenos = calcular_rellenos([(astronomico(a), fs) for a, fs in posteriores], clio + ohm, desde, rejilla,
-                                     nombres=nombres, mismos=mismos, cuentas=cuentas)
+        # Los pueblos de la Antigüedad que van uno por uno (importar_pueblos.py) también ocupan su sitio.
+        pueblos = [{**p, 'celdas': rejilla.celdas(p['forma'])} for p in pickle.loads((TMP / 'pueblos.pkl').read_bytes())]
+        rellenos = calcular_rellenos([(astronomico(a), fs) for a, fs in posteriores], clio + ohm + pueblos, desde, rejilla,
+                                     nombres=nombres, mismos=mismos, cuentas=cuentas, pueblos=len(pueblos))
         print(f'Rellenos desde {desde}: {len(rellenos)} piezas de {len({r["id"] for r in rellenos})} estados; el mismo estado que uno '
               f'principal: {sum(n for (_, _, a), n in cuentas.items() if a == "quitar")} partes-año quitadas en '
               f'{len({p for p in cuentas if p[2] == "quitar"})} parejas, {sum(1 for r in rellenos if r["unir"] is not None)} piezas unidas')
@@ -1257,7 +1416,10 @@ def main():
 
         # 6. Los rellenos de antes de 1800, para coser_fronteras.py; en base/, los de 1800 en adelante.
         (TMP / 'rellenos.topo.json').write_text(json.dumps(topo_r, separators=(',', ':'), ensure_ascii=False), encoding='utf-8')
-        (TMP / 'rellenos-indice.json').write_text(json.dumps({'nombres': nombres, 'etiquetas': etiquetas_rellenos}, separators=(',', ':'), ensure_ascii=False), encoding='utf-8')
+        # Qué era cada entidad (herramientas/clases.csv); las piezas unidas a un estado principal son de él.
+        clases = [clase_de('historical-basemaps' if i < nombres_propios else 'cliopatria', n[0]) for i, n in enumerate(nombres)]
+        clase_de_nombre = {tuple(n): c for n, c in zip(nombres, clases)}
+        (TMP / 'rellenos-indice.json').write_text(json.dumps({'nombres': nombres, 'clases': clases, 'etiquetas': etiquetas_rellenos}, separators=(',', ':'), ensure_ascii=False), encoding='utf-8')
         # (Se parten antes de quitar ninguno: donde se cruza el borde de uno de antes, la línea queda también partida, y
         # cuanto más cortos son los tramos, mejor decide la app.)
         costa_r = partir_por_costuras(topo_r, partir_arcos(topo_r), [topo_clio, topo_ohm])
@@ -1274,6 +1436,7 @@ def main():
             'instantaneas': instantaneas,
             'hasta': desde,  # el último mapa se ve hasta aquí; después, las fronteras cosidas y, desde 1800, OHM y los rellenos
             'nombres': nombres_base,
+            'clases': ''.join(str(clase_de_nombre[tuple(n)]) for n in nombres_base),  # de cada nombre: su número en CLASES (fronteras_comun.py)
             'etiquetas': etiquetas,
             'costa': base64.b64encode(bitset(costa)).decode('ascii'),
             'rellenos': {
@@ -1288,7 +1451,7 @@ def main():
 
     traducidos = sum(1 for n in nombres[:nombres_propios] if n[1] != n[0] or n[2] != n[0])
     escribir_fuentes(commit, fecha, len(instantaneas), nombres_propios, traducidos, descartadas, desde, desde_ohm, len(rellenos),
-                     correcciones, sorted(anio for anio, _ in mapas if objeto_de[anio] in extendidos), poblamiento, cuentas,
+                     correcciones, sorted(anio for anio, _ in mapas if objeto_de[anio] in extendidos), poblamiento, cuentas, fechas, siguen,
                      len(nombres) - nombres_propios)
     tamano = sum((SALIDA / a).stat().st_size for a in ('fronteras.topo.json', 'rellenos.topo.json', 'indice.json'))
     print(f'{len(instantaneas)} mapas (antes del año {desde}) y {len(rellenos)} rellenos ({len(quedan)} desde {FIN_CLIOPATRIA}), {len(nombres)} nombres '
@@ -1305,7 +1468,7 @@ def fecha_legible(anio):
 
 
 def escribir_fuentes(commit, fecha, n_mapas, n_nombres, traducidos, descartadas, desde, desde_ohm, n_rellenos, correcciones, extendidos,
-                     poblamiento, cuentas, de_principal=0):
+                     poblamiento, cuentas, fechas, siguen, de_principal=0):
     lineas = '\n'.join(f'  - {motivo}: {n} formas.' for motivo, n in descartadas.items())
     quitadas = sorted({(hb, pr) for hb, pr, a in cuentas if a == 'quitar'})
     unidas = sorted({(hb, pr) for hb, pr, a in cuentas if a == 'unir'})
@@ -1319,7 +1482,15 @@ def escribir_fuentes(commit, fecha, n_mapas, n_nombres, traducidos, descartadas,
         if c['hasta'] is not None:
             partes.append(f'se ve hasta {fecha_legible(c["hasta"])}' if c['hasta'] < -9999 else f'se ve hasta el {fecha_legible(c["hasta"])}')
         return ', '.join(x for x in partes if x)
-    corregidas = '\n'.join(f'  - `{id_}`: {cambio(c)}. Por qué: {c["motivo"].rstrip(".")}.' for id_, c in correcciones.items())
+    corregidas = '\n'.join(f'  - `{id_}`: {cambio(c).rstrip(".")}. Por qué: {c["motivo"].rstrip(".")}.' for id_, c in correcciones.items())
+
+    def tramo(regla):
+        if regla['nuevo'] == '-':
+            return 'no se usa'
+        d, h = (None if x is None else fecha_legible(x) for x in (regla['desde'], regla['hasta']))
+        años = f'del {d} al {h}' if d and h else f'desde el {d}' if d else f'hasta el {h}' if h else ''
+        return ', '.join(x for x in (años, f'se llama «{regla["nuevo"]}»' if regla['nuevo'] else '') if x)
+    por_fechas = '\n'.join(f'  - {nombre}: {tramo(regla).rstrip(".")}. Por qué: {regla["motivo"].rstrip(".")}.' for nombre, reglas in fechas.items() for regla in reglas)
 
     def llegada(fila):
         if fila['llegada'] is None:
@@ -1327,9 +1498,11 @@ def escribir_fuentes(commit, fecha, n_mapas, n_nombres, traducidos, descartadas,
         if fila['llegada'] == '-':
             return 'sin nombre (no llega antes del mapa siguiente)'
         return f'Homo sapiens desde {fecha_legible(fila["llegada"])}'
-    pobladas = '\n'.join(f'  - {fila["zona"].replace("-", " ").capitalize()}: {llegada(fila)}. Por qué: {fila["motivo"].rstrip(".")}.'
+    pobladas = '\n'.join(f'  - {fila["zona"].replace("-", " ").capitalize()}: {llegada(fila).rstrip(".")}. Por qué: {fila["motivo"].rstrip(".")}.'
                           for fila in poblamiento)
-    mapas_extendidos = ', '.join(f'{-a} a. C.' if a < 0 else str(a) for a in extendidos) or 'ninguno'
+    de_historia = lambda a: f'{-a} a. C.' if a < 0 else str(a)  # noqa: E731
+    mapas_extendidos = ', '.join(map(de_historia, extendidos)) or 'ninguno'
+    seguidos = '\n'.join(f'  - {nombre}: en {"los mapas" if len(años) > 1 else "el mapa"} de {", ".join(map(de_historia, años)).rstrip(".")}.' for nombre, años in siguen.items())
     inicio = f'{1 - desde} a. C.' if desde <= 0 else str(desde)
     (SALIDA / 'FUENTES.md').write_text(f"""# Fronteras históricas: historical-basemaps
 
@@ -1338,8 +1511,8 @@ def escribir_fuentes(commit, fecha, n_mapas, n_nombres, traducidos, descartadas,
 - Qué es: 59 mapas del mundo, del 123000 a. C. a 2012, uno cada uno o varios siglos. El propio autor advierte de que son aproximados, pensados para la escala de un continente.
 - Generado con `herramientas/importar_fronteras.py`:
   - {n_mapas} mapas se ven tal cual, hasta el {inicio}, cuando empieza Cliopatria (`FUENTES-CLIOPATRIA.md`).
-  - Desde ahí, los «rellenos» ({n_rellenos} piezas): año a año, las partes de los estados de historical-basemaps que no cubre ningún estado de la fuente principal (Cliopatria hasta {desde_ohm}; OpenHistoricalMap desde entonces, ver `FUENTES-OHM.md`). Los de antes de {desde_ohm} se encajan después con Cliopatria (`cosidas.json`: ver `FUENTES-COSIDAS.md`); los de {desde_ohm} en adelante están en `rellenos.topo.json`. Antes de {desde_ohm}, un estado de historical-basemaps ocupado en más de un {round(MAX_CUBIERTO * 100)} % por Cliopatria no rellena nada: su mapa es de otra época y lo que quedara de él sería un resto anacrónico. Los bordes de los de {desde_ohm} en adelante que van por una línea de OpenHistoricalMap (costuras) se parten donde empiezan y acaban de ir por ella; la app solo los dibuja si esa línea no se dibuja (es costa, la tapa otro estado o no existe en ese año), para que el contorno del relleno no quede abierto.
-  - El mismo estado con otra extensión (`herramientas/rellenos_mismo_estado.csv`, parejas revisadas a mano): lo que sobra de un estado de historical-basemaps junto a ese mismo estado en la fuente principal no se dibuja como un estado aparte, con su propio color y una frontera entre los dos. En {len(quitadas)} parejas manda la fuente principal y lo que sobra junto a ella se quita: el Egipto de Cliopatria es el valle del Nilo y el delta, y los desiertos de los lados que historical-basemaps le añade quedan sin estado; otros ejemplos: {ejemplos}. Las partes que no tocan al estado principal se quedan (Groenlandia, junto al reino de Noruega hacia el 1000). En {len(unidas)}, a la fuente principal le falta ese territorio y se queda con el nombre y el color de su estado: {lista_unidas}.
+  - Desde ahí, los «rellenos» ({n_rellenos} piezas): año a año, las partes de los estados de historical-basemaps que no cubre ningún estado de la fuente principal (Cliopatria hasta {desde_ohm}; OpenHistoricalMap desde entonces, ver `FUENTES-OHM.md`). Los de antes de {desde_ohm} se encajan después con Cliopatria (`cosidas.json`: ver `FUENTES-COSIDAS.md`); los de {desde_ohm} en adelante están en `rellenos.topo.json`. Antes de {desde_ohm}, un estado de historical-basemaps ocupado en más de un {round(MAX_CUBIERTO * 100)} % por Cliopatria no rellena nada: su mapa es de otra época y lo que quedara de él sería un resto anacrónico (un pueblo o una cultura, en más de un {round(MAX_CUBIERTO_PUEBLO * 100)} %: la gente sigue viviendo donde no hay ningún estado). Los bordes de los de {desde_ohm} en adelante que van por una línea de OpenHistoricalMap (costuras) se parten donde empiezan y acaban de ir por ella; la app solo los dibuja si esa línea no se dibuja (es costa, la tapa otro estado o no existe en ese año), para que el contorno del relleno no quede abierto.
+  - El mismo estado con otra extensión (`herramientas/rellenos_mismo_estado.csv`, parejas revisadas a mano): lo que sobra de un estado de historical-basemaps junto a ese mismo estado en la fuente principal no se dibuja como un estado aparte, con su propio color y una frontera entre los dos. En {len(quitadas)} parejas manda la fuente principal y lo que sobra junto a ella se quita: el Egipto de Cliopatria es el valle del Nilo y el delta, y los desiertos de los lados que historical-basemaps le añade quedan sin estado; otros ejemplos: {ejemplos}. Las partes que no tocan al estado principal se quedan. En {len(unidas)}, a la fuente principal le falta ese territorio y se queda con el nombre y el color de su estado: {lista_unidas}.
   - Costas: la tierra junto a la costa que queda fuera de todo estado (las costas del original son más toscas que las del mapa) pasa al estado más cercano, hasta unos 30 km de él; los huecos pequeños y vacíos dentro de un estado (lagos dibujados más grandes) se tapan.
   - Rendijas entre vecinos: muchas fronteras están dibujadas dos veces, una por cada lado, y no casan. Los solapes pasan al estado menor; los huecos sin estado de menos de unos {ANCHO_RENDIJA} km de ancho entre dos o más estados se reparten entre ellos por cercanía; y en las uniones en T (el vértice donde se juntan tres estados que falta en el contorno del tercero) se añade el vértice. Así los vecinos comparten una sola frontera.
   - Todas las formas de todos los mapas van en una sola topología (cada frontera y cada costa se guarda una vez; antes se juntan los vértices casi iguales), simplificadas a unos 500 m y con las coordenadas a unos 40 m.
@@ -1348,6 +1521,13 @@ def escribir_fuentes(commit, fecha, n_mapas, n_nombres, traducidos, descartadas,
 {lineas}
 - Corregido a mano (errores claros de historical-basemaps, como anacronismos o erratas; `herramientas/fronteras_correcciones.csv`). Las fechas acortan las del mapa de cada forma, que sin corrección se ve hasta el mapa siguiente:
 {corregidas}
+- Fechas de cada nombre (`herramientas/fronteras_fechas.csv`): los mapas están a uno o varios siglos unos de otros y cada uno se ve hasta el siguiente, así que muchas culturas salían siglos antes de empezar o después de acabar. En todos los mapas, estos nombres solo se ven en sus años (fuera de ellos, ahí no se dibuja nada):
+{por_fechas}
+- En los Andes, los mapas del 1000 al 1200 siguen poniendo a los huari y a Tiahuanaco, que ya habían caído: ahí se usa el del 1279 (estados y jefaturas, reinos aimaras). Y los de 1715, 1783 y 1800 se olvidan del reino de Benín, que duró hasta 1897: ahí sigue el de 1700.
+- En América, el mapa de 1500 no se usa: sigue el de 1492. El de 1492 tiene cientos de pueblos, uno por uno (historical-basemaps no dice de dónde; por los nombres, seguramente de [Native Land Digital](https://native-land.ca), que recoge los territorios que hoy cuentan como suyos esos pueblos, no fronteras de la época), y el de 1530 también en Norteamérica; el de 1500, entre los dos, volvía a «cazadores-recolectores del este» y parecidos.
+- Pueblos que siguen: los mapas son de manos distintas, y un pueblo falta a veces en uno o en varios seguidos sin que en su sitio haya nadie; al mover el tiempo, se iba y volvía. Si está en un mapa y en otro posterior, con menos de {MAX_SALTO} años sin él, sigue ahí en los de en medio: en la tierra que ocupa en los dos y no es de nadie (si queda libre al menos un trozo de {MIN_SALTO[0]} km² y {MIN_SALTO[1]} km de ancho). Y unos pocos siguen siempre, y hasta 1800, porque esos mapas los olvidan durante siglos o dejan de dibujarlos en 1530, cuando en África, Arabia y Siberia solo traen estados ({', '.join(leer_traducciones().get(n, (n,))[0].lower() for n in SIGUEN)}). Eso no está en historical-basemaps, es una interpolación:
+{seguidos}
+- Qué era cada entidad (`herramientas/clases.csv`, revisado a mano nombre a nombre y comparado con lo que dice Wikidata de cada uno; las dudosas, con el motivo): un estado, una confederación o imperio de las estepas, una zona de influencia, un pueblo, una cultura arqueológica o varias ciudades sin gobierno común. Solo los estados llevan línea y color; lo demás va con una trama fina que se apaga hacia el borde, porque sus límites no se conocen o no existían. Lo que no está en esa lista es un pueblo.
 - Homo sapiens en el mapa del 123000 a. C. (`herramientas/fronteras_poblamiento.csv`): ese mapa se ve hasta el del 10 000 a. C. y solo pone a Homo sapiens en el norte y el este de África y en el sur de Arabia (el resto del mundo, sin nombre, salvo los neandertales y Homo erectus). Para que encaje con lo que se sabe, Homo sapiens llega a cada región en su época: las formas sin nombre se parten por regiones (cada parte, por su punto interior, a la primera zona cuya caja lo contiene) y, desde la llegada, son Homo sapiens; los territorios de los neandertales y de Homo erectus tienen una copia que es Homo sapiens desde la llegada. Las fechas son redondeadas, de los yacimientos o fósiles más antiguos aceptados de cada región, y se cuentan en años antes del presente (1950):
 {pobladas}
 - Prehistoria: los mapas de antes del 5300 a. C. ({mapas_extendidos}) están dibujados con las costas de hoy, pero entonces el mar estaba más bajo (ver `../costas/FUENTES.md`). La tierra que estaba al aire mientras se ve cada mapa (y hoy es mar) se reparte entre sus entidades: cada lugar va a la forma del mapa más cercana de las que están unidas a él por la tierra de entonces y, si es de una entidad, a ella (`herramientas/tierra_emergida.py`, en una rejilla de Mercator de unos 10 km, suavizada; un banco o una isla al otro lado del mar se queda sin entidad); una isla de hoy que el mapa no dibuja (Qeshm, Wrangel…) se reparte con lo de alrededor si entonces estaba unida a ello, y los huecos pequeños que quedan entre entidades (donde se juntan tres, o en un estrecho) van a la que más borde comparte con cada uno. La app dibuja el mar de cada época encima, así que solo se ve lo que entonces estaba al aire. Las líneas de esas entidades que cruzan esa tierra son fronteras, no costa; las que van por su borde con el mar de entonces, costa.

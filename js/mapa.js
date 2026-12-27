@@ -23,6 +23,7 @@ import { formatearDecimal, formatearRango, leerFecha } from './fechas.js';
 import { PIXEL_RATIO } from './iconos.js';
 import { PALETA, PASO_FRENTE_KM } from './fronteras.js';
 import { ClienteFronteras } from './fronteras-cliente.js';
+import { CapaTrama } from './trama-capa.js';
 import { Ultimo } from './ultimo.js';
 import { empezar as empezarCarga, terminar as terminarCarga, escuchar as escucharCarga, enCurso } from './ocupado.js';
 import { Manchas, UMBRAL_RESALTE } from './manchas.js';
@@ -82,7 +83,7 @@ const CAPAS_PULSABLES = ['cercanos', 'elementos', 'rutas-posicion', 'rutas-tramo
 const COLOR = {
   mar: '#c3d3d6', tierra: '#efe6d0', rio: '#7fa2b1', costa: '#8c7d63', reticula: '#a89a7c',
   texto: '#2f251b', textoLugar: '#4a3c2d', halo: '#f7f1e3', seleccion: '#b5402a', textoAgua: '#3f6b80',
-  frontera: '#7a6650', fronteraFuerte: '#5a4632', textoFrontera: '#6b5a47',
+  frontera: '#7a6650', fronteraFuerte: '#5a4632', textoFrontera: '#6b5a47', textoPueblo: '#4a3322',
   hielo: '#f4f7f9', hieloBorde: '#a9bcc8',
   oasis: '#c3d5a3', textoOasis: '#4f6b35', pantano: '#80b27f', textoPantano: '#3c6b50',
 };
@@ -173,7 +174,8 @@ const ATRIBUCION_RELIEVE = 'Relieve: GEBCO_2026 Grid';
 
 const ATRIBUCION_FRONTERAS = '<a href="https://github.com/aourednik/historical-basemaps" target="_blank" rel="noopener">historical-basemaps</a> (GPL-3.0), '
   + '<a href="https://github.com/Seshat-Global-History-Databank/cliopatria" target="_blank" rel="noopener">Cliopatria</a> (Seshat, CC BY 4.0), '
-  + '<a href="https://www.openhistoricalmap.org" target="_blank" rel="noopener">OpenHistoricalMap</a> (CC0)';
+  + '<a href="https://www.openhistoricalmap.org" target="_blank" rel="noopener">OpenHistoricalMap</a> (CC0), '
+  + '<a href="https://pleiades.stoa.org" target="_blank" rel="noopener">Pleiades</a> (CC BY 3.0)';
 
 /**
  * Color de los estados según la propiedad «c» (0–7): la paleta mezclada con
@@ -340,7 +342,7 @@ const ESTILOS_FRONTERA = {
   lineas: { relleno: false, nitida: { ancho: 1.6, color: COLOR.fronteraFuerte }, difusa: { ancho: 4.5, desenfoque: 3, color: '#7f6e5a' } },
 };
 const CAPAS_FRONTERA = ['fronteras-rendija', 'fronteras-relleno', 'fronteras-mascara', 'fronteras-relleno-propio', 'fronteras-frente', 'fronteras-frente-linea',
-  'fronteras-linea-difusa', 'fronteras-linea', 'fronteras-rio', 'fronteras-frente-rio', 'fronteras-nombre', 'fronteras-nombre-propio'];
+  'fronteras-linea-difusa', 'fronteras-linea', 'fronteras-rio', 'fronteras-frente-rio', 'fronteras-nombre-pueblo', 'fronteras-nombre-pueblo-propio', 'fronteras-nombre', 'fronteras-nombre-propio'];
 // Capas que solo se ven en un estilo: los colores (y el desvanecido de sus bordes) en el político; la línea discontinua de esos bordes, en el de líneas.
 const SOLO_COLORES = ['fronteras-rendija', 'fronteras-relleno', 'fronteras-mascara', 'fronteras-relleno-propio', 'fronteras-frente'];
 // Y en el de líneas, las que van por un río se dibujan también encima de él: debajo no se verían.
@@ -356,6 +358,35 @@ function tamanoNombreFrontera() {
   const tamano = ['interpolate', ['linear'], ['get', 'tam'], 100, 9.5, 1500, 12, 4000, 14];
   const desde = z => ['case', ['<=', ['get', 'z'], z], tamano, 0];
   return ['step', ['zoom'], desde(1), 2, desde(2), 3, desde(3), 4, desde(4), 5, desde(5), 6, desde(6), 7, tamano];
+}
+
+/**
+ * Los nombres de lo que no era un estado (los pueblos, las culturas, las
+ * ciudades sin un gobierno común): en cursiva y, como en los atlas, a lo largo
+ * de su territorio (`giro`, en grados) y con las letras separadas para ocupar
+ * buena parte de él (`largo`: lo que mide, en vueltas al mundo). Salen desde el
+ * zoom en que caben. Todo, en emes: lo que mide el territorio y lo que miden las
+ * letras.
+ */
+function capaNombresPueblos(cfg, propios = false) {
+  const nombre = campoIdioma(cfg, 'nombre'), tamano = ['interpolate', ['linear'], ['get', 'tam'], 60, 10.5, 600, 12.5, 4000, 15];
+  const LETRA_MEDIA = 0.54, RENGLON = 7, letras = ['max', 2, ['length', nombre]], natural = ['*', LETRA_MEDIA, letras];
+  const sitio = z => ['/', ['*', ['get', 'largo'], 512 * 2 ** (z + 0.4)], tamano];
+  const separacion = z => ['max', 0.02, ['min', 0.55, ['-', ['/', ['*', 0.6, sitio(z)], letras], LETRA_MEDIA]]];
+  const porZoom = valor => ['step', ['zoom'], valor(1), ...[2, 3, 4, 5, 6, 7, 8, 9].flatMap(z => [z, valor(z)])];
+  return {
+    id: propios ? 'fronteras-nombre-pueblo-propio' : 'fronteras-nombre-pueblo', type: 'symbol', source: propios ? 'fronteras-nombres-propios' : 'fronteras-nombres',
+    filter: propios ? ['all', ['has', 'giro'], filtroBase('fronteras')] : ['has', 'giro'],
+    layout: {
+      'text-field': nombre, 'text-font': ['Noto Sans Italic'], 'text-rotate': ['get', 'giro'], 'text-padding': 3, 'symbol-sort-key': ['-', 0, ['get', 'tam']],
+      'text-rotation-alignment': 'map', 'text-pitch-alignment': 'map', // tumbados en el globo: hacia los lados se tuercen con él, en vez de salirse
+      'text-size': porZoom(z => ['case', ['>=', ['*', 1.15, sitio(z)], ['min', natural, RENGLON]], tamano, 0]),
+      'text-letter-spacing': porZoom(separacion),
+      // En una línea, si cabe; si no, en varias.
+      'text-max-width': porZoom(z => ['case', ['>=', ['*', 1.15, sitio(z)], natural], 60, RENGLON]),
+    },
+    paint: { 'text-color': COLOR.textoPueblo, 'text-halo-color': 'rgba(251, 247, 238, 0.55)', 'text-halo-width': 1.1 },
+  };
 }
 
 /** Retícula de meridianos y paralelos cada 30°, como en los atlas. */
@@ -400,7 +431,7 @@ const EN_SU_SITIO = {
 };
 /** Lo que no debe tapar la etiqueta de una forma pequeña. */
 const VECINAS_ETIQUETA = ['elementos', 'cercanos', 'lugares', 'lugares-punto', 'geo-etiqueta-area', 'geo-etiqueta-linea', 'fronteras-nombre', 'fronteras-nombre-propio',
-  'geografia-nombre', 'geografia-nombre-linea', 'aguas-nombre-rio-grande', 'aguas-nombre-rio', 'aguas-nombre-lago-grande', 'aguas-nombre-lago'];
+  'fronteras-nombre-pueblo', 'fronteras-nombre-pueblo-propio', 'geografia-nombre', 'geografia-nombre-linea', 'aguas-nombre-rio-grande', 'aguas-nombre-rio', 'aguas-nombre-lago-grande', 'aguas-nombre-lago'];
 
 /**
  * Un área que solo se ve con su elemento seleccionado («Su área, solo al
@@ -643,9 +674,12 @@ function estilo(cfg, anio) {
       // Nombres de la geografía de detalle, como los de los ríos y los lagos.
       ...capasNombresGeografia(cfg),
 
-      // Nombres de los estados: si chocan con otro nombre, ganan a los de ríos y lagos y pierden con los del contenido.
-      ...[['fronteras-nombre', 'fronteras-nombres', null], ['fronteras-nombre-propio', 'fronteras-nombres-propios', filtroBase('fronteras')]].map(([id, source, filtro]) => ({
-        id, type: 'symbol', source, ...(filtro ? { filter: filtro } : {}),
+      // Nombres de los estados: si chocan con otro nombre, ganan a los de los pueblos y a los de ríos y lagos y pierden con
+      // los del contenido.
+      capaNombresPueblos(cfg),
+      capaNombresPueblos(cfg, true),
+      ...[['fronteras-nombre', 'fronteras-nombres', ['!', ['has', 'giro']]], ['fronteras-nombre-propio', 'fronteras-nombres-propios', ['all', ['!', ['has', 'giro']], filtroBase('fronteras')]]].map(([id, source, filter]) => ({
+        id, type: 'symbol', source, filter,
         layout: {
           'text-field': campoIdioma(cfg, 'nombre'), 'text-font': ['Noto Sans Regular'], 'text-transform': 'uppercase',
           'text-letter-spacing': 0.14, 'text-max-width': 8, 'text-padding': 4,
@@ -814,6 +848,7 @@ export class Mapa {
       }
       console.error(evento.error || evento);
     });
+    this.trama = new CapaTrama(maplibregl, this.map, () => this.cliente, 'fronteras-frente-linea', ATRIBUCION_FRONTERAS);
     this.manchas = new Manchas(maplibregl, this.map);
     this.signos = new Signos(this.map); // los pequeños: los de los biomas, los oasis y los pantanos
     this.signos.actualizar(anio);
@@ -891,6 +926,7 @@ export class Mapa {
     this.paisaje.reponer();
     this.zonasGeo.reponer();
     this.rios.reponer();
+    this.trama.reponer();
     this.epocaFronteras = null;
     this.actualizarFronteras(true);
     this.cercanosPuestos = null;
@@ -967,11 +1003,12 @@ export class Mapa {
     if (!this.cliente) return;
     const anio = this.anio, epoca = this.cliente.epoca(anio);
     this.forzarFronteras = false;
-    const { formas, lineas, nombres } = await this.cliente.mapa(anio, this.cfg.idiomas.map(idioma => idioma.codigo));
+    const { formas, lineas, nombres, trama } = await this.cliente.mapa(anio, this.cfg.idiomas.map(idioma => idioma.codigo));
     Object.assign(this, { epocaFronteras: epoca, anioFronteras: anio });
     this.map.getSource('fronteras').setData(formas);
     this.map.getSource('fronteras-lineas').setData(lineas);
     this.map.getSource('fronteras-nombres').setData(nombres);
+    this.trama.poner(trama);
   }
 
   /**
@@ -988,6 +1025,7 @@ export class Mapa {
       this.map.setLayoutProperty(capa, 'visibility', visible ? 'visible' : 'none');
     }
     for (const capa of VELOS) this.map.setLayoutProperty(capa, 'visibility', efectivo === 'colores' ? 'visible' : 'none');
+    this.trama.setEstilo(efectivo === 'ocultas' ? '' : efectivo);
     if (efectivo === 'ocultas') return;
     this.map.setPaintProperty('fronteras-linea', 'line-width', estilo.nitida.ancho);
     this.map.setPaintProperty('fronteras-linea', 'line-color', estilo.nitida.color);
@@ -1138,9 +1176,9 @@ export class Mapa {
   /**
    * Al pulsar el mapa donde no hay ningún elemento: con los biomas encendidos,
    * qué bioma hay en ese punto y ese año (cajaBioma); y con las fronteras a la
-   * vista, si ninguna fuente tiene ahí un estado, que no lo tiene: un hueco en
-   * el mapa político puede ser tierra sin estado o que a las fuentes les falte.
-   * En el mar o en un lago, nada.
+   * vista, si ahí no hay un estado, qué había: un pueblo, una cultura… o nada en
+   * ninguna fuente (un hueco en el mapa político puede ser tierra sin estado o
+   * que a las fuentes les falte). En el mar o en un lago, nada.
    */
   async mostrarLugar(lngLat) {
     const punto = this.map.project(lngLat);
@@ -1149,18 +1187,31 @@ export class Mapa {
     const [bioma, sinEstado] = await Promise.all([this.modoPaisaje === 'biomas' ? this.cajaBioma(lngLat, punto) : null, this.sinEstado(lngLat, punto)]);
     if (turno !== this.turnoLugar || !(bioma || sinEstado)) return; // mientras tanto se ha pulsado en otro sitio, o no hay nada que decir
     const caja = bioma?.caja || Object.assign(document.createElement('div'), { className: 'aviso-bioma' });
-    if (sinEstado) caja.append(Object.assign(document.createElement('span'), { className: 'aviso-sin-estado', textContent: sinEstado }));
+    if (sinEstado) caja.append(sinEstado);
     this.aviso.setDOMContent(caja).setOffset(10).setLngLat(lngLat);
     this.avisoDe = bioma?.boton ? 'geografia' : 'bioma'; // con un botón dentro, se queda hasta el siguiente clic
     if (!this.aviso.isOpen()) this.aviso.addTo(this.map);
   }
 
-  /** Si ninguna fuente de las fronteras tiene un estado en ese punto en el año del deslizador, el texto que lo dice; si no, ''. */
+  /**
+   * Lo que se dice de un punto en el que no hay un estado en el año del
+   * deslizador: el nombre de lo que había, qué era y de dónde sale, o que las
+   * fuentes de las fronteras no tienen ahí nada. Si hay un estado, null.
+   */
   async sinEstado(lngLat, punto) {
-    if (this.estiloFronteras === 'ocultas' || !this.cliente?.cortes || this.hieloEn(punto) !== null) return '';
+    const { cfg } = this;
+    if (this.estiloFronteras === 'ocultas' || !this.cliente?.cortes || this.hieloEn(punto) !== null) return null;
     const { lng, lat } = lngLat.wrap(), anio = this.anio;
-    const fuentes = await this.cliente.sinEstadoEn([lng, lat], anio).catch(error => { console.warn('Fronteras: no se sabe qué hay ahí', error); return null; });
-    return fuentes ? this.cfg.t('fronteras.sin_estado', { fecha: formatearDecimal(anio, 'y', this.cfg), fuentes: fuentes.join(', ') }) : '';
+    const lugar = await this.cliente.sinEstadoEn([lng, lat], anio).catch(error => { console.warn('Fronteras: no se sabe qué hay ahí', error); return null; });
+    if (!lugar) return null;
+    const caja = Object.assign(document.createElement('div'), { className: 'aviso-sin-estado' }), fuentes = lugar.aMano ? cfg.t('fronteras.a_mano') : lugar.fuentes?.join(', ') || cfg.comun(lugar.propia || {}, 'fuente');
+    if (lugar.clase) {
+      const poner = (etiqueta, textContent) => textContent && caja.append(Object.assign(document.createElement(etiqueta), { textContent }));
+      poner('strong', cfg.campo(lugar.nombres, 'nombre'));
+      poner('span', cfg.t(`fronteras.clase.${lugar.clase}`));
+      poner('small', fuentes && cfg.t('fronteras.fuente', { fuente: fuentes }));
+    } else caja.textContent = cfg.t('fronteras.sin_estado', { fecha: formatearDecimal(anio, 'y', cfg), fuentes });
+    return caja;
   }
 
   /**
@@ -1614,6 +1665,10 @@ export class Mapa {
     this.map.setLayoutProperty('lugares', 'text-field', campoIdioma(this.cfg, 'nombre'));
     for (const capa of ['aguas-nombre-rio-grande', 'aguas-nombre-rio', 'aguas-nombre-lago-grande', 'aguas-nombre-lago', 'fronteras-nombre', 'fronteras-nombre-propio', 'geografia-nombre', 'geografia-nombre-linea']) {
       this.map.setLayoutProperty(capa, 'text-field', campoIdioma(this.cfg, 'nombre'));
+    }
+    // El tamaño y la separación de las letras de un pueblo dependen de lo largo que sea su nombre.
+    for (const { id, layout } of [false, true].map(propios => capaNombresPueblos(this.cfg, propios))) {
+      for (const [propiedad, valor] of Object.entries(layout)) this.map.setLayoutProperty(id, propiedad, valor);
     }
     for (const tipo of ['area', 'linea']) {
       this.map.setLayoutProperty(`geo-etiqueta-${tipo}`, 'text-field', campoIdioma(this.cfg, 'etiqueta'));

@@ -15,6 +15,7 @@ importar_cliopatria.py (Cliopatria).
 """
 
 import collections
+import csv
 import json
 import math
 import subprocess
@@ -41,6 +42,29 @@ MAX_ISLOTE = 2500         # un anillo cerrado de menos de ~2500 km² (un islote,
 VECINO_KM = 25            # otro estado a menos de esto al otro lado de un borde es un vecino (cada uno dibujó su línea)
 PASO_KM = 10              # al clasificar, ningún tramo de línea mide más (Cliopatria tiene tramos rectos de cientos de km)
 MIN_TROZO_KM = 10         # un trozo más corto se junta con el de al lado
+
+# Qué era cada entidad (herramientas/clases.csv); la app guarda su número en esta lista. Solo un estado tiene línea y
+# color; lo demás va con una trama fina que se apaga hacia el borde, y solo donde no hay ningún estado.
+CLASES = ('estado', 'confederacion', 'influencia', 'pueblo', 'cultura', 'ciudades')
+
+
+@lru_cache(maxsize=None)
+def leer_clases():
+    """
+    (fuente, nombre en inglés) → su clase, de herramientas/clases.csv:
+    - estado: había un gobierno en ese territorio (también una colonia, un señorío o varios estados dibujados juntos);
+    - confederacion: un imperio de las estepas o una confederación, con un jefe pero sin fronteras fijas;
+    - influencia: colonias sueltas, alianzas, protectorados, zonas de comercio;
+    - pueblo; cultura (arqueológica); ciudades (o reinos pequeños) sin gobierno común.
+    Una entidad que no está ahí: de historical-basemaps, un pueblo; de las demás fuentes, un estado.
+    """
+    with open(Path(__file__).with_name('clases.csv'), encoding='utf-8') as f:
+        return {(fila['fuente'], fila['nombre']): fila['clase'] for fila in csv.DictReader(f)}
+
+
+def clase_de(fuente, nombre):
+    """El número en CLASES de una entidad: por su fuente ('cliopatria', 'historical-basemaps' u otra) y su nombre en inglés."""
+    return CLASES.index(leer_clases().get((fuente, nombre), 'pueblo' if fuente == 'historical-basemaps' else 'estado'))
 
 
 @lru_cache(maxsize=None)
@@ -690,21 +714,22 @@ def piezas_cosidas():
     """
     Las piezas de base/fronteras/cosidas.json (las fronteras del 3400 a. C. a
     1800: ver coser_fronteras.py), si ya está: id, desde y hasta (años
-    astronómicos), nombre (en, es, de), precisión, color, etiqueta y si está
-    unida a un estado de otra fuente (entonces lleva el color de él).
+    astronómicos), nombre (en, es, de), precisión, color, clase (su número en
+    CLASES), etiqueta y si está unida a un estado de otra fuente (entonces lleva
+    el color de él).
     """
     ruta = SALIDA / 'cosidas.json'
     if not ruta.exists():
         return []
     datos = json.loads(ruta.read_text(encoding='utf-8'))
     q, unidas = datos['piezas'], set(datos['piezas']['unidas'])
-    return [{'id': q['id'][i], 'desde': q['d'][i], 'hasta': q['h'][i], 'nombre': datos['nombres'][q['n'][i]], 'precision': int(q['p'][i]), 'color': int(q['c'][i]),
+    return [{'id': q['id'][i], 'desde': q['d'][i], 'hasta': q['h'][i], 'nombre': datos['nombres'][q['n'][i]], 'precision': int(q['p'][i]), 'color': int(q['c'][i]), 'clase': int(q['clases'][i]),
              'etiqueta': q['etiquetas'][i], 'unida': i in unidas} for i in range(len(q['id']))]
 
 
 def es_relleno(id_):
     """Si una pieza cosida es de historical-basemaps («1500-castilla»), por su id."""
-    return not id_.startswith(('clio-', 'ohm-'))
+    return not id_.startswith(('clio-', 'ohm-', 'pueblo-'))
 
 
 def colores_de_historical_basemaps():

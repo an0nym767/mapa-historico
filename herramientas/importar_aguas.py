@@ -84,6 +84,7 @@ URL_HISTORICOS = f'https://raw.githubusercontent.com/nvkelso/natural-earth-vecto
 CUBIERTO = 0.5          # un lago cubierto en más de esta parte (por hielo, mar u otro lago) no se ve
 DECIMALES = 3           # como el resto de base/: unos 110 m
 SIMPLIFICAR = 0.01      # grados: los lagos históricos de Natural Earth vienen a 1:10 millones; el mapa es de 1:50 millones
+FINO_CURVA = 0.006      # grados: cuánto se simplifica la orilla que sale de una curva de nivel
 MAX_ALTURA_CAUCE = 50   # m: los cauces de la plataforma no pasan por tierra más alta (no hace falta)
 DESEMBOCADURA = 0.07    # grados: un extremo de río a menos de esto del mar es su desembocadura (dos celdas de 2′)
 MIN_CELDAS_CAUCE = 3    # un tramo de la prehistoria más corto que esto (en celdas de 2′, unos 4 km) no se dibuja
@@ -190,34 +191,52 @@ def lago_por_curva(altura, paso, region, semilla, nivel):
         sys.exit(f'Lago por curva de nivel: la semilla {semilla} no está por debajo de {nivel} m')
     componente = etiquetas == etiquetas[fs, cs]
     # Un campo que vale 0,5 justo en el nivel (y más dentro), solo junto a esta parte: así el contorno sigue la curva
-    # de nivel y no se juntan otras hoyas de la región.
-    campo = np.clip((nivel - sub) / 4.0 + 0.5, 0, 1) * ndimage.binary_dilation(componente, iterations=2)
-    forma = vectorizar.contornos(campo, -180 + c0 * paso, 90 - f0 * paso, paso, sigma=0.5, escala=4,
-                                 tolerancia=paso / 4, minimo_km2=20, vuelta=False)
-    return ic.solo_poligonos(forma.intersection(region))
+    # de nivel y no se juntan otras hoyas de la región. Suavizado y con cuatro puntos por celda, para que no se vean
+    # las celdas al acercarse.
+    campo = (np.clip((nivel - sub) / 4.0 + 0.5, 0, 1) * ndimage.binary_dilation(componente, iterations=2)).astype(np.float32)
+    campo = ndimage.zoom(cv2.GaussianBlur(campo, (0, 0), 0.8), 2, order=3, mode='nearest', grid_mode=True)
+    fino = paso / 2
+    forma = vectorizar.curva_de_nivel(campo, -180 + c0 * paso + (np.arange(campo.shape[1]) + 0.5) * fino, 90 - f0 * paso - (np.arange(campo.shape[0]) + 0.5) * fino, 0.5)
+    return ic.solo_poligonos(vectorizar.limpiar(forma.simplify(FINO_CURVA), 20).intersection(region))
 
 
-def leer_lagos_extra(historicos, altura, paso):
-    """Los lagos de herramientas/lagos_historicos.csv, con su forma: [{id, nombres, rango, desde, hasta, geo, origen, motivo}]."""
+def leer_lagos_extra(historicos, altura, paso, lagos_ne):
+    """
+    Los lagos de herramientas/lagos_historicos.csv, con su forma: [{id, nombres,
+    rango, desde, hasta, geo, origen, motivo}]. La columna `origen` dice de dónde
+    sale: «ne:…» (un lago histórico de Natural Earth), «hoy:…» (uno de los de
+    hoy, por su id), «mano» (el de esa id en lagos_a_mano.geojson, o «mano:…»,
+    otra) o «curva» (la curva de nivel `nivel`). Con `parte`, solo esa parte de su
+    superficie, encogida desde las orillas: así son los pasos intermedios de los
+    que no se conoce otra cosa.
+    """
     a_mano = {f['properties']['id']: shape(f['geometry'])
               for f in json.loads((HERRAMIENTAS / 'lagos_a_mano.geojson').read_text(encoding='utf-8'))['features']}
-    lagos = []
+    de_hoy = {f['properties']['id']: shape(f['geometry']) for f in lagos_ne}
+    lagos, curvas = [], {}
     with open(HERRAMIENTAS / 'lagos_historicos.csv', encoding='utf-8') as f:
         for fila in csv.DictReader(f):
             origen = fila['origen'].strip()
             if origen.startswith('ne:'):
                 geo = historicos[origen[3:]].simplify(SIMPLIFICAR)
                 texto_origen = f'Natural Earth, lagos históricos («{origen[3:]}»)'
+            elif origen.startswith('hoy:'):
+                geo = de_hoy[origen[4:]]
+                texto_origen = 'la forma de hoy (Natural Earth)'
             elif origen == 'curva':
-                nivel = float(fila['nivel'])
-                semilla = tuple(float(x) for x in fila['semilla'].split())
-                geo = lago_por_curva(altura, paso, region_de(fila['region']), semilla, nivel)
-                texto_origen = f'curva de nivel de {nivel:g} m de GEBCO'
-            elif origen == 'mano':
-                geo = a_mano[fila['id']]
+                clave = tuple(fila[c] for c in ('nivel', 'region', 'semilla'))
+                if clave not in curvas:
+                    curvas[clave] = lago_por_curva(altura, paso, region_de(fila['region']), tuple(float(x) for x in fila['semilla'].split()), float(fila['nivel']))
+                geo = curvas[clave]
+                texto_origen = f'curva de nivel de {float(fila["nivel"]):g} m de GEBCO'.replace('.', ',')
+            elif origen == 'mano' or origen.startswith('mano:'):
+                geo = vectorizar.redondear_esquinas(a_mano[origen[5:] or fila['id']])
                 texto_origen = 'dibujado a mano (`herramientas/lagos_a_mano.geojson`)'
             else:
                 sys.exit(f'lagos_historicos.csv: origen desconocido «{origen}»')
+            if fila['parte']:
+                geo = vectorizar.encoger(geo, float(fila['parte']))
+                texto_origen += f', encogido al {float(fila["parte"]) * 100:.0f} % de su superficie'
             geo = ic.solo_poligonos(redondear(shapely.make_valid(geo)))
             if geo.is_empty:
                 sys.exit(f'lagos_historicos.csv: {fila["id"]} ({origen}) sale vacío')
@@ -560,7 +579,7 @@ def main():
     lagos_ne = json.loads((FISICA / 'lagos.geojson').read_text(encoding='utf-8'))['features']
     rios_ne = json.loads((FISICA / 'rios.geojson').read_text(encoding='utf-8'))['features']
 
-    extra = leer_lagos_extra(historicos, altura, paso)
+    extra = leer_lagos_extra(historicos, altura, paso, lagos_ne)
     fechas, motivos_fechas = leer_fechas()
     desconocidas = set(fechas) - {f['properties']['id'] for f in lagos_ne}
     if desconocidas:
@@ -655,7 +674,7 @@ Generado por `herramientas/importar_aguas.py` el {datetime.date.today().isoforma
   Se han ocultado así {ocultados.get('hielo', 0)} veces por el hielo, {ocultados.get('mar', 0)} por el mar y {ocultados.get('otro lago', 0)} por otro lago (lago y época). Los embalses no están (ver `../fisica/FUENTES.md`) y los lagos que son obra moderna se ven desde que existen.
 - **Con fechas a mano** (`herramientas/lagos_fechas.csv`):
 {lineas_fechas}
-- **De otras épocas** (`herramientas/lagos_historicos.csv`): los «lagos históricos» de Natural Earth ({VERSION_NE}, escala 1:10 millones, simplificados a unos {SIMPLIFICAR * 111:.0f} km; dominio público; `{origen_historicos}`, SHA-256 `{sha_historicos[:16]}…`); los de la prehistoria, con la orilla en la curva de nivel de su nivel de entonces en la topografía de GEBCO (la de `../relieve/`: `{fuente['archivo']}`, en celdas de 2′, unos 3,7 km; solo la parte unida al centro del lago, dentro de una región que evita los valles vecinos); y unos pocos dibujados a mano, aproximados, donde no hay otra fuente. Los niveles y las fechas son los de las reconstrucciones publicadas, redondeados; un lago de la prehistoria tenía un nivel que cambiaba, y aquí se dibuja uno o unos pocos:
+- **De otras épocas** (`herramientas/lagos_historicos.csv`): los «lagos históricos» de Natural Earth ({VERSION_NE}, escala 1:10 millones, simplificados a unos {SIMPLIFICAR * 111:.0f} km; dominio público; `{origen_historicos}`, SHA-256 `{sha_historicos[:16]}…`); los de la prehistoria, con la orilla en la curva de nivel de su nivel de entonces en la topografía de GEBCO (la de `../relieve/`: `{fuente['archivo']}`, en celdas de 2′, unos 3,7 km; solo la parte unida al centro del lago, dentro de una región que evita los valles vecinos); y unos pocos dibujados a mano, aproximados y con las esquinas redondeadas, donde no hay otra fuente. Los niveles y las fechas son los de las reconstrucciones publicadas, redondeados; un lago tenía un nivel que cambiaba, y aquí se dibujan unos pocos. Para que no aparezcan ni desaparezcan de golpe, entre uno y otro hay **pasos intermedios**: los que dicen «interpolado» no salen de ninguna reconstrucción, solo reparten el cambio en el tiempo (con otra curva de nivel, o con la misma forma encogida desde las orillas, porque son lagos poco hondos):
 {lineas_extra}
 
 ## Costas locales

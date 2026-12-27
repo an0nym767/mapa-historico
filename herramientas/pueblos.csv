@@ -1,0 +1,385 @@
+id,en,es,de,clase,desde,hasta,km,eje,pleiades
+pueblo-carnonacas,Carnonacae,Carnonacas,Carnonaken,pueblo,-200,410,28,-5.19 57.59,89216
+pueblo-cornavios,Cornavii,Cornavios,Cornavier,pueblo,-200,410,22,-3.52 58.50,89219
+pueblo-lugos,Lugi,Lugos,Luger,pueblo,-200,410,22,-3.73 58.20,89231
+pueblo-esmertas,Smertae,Esmertas,Smerter,pueblo,-200,410,25,-4.35 58.04,89291
+pueblo-cerenos,Caereni,Cerenos,Caerener,pueblo,-200,410,22,-4.65 58.37,89214
+pueblo-decantas,Decantae,Decantas,Decanter,pueblo,-200,410,25,-4.23 57.78,89162
+pueblo-tezalos,Taexali,Tézalos,Taexaler,pueblo,-200,410,32,-2.35 57.11,89295
+pueblo-creones,Creones,Creones,Creonen,pueblo,-200,410,28,-5.42 56.93,89220
+pueblo-caledonios,Caledonians,Caledonios,Kaledonier,pueblo,1,300,45,-5.00 57.00; -3.70 56.70,
+pueblo-venicones,Venicones,Venicones,Veniconen,pueblo,-200,410,25,-3.22 56.39,89266
+pueblo-epidios,Epidii,Epidios,Epidier,pueblo,-200,410,35,-5.54 55.74,89177
+pueblo-damnonios,Damnonii,Damnonios,Damnonier,pueblo,-200,410,35,-4.19 55.57,89159
+pueblo-novantas,Novantae,Novantas,Novanter,pueblo,-200,410,35,-4.53 55.08,89252
+pueblo-selgovas,Selgovae,Selgovas,Selgoven,pueblo,-200,410,32,-3.04 55.44,89289
+pueblo-votadinos,Votadini,Votadinos,Votadiner,pueblo,-200,600,35,-2.22 55.64,89263
+pueblo-pictos,Picts,Pictos,Pikten,pueblo,300,850,80,-4.20 57.50; -3.00 56.70,
+pueblo-brigantes,Brigantes,Brigantes,Briganten,pueblo,-200,410,60,-2.04 54.22,89126
+pueblo-carvetios,Carvetii,Carvetios,Carvetier,pueblo,-200,410,25,-3.13 54.71,89137
+pueblo-parisios-de-britania,Parisi (Britain),Parisios (de Britania),Parisier (Britannien),pueblo,-200,410,28,-0.45 53.94,89273
+pueblo-deceanglos,Deceangli,Deceanglos,Deceangler,pueblo,-200,410,20,-3.46 53.16,79416
+pueblo-ordovices,Ordovices,Ordovices,Ordoviker,pueblo,-200,410,35,-3.50 52.71,79630
+pueblo-demetas,Demetae,Démetas,Demeter,pueblo,-200,410,30,-4.40 51.98,79417
+pueblo-siluros,Silures,Siluros,Silurer,pueblo,-200,410,32,-2.96 51.77,79686
+pueblo-cornovios,Cornovii,Cornovios,Cornovier,pueblo,-200,410,35,-2.65 52.54,79403
+pueblo-corieltauvos,Corieltauvi,Corieltauvos,Corieltauver,pueblo,-200,410,38,-1.07 53.08,79402
+pueblo-icenos,Iceni,Icenos,Icener,pueblo,-200,410,35,0.87 52.54,79523
+pueblo-catuvelaunos,Catuvellauni,Catuvelaunos,Catuvellauner,pueblo,-200,410,38,-0.66 51.96,79381
+pueblo-trinovantes,Trinovantes,Trinovantes,Trinovanten,pueblo,-200,410,28,0.38 51.68,79721
+pueblo-dobunos,Dobunni,Dobunos,Dobunner,pueblo,-200,410,32,-2.05 52.06,79423
+pueblo-belgas-de-britania,Belgae (Britain),Belgas (de Britania),Belger (Britannien),pueblo,-200,410,28,-1.92 51.27,79326
+pueblo-atrebates-de-britania,Atrebates (Britain),Atrébates (de Britania),Atrebaten (Britannien),pueblo,-200,410,25,-0.86 51.30,79306
+pueblo-cantiacos,Cantiaci,Cantiacos,Kantiaker,pueblo,-200,410,30,0.83 51.18,79374
+pueblo-regnos,Regni,Regnos,Regner,pueblo,-200,410,25,0.10 50.87,79653
+pueblo-durotriges,Durotriges,Durotriges,Durotriger,pueblo,-200,410,32,-2.34 50.86,79438
+pueblo-dumnonios,Dumnonii,Dumnonios,Dumnonier,pueblo,-200,410,45,-4.27 50.62,79430
+pueblo-robogdios,Robogdii,Robogdios,Robogdier,pueblo,1,420,28,-6.15 54.96,89280
+pueblo-darinos,Darini,Darinos,Dariner,pueblo,1,420,25,-5.90 54.40,89160
+pueblo-ulaid,Ulaid,Ulaid,Ulaid,pueblo,1,420,32,-6.42 54.22,89271
+pueblo-eblanos,Eblani,Eblanos,Eblaner,pueblo,1,420,28,-6.60 53.64,79446
+pueblo-manapios,Manapii,Manapios,Manapier,pueblo,1,420,22,-6.56 53.17,79591
+pueblo-coriondos,Coriondi,Coriondos,Korionder,pueblo,1,420,25,-6.45 52.77,79550
+pueblo-brigantes-de-irlanda,Brigantes (Ireland),Brigantes (de Irlanda),Briganten (Irland),pueblo,1,420,25,-6.49 52.55,79354
+pueblo-ivernos,Iverni,Ivernos,Iverner,pueblo,1,420,40,-8.90 52.00; -8.00 52.10,
+pueblo-velabros,Velabri,Velabros,Velabrer,pueblo,1,420,28,-9.90 52.10; -9.50 52.30,
+pueblo-ganganos,Gangani,Ganganos,Ganganer,pueblo,1,420,28,-9.20 52.90; -8.70 52.70,
+pueblo-auteinos,Auteini,Auteinos,Auteiner,pueblo,1,420,35,-9.00 53.40; -8.20 53.30,
+pueblo-nagnatas,Nagnatae,Nagnatas,Nagnaten,pueblo,1,420,38,-9.20 54.00; -8.30 54.20,
+pueblo-erdinos,Erdini,Erdinos,Erdiner,pueblo,1,420,28,-8.00 54.50; -7.40 54.30,
+pueblo-usdias,Usdiae,Usdias,Usdier,pueblo,1,420,25,-7.70 52.70; -7.40 52.40,
+pueblo-gaelicos,Gaels,Gaélicos,Gälen,pueblo,420,800,110,-8.70 52.60; -7.80 53.40; -6.90 54.30,
+pueblo-menapios,Menapii,Menapios,Menapier,pueblo,-200,-50,35,4.16 51.17,109156
+pueblo-morinos,Morini,Morinos,Moriner,pueblo,-200,-50,32,2.03 50.73,109177
+pueblo-atrebates,Atrebates,Atrébates,Atrebaten,pueblo,-200,-50,25,2.66 50.39,108764
+pueblo-nervios,Nervii,Nervios,Nervier,pueblo,-200,-50,38,4.08 50.78,109199
+pueblo-aduatucos,Aduatuci,Aduatucos,Aduatuker,pueblo,-200,-50,25,5.05 50.73,108728
+pueblo-eburones,Eburones,Eburones,Eburonen,pueblo,-200,-50,38,6.52 50.69,108952
+pueblo-treveros,Treveri,Tréveros,Treverer,pueblo,-200,-50,48,6.50 49.80; 6.90 49.90,
+pueblo-mediomatricos,Mediomatrici,Mediomátricos,Mediomatriker,pueblo,-200,-50,40,7.13 49.29,109154
+pueblo-remos,Remi,Remos,Remer,pueblo,-200,-50,42,4.32 49.39,109275
+pueblo-suesiones,Suessiones,Suesiones,Suessionen,pueblo,-200,-50,25,3.24 49.49,109356
+pueblo-belovacos,Bellovaci,Belóvacos,Bellovaker,pueblo,-200,-50,30,1.98 49.50,108803
+pueblo-ambianos,Ambiani,Ambianos,Ambianer,pueblo,-200,-50,28,2.03 49.80,108740
+pueblo-viromanduos,Viromandui,Viromanduos,Viromanduer,pueblo,-200,-50,24,3.55 49.93,109437
+pueblo-caletes,Caletes,Caletes,Caleten,pueblo,-200,-50,26,0.79 49.70,108847
+pueblo-veliocases,Veliocasses,Veliocases,Veliocassen,pueblo,-200,-50,24,0.83 49.36,109412
+pueblo-leucos,Leuci,Leucos,Leuker,pueblo,-200,-50,38,5.84 48.54,109106
+pueblo-lingones,Lingones,Lingones,Lingonen,pueblo,-200,-50,45,5.34 47.86,177564
+pueblo-unelos,Unelli,Unelos,Uneller,pueblo,-200,-50,30,-1.50 49.37,69582
+pueblo-bayocases,Baiocasses,Bayocases,Baiocassen,pueblo,-200,-50,20,-0.80 49.26,69475
+pueblo-viducases,Viducasses,Viducases,Viducassen,pueblo,-200,-50,20,-0.42 49.03,69583
+pueblo-lexovios,Lexovii,Lexovios,Lexovier,pueblo,-200,-50,26,0.24 48.89,109110
+pueblo-aulercos-eburovices,Aulerci Eburovices,Aulercos eburovices,Aulerker (Eburoviker),pueblo,-200,-50,26,1.13 48.89,108953
+pueblo-aulercos-cenomanos,Aulerci Cenomani,Aulercos cenomanos,Aulerker (Cenomanen),pueblo,-200,-50,32,0.20 48.01,138204
+pueblo-osismios,Osismii,Osismios,Osismier,pueblo,-200,-50,38,-3.68 48.33,69547
+pueblo-coriosolites,Coriosolites,Coriosolites,Coriosoliten,pueblo,-200,-50,32,-2.80 48.40; -2.20 48.40,
+pueblo-venetos-de-armorica,Veneti (Armorica),Vénetos (de Armórica),Veneter (Armorika),pueblo,-200,-50,32,-2.78 47.77,138643
+pueblo-redones,Redones,Redones,Redonen,pueblo,-200,-50,28,-1.90 48.10; -1.40 48.10,
+pueblo-namnetes,Namnetes,Namnetes,Namneten,pueblo,-200,-50,28,-1.68 47.37,138480
+pueblo-andecavos,Andecavi,Andecavos,Andecaven,pueblo,-200,-50,32,-0.66 47.33,138179
+pueblo-turones,Turones,Turones,Turonen,pueblo,-200,-50,35,0.50 47.30; 1.00 47.20,
+pueblo-carnutes,Carnutes,Carnutes,Karnuten,pueblo,-200,-50,48,1.64 48.13,108860
+pueblo-parisios,Parisii,Parisios,Parisier,pueblo,-200,-50,24,2.35 48.76,109242
+pueblo-senones,Senones,Senones,Senonen,pueblo,-200,-50,42,3.00 48.20; 3.70 47.90,
+pueblo-meldos,Meldi,Meldos,Melder,pueblo,-200,-50,18,3.25 48.97,109155
+pueblo-eduos,Aedui,Eduos,Haeduer,pueblo,-200,-50,60,4.26 46.77,177533
+pueblo-mandubios,Mandubii,Mandubios,Mandubier,pueblo,-200,-50,20,4.42 47.54,177572
+pueblo-bituriges-cubos,Bituriges Cubi,Bituriges cubos,Biturigen,pueblo,-200,-50,58,1.94 47.06,138225
+pueblo-pictones,Pictones,Pictones,Piktonen,pueblo,-200,-50,55,-0.73 46.61,138515
+pueblo-santones,Santones,Santones,Santonen,pueblo,-200,-50,42,-0.55 45.69,138572
+pueblo-bituriges-viviscos,Bituriges Vivisci,Bituriges viviscos,Biturigen (Vivisker),pueblo,-200,-50,28,-0.58 45.17,138226
+pueblo-lemovices,Lemovices,Lemovices,Lemoviken,pueblo,-200,-50,52,1.54 45.70,138415
+pueblo-petrocoros,Petrocorii,Petrocoros,Petrokorier,pueblo,-200,-50,40,0.57 45.18,138513
+pueblo-arvernos,Arverni,Arvernos,Arverner,pueblo,-200,-50,62,2.50 45.40; 3.20 45.80,
+pueblo-nitiobroges,Nitiobroges,Nitióbroges,Nitiobrogen,pueblo,-200,-50,30,0.55 44.28,138487
+pueblo-cadurcos,Cadurci,Cadurcos,Kadurker,pueblo,-200,-50,38,1.46 44.42,138253
+pueblo-rutenos,Ruteni,Rutenos,Rutener,pueblo,-200,-50,42,2.92 44.18,138546
+pueblo-gabalos,Gabali,Gábalos,Gabaler,pueblo,-200,-50,28,3.56 44.41,167776
+pueblo-velavos,Vellavi,Velavos,Vellaver,pueblo,-200,-50,26,4.02 44.99,167958
+pueblo-tarbelos,Tarbelli,Tarbelos,Tarbeller,pueblo,-200,-50,32,-1.18 43.56,246680
+pueblo-cocosates,Cocosates,Cocosates,Cocosaten,pueblo,-200,-50,28,-1.14 44.03,246339
+pueblo-auscos,Ausci,Auscos,Ausker,pueblo,-200,-50,26,0.52 43.66,246210
+pueblo-sotiates,Sotiates,Sotiates,Sotiaten,pueblo,-200,-50,22,-0.09 44.00,246661
+pueblo-convenas,Convenae,Cónvenas,Convener,pueblo,-200,-50,32,0.27 42.97,246357
+pueblo-volcas-tectosages,Volcae Tectosages,Volcas tectósages,Volker (Tektosagen),pueblo,-200,-50,55,1.59 43.18,246750
+pueblo-volcas-arecomicos,Volcae Arecomici,Volcas arecómicos,Volker (Arekomiker),pueblo,-200,-50,42,3.93 43.96,148242
+pueblo-helvios,Helvii,Helvios,Helvier,pueblo,-200,-50,24,4.40 44.75; 4.60 44.50,
+pueblo-alobroges,Allobroges,Alóbroges,Allobroger,pueblo,-200,-50,52,5.89 45.75,167634
+pueblo-voconcios,Vocontii,Voconcios,Vokontier,pueblo,-200,-50,42,5.46 44.16,148241
+pueblo-cavares,Cavares,Cávares,Kavaren,pueblo,-200,-50,26,4.75 44.25,167702
+pueblo-segovelaunos,Segovellauni,Segovelaunos,Segovellauner,pueblo,-200,-50,20,4.94 44.83,167917
+pueblo-salios,Salyes,Saluvios,Salluvier,pueblo,-500,-121,42,5.43 43.60,148194
+pueblo-elisicos,Elisyces,Elísicos,Elisyker,pueblo,-500,-200,35,3.30 43.41,148071
+pueblo-ligures,Ligures,Ligures,Ligurer,pueblo,-500,-180,52,7.40 43.95; 8.70 44.40,
+pueblo-helvecios,Helvetii,Helvecios,Helvetier,pueblo,-200,-14,62,6.92 46.96,177534
+pueblo-secuanos,Sequani,Sécuanos,Sequaner,pueblo,-200,-50,52,5.68 46.84,167922
+pueblo-salasos,Salassi,Salasos,Salasser,pueblo,-200,-14,32,7.36 45.69,383764
+pueblo-taurinos,Taurini,Taurinos,Tauriner,pueblo,-400,-25,32,7.67 45.14,383794
+pueblo-medulos,Medulli,Médulos,Meduller,pueblo,-200,-14,22,6.78 45.24,167829
+pueblo-caturiges,Caturiges,Catúriges,Katuriger,pueblo,-200,-14,24,6.53 44.50,167700
+pueblo-ceutrones,Ceutrones,Ceutrones,Keutronen,pueblo,-200,-14,24,6.50 45.55; 6.90 45.60,
+pueblo-veragros,Veragri,Veragros,Veragrer,pueblo,-200,-14,18,7.06 46.11,167962
+pueblo-uberos,Uberi,Uberos,Uberer,pueblo,-200,-14,22,7.56 46.34,177645
+pueblo-leponcios,Lepontii,Leponcios,Lepontier,pueblo,-200,-14,32,8.36 46.03,383692
+pueblo-retos,Raeti,Retos,Räter,pueblo,-500,-14,68,10.20 46.70; 11.60 46.60,
+pueblo-camunos,Camunni,Camunos,Camunner,pueblo,-500,-16,24,10.20 45.92,383608
+pueblo-vindelicos,Vindelici,Vindélicos,Vindeliker,pueblo,-200,-14,68,10.20 48.10; 11.70 48.20,
+pueblo-noricos,Norici,Nóricos,Noriker,pueblo,-200,-14,78,13.20 47.30; 14.80 47.20,
+pueblo-tauriscos,Taurisci,Tauriscos,Taurisker,pueblo,-250,-14,42,15.19 46.32,197545
+pueblo-carnos,Carni,Carnos,Karner,pueblo,-300,-50,32,13.84 46.27,187338
+pueblo-latobicos,Latobici,Latóbicos,Latobiker,pueblo,-200,-14,24,15.12 45.83,197344
+pueblo-galaicos-lucenses,Gallaeci (Lucenses),Galaicos lucenses,Gallaeker (Lucenser),pueblo,-500,-19,50,-7.78 43.25,236399
+pueblo-galaicos-bracaros,Gallaeci (Bracari),Galaicos brácaros,Gallaeker (Bracarer),pueblo,-500,-19,42,-8.24 42.13,236398
+pueblo-astures,Astures,Astures,Asturer,pueblo,-500,-19,52,-6.20 43.20; -6.20 42.30,
+pueblo-cantabros,Cantabri,Cántabros,Kantabrer,pueblo,-500,-19,42,-4.46 43.13,236403
+pueblo-autrigones,Autrigones,Autrigones,Autrigonen,pueblo,-500,-19,30,-2.63 43.04,246214
+pueblo-caristios,Caristii,Caristios,Karistier,pueblo,-500,-19,20,-2.28 43.00,246297
+pueblo-vardulos,Varduli,Várdulos,Varduler,pueblo,-500,-19,22,-1.75 43.17,246728
+pueblo-vascones,Vascones,Vascones,Vaskonen,pueblo,-500,-19,45,-1.25 42.37,246730
+pueblo-turmogos,Turmogi,Turmogos,Turmoger,pueblo,-500,-19,28,-3.47 42.52,246715
+pueblo-berones,Berones,Berones,Beronen,pueblo,-500,-19,24,-2.64 42.28,246241
+pueblo-vacceos,Vaccaei,Vacceos,Vaccaeer,pueblo,-500,-19,55,-4.64 41.79,236706
+pueblo-arevacos-celtiberos,Arevaci (Celtiberians),Arévacos (celtíberos),Arevaker (Keltiberer),pueblo,-500,-19,42,-2.99 41.85,246188
+pueblo-pelendones,Pelendones,Pelendones,Pelendonen,pueblo,-500,-19,25,-2.67 42.02,246559
+pueblo-celtiberos,Celtiberians,Celtíberos,Keltiberer,pueblo,-700,-500,110,-2.30 41.30,
+pueblo-carpetanos,Carpetani,Carpetanos,Karpetaner,pueblo,-500,-19,55,-4.20 40.10; -3.20 40.20,
+pueblo-vetones,Vettones,Vetones,Vettonen,pueblo,-500,-19,60,-6.00 40.90; -5.60 40.30; -6.00 39.80,
+pueblo-lusitanos,Lusitani,Lusitanos,Lusitaner,pueblo,-500,-19,65,-7.30 39.80; -7.70 40.60,
+pueblo-celticos,Celtici,Célticos,Keltiker,pueblo,-500,-19,55,-7.48 39.01,256090
+pueblo-conios,Conii,Conios,Konier,pueblo,-500,-19,42,-8.50 37.50; -7.60 37.40,
+pueblo-turdetanos,Turdetani,Turdetanos,Turdetaner,pueblo,-500,-206,58,-6.30 37.30; -5.20 37.40,
+pueblo-turdulos,Turduli,Túrdulos,Turduler,pueblo,-500,-19,45,-5.90 38.20; -5.20 38.10,
+pueblo-bastetanos,Bastetani,Bastetanos,Bastetaner,pueblo,-500,-19,55,-3.60 37.30; -2.20 37.70,
+pueblo-oretanos,Oretani,Oretanos,Oretaner,pueblo,-500,-19,52,-3.69 38.64,265989
+pueblo-contestanos,Contestani,Contestanos,Kontestaner,pueblo,-500,-19,38,-0.90 38.50; -0.40 38.90,
+pueblo-edetanos,Edetani,Edetanos,Edetaner,pueblo,-500,-19,38,-0.50 39.70; -0.70 40.20,
+pueblo-sedetanos,Sedetani,Sedetanos,Sedetaner,pueblo,-500,-19,32,-0.65 41.58,246633
+pueblo-ilercavones,Ilercavones,Ilercavones,Ilerkavonen,pueblo,-500,-19,32,0.04 40.82,246430
+pueblo-ilergetes,Ilergetes,Ilergetes,Ilergeten,pueblo,-500,-19,40,0.60 41.56,246432
+pueblo-cesetanos,Cessetani,Cesetanos,Kessetaner,pueblo,-500,-19,22,1.20 41.20; 1.60 41.35,
+pueblo-layetanos,Laietani,Layetanos,Laietaner,pueblo,-500,-19,20,2.00 41.50; 2.40 41.60,
+pueblo-lacetanos,Lacetani,Lacetanos,Laketaner,pueblo,-500,-19,24,1.75 41.64,246458
+pueblo-ausetanos,Ausetani,Ausetanos,Ausetaner,pueblo,-500,-19,22,2.51 41.96,246211
+pueblo-indigetes,Indigetes,Indigetes,Indigeten,pueblo,-500,-19,24,2.78 42.24,246440
+pueblo-yacetanos,Iacetani,Yacetanos,Iaketaner,pueblo,-500,-19,26,-0.70 42.60; -0.30 42.60,
+pueblo-bergistanos,Bergistani,Bergistanos,Bergistaner,pueblo,-500,-19,18,1.80 41.91,246239
+pueblo-cerretanos,Cerretani,Cerretanos,Kerretaner,pueblo,-500,-19,20,1.70 42.40; 2.10 42.40,
+pueblo-balearicos,Balearic islanders,Baleáricos,Balearer,pueblo,-500,-123,55,2.90 39.60; 4.00 39.95,
+pueblo-picenos,Picentes,Picenos,Picener,pueblo,-500,-268,32,13.50 43.35; 13.70 42.95,
+pueblo-umbros,Umbri,Umbros,Umbrer,pueblo,-500,-290,42,12.50 43.40; 12.70 42.90,
+pueblo-sabinos,Sabini,Sabinos,Sabiner,pueblo,-500,-290,34,12.90 42.50; 13.10 42.30,
+pueblo-ecuos,Aequi,Ecuos,Aequer,pueblo,-500,-304,20,13.16 42.02,422822
+pueblo-marsos,Marsi,Marsos,Marser,pueblo,-500,-290,20,13.54 41.95,413191
+pueblo-volscos,Volsci,Volscos,Volsker,pueblo,-500,-338,30,13.18 41.46,433208
+pueblo-hernicos,Hernici,Hérnicos,Herniker,pueblo,-500,-306,16,13.30 41.75; 13.50 41.70,
+pueblo-auruncos,Aurunci,Auruncos,Aurunker,pueblo,-500,-314,16,13.92 41.27,432711
+pueblo-pelignos,Paeligni,Pelignos,Paeligner,pueblo,-500,-290,16,13.86 42.15,413240
+pueblo-vestinos,Vestini,Vestinos,Vestiner,pueblo,-500,-290,20,13.72 42.34,413376
+pueblo-marrucinos,Marrucini,Marrucinos,Marruciner,pueblo,-500,-290,14,14.11 42.29,413190
+pueblo-frentanos,Frentani,Frentanos,Frentaner,pueblo,-500,-290,24,14.69 42.01,432849
+pueblo-samnitas,Samnites,Samnitas,Samniten,pueblo,-500,-290,45,14.20 41.70; 15.00 41.10,
+pueblo-campanos,Campani,Campanos,Kampaner,pueblo,-430,-338,20,14.10 41.10; 14.50 40.90,
+pueblo-daunios,Daunii,Daunios,Daunier,pueblo,-500,-290,40,15.50 41.47,442564
+pueblo-peucecios,Peucetii,Peucecios,Peuketier,pueblo,-500,-290,28,16.79 40.91,442714
+pueblo-mesapios,Messapii,Mesapios,Messapier,pueblo,-500,-266,34,17.86 40.45,442657
+pueblo-lucanos,Lucani,Lucanos,Lukaner,pueblo,-420,-272,45,15.40 40.40; 16.20 40.30,
+pueblo-enotrios,Oenotrians,Enotrios,Oinotrer,pueblo,-500,-420,45,15.80 40.30; 16.40 40.10,
+pueblo-brucios,Bruttii,Brucios,Bruttier,pueblo,-356,-272,45,16.38 38.96,452275
+pueblo-sicanos,Sicani,Sicanos,Sikaner,pueblo,-500,-400,32,13.54 37.57,462491
+pueblo-siculos,Siculi,Sículos,Sikeler,pueblo,-500,-400,42,14.57 37.47,462493
+pueblo-elimos,Elymians,Élimos,Elymer,pueblo,-500,-260,20,12.70 37.95; 12.95 37.85,
+pueblo-corsos,Corsi,Corsos,Korsen,pueblo,-500,-238,40,9.10 42.30; 9.15 41.80,
+pueblo-sardos,Sardinians,Sardos,Sarden,pueblo,-500,-238,60,9.00 40.50; 9.10 39.70,
+pueblo-venetos-del-adriatico,Veneti (Adriatic),Vénetos (del Adriático),Veneter (Adria),pueblo,-500,-180,42,11.70 45.40; 12.70 45.80,
+pueblo-insubres,Insubres,Ínsubres,Insubrer,pueblo,-390,-194,36,9.14 45.63,383678
+pueblo-cenomanos-de-italia,Cenomani (Italy),Cenomanos (de Italia),Cenomanen (Italien),pueblo,-390,-194,34,10.13 45.27,383614
+pueblo-boyos-de-italia,Boii (Italy),Boyos (de Italia),Boier (Italien),pueblo,-390,-191,34,11.07 44.68,393390
+pueblo-lingones-de-italia,Lingones (Italy),Lingones (de Italia),Lingonen (Italien),pueblo,-390,-191,24,11.60 44.60; 12.00 44.60,
+pueblo-senones-de-italia,Senones (Italy),Senones (de Italia),Senonen (Italien),pueblo,-390,-283,28,13.02 43.82,413311
+pueblo-libicios,Libici,Libicios,Libiker,pueblo,-400,-150,28,8.39 45.38,383695
+pueblo-apuanos-ligures,Apuani (Ligures),Apuanos (ligures),Apuaner (Ligurer),pueblo,-500,-180,28,10.06 44.09,403177
+pueblo-histros,Histri,Histros,Histrier,pueblo,-500,-177,24,13.70 45.30; 14.00 45.10,
+pueblo-yapodes,Iapodes,Yápodes,Iapoden,pueblo,-500,-34,38,15.05 44.98,197313
+pueblo-liburnos,Liburni,Liburnos,Liburner,pueblo,-500,-35,36,15.00 44.35; 15.90 44.00,
+pueblo-dalmatas,Dalmatae,Dálmatas,Dalmater,pueblo,-500,9,48,16.80 43.69,197243
+pueblo-daorsos,Daorsi,Daorsos,Daorser,pueblo,-400,-150,22,17.70 42.97,197242
+pueblo-ardieos,Ardiaei,Ardieos,Ardiaeer,pueblo,-500,-229,30,17.50 43.50,197136
+pueblo-autariatas,Autariatae,Autariatas,Autariaten,pueblo,-500,-310,48,18.20 43.60; 19.20 43.30,
+pueblo-desidiates,Daesitiates,Desidiates,Daesitiaten,pueblo,-200,9,42,18.31 44.32,197239
+pueblo-mezeos,Maezaei,Mezeos,Maezaeer,pueblo,-200,9,42,16.85 44.93,197364
+pueblo-breucos,Breuci,Breucos,Breuker,pueblo,-200,9,34,17.20 45.30; 18.00 45.20,
+pueblo-andizetes,Andizetes,Andizetes,Andizeten,pueblo,-200,9,30,18.59 45.62,197116
+pueblo-colapianos,Colapiani,Colapianos,Colapianer,pueblo,-200,-12,26,15.75 45.55,197216
+pueblo-escordiscos,Scordisci,Escordiscos,Skordisker,pueblo,-279,-14,55,20.10 44.87,207433
+pueblo-enqueleos,Enchelei,Enqueleos,Encheleer,pueblo,-500,-300,30,18.79 42.59,197260
+pueblo-taulancios,Taulantii,Taulantios,Taulantier,pueblo,-500,-229,36,19.84 41.41,482012
+pueblo-dardanos,Dardani,Dárdanos,Dardaner,pueblo,-400,-28,52,20.90 42.60; 21.60 42.50,
+pueblo-penestas,Penestae,Penestas,Penesten,pueblo,-330,-148,26,20.86 41.71,481957
+pueblo-pirustas,Pirustae,Pirustas,Pirusten,pueblo,-330,9,28,19.98 42.39,481961
+pueblo-peonios,Paeonians,Peonios,Paionier,pueblo,-500,-150,38,21.85 41.71,491680
+pueblo-agrianes,Agrianes,Agrianes,Agrianen,pueblo,-500,-150,30,22.95 42.66,481704
+pueblo-medos-tracios,Maedi,Medos (tracios),Maider,pueblo,-500,-29,28,23.35 41.88,491657
+pueblo-denteletas,Dentheletae,Denteletas,Dentheleten,pueblo,-350,-28,26,22.99 42.35,481801
+pueblo-besos,Bessi,Besos,Besser,pueblo,-500,-11,42,24.43 42.43,216733
+pueblo-tribalos,Triballi,Tríbalos,Triballer,pueblo,-500,-29,62,23.30 43.50; 24.40 43.30,
+pueblo-mesios,Moesi,Mesios,Moeser,pueblo,-200,-29,45,22.20 44.20; 22.90 43.90,
+pueblo-getas,Getae,Getas,Geten,pueblo,-500,-29,75,26.30 43.80; 28.20 44.10,
+pueblo-dacios,Dacians,Dacios,Daker,pueblo,-200,87,108,23.00 45.90; 25.30 46.20,
+pueblo-dacios-libres,Free Dacians,Dacios libres,Freie Daker,pueblo,107,300,42,22.00 48.30; 24.00 48.30,
+pueblo-agatirsos,Agathyrsi,Agatirsos,Agathyrsen,pueblo,-500,-300,80,24.00 46.40; 26.00 46.60,
+pueblo-carpos,Carpi,Carpos,Karpen,pueblo,100,300,42,26.90 47.00; 28.00 46.60,
+pueblo-costobocos,Costoboci,Costobocos,Kostoboken,pueblo,50,200,42,24.60 48.90; 26.20 48.70,
+pueblo-bastarnas,Bastarnae,Bastarnas,Bastarnen,pueblo,-200,290,70,25.30 48.30; 27.40 47.90; 29.40 47.10,
+pueblo-caones,Chaonians,Caones,Chaonier,pueblo,-500,-168,28,20.30 39.55,530831
+pueblo-tesprotos,Thesprotians,Tesprotos,Thesproter,pueblo,-500,-168,24,20.56 39.46,531117
+pueblo-molosos,Molossians,Molosos,Molosser,pueblo,-500,-170,28,20.70 39.80; 20.90 39.60,
+pueblo-atamanes,Athamanians,Atamanes,Athamanen,pueblo,-400,-168,22,21.52 39.29,540676
+pueblo-boyos-de-panonia,Boii (Pannonia),Boyos (de Panonia),Boier (Pannonien),pueblo,-100,-40,42,16.63 47.52,197173
+pueblo-eraviscos,Eravisci,Eraviscos,Eravisker,pueblo,-100,9,32,18.58 47.20,197265
+pueblo-azalos,Azali,Azalos,Azaler,pueblo,-100,9,26,18.58 47.58,197154
+pueblo-hercuniates,Hercuniates,Hercuniates,Herkuniaten,pueblo,-100,9,38,18.32 46.56,197301
+pueblo-boyos,Boii,Boyos,Boier,pueblo,-400,-9,75,13.60 50.10; 15.40 49.90,
+pueblo-cotinos,Cotini,Cotinos,Kotiner,pueblo,-60,180,36,19.84 49.24,128386
+pueblo-frisios,Frisii,Frisios,Friesen,pueblo,-12,290,32,5.60 53.10; 6.90 53.30,
+pueblo-caucos,Chauci,Caucos,Chauken,pueblo,-12,260,38,8.28 53.34,98937
+pueblo-ampsivarios,Ampsivarii,Ampsivarios,Ampsivarier,pueblo,-12,100,24,7.76 53.09,98911
+pueblo-angrivarios,Angrivarii,Angrivarios,Angrivarier,pueblo,-12,260,28,8.89 52.84,98913
+pueblo-queruscos,Cherusci,Queruscos,Cherusker,pueblo,-12,150,46,9.47 52.27,98939
+pueblo-longobardos,Langobardi,Longobardos,Langobarden,pueblo,-12,170,38,10.73 53.28,98996
+pueblo-semnones,Semnones,Semnones,Semnonen,pueblo,-12,260,50,12.30 52.60; 13.70 52.40,
+pueblo-varinos,Varini,Varinos,Warnen,pueblo,1,300,34,12.50 53.50,99055
+pueblo-reudignos,Reudigni,Reudignos,Reudigner,pueblo,1,150,24,10.26 53.94,99026
+pueblo-sajones,Saxons,Sajones,Sachsen,pueblo,100,300,32,9.86 54.21,99035
+pueblo-sajones-2,Saxons,Sajones,Sachsen,pueblo,300,600,75,8.20 53.10; 10.00 53.40,
+pueblo-anglos,Angles,Anglos,Angeln,pueblo,1,500,28,9.02 54.78,98912
+pueblo-jutos,Jutes,Jutos,Jüten,pueblo,150,520,40,9.00 55.70; 9.60 56.10,
+pueblo-cimbros,Cimbri,Cimbros,Kimbern,pueblo,-120,150,52,9.00 56.00; 9.60 57.00,
+pueblo-rugios,Rugii,Rugios,Rugier,pueblo,1,300,36,15.30 53.90; 17.30 54.25,
+pueblo-gotones,Gutones,Gotones,Gotonen,pueblo,1,200,52,18.60 53.70; 20.60 53.50,
+pueblo-burgundios,Burgundians,Burgundios,Burgunden,pueblo,50,270,48,15.00 52.70; 17.70 52.80,
+pueblo-burgundios-2,Burgundians,Burgundios,Burgunden,pueblo,280,413,35,9.42 49.66,118617
+pueblo-lugios,Lugii,Lugios,Lugier,pueblo,1,170,78,16.00 51.20; 19.50 50.60,
+pueblo-vandalos,Vandals,Vándalos,Vandalen,pueblo,170,337,80,16.60 51.30; 21.00 50.40,
+pueblo-marcomanos,Marcomanni,Marcomanos,Markomannen,pueblo,-9,400,64,14.20 50.20; 15.40 49.90,
+pueblo-cuados,Quadi,Cuados,Quaden,pueblo,1,405,46,17.36 48.84,128501
+pueblo-hermunduros,Hermunduri,Hermunduros,Hermunduren,pueblo,-12,200,52,9.90 50.20; 12.40 51.30,
+pueblo-catos,Chatti,Catos,Chatten,pueblo,-12,250,42,8.72 50.84,108885
+pueblo-bructeros,Bructeri,Brúcteros,Brukterer,pueblo,-12,300,30,7.30 52.00; 8.30 51.85,
+pueblo-marsos-de-germania,Marsi (Germania),Marsos (de Germania),Marser (Germanien),pueblo,-12,50,18,8.20 51.57,109145
+pueblo-tencteros,Tencteri,Téncteros,Tenkterer,pueblo,-12,250,28,7.00 51.20; 7.90 50.90,
+pueblo-usipetes,Usipetes,Usípetes,Usipeter,pueblo,-12,250,20,7.75 50.57,109405
+pueblo-sugambros,Sugambri,Sugambros,Sugambrer,pueblo,-60,-8,32,7.07 51.30,109357
+pueblo-ubios,Ubii,Ubios,Ubier,pueblo,-60,-38,30,7.30 50.50; 7.90 50.30,
+pueblo-camavos,Chamavi,Camavos,Chamaver,pueblo,1,350,24,6.53 51.98,98935
+pueblo-tubantes,Tubantes,Tubantes,Tubanten,pueblo,1,300,24,6.80 52.30; 7.20 52.30,
+pueblo-suevos,Suebi,Suevos,Sueben,pueblo,-60,-12,108,10.20 50.60; 13.20 51.90,
+pueblo-jutungos,Juthungi,Jutungos,Juthungen,pueblo,260,430,35,10.80 49.38,118765
+pueblo-alamanes,Alamanni,Alamanes,Alamannen,pueblo,260,462,62,8.20 48.40; 9.60 48.80,
+pueblo-turingios,Thuringians,Turingios,Thüringer,pueblo,380,469,75,10.40 50.90; 11.90 51.40,
+pueblo-buros,Buri,Buros,Buren,pueblo,1,180,32,23.37 49.62,128371
+pueblo-yaziges,Iazyges,Yáziges,Jazygen,pueblo,20,400,62,20.31 46.48,207181
+pueblo-gepidos,Gepids,Gépidos,Gepiden,pueblo,270,455,58,20.50 47.90; 22.50 47.60,
+pueblo-venedos,Venedi,Vénedos,Venedi,pueblo,50,500,100,23.20 51.90; 25.80 52.60; 28.60 52.50,
+pueblo-estios,Aestii,Estios,Ästier,pueblo,50,600,60,20.60 54.70; 22.20 55.40,
+pueblo-suiones,Suiones,Suiones,Suionen,pueblo,50,161,60,16.20 59.30; 18.20 59.90,
+pueblo-gautas,Gautae,Gautas,Gauten,pueblo,100,500,58,12.90 58.10; 15.40 58.40,
+pueblo-esclavenos,Sclaveni,Esclavenos,Sklavinen,pueblo,500,700,118,22.50 50.50; 27.00 49.20,
+pueblo-antes,Antes,Antes,Anten,pueblo,500,610,125,30.00 49.50; 35.00 49.60,
+pueblo-cultura-de-jastorf,Jastorf culture,Cultura de Jastorf,Jastorf-Kultur,cultura,-600,-12,125,9.40 53.70; 11.80 52.90,
+pueblo-cultura-de-przeworsk,Przeworsk culture,Cultura de Przeworsk,Przeworsk-Kultur,cultura,-200,1,118,16.50 51.60; 20.50 51.20,
+pueblo-neuros,Neuri,Neuros,Neuren,pueblo,-500,-300,90,26.00 50.20; 29.00 50.60,
+pueblo-androfagos,Androphagi,Andrófagos,Androphagen,pueblo,-500,-300,90,31.00 52.60; 34.00 53.00,
+pueblo-melanclenos,Melanchlaeni,Melanclenos,Melanchlaener,pueblo,-500,-300,90,36.00 51.50; 38.50 51.80,
+pueblo-budinos,Budini,Budinos,Budiner,pueblo,-500,-300,118,40.50 52.20; 44.50 52.60,
+pueblo-sauromatas,Sauromatians,Saurómatas,Sauromaten,pueblo,-600,-300,148,43.00 48.50; 47.50 50.00,
+pueblo-tisagetas,Thyssagetae,Tisagetas,Thyssageten,pueblo,-500,-300,128,55.00 56.50; 58.00 57.50,
+pueblo-yircas,Iyrcae,Yircas,Iyrken,pueblo,-500,-300,108,60.00 55.50; 63.00 56.20,
+pueblo-isedones,Issedones,Isedones,Issedonen,pueblo,-600,-300,148,63.00 51.50; 68.00 51.00,
+pueblo-tauros,Tauri,Tauros,Taurer,pueblo,-500,50,28,34.33 44.73,226779
+pueblo-meotas,Maeotians,Meotas,Maioten,pueblo,-500,200,52,37.60 46.00; 39.60 45.40,
+pueblo-siraces,Siraces,Siraces,Siraken,pueblo,-300,193,68,40.40 45.60; 43.00 45.20,
+pueblo-aorsos,Aorsi,Aorsos,Aorser,pueblo,-200,100,128,41.00 47.60; 46.00 47.50,
+pueblo-roxolanos,Roxolani,Roxolanos,Roxolanen,pueblo,-120,270,85,31.40 47.90; 35.90 47.90,
+pueblo-yaziges-2,Iazyges,Yáziges,Jazygen,pueblo,-200,-20,60,30.20 47.00; 32.20 47.20,
+pueblo-escitas-de-crimea,Scythians (Crimea),Escitas (de Crimea),Skythen (Krim),pueblo,-223,250,60,33.20 46.10; 35.00 45.50,
+pueblo-alanos,Alans,Alanos,Alanen,pueblo,50,372,125,42.00 45.40; 47.50 44.60,
+pueblo-masagetas,Massagetae,Maságetas,Massageten,pueblo,-550,-150,168,60.50 43.50; 65.50 44.00,
+pueblo-dahas,Dahae,Dahas,Daher,pueblo,-500,-247,115,54.50 39.00; 57.50 38.40,
+pueblo-sacas,Saka,Sacas,Saken,pueblo,-600,-160,215,70.00 44.50; 77.50 43.20,
+pueblo-kangju,Kangju,Kangju,Kangju,confederacion,-150,280,128,66.00 43.80; 69.50 42.50,
+pueblo-heniocos,Heniochi,Heníocos,Heniochen,pueblo,-500,50,35,40.70 43.40; 41.40 43.00,
+pueblo-colcos,Colchians,Colcos,Kolcher,pueblo,-500,-63,45,41.60 42.20; 42.60 42.20,
+pueblo-iberos-del-caucaso,Iberians (Caucasus),Iberos (del Cáucaso),Iberer (Kaukasus),pueblo,-300,-63,50,43.60 41.90; 45.00 41.70,
+pueblo-albanos-del-caucaso,Albanians (Caucasus),Albanos (del Cáucaso),Albaner (Kaukasus),pueblo,-320,-63,58,47.20 41.00; 48.50 40.80,
+pueblo-legas,Legae,Legas,Legen,pueblo,-100,300,35,46.80 42.20; 47.80 41.90,
+pueblo-tibarenos,Tibareni,Tibarenos,Tibarener,pueblo,-500,-180,22,37.55 40.91,857356
+pueblo-mosinecos,Mossynoeci,Mosinecos,Mossynoiken,pueblo,-500,-180,22,38.14 40.81,857239
+pueblo-macrones,Macrones,Macrones,Makronen,pueblo,-500,-180,24,40.04 40.75,857224
+pueblo-getulos,Gaetuli,Gétulos,Gaetuler,pueblo,-300,400,138,2.50 33.60; 8.50 33.20,
+pueblo-musulamios,Musulamii,Musulamios,Musulamier,pueblo,-50,100,42,7.60 35.30; 8.30 35.20,
+pueblo-garamantes,Garamantes,Garamantes,Garamanten,pueblo,-500,640,185,12.20 26.60; 15.50 26.60,
+pueblo-nasamones,Nasamones,Nasamones,Nasamonen,pueblo,-500,290,75,18.40 30.20; 21.00 29.60,
+pueblo-psilos,Psylli,Psilos,Psyller,pueblo,-500,-30,35,17.76 30.62,364004
+pueblo-macas,Macae,Macas,Maken,pueblo,-500,290,60,14.20 31.60; 16.60 30.90,
+pueblo-marmaridas,Marmaridae,Marmáridas,Marmariden,pueblo,-330,100,60,23.50 31.40; 26.00 31.10,
+pueblo-laguatan,Laguatan,Laguatan,Laguatan,pueblo,290,640,128,16.50 30.50; 21.00 30.00,
+pueblo-masesilos,Masaesyli,Masesilos,Masaesyler,pueblo,-300,-202,70,-0.80 35.40; 3.50 36.10,
+pueblo-masilos,Massyli,Masilos,Massyler,pueblo,-300,-202,50,6.00 36.20; 7.80 36.00,
+pueblo-mauros,Mauri,Mauros,Mauren,pueblo,-300,-212,80,-5.60 34.30; -4.00 34.60,
+pueblo-mauros-2,Mauri,Mauros,Mauren,pueblo,285,700,108,-5.20 34.20; -1.50 34.80,
+pueblo-bavares,Bavares,Bávares,Bavaren,pueblo,240,430,45,2.00 35.60; 4.80 35.90,
+pueblo-farusios,Pharusii,Farusios,Pharusier,pueblo,-100,300,80,-7.50 30.50; -5.50 31.00,
+pueblo-autololes,Autololes,Autololes,Autololen,pueblo,1,300,48,-7.20 32.60; -6.40 33.30,
+pueblo-trogloditas,Troglodytae,Trogloditas,Troglodyten,pueblo,-300,300,80,35.40 22.50; 37.00 19.60,
+pueblo-tamudeos,Thamud,Tamudeos,Thamud,pueblo,-700,-199,108,37.50 27.50; 39.50 26.50,
+pueblo-quedaritas,Qedar,Quedaritas,Qedar,confederacion,-800,-400,138,38.00 31.00; 41.50 30.00,
+pueblo-dardos,Dards,Dardos,Darden,pueblo,-500,600,58,73.20 35.60; 75.50 35.20,
+pueblo-kiratas,Kirata,Kiratas,Kirata,pueblo,-330,600,55,86.00 27.60; 90.50 27.40,
+pueblo-cultura-de-hallstatt,Hallstatt culture,Cultura de Hallstatt,Hallstattkultur,cultura,-800,-450,125,5.00 47.30; 9.40 48.10; 14.20 49.40; 16.40 47.70; 14.80 46.00,
+pueblo-cultura-de-la-tene,La Tène culture,Cultura de La Tène,Latènekultur,cultura,-450,-350,112,4.20 48.90; 7.20 49.90; 8.00 47.20; 11.60 48.60; 14.20 50.00; 16.50 48.60,
+pueblo-cultura-de-la-tene-en-los-carpatos,La Tène culture,Cultura de La Tène,Latènekultur,cultura,-350,-200,115,4.20 48.90; 7.20 49.90; 8.00 47.20; 11.60 48.60; 14.20 50.00; 17.30 48.90; 18.20 47.00; 21.50 47.60; 22.60 46.20,
+pueblo-celtas-de-la-galia,Celts,Celtas,Kelten,pueblo,-500,-200,165,-1.60 47.60; 2.30 47.10; 1.00 44.80,
+pueblo-celtas-de-britania,Celts,Celtas,Kelten,pueblo,-500,-400,150,-1.20 51.50; -1.80 53.50; -3.60 56.50,
+pueblo-celtas-de-irlanda,Celts,Celtas,Kelten,pueblo,-500,-400,110,-8.00 53.80; -7.00 52.80,
+pueblo-pechenegos,Pechenegs,Pechenegos,Petschenegen,confederacion,890,1060,330,30.00 47.20; 34.00 48.00; 38.00 48.30,
+pueblo-tartesios,Tartessians,Tartesios,Tartessier,pueblo,-900,-500,150,-6.30 37.50,
+pueblo-iberos,Iberians,Iberos,Iberer,pueblo,-700,-500,95,-2.50 38.00; -0.90 38.60; -0.30 39.60; 1.00 41.10; 2.90 42.20,
+cultura-castrena,Castro culture,Cultura castreña,Castrokultur,cultura,-900,-500,150,-8.00 42.40,
+cultura-de-soto-de-medinilla,Soto de Medinilla culture,Cultura de Soto de Medinilla,Soto-de-Medinilla-Kultur,cultura,-850,-500,130,-4.80 41.60,
+cultura-talayotica,Talayotic culture,Cultura talayótica,Talayot-Kultur,cultura,-850,-500,60,3.00 39.70; 4.10 39.95,
+cultura-nuragica,Nuragic civilization,Cultura nurágica,Nuraghenkultur,cultura,-1700,-500,110,9.00 40.00,
+pueblo-tribus-arabes,Arab tribes,Tribus árabes,Arabische Stämme,pueblo,899,1492,430,41.50 27.00; 45.00 24.00; 48.00 21.80; 50.00 20.80,
+pueblo-moros-del-sahara,Saharan Moors,Moros del Sáhara,Mauren der Sahara,pueblo,1279,1800,430,-14.00 20.50; -10.00 23.50; -7.00 19.50,
+pueblo-tuaregs,Tuaregs,Tuaregs,Tuareg,pueblo,1279,1800,430,-1.50 19.50; 3.00 22.50; 7.00 23.50; 8.50 19.50,
+pueblo-tubus,Toubou,Tubus,Tubu,pueblo,1279,1800,330,17.50 21.00; 15.50 18.50; 12.50 20.50,
+pueblo-dayak,Dayaks,Dayaks,Dayak,pueblo,1492,1800,330,111.50 1.20; 113.50 0.50; 115.50 1.50; 115.00 -0.50,
+pueblo-bugis-y-toraja,Bugis and Toraja,Bugis y toraja,Bugis und Toraja,pueblo,1492,1800,170,119.90 -4.40; 120.00 -2.20; 121.20 -1.20; 122.30 0.60; 122.20 -3.80,
+pueblo-de-filipinas,Peoples of the Philippines,Pueblos de Filipinas,Völker der Philippinen,pueblo,1512,1800,230,121.20 17.50; 121.30 14.50; 123.50 12.50; 123.00 10.80; 124.90 11.60; 125.30 8.00,
+pueblo-papues,Papuans,Papúes,Papua,pueblo,1650,1800,330,133.00 -2.40; 137.00 -4.00; 141.00 -5.00; 145.00 -6.00; 148.50 -8.60,
+pueblo-tartaros-y-zubu,Zubu and Tatars,Zubu y tártaros,Zubu und Tataren,pueblo,848,1126,400,92.00 48.00; 98.00 47.50; 104.00 47.30; 110.00 47.00; 115.00 47.50,
+pueblo-keraitas-y-naimanos,Keraites and Naimans,Keraítas y naimanos,Kerait und Naimanen,pueblo,1126,1206,330,88.50 48.00; 94.00 47.50; 100.00 47.30; 105.00 47.00,
+pueblo-baskires,Bashkirs,Baskires,Baschkiren,pueblo,922,1236,230,56.50 53.80,
+pueblo-arameos-de-la-yazira,Arameans,Arameos,Aramäer,pueblo,-1075,-900,190,38.50 35.50; 40.50 36.30; 42.50 35.00,
+pueblo-nairi,Nairi,Nairi,Nairi,pueblo,-1075,-860,170,40.00 38.80; 42.00 39.20; 43.70 38.60,
+pueblo-turcomanos,Turkmens,Turcomanos,Turkmenen,pueblo,1502,1800,230,54.50 39.50; 57.00 39.00; 60.00 38.20,
+pueblo-banu-hilal,Banu Hilal,Banu Hilal,Banu Hilal,pueblo,1057,1169,200,8.50 35.50; 10.00 34.20; 13.00 31.50,
+pueblo-mapuches,Mapuche,Mapuches,Mapuche,pueblo,1100,1800,170,-72.90 -37.40; -72.60 -38.70; -72.90 -40.20,
+pueblo-calusas,Calusa,Calusas,Calusa,pueblo,1492,1711,110,-81.90 26.60,
+reinos-de-shu-y-ba,Shu and Ba,Shu y Ba,Shu und Ba,ciudades,-1000,-316,230,104.00 30.90; 105.50 31.00; 107.30 29.80,
+pueblo-inuit,Inuit,Inuit,Inuit,pueblo,1300,1800,330,-133.00 69.00; -115.00 68.30; -95.50 68.50; -82.00 68.50; -71.00 63.00; -62.50 57.50,
+pueblo-inuit-de-groenlandia,Inuit,Inuit,Inuit,pueblo,1300,1800,180,-45.00 60.50; -51.00 64.50; -52.50 68.50; -55.00 73.00; -68.00 77.30,
+pueblo-inuit-de-groenlandia-este,Inuit,Inuit,Inuit,pueblo,1300,1800,130,-38.00 65.80; -27.00 70.00; -22.00 73.50,
+pueblo-persas,Persians,Persas,Perser,pueblo,-900,-615,190,52.90 29.90; 51.60 30.60,
+pueblo-frigios-de-gordion,Phrygians,Frigios,Phryger,pueblo,-1180,-900,190,31.90 39.60; 32.90 39.90; 31.20 38.90,
+pueblo-jonios,Ionians,Jonios,Ionier,pueblo,-1050,-700,75,27.10 37.70; 26.90 38.40,
+pueblo-eolios,Aeolians,Eolios,Äolier,pueblo,-1050,-700,60,26.90 39.20,
+pueblo-arabes-del-hiyaz,Arabs of the Hejaz,Árabes del Hiyaz,Araber des Hedschas,pueblo,-66,633,230,37.90 26.80; 39.70 24.30; 39.90 21.50; 40.90 19.60,
+pueblo-baiyue,Baiyue,Baiyue,Baiyue,pueblo,-323,-206,330,106.00 21.80; 108.50 23.00; 111.00 23.60; 113.50 23.90; 116.00 24.50; 118.30 25.80,
+pueblo-javaneses,Javanese,Javaneses,Javaner,pueblo,-100,732,200,107.00 -6.70; 109.70 -7.30; 112.60 -7.80,
+pueblo-vascones-despues-de-roma,Vascones,Vascones,Vaskonen,pueblo,410,612,85,-1.70 42.90; -2.40 43.10,
+pueblo-esclavenos-de-macedonia,Sclaveni,Esclavenos,Sklavinen,pueblo,620,810,150,21.40 41.30; 22.50 40.90; 23.40 41.80; 23.30 42.60,
+pueblo-serbios,Serbs,Serbios,Serben,pueblo,627,850,110,18.40 43.90; 19.40 43.50; 20.50 43.20,
+pueblo-croatas,Croats,Croatas,Kroaten,pueblo,627,800,90,16.00 45.40; 15.70 44.60; 16.40 43.90,
+pueblo-vistulanos,Vistulans,Vistulanos,Wislanen,pueblo,800,960,110,20.00 50.10,
+pueblo-agaw,Agaw,Agaw,Agau,pueblo,1000,1137,220,38.90 12.30; 38.40 13.60; 39.20 14.10,

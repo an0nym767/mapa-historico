@@ -1,3 +1,117 @@
 id,desde,hasta,motivo
 clio-early-dynastic-period-of-egypt-2700ac,,-2687,"el Imperio Antiguo empieza con la III dinastía, hacia el 2686 a. C. (Shaw, The Oxford History of Ancient Egypt, 2000): Djoser, Snefru y Keops ya no son del período dinástico temprano. Cliopatria cambia de fila en el 2500 a. C."
 clio-old-kingdom-of-egypt-2500ac,-2686,,"el Imperio Antiguo empieza con la III dinastía, hacia el 2686 a. C. (Shaw, The Oxford History of Ancient Egypt, 2000); la forma es la de su fila del 2500 a. C."
+clio-old-kingdom-of-egypt-2300ac,,-2161,"la época de los gobernantes de Heracleópolis y Tebas (el Primer Período Intermedio) va del 2160 al 2055 a. C. (Shaw, The Oxford History of Ancient Egypt, 2000); Cliopatria redondea al siglo"
+clio-lower-egypt-2200ac,-2160,,"la época de los gobernantes de Heracleópolis y Tebas (el Primer Período Intermedio) va del 2160 al 2055 a. C. (Shaw, The Oxford History of Ancient Egypt, 2000); Cliopatria redondea al siglo"
+clio-lower-egypt-2100ac,,-2056,"la época de los gobernantes de Heracleópolis y Tebas (el Primer Período Intermedio) va del 2160 al 2055 a. C. (Shaw, The Oxford History of Ancient Egypt, 2000); Cliopatria redondea al siglo"
+clio-upper-egypt-2200ac,-2160,,"la época de los gobernantes de Heracleópolis y Tebas (el Primer Período Intermedio) va del 2160 al 2055 a. C. (Shaw, The Oxford History of Ancient Egypt, 2000); Cliopatria redondea al siglo"
+clio-upper-egypt-2100ac,,-2056,"la época de los gobernantes de Heracleópolis y Tebas (el Primer Período Intermedio) va del 2160 al 2055 a. C. (Shaw, The Oxford History of Ancient Egypt, 2000); Cliopatria redondea al siglo"
+clio-middle-kingdom-of-egypt-2000ac,-2055,,"el Imperio Medio va de la reunificación, en el 2055, al 1650 a. C. (Shaw, The Oxford History of Ancient Egypt, 2000)"
+clio-middle-kingdom-of-egypt-1800ac,,-1651,"el Imperio Medio va de la reunificación, en el 2055, al 1650 a. C. (Shaw, The Oxford History of Ancient Egypt, 2000)"
+clio-fifteenth-dynasty-of-egypt-1600ac,-1650,-1551,"los hicsos y los reyes de Tebas (el Segundo Período Intermedio) van del 1650 al 1550 a. C. (Shaw, The Oxford History of Ancient Egypt, 2000); Cliopatria los pone cincuenta años más tarde"
+clio-sixteenth-dynasty-of-egypt-1600ac,-1650,-1551,"los hicsos y los reyes de Tebas (el Segundo Período Intermedio) van del 1650 al 1550 a. C. (Shaw, The Oxford History of Ancient Egypt, 2000); Cliopatria los pone cincuenta años más tarde"
+clio-seventeenth-dynasty-of-egypt-1600ac,-1650,-1551,"los hicsos y los reyes de Tebas (el Segundo Período Intermedio) van del 1650 al 1550 a. C. (Shaw, The Oxford History of Ancient Egypt, 2000); Cliopatria los pone cincuenta años más tarde"
+clio-hyksos-1700ac,,-1651,"los hicsos y los reyes de Tebas (el Segundo Período Intermedio) van del 1650 al 1550 a. C. (Shaw, The Oxford History of Ancient Egypt, 2000); Cliopatria los pone cincuenta años más tarde"
+clio-hyksos-1600ac,-1650,,"los hicsos y los reyes de Tebas (el Segundo Período Intermedio) van del 1650 al 1550 a. C. (Shaw, The Oxford History of Ancient Egypt, 2000); Cliopatria los pone cincuenta años más tarde"
+clio-new-kingdom-of-egypt-1150ac,,-1070,"el Imperio Nuevo acaba en el 1069 a. C.; la dinastía XXI va del 1069 al 945, la XXII empieza en el 945 y la XXIII, en el 818 (Shaw, The Oxford History of Ancient Egypt, 2000)"
+clio-twenty-first-dynasty-of-egypt-1000ac,-1069,-946,"el Imperio Nuevo acaba en el 1069 a. C.; la dinastía XXI va del 1069 al 945, la XXII empieza en el 945 y la XXIII, en el 818 (Shaw, The Oxford History of Ancient Egypt, 2000)"
+clio-twenty-second-dynasty-of-egypt-900ac,-945,-819,"el Imperio Nuevo acaba en el 1069 a. C.; la dinastía XXI va del 1069 al 945, la XXII empieza en el 945 y la XXIII, en el 818 (Shaw, The Oxford History of Ancient Egypt, 2000)"
+clio-twenty-second-dynasty-of-egypt-800ac,-818,-747,"el Imperio Nuevo acaba en el 1069 a. C.; la dinastía XXI va del 1069 al 945, la XXII empieza en el 945 y la XXIII, en el 818 (Shaw, The Oxford History of Ancient Egypt, 2000)"
+clio-twenty-third-dynasty-of-egypt-800ac,-818,-716,"el Imperio Nuevo acaba en el 1069 a. C.; la dinastía XXI va del 1069 al 945, la XXII empieza en el 945 y la XXIII, en el 818 (Shaw, The Oxford History of Ancient Egypt, 2000)"
+clio-twenty-sixth-dynasty-of-egypt-615ac,-656,,"la dinastía XXVI (664–525 a. C.) manda en todo Egipto desde el 656 y acaba con la conquista persa del 525 (Shaw, The Oxford History of Ancient Egypt, 2000)"
+clio-twenty-sixth-dynasty-of-egypt-550ac,,-526,"la dinastía XXVI (664–525 a. C.) manda en todo Egipto desde el 656 y acaba con la conquista persa del 525 (Shaw, The Oxford History of Ancient Egypt, 2000)"
+clio-neo-babylonian-empire-540ac,,-539,Ciro toma Babilonia en octubre del 539 a. C.
+clio-achaemenid-empire-540ac,,-539,Ciro toma Babilonia en octubre del 539 a. C.
+clio-achaemenid-empire-530ac,-538,,Ciro toma Babilonia en octubre del 539 a. C.
+clio-thirtieth-dynasty-of-egypt-383ac,-380,,"la dinastía XXX va del 380 al 343 a. C., cuando Artajerjes III reconquista Egipto (Shaw, The Oxford History of Ancient Egypt, 2000)"
+clio-thirtieth-dynasty-of-egypt-366ac,,-343,"la dinastía XXX va del 380 al 343 a. C., cuando Artajerjes III reconquista Egipto (Shaw, The Oxford History of Ancient Egypt, 2000)"
+clio-achaemenid-empire-350ac,,-343,"la dinastía XXX va del 380 al 343 a. C., cuando Artajerjes III reconquista Egipto (Shaw, The Oxford History of Ancient Egypt, 2000)"
+clio-achaemenid-empire-337ac,-342,,"la dinastía XXX va del 380 al 343 a. C., cuando Artajerjes III reconquista Egipto (Shaw, The Oxford History of Ancient Egypt, 2000)"
+clio-ankhwennefer-197ac,-205,,"el Alto Egipto se rebela contra los Ptolomeos del 205 al 186 a. C., con Horunnefer y después Anjunnefer (Wikipedia, «Ankhwennefer (pharaoh)»)"
+clio-ankhwennefer-188ac,,-186,"el Alto Egipto se rebela contra los Ptolomeos del 205 al 186 a. C., con Horunnefer y después Anjunnefer (Wikipedia, «Ankhwennefer (pharaoh)»)"
+clio-ptolemaic-kingdom-188ac,,-186,"el Alto Egipto se rebela contra los Ptolomeos del 205 al 186 a. C., con Horunnefer y después Anjunnefer (Wikipedia, «Ankhwennefer (pharaoh)»)"
+clio-ptolemaic-kingdom-164ac,-185,,"el Alto Egipto se rebela contra los Ptolomeos del 205 al 186 a. C., con Horunnefer y después Anjunnefer (Wikipedia, «Ankhwennefer (pharaoh)»)"
+clio-akkadian-empire-2300ac,-2334,,"el Imperio acadio va más o menos del 2334 al 2154 a. C. (cronología media), los gutis mandan después en Mesopotamia y la dinastía III de Ur empieza hacia el 2112; Cliopatria redondea al siglo"
+clio-akkadian-empire-2200ac,,-2154,"el Imperio acadio va más o menos del 2334 al 2154 a. C. (cronología media), los gutis mandan después en Mesopotamia y la dinastía III de Ur empieza hacia el 2112; Cliopatria redondea al siglo"
+clio-sumerian-city-states-2500ac,,-2335,"el Imperio acadio va más o menos del 2334 al 2154 a. C. (cronología media), los gutis mandan después en Mesopotamia y la dinastía III de Ur empieza hacia el 2112; Cliopatria redondea al siglo"
+clio-sumerian-city-states-2300ac,-2334,,"el Imperio acadio va más o menos del 2334 al 2154 a. C. (cronología media), los gutis mandan después en Mesopotamia y la dinastía III de Ur empieza hacia el 2112; Cliopatria redondea al siglo"
+clio-gutian-dynasty-2100ac,-2153,-2113,"el Imperio acadio va más o menos del 2334 al 2154 a. C. (cronología media), los gutis mandan después en Mesopotamia y la dinastía III de Ur empieza hacia el 2112; Cliopatria redondea al siglo"
+clio-sumerian-city-states-2100ac,-2112,,"el Imperio acadio va más o menos del 2334 al 2154 a. C. (cronología media), los gutis mandan después en Mesopotamia y la dinastía III de Ur empieza hacia el 2112; Cliopatria redondea al siglo"
+clio-hittites-1600ac,-1650,,el reino hitita empieza hacia el 1650 y se hunde hacia el 1180 a. C.; después vienen los estados neohititas
+clio-hittites-1220ac,,-1180,el reino hitita empieza hacia el 1650 y se hunde hacia el 1180 a. C.; después vienen los estados neohititas
+clio-neo-hittite-states-1150ac,-1179,,el reino hitita empieza hacia el 1650 y se hunde hacia el 1180 a. C.; después vienen los estados neohititas
+clio-assyria-1100ac,,-1076,"después de Tiglatpileser I (muerto hacia el 1076 a. C.), Asiria pierde casi todo lo conquistado y se queda en su región hasta finales del siglo X"
+clio-assyria-1000ac,-1075,,"después de Tiglatpileser I (muerto hacia el 1076 a. C.), Asiria pierde casi todo lo conquistado y se queda en su región hasta finales del siglo X"
+clio-kingdom-of-israel-1000ac,,-931,el reino se divide en Israel y Judá hacia el 930 a. C.; Samaria cae en el 722–720 (Wikipedia y Wikidata)
+clio-kingdom-of-israel-900ac,-930,,el reino se divide en Israel y Judá hacia el 930 a. C.; Samaria cae en el 722–720 (Wikipedia y Wikidata)
+clio-kingdom-of-judah-900ac,-930,,el reino se divide en Israel y Judá hacia el 930 a. C.; Samaria cae en el 722–720 (Wikipedia y Wikidata)
+clio-kingdom-of-israel-800ac,,-721,el reino se divide en Israel y Judá hacia el 930 a. C.; Samaria cae en el 722–720 (Wikipedia y Wikidata)
+clio-kingdom-of-judah-800ac,,-587,"Judá sigue siendo un reino, vasallo de Asiria, Egipto y Babilonia, hasta que Nabucodonosor II destruye Jerusalén en el 587–586 a. C. (Wikipedia y Wikidata)"
+clio-babylonia-615ac,-626,,Nabopolasar se hace rey de Babilonia en el 626 a. C. y el último rey asirio cae en Harrán en el 609
+clio-neo-assyrian-empire-615ac,,-609,Nabopolasar se hace rey de Babilonia en el 626 a. C. y el último rey asirio cae en Harrán en el 609
+clio-kingdom-of-urartu-750ac,,-616,"Urartu, con su capital en Van, sigue siendo un reino hasta que cae ante los medos hacia el 590 a. C. (Wikipedia y Wikidata)"
+clio-kingdom-of-urartu-600ac,,-590,"Urartu, con su capital en Van, sigue siendo un reino hasta que cae ante los medos hacia el 590 a. C. (Wikipedia y Wikidata)"
+clio-shang-dynasty-1240ac,,-1047,los Zhou derrotan a los Shang hacia el 1046 a. C.
+clio-zhou-dynasty-1000ac,-1046,,los Zhou derrotan a los Shang hacia el 1046 a. C.
+clio-kingdom-of-pontus-87ac,,-85,Sila expulsa a Mitrídates de Grecia en el 86 a. C. y la paz de Dárdanos (85) devuelve Asia a Roma
+clio-kingdom-of-pontus-77ac,-84,,Sila expulsa a Mitrídates de Grecia en el 86 a. C. y la paz de Dárdanos (85) devuelve Asia a Roma
+clio-roman-republic-87ac,,-85,Sila expulsa a Mitrídates de Grecia en el 86 a. C. y la paz de Dárdanos (85) devuelve Asia a Roma
+clio-roman-republic-77ac,-84,,Sila expulsa a Mitrídates de Grecia en el 86 a. C. y la paz de Dárdanos (85) devuelve Asia a Roma
+clio-maurya-empire-225ac,,-186,"Asoka y sus sucesores acaban con el golpe de Pushyamitra Shunga, hacia el 185 a. C."
+clio-shunga-empire-164ac,-185,,"Asoka y sus sucesores acaban con el golpe de Pushyamitra Shunga, hacia el 185 a. C."
+clio-nabataeans-27ac,,-20,"la expedición de Elio Galo a Arabia (26–24 a. C.) fracasó: el reino nabateo siguió siendo un aliado, y Roma no se quedó con nada"
+clio-palmyrene-empire-263,270,272,"el Imperio de Palmira va del 270 al 273, cuando Zenobia toma Egipto y Asia Menor y Aureliano los recupera (Cliopatria lo pone del 261 al 269), y el galo, del 260 al 274 (Wikipedia y Wikidata)"
+clio-roman-empire-270,261,,"el Imperio de Palmira va del 270 al 273, cuando Zenobia toma Egipto y Asia Menor y Aureliano los recupera (Cliopatria lo pone del 261 al 269), y el galo, del 260 al 274 (Wikipedia y Wikidata)"
+clio-gallic-empire-261,260,273,"el Imperio de Palmira va del 270 al 273, cuando Zenobia toma Egipto y Asia Menor y Aureliano los recupera (Cliopatria lo pone del 261 al 269), y el galo, del 260 al 274 (Wikipedia y Wikidata)"
+clio-roman-empire-283,274,,"el Imperio de Palmira va del 270 al 273, cuando Zenobia toma Egipto y Asia Menor y Aureliano los recupera (Cliopatria lo pone del 261 al 269), y el galo, del 260 al 274 (Wikipedia y Wikidata)"
+clio-alans-414,,418,los visigodos acaban con los alanos en el 418 y los vándalos pasan a África en mayo del 429; toman Cartago en el 439
+clio-alans-426,427,427,los visigodos acaban con los alanos en el 418 y los vándalos pasan a África en mayo del 429; toman Cartago en el 439
+clio-vandals-417,,428,los visigodos acaban con los alanos en el 418 y los vándalos pasan a África en mayo del 429; toman Cartago en el 439
+clio-kingdom-of-armenia-395,,401,el reino de Armenia no desaparece con la incursión de los hunos del 395–396
+clio-western-jin-417,,419,"las dinastías chinas cambian en años conocidos: los Liu Song en el 420, los Sui en el 581 (y el sur en el 589), los Tang en el 618, los Zhou Posteriores en el 951, los Tang del Sur en el 937, los Song del Sur en el 1127 y los Ming en el 1368"
+clio-liu-song-dynasty-426,420,,"las dinastías chinas cambian en años conocidos: los Liu Song en el 420, los Sui en el 581 (y el sur en el 589), los Tang en el 618, los Zhou Posteriores en el 951, los Tang del Sur en el 937, los Song del Sur en el 1127 y los Ming en el 1368"
+clio-northern-zhou-577,,580,"las dinastías chinas cambian en años conocidos: los Liu Song en el 420, los Sui en el 581 (y el sur en el 589), los Tang en el 618, los Zhou Posteriores en el 951, los Tang del Sur en el 937, los Song del Sur en el 1127 y los Ming en el 1368"
+clio-sui-dynasty-587,581,588,"las dinastías chinas cambian en años conocidos: los Liu Song en el 420, los Sui en el 581 (y el sur en el 589), los Tang en el 618, los Zhou Posteriores en el 951, los Tang del Sur en el 937, los Song del Sur en el 1127 y los Ming en el 1368"
+clio-chen-dynasty-587,,588,"las dinastías chinas cambian en años conocidos: los Liu Song en el 420, los Sui en el 581 (y el sur en el 589), los Tang en el 618, los Zhou Posteriores en el 951, los Tang del Sur en el 937, los Song del Sur en el 1127 y los Ming en el 1368"
+clio-sui-dynasty-592,589,,"las dinastías chinas cambian en años conocidos: los Liu Song en el 420, los Sui en el 581 (y el sur en el 589), los Tang en el 618, los Zhou Posteriores en el 951, los Tang del Sur en el 937, los Song del Sur en el 1127 y los Ming en el 1368"
+clio-later-han-947,,950,"las dinastías chinas cambian en años conocidos: los Liu Song en el 420, los Sui en el 581 (y el sur en el 589), los Tang en el 618, los Zhou Posteriores en el 951, los Tang del Sur en el 937, los Song del Sur en el 1127 y los Ming en el 1368"
+clio-later-zhou-960,951,,"las dinastías chinas cambian en años conocidos: los Liu Song en el 420, los Sui en el 581 (y el sur en el 589), los Tang en el 618, los Zhou Posteriores en el 951, los Tang del Sur en el 937, los Song del Sur en el 1127 y los Ming en el 1368"
+clio-southern-wu-911,,936,"las dinastías chinas cambian en años conocidos: los Liu Song en el 420, los Sui en el 581 (y el sur en el 589), los Tang en el 618, los Zhou Posteriores en el 951, los Tang del Sur en el 937, los Song del Sur en el 1127 y los Ming en el 1368"
+clio-southern-tang-970,,975,"las dinastías chinas cambian en años conocidos: los Liu Song en el 420, los Sui en el 581 (y el sur en el 589), los Tang en el 618, los Zhou Posteriores en el 951, los Tang del Sur en el 937, los Song del Sur en el 1127 y los Ming en el 1368"
+clio-northern-song-980,976,,"las dinastías chinas cambian en años conocidos: los Liu Song en el 420, los Sui en el 581 (y el sur en el 589), los Tang en el 618, los Zhou Posteriores en el 951, los Tang del Sur en el 937, los Song del Sur en el 1127 y los Ming en el 1368"
+clio-northern-song-1056,,1126,"las dinastías chinas cambian en años conocidos: los Liu Song en el 420, los Sui en el 581 (y el sur en el 589), los Tang en el 618, los Zhou Posteriores en el 951, los Tang del Sur en el 937, los Song del Sur en el 1127 y los Ming en el 1368"
+clio-southern-song-1139,1127,,"las dinastías chinas cambian en años conocidos: los Liu Song en el 420, los Sui en el 581 (y el sur en el 589), los Tang en el 618, los Zhou Posteriores en el 951, los Tang del Sur en el 937, los Song del Sur en el 1127 y los Ming en el 1368"
+clio-great-jin-1139,1127,,"las dinastías chinas cambian en años conocidos: los Liu Song en el 420, los Sui en el 581 (y el sur en el 589), los Tang en el 618, los Zhou Posteriores en el 951, los Tang del Sur en el 937, los Song del Sur en el 1127 y los Ming en el 1368"
+clio-yuan-dynasty-1363,,1367,"las dinastías chinas cambian en años conocidos: los Liu Song en el 420, los Sui en el 581 (y el sur en el 589), los Tang en el 618, los Zhou Posteriores en el 951, los Tang del Sur en el 937, los Song del Sur en el 1127 y los Ming en el 1368"
+clio-ming-dynasty-1375,1368,,"las dinastías chinas cambian en años conocidos: los Liu Song en el 420, los Sui en el 581 (y el sur en el 589), los Tang en el 618, los Zhou Posteriores en el 951, los Tang del Sur en el 937, los Song del Sur en el 1127 y los Ming en el 1368"
+clio-northern-yuan-1375,1368,,"las dinastías chinas cambian en años conocidos: los Liu Song en el 420, los Sui en el 581 (y el sur en el 589), los Tang en el 618, los Zhou Posteriores en el 951, los Tang del Sur en el 937, los Song del Sur en el 1127 y los Ming en el 1368"
+clio-duchy-of-brittany-947,937,,Alano Barbatorcida recupera Bretaña de los vikingos hacia el 937
+clio-county-of-ribagorza-1034,,1035,"Sancho III el Mayor muere en octubre de 1035 y sus hijos se reparten Navarra, Castilla, Aragón y Sobrarbe y Ribagorza; Cliopatria lo pone en 1040"
+clio-kingdom-of-galicia-1034,,1035,"Sancho III el Mayor muere en octubre de 1035 y sus hijos se reparten Navarra, Castilla, Aragón y Sobrarbe y Ribagorza; Cliopatria lo pone en 1040"
+clio-county-of-ribagorza-1040,1036,,"Sancho III el Mayor muere en octubre de 1035 y sus hijos se reparten Navarra, Castilla, Aragón y Sobrarbe y Ribagorza; Cliopatria lo pone en 1040"
+clio-kingdom-of-castile-1040,1036,,"Sancho III el Mayor muere en octubre de 1035 y sus hijos se reparten Navarra, Castilla, Aragón y Sobrarbe y Ribagorza; Cliopatria lo pone en 1040"
+clio-kingdom-of-leon-1040,1036,,"Sancho III el Mayor muere en octubre de 1035 y sus hijos se reparten Navarra, Castilla, Aragón y Sobrarbe y Ribagorza; Cliopatria lo pone en 1040"
+clio-kingdom-of-aragon-1040,1036,,"Sancho III el Mayor muere en octubre de 1035 y sus hijos se reparten Navarra, Castilla, Aragón y Sobrarbe y Ribagorza; Cliopatria lo pone en 1040"
+clio-county-of-barcelona-1040,1036,,"Sancho III el Mayor muere en octubre de 1035 y sus hijos se reparten Navarra, Castilla, Aragón y Sobrarbe y Ribagorza; Cliopatria lo pone en 1040"
+clio-county-of-urgell-1040,1036,,"Sancho III el Mayor muere en octubre de 1035 y sus hijos se reparten Navarra, Castilla, Aragón y Sobrarbe y Ribagorza; Cliopatria lo pone en 1040"
+clio-county-of-berga-1040,1036,,"Sancho III el Mayor muere en octubre de 1035 y sus hijos se reparten Navarra, Castilla, Aragón y Sobrarbe y Ribagorza; Cliopatria lo pone en 1040"
+clio-county-of-osona-1040,1036,,"Sancho III el Mayor muere en octubre de 1035 y sus hijos se reparten Navarra, Castilla, Aragón y Sobrarbe y Ribagorza; Cliopatria lo pone en 1040"
+clio-county-of-pallars-jussa-1040,1036,,"Sancho III el Mayor muere en octubre de 1035 y sus hijos se reparten Navarra, Castilla, Aragón y Sobrarbe y Ribagorza; Cliopatria lo pone en 1040"
+clio-county-of-pallars-sobira-1040,1036,,"Sancho III el Mayor muere en octubre de 1035 y sus hijos se reparten Navarra, Castilla, Aragón y Sobrarbe y Ribagorza; Cliopatria lo pone en 1040"
+clio-county-of-barcelona-1003,,1035,"los condados catalanes no fueron parte del reino de Sancho III el Mayor (como mucho, el conde de Barcelona le rindió homenaje)"
+clio-county-of-urgell-1015,,1035,"los condados catalanes no fueron parte del reino de Sancho III el Mayor (como mucho, el conde de Barcelona le rindió homenaje)"
+clio-county-of-berga-1003,,1035,"los condados catalanes no fueron parte del reino de Sancho III el Mayor (como mucho, el conde de Barcelona le rindió homenaje)"
+clio-county-of-osona-1003,,1035,"los condados catalanes no fueron parte del reino de Sancho III el Mayor (como mucho, el conde de Barcelona le rindió homenaje)"
+clio-zengid-dynasty-1169,,1173,"Saladino toma Damasco en 1174, a la muerte de Nur al-Din"
+clio-zengid-dynasty-1177,1174,,"Saladino toma Damasco en 1174, a la muerte de Nur al-Din"
+clio-ayyubid-sultanate-1177,1174,,"Saladino toma Damasco en 1174, a la muerte de Nur al-Din"
+clio-kingdom-of-navarre-1202,,1332,"Navarra fue un reino aparte hasta 1512, también cuando compartió rey con Francia (1284–1328) y con Aragón (1425–1479)"
+clio-kingdom-of-navarre-1375,,1511,"Navarra fue un reino aparte hasta 1512, también cuando compartió rey con Francia (1284–1328) y con Aragón (1425–1479)"
+clio-kingdom-of-hungary-1440,,1458,"con Ladislao el Póstumo (1440–1457), Hungría y Bohemia siguen siendo reinos aparte de las tierras de los Habsburgo"
+clio-kingdom-of-bohemia-1450,,1458,"con Ladislao el Póstumo (1440–1457), Hungría y Bohemia siguen siendo reinos aparte de las tierras de los Habsburgo"
+clio-mamluk-sultanate-1516,,1516,los otomanos toman El Cairo en enero de 1517
+clio-ottoman-empire-1519,1517,,los otomanos toman El Cairo en enero de 1517
+clio-kingdom-of-scotland-1595,,1648,"Escocia fue un reino aparte de Inglaterra, con el mismo rey desde 1603, hasta 1707"
+clio-roman-kingdom-750ac,-753,,"según la tradición, Roma se funda en el 753 a. C. y echa a su último rey en el 509"
+clio-roman-kingdom-700ac,,-510,"según la tradición, Roma se funda en el 753 a. C. y echa a su último rey en el 509"
+clio-roman-republic-500ac,-509,,"según la tradición, Roma se funda en el 753 a. C. y echa a su último rey en el 509"

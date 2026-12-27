@@ -6,11 +6,13 @@
  * - {tipo: 'cargar', base} → {tipo: 'listo', cortes, cambios}: los años en que cambia algo, y dónde.
  * - {tipo: 'propias', features, sustituciones} → {propias, nombresPropios, avisos, cortes, cambios, nombresSustituidas}: las
  *   correcciones del repositorio de datos y las manchas que sustituyen formas (que añaden cortes).
- * - {tipo: 'mapa', t, idiomas, urls} → {formas, lineas, nombres}: el GeoJSON del año t; con `urls`, como
- *   direcciones de blobs que MapLibre lee en su propio hilo (así no pasan por el principal).
+ * - {tipo: 'mapa', t, idiomas, urls} → {datos: {formas, lineas, nombres}, trama}: el GeoJSON del año t; con `urls`, como
+ *   direcciones de blobs que MapLibre lee en su propio hilo (así no pasan por el principal). Y la versión de la trama de lo
+ *   que no era un estado (Fronteras.tramaDe).
+ * - {tipo: 'tesela', version, z, x, y, estilo, escala} → {tesela}: una de esa trama, como ImageBitmap.
  * - {tipo: 'zona', caja, desde, hasta} → {formas}: las formas de una caja en esos años, para exportarlas.
  * - {tipo: 'estado', punto, t} → {estado}: el que se ve en un punto, para copiar su forma.
- * - {tipo: 'sin-estado', punto, t} → {fuentes}: si en un punto ninguna fuente tiene un estado, sus nombres; si no, null.
+ * - {tipo: 'sin-estado', punto, t} → {lugar}: qué había en un punto en el que no hay un estado (Fronteras.sinEstadoEn); si lo hay, null.
  * - {tipo: 'nombres', patrones} → {nombres}: los de las formas de cada patrón de `sustituye`.
  * Si algo falla: {tipo: 'error', id, mensaje}.
  */
@@ -46,15 +48,18 @@ self.onmessage = async ({ data }) => {
         cortes: fronteras.cortes, cambios: fronteras.cambios, nombresSustituidas: fronteras.nombresSustituidas,
       });
     } else if (tipo === 'mapa') {
-      const { formas, lineas, nombres } = fronteras.mapa(data.t, data.idiomas);
+      const { formas, lineas, nombres, trama } = fronteras.mapa(data.t, data.idiomas);
       const datos = { formas, lineas, nombres };
-      self.postMessage({ id, tipo, epoca: fronteras.epoca(data.t), datos: data.urls ? comoUrls(datos) : datos });
+      self.postMessage({ id, tipo, epoca: fronteras.epoca(data.t), datos: data.urls ? comoUrls(datos) : datos, trama });
+    } else if (tipo === 'tesela') {
+      const tesela = await fronteras.tesela(data);
+      self.postMessage({ id, tipo, tesela }, [tesela]);
     } else if (tipo === 'zona') {
       self.postMessage({ id, tipo, formas: fronteras.zona(data.caja, data.desde, data.hasta) });
     } else if (tipo === 'estado') {
       self.postMessage({ id, tipo, estado: fronteras.estadoEn(data.punto, data.t) });
     } else if (tipo === 'sin-estado') {
-      self.postMessage({ id, tipo, fuentes: fronteras.sinEstadoEn(data.punto, data.t) });
+      self.postMessage({ id, tipo, lugar: fronteras.sinEstadoEn(data.punto, data.t) });
     } else if (tipo === 'nombres') {
       self.postMessage({ id, tipo, nombres: fronteras.nombresDePatrones(data.patrones) });
     }

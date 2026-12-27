@@ -122,6 +122,13 @@ paisaje.modelo,Modelo para hace {anios} años,Model for {anios} years ago,Modell
 paisaje.preindustrial,Modelo para la época preindustrial,Model for pre-industrial times,Modell für die vorindustrielle Zeit
 paisaje.error,No se pudieron cargar los biomas,Could not load the biomes,Die Biome konnten nicht geladen werden
 fronteras.sin_estado,"{fecha}: en las fuentes del mapa político ({fuentes}) no hay aquí ningún estado.","{fecha}: the sources of the political map ({fuentes}) have no state here.","{fecha}: In den Quellen der politischen Karte ({fuentes}) gibt es hier keinen Staat."
+fronteras.clase.confederacion,"Una confederación o un imperio de las estepas, sin fronteras fijas. El territorio es aproximado.","A confederation or a steppe empire, without fixed borders. The territory is approximate.","Eine Konföderation oder ein Steppenreich ohne feste Grenzen. Das Gebiet ist nur ungefähr."
+fronteras.clase.influencia,"Una zona de influencia, no un territorio gobernado directamente.","A sphere of influence, not a directly governed territory.","Ein Einflussgebiet, kein direkt regiertes Gebiet."
+fronteras.clase.pueblo,"Un pueblo (o varios) sin un estado. El territorio es aproximado.","A people (or several) without a state. The territory is approximate.","Ein Volk (oder mehrere) ohne Staat. Das Gebiet ist nur ungefähr."
+fronteras.clase.cultura,"Una cultura que se conoce por la arqueología: ni un estado ni, por fuerza, un solo pueblo.","A culture known from archaeology: neither a state nor necessarily a single people.","Eine Kultur, die man aus der Archäologie kennt: kein Staat und nicht unbedingt ein einziges Volk."
+fronteras.clase.ciudades,"Varias ciudades o reinos pequeños de la misma región, cada uno con su gobierno: no formaban un solo estado.","Several cities or small kingdoms of the same region, each with its own government: they did not form a single state.","Mehrere Städte oder kleine Reiche derselben Region, jedes mit eigener Regierung: Sie bildeten keinen gemeinsamen Staat."
+fronteras.fuente,Fuente: {fuente},Source: {fuente},Quelle: {fuente}
+fronteras.a_mano,"puesto a mano para esta app, a partir de lo que se sabe","placed by hand for this app, from what is known","für diese App von Hand platziert, nach dem, was man weiß"
 altura.sobre,Altura media: unos {m} m,Average elevation: about {m} m,Mittlere Höhe: etwa {m} m
 altura.bajo,Unos {m} m bajo el nivel del mar actual,About {m} m below today's sea level,Etwa {m} m unter dem heutigen Meeresspiegel
 altura.nivel_mar,Casi al nivel del mar,Near sea level,Fast auf Meereshöhe
