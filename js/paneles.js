@@ -1,6 +1,7 @@
 /**
  * El panel de un elemento: título, fechas, fases, texto, relaciones y fuentes;
- * al final, «Cambiar», «Exportar para Claude» y «Borrar». Si se ha cambiado en
+ * al final, «Cambiar», «Exportar para Claude» y «Borrar». Si se ha llegado a él
+ * desde otro, arriba hay una flecha para volver (recorrido.js). Si se ha cambiado en
  * este dispositivo, una marca lo dice bajo las fechas; y si el texto cambió en
  * otro idioma y el de la app no está al día, un aviso permite ver aquel.
  *
@@ -15,6 +16,7 @@ import { colorDeForma, panelEn } from './modelo.js';
 import { markdownAHtml, cargarImagenes, creditoDe, dibujarEsquemas, extraerNotas } from './markdown.js';
 import { simboloComoUrl } from './iconos.js';
 import { porTraducirDe } from './editor-datos.js';
+import { conTecla } from './atajos.js';
 
 const escapar = texto => String(texto).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -28,6 +30,10 @@ export class Paneles {
    * @param {(id: string) => void} eventos.onIrAForma      al pulsar un enlace «forma:»
    * @param {(ids: string[]) => void} [eventos.onMarcarFormas]  las formas que marca la página que se lee (`resaltar`)
    * @param {() => void} eventos.onCerrar
+   * @param {() => void} [eventos.onDejar]   justo antes de cerrarlo, con el elemento aún abierto
+   * @param {(sentido: number) => string|null} [eventos.hayPaso]  el título del elemento de antes (-1) o del siguiente (1)
+   *   del recorrido, o null
+   * @param {(sentido: number) => void} [eventos.onPaso]  volver a él
    * @param {(id: string) => void} [eventos.onExportar]   «Exportar para Claude»
    * @param {(id: string) => void} [eventos.onEditar]     «Cambiar» (solo si `editable`)
    * @param {(elemento) => boolean} [eventos.editable]   si un elemento se puede cambiar en la app
@@ -41,7 +47,7 @@ export class Paneles {
    * @param {(elemento) => object[]} [eventos.sustituidas] los nombres de las formas del mapa político que
    *   sustituyen sus manchas
    */
-  constructor(contenedor, { onIrAElemento, onIrAAnio, onResaltarForma, onIrAForma, onMarcarFormas, onCerrar, onExportar, onEditar, editable, aMedias, onBorrar, borrable, cambio, onCambio, onVerImagen, sustituidas, soloSeleccion, onSoloSeleccion }) {
+  constructor(contenedor, { onIrAElemento, onIrAAnio, onResaltarForma, onIrAForma, onMarcarFormas, onCerrar, onExportar, onEditar, editable, aMedias, onBorrar, borrable, cambio, onCambio, onVerImagen, sustituidas, soloSeleccion, onSoloSeleccion, onDejar, hayPaso, onPaso }) {
     this.contenedor = contenedor;
     this.onIrAElemento = onIrAElemento;
     this.onIrAAnio = onIrAAnio;
@@ -62,6 +68,10 @@ export class Paneles {
     // «Su área, solo al seleccionarlo»: lo que está elegido para un elemento (true o false) y la función que lo cambia.
     this.soloSeleccion = soloSeleccion || (() => false);
     this.onSoloSeleccion = onSoloSeleccion;
+    this.onDejar = onDejar || (() => {});
+    this.hayPaso = hayPaso || (() => null);
+    this.onPaso = onPaso;
+    this.abiertoEn = null; // el año con el que se abrió
     this.elemento = null;
     this.panel = null;
     this.urls = [];
@@ -83,14 +93,15 @@ export class Paneles {
 
   get abierto() { return Boolean(this.elemento); }
 
-  /** Abre un elemento en la fase del año `anio`, o en el panel `panelId` si se da. */
+  /** Abre un elemento en la fase del año `anio`, o en el panel `panelId` si se da. La promesa se cumple cuando está también el texto. */
   abrir(id, anio, panelId) {
     const elemento = this.modelo.elementos.get(id);
-    if (!elemento) return;
+    if (!elemento) return Promise.resolve();
     this.elemento = elemento;
     this.panel = elemento.paneles.find(p => p.id === panelId) || panelEn(elemento, anio);
+    this.abiertoEn = anio;
     this.contenedor.hidden = false;
-    this.dibujar();
+    return this.dibujar();
   }
 
   /**
@@ -145,7 +156,7 @@ export class Paneles {
     if (!boton) return;
     const texto = this.cfg.t(this.completo ? 'panel.reducir' : 'panel.ampliar');
     boton.setAttribute('aria-label', texto);
-    boton.title = texto;
+    boton.title = conTecla(texto, 'completo');
     boton.setAttribute('aria-pressed', String(this.completo));
     boton.innerHTML = this.completo
       ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>'
@@ -153,6 +164,7 @@ export class Paneles {
   }
 
   cerrar() {
+    if (this.elemento) this.onDejar();
     this.setCompleto(false);
     this.turno++; // el texto que se estuviera leyendo ya no se enseña
     this.elemento = null;
@@ -167,10 +179,12 @@ export class Paneles {
   /**
    * El deslizador se ha movido: si el panel abierto tiene fases, se muestra la
    * de ese año. Los paneles que empiezan a la vez (páginas sin fechas propias)
-   * no cambian solos: el que se está leyendo se queda.
+   * no cambian solos: el que se está leyendo se queda. Tampoco cuando el
+   * deslizador solo llega al año con el que se abrió.
    */
   alCambiarAnio(anio) {
-    if (!this.elemento || this.elemento.paneles.length < 2) return;
+    if (!this.elemento || this.elemento.paneles.length < 2 || anio === this.abiertoEn) return;
+    this.abiertoEn = null;
     const panel = panelEn(this.elemento, anio);
     const actual = this.panel;
     const seQueda = actual && anio >= actual.inicio && anio < actual.fin && actual.inicio === panel.inicio;
@@ -243,6 +257,7 @@ export class Paneles {
     const varias = el.paneles.length > 1;
     this.contenedor.innerHTML = `
       <header class="panel-cabecera">
+        <span class="panel-recorrido" hidden></span>
         <span class="panel-chip"><img class="panel-simbolo" alt=""><span>${escapar(categoria ? cfg.campo(categoria, 'nombre') : el.categoria)} · ${escapar(cfg.t(`tipo.${el.tipo}`))}</span></span>
         <span class="panel-botones">
           <button type="button" class="panel-cerrar panel-ampliar"></button>
@@ -281,6 +296,7 @@ export class Paneles {
     this.contenedor.querySelector('.panel-ampliar').addEventListener('click', () => this.setCompleto(!this.completo));
     this.ponerBotonCompleto();
     this.contenedor.querySelectorAll('.fase-boton').forEach(b => b.addEventListener('click', () => this.irAFase(Number(b.dataset.paso))));
+    this.dibujarRecorrido();
     this.refrescarBotones();
     this.contenedor.querySelector('[data-opcion="solo-seleccion"]')?.addEventListener('change', e => this.onSoloSeleccion(el.id, e.target.checked));
     this.dibujarSustituidas();
@@ -288,6 +304,20 @@ export class Paneles {
     this.dibujarFuentes();
     this.contenedor.scrollTop = 0;
     return this.dibujarFase();
+  }
+
+  /** Arriba, una flecha para volver al elemento desde el que se llegó y, si se ha vuelto, otra para ir otra vez al siguiente. */
+  dibujarRecorrido() {
+    const caja = this.contenedor.querySelector('.panel-recorrido'), titulos = [-1, 1].map(sentido => this.hayPaso(sentido));
+    caja.hidden = titulos.every(titulo => titulo === null);
+    if (caja.hidden) return;
+    caja.innerHTML = titulos.map((titulo, i) => {
+      if (titulo === null) return '';
+      const texto = this.cfg.t(i ? 'panel.adelante' : 'panel.atras', { titulo });
+      return `<button type="button" class="panel-cerrar" data-paso-recorrido="${i ? 1 : -1}" aria-label="${escapar(texto)}" title="${escapar(texto)}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${i ? 'M5 12h14M13 6l6 6-6 6' : 'M19 12H5M11 6l-6 6 6 6'}"/></svg></button>`;
+    }).join('');
+    caja.querySelectorAll('button').forEach(b => b.addEventListener('click', () => this.onPaso(Number(b.dataset.pasoRecorrido))));
   }
 
   /** Los botones del final, y las marcas de debajo de las fechas: dependen de lo que se haya hecho en este dispositivo. */

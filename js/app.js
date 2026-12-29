@@ -29,10 +29,11 @@ import { cargarConfiguracion } from './config.js';
 import { cargarModelo, colorDeElemento } from './modelo.js';
 import { crearSimbolos } from './iconos.js';
 import { Mapa } from './mapa.js';
+import { ANCHO_CAJA } from './escala.js';
 import { Deslizador } from './deslizador.js';
 import { Paneles } from './paneles.js';
 import { Ajustes } from './ajustes.js';
-import { formatearRango, leerFecha, astro, historico, periodo } from './fechas.js';
+import { formatearDecimal, formatearRango, leerFecha, astro, historico, periodo } from './fechas.js';
 import { opacidadEn } from './tiempo.js';
 import { Aplicacion, aplicarPaquete, leerPaquete } from './paquete.js';
 import { MisPaquetes, CHOCA, ILEGIBLE } from './mis-paquetes.js';
@@ -52,8 +53,14 @@ import { Visor } from './visor.js';
 import { elegir } from './pregunta.js';
 import { leerOcultos, guardarOcultos, soloVisibles } from './ocultos.js';
 import { leerSoloSeleccion, ponerSoloSeleccion } from './solo-seleccion.js';
+import { Descargas } from './descargas.js';
+import { hablarCon } from './fallos.js';
+import { Atajos, conTecla, encender as encenderAtajos, encendidos as atajosEncendidos } from './atajos.js';
+import { Recorrido } from './recorrido.js';
+import { Buscador } from './buscador.js';
+import { anioCercano } from './busqueda.js';
 
-export const VERSION = '0.21.1';
+export const VERSION = '0.22.0';
 
 const CLAVE_VISTA = 'mapa-historico.vista';
 const CLAVE_IDIOMA = 'mapa-historico.idioma';
@@ -80,6 +87,9 @@ const app = {
   modo: 'ejemplo', cfg: null, modelo: null, modeloCompleto: null, simbolos: null, paquetes: new MisPaquetes(), cambios: new MisCambios(), borradores: [],
   mapa: null, deslizador: null, paneles: null, ajustes: null, editor: null, vistaPrevia: null, ultimaComprobacion: null,
   formaPulsada: '', // la del último enlace a una forma que se ha pulsado, unos segundos (irAForma)
+  descargas: null, // tener todo el mapa en el dispositivo (descargas.js)
+  buscador: null, recorrido: null, atajos: null, // el buscador (buscador.js), los elementos que se han ido abriendo (recorrido.js) y los atajos de teclado (atajos.js)
+  fronterasAntes: '', // el estilo de las fronteras antes de ocultarlas
   yaEnLosDatos: [], // paquetes de este dispositivo que se acaban de quitar porque los datos ya los tienen, por avisar
 };
 
@@ -121,9 +131,13 @@ function avisar(texto, { error = false, duracion = 5000, accion = null } = {}) {
 }
 
 /** Texto comprensible para un error de la conexión con GitHub. */
+/** Por qué ha fallado algo, para decirlo dentro de otra frase. Sin red, cada navegador lo dice a su manera y en inglés. */
+const porQue = (error, cfg) => (error instanceof TypeError && /fetch|network|load failed/i.test(error.message) ? cfg.t('error.sin_red') : error.message);
+
 function mensajeError(error, cfg) {
-  if (error instanceof GitHubError) return cfg.t(`error.${error.tipo}`);
-  return cfg.t('error.otro', { detalle: error.message });
+  if (error instanceof GitHubError) return cfg.t(`error.${error.tipo}`, { detalle: error.message });
+  const motivo = porQue(error, cfg);
+  return motivo === error.message ? cfg.t('error.otro', { detalle: motivo }) : motivo;
 }
 
 // ── Carga de datos ────────────────────────────────────────────────────────
@@ -139,6 +153,7 @@ async function cargarTodo() {
   // Los datos de ejemplo usan la configuración de la app; tus datos pueden traer la suya.
   const cfg = await cargarConfiguracion(app.modo === 'ejemplo' ? fuenteApp : datos, fuenteApp);
   ponerIdioma(cfg);
+  hablarCon(cfg);
   // Los cambios de este dispositivo, por encima. Con los datos de verdad, los que ya están en ellos se quitan (y también
   // los paquetes); no los que están solo en un paquete de aquí, que se perderían al quitarlo.
   await app.cambios.abrir(claveFuente());
@@ -209,6 +224,7 @@ async function ponerDatos() {
   app.deslizador.refrescarTextos();
   app.paneles.setContexto(cfg, modelo, app.fuente);
   app.paneles.refrescar();
+  app.buscador.olvidar();
   aplicarIdiomaDocumento();
   avisarDePaquetes();
 }
@@ -230,8 +246,10 @@ function aplicarIdiomaDocumento() {
   document.documentElement.lang = cfg.idioma;
   document.title = cfg.t('app.titulo');
   $('#titulo').textContent = cfg.t('app.titulo');
-  $('#boton-ajustes').title = cfg.t('ajustes.titulo');
+  $('#boton-ajustes').title = conTecla(cfg.t('ajustes.titulo'), 'ajustes');
   $('#boton-ajustes').setAttribute('aria-label', cfg.t('ajustes.titulo'));
+  $('#boton-buscar').title = conTecla(cfg.t('buscar.titulo'), 'buscar');
+  $('#boton-buscar').setAttribute('aria-label', cfg.t('buscar.titulo'));
   $('#modo-ejemplo').textContent = app.modo === 'ejemplo' ? cfg.t('ajustes.etiqueta_ejemplo') : '';
   $('#modo-ejemplo').hidden = app.modo !== 'ejemplo';
   if (app.vistaPrevia) mostrarBarraVistaPrevia();
@@ -474,6 +492,7 @@ function alCambiarAnio(anio, aniosPorPixel) {
 function abrirElemento(id, { saltar = false, panel: panelId = '' } = {}) {
   const el = app.modelo.elementos.get(id);
   if (!el) return;
+  app.recorrido.abrir(id); // antes de mover nada: apunta cómo se deja el que está abierto
   const panel = el.paneles.find(p => p.id === panelId);
   const t = app.deslizador.anio;
   if (saltar && panel && el.paneles.length > 1 && (t < panel.inicio || t >= panel.fin)) {
@@ -486,6 +505,37 @@ function abrirElemento(id, { saltar = false, panel: panelId = '' } = {}) {
   // Por un enlace, con el zoom que le toca (sus áreas o su importancia); al pulsarlo en el mapa, solo si no se ve.
   if (saltar) app.mapa.irAElemento(el, huecoDelPanel(), app.deslizador.anio);
   else app.mapa.mostrarPunto(el.lon, el.lat, huecoDelPanel());
+}
+
+/**
+ * Lo que se ve ahora, para poder volver a ello: el año, el mapa y, del panel
+ * abierto, qué página es y por dónde se va leyendo. `antes`, si se da: lo que se
+ * guardó la última vez. Si el mapa aún va de camino (se pasa deprisa de un
+ * elemento a otro), vale adonde iba entonces, y no por dónde va.
+ */
+function loDeAhora(antes = null) {
+  const { elemento, panel } = app.paneles, mapa = app.mapa.map;
+  return {
+    id: elemento?.id ?? null, pagina: panel?.id, lectura: $('#panel').scrollTop, anio: app.deslizador.anio,
+    vista: antes && mapa.isMoving() ? antes.vista : { ...app.mapa.vista, inclinacion: mapa.getPitch() },
+  };
+}
+
+/** Vuelve a algo que se guardó con loDeAhora. */
+async function volverA({ id, pagina, lectura = 0, anio, vista }) {
+  if (anio !== undefined) app.deslizador.irA(anio);
+  const el = id && app.modelo.elementos.get(id);
+  if (!el) {
+    if (app.paneles.abierto) app.paneles.cerrar();
+    if (vista) app.mapa.irAVista(vista);
+    return;
+  }
+  const listo = app.paneles.abrir(id, app.deslizador.anio, pagina);
+  app.mapa.seleccionar(id);
+  if (vista) app.mapa.irAVista(vista);
+  else app.mapa.irAElemento(el, huecoDelPanel(), app.deslizador.anio);
+  await listo;
+  if (app.paneles.elemento?.id === id) $('#panel').scrollTop = lectura;
 }
 
 /**
@@ -579,6 +629,36 @@ function cambiarIdioma(codigo) {
   app.deslizador.refrescarTextos();
   app.paneles.refrescar();
   abrirAjustes(true);
+}
+
+// ── Buscar ────────────────────────────────────────────────────────────────
+
+/**
+ * Va a lo que se ha elegido en el buscador: el mapa se mueve hasta ello y, si no
+ * existe en el año que se ve, el deslizador va al más cercano en que sí. Un
+ * elemento abre su panel; lo demás se señala un momento. Un aviso permite volver
+ * adonde se estaba.
+ */
+async function irAlHallado(cosa) {
+  const antes = loDeAhora(), { cfg, modelo, mapa, deslizador } = app;
+  const nombre = cosa.nombres ? cfg.ordenIdiomas.map(i => cosa.nombres[i]).find(Boolean) || Object.values(cosa.nombres)[0] : '';
+  if (cosa.que === 'anio') deslizador.irA(astro(cosa.anio) + 0.5);
+  else if (cosa.que === 'elemento') abrirElemento(cosa.id, { saltar: true });
+  else if (cosa.que === 'forma') {
+    const { elemento } = modelo.formas.get(cosa.id);
+    abrirElemento(elemento.id);
+    irAForma(cosa.id);
+  } else {
+    if (window.innerWidth <= 700 && app.paneles.abierto) app.paneles.cerrar(); // en el móvil, el panel taparía lo que se busca
+    const lugar = cosa.que === 'lugar' && modelo.lugares.get(cosa.id);
+    const { anio = anioCercano(cosa.periodos, deslizador.anio), ...sitio } = lugar ? { punto: [lugar.lon, lugar.lat], zoom: 7 - lugar.importancia / 2 }
+      : cosa.que === 'geografia' ? { geometria: modelo.geografia.find(g => g.id === cosa.id)?.feature.geometry } : await mapa.cliente.sitio(cosa.clave, deslizador.anio);
+    if (!sitio.geometria && !sitio.punto) { avisar(cfg.t('buscar.sin_sitio', { nombre })); return; }
+    if (anio !== deslizador.anio) deslizador.irA(anio);
+    mapa.irAHallado(sitio.geometria?.type === 'Point' ? { punto: sitio.geometria.coordinates, zoom: 9 } : sitio, huecoDelPanel(), cosa.que === 'base' && !['rio', 'lago'].includes(cosa.clase));
+  }
+  const cuando = deslizador.anio === antes.anio ? '' : formatearDecimal(deslizador.anio, 'y', cfg);
+  avisar([nombre, cuando].filter(Boolean).join(' · '), { duracion: 10000, accion: { texto: cfg.t('buscar.volver'), alPulsar: () => { $('#aviso').hidden = true; mapa.hallado.quitar(); volverA(antes); } } });
 }
 
 // ── Editar elementos ──────────────────────────────────────────────────────
@@ -802,7 +882,7 @@ async function descargarCambios() {
     avisar(cfg.t('cambios.copia_hecha'), { duracion: 12000 });
   } catch (error) {
     console.error(error);
-    avisar(cfg.t('exportar.error', { detalle: error.message }), { error: true, duracion: 10000 });
+    avisar(cfg.t('exportar.error', { detalle: porQue(error, cfg) }), { error: true, duracion: 10000 });
   }
 }
 
@@ -1098,7 +1178,7 @@ async function exportarIndiceDeDatos() {
     if (resultado !== 'cancelado') avisar(cfg.t('indice.hecho'), { duracion: 10000 });
   } catch (error) {
     console.error(error);
-    avisar(cfg.t('exportar.error', { detalle: error.message }), { error: true, duracion: 10000 });
+    avisar(cfg.t('exportar.error', { detalle: porQue(error, cfg) }), { error: true, duracion: 10000 });
   }
 }
 
@@ -1200,7 +1280,7 @@ async function exportar(ids) {
     if (resultado !== 'cancelado') avisar(cfg.t(elementos.length > 1 ? 'traducir.hecho' : 'exportar.hecho'), { duracion: 10000 });
   } catch (error) {
     console.error(error);
-    avisar(cfg.t('exportar.error', { detalle: error.message }), { error: true, duracion: 10000 });
+    avisar(cfg.t('exportar.error', { detalle: porQue(error, cfg) }), { error: true, duracion: 10000 });
   }
 }
 
@@ -1223,7 +1303,7 @@ async function abrirAjustes(soloRefrescar = false) {
     modo: app.modo,
     repo: conexion.repo || '',
     ultimaSincronizacion: app.ultimaComprobacion ?? null,
-    avisos: [...app.modelo.avisos, ...(app.mapa.fronteras?.avisos || [])],
+    avisos: [...app.modelo.fallos, ...(app.mapa.fronteras?.avisos || [])],
     version: VERSION,
     fronteras: app.mapa.estiloFronteras,
     paisaje: app.mapa.modoPaisaje,
@@ -1233,6 +1313,8 @@ async function abrirAjustes(soloRefrescar = false) {
     densidad: window.devicePixelRatio || 1,
     avisoFormas: app.mapa.puntero.modo,
     conRaton: app.mapa.puntero.conRaton,
+    atajos: atajosEncendidos(),
+    descarga: app.descargas.estado,
     borradores: app.borradores.map(b => ({ id: b.inicio ? b.id : '', titulo: app.cfg.campo(b.ahora.fila, 'titulo') })),
     cambios: app.cambios.lista.map(c => ({ id: c.id, titulo: tituloDe(c.id), estado: estadoDeCambio(c.id) })),
     paquetes: app.paquetes.lista.map(p => {
@@ -1247,6 +1329,7 @@ async function abrirAjustes(soloRefrescar = false) {
       return { id, titulo: elemento ? app.cfg.campo(elemento.fila, 'titulo') || id : id };
     }),
   });
+  if (!soloRefrescar) app.descargas.mirar();
   const fecha = await store.getMeta('ultimaComprobacion');
   if (fecha !== app.ultimaComprobacion) {
     app.ultimaComprobacion = fecha;
@@ -1255,6 +1338,7 @@ async function abrirAjustes(soloRefrescar = false) {
 }
 
 function cambiarFronteras(modo) {
+  if (modo === 'ocultas') app.fronterasAntes = app.mapa.estiloFronteras; // para volver a ellas con su tecla
   localStorage.setItem(CLAVE_FRONTERAS, modo);
   app.mapa.setEstiloFronteras(modo);
 }
@@ -1277,6 +1361,15 @@ function cambiarTexturas(encendido) {
   app.mapa.setTexturas(encendido);
 }
 
+/** Los atajos de teclado (atajos.js), encendidos o no en este dispositivo: también cambia lo que dicen los botones al pasar por encima. */
+function cambiarAtajos(encendidos) {
+  encenderAtajos(encendidos);
+  aplicarIdiomaDocumento();
+  app.mapa.ponerControles();
+  app.deslizador.refrescarTextos();
+  app.paneles.ponerBotonCompleto();
+}
+
 /** Cuándo sale el aviso de las rutas, las líneas y las áreas (puntero.js): se guarda en este dispositivo. */
 function cambiarAvisoFormas(modo) {
   localStorage.setItem(CLAVE_AVISO_FORMAS, modo);
@@ -1290,7 +1383,7 @@ async function cambiarPaisaje(modo) {
     await app.mapa.setPaisaje(modo);
   } catch (error) {
     console.warn(error);
-    avisar(app.cfg.t('paisaje.error'), { error: true });
+    avisar(app.cfg.t(app.descargas.faltaban.has('biomas') ? 'sin_red.biomas' : 'paisaje.error'), { error: true, duracion: 8000 });
   }
 }
 
@@ -1366,13 +1459,41 @@ async function desconectar() {
 
 // ── Service worker (funcionamiento sin conexión y actualizaciones) ────────
 
+/** Todo el mapa, en el dispositivo: desde los ajustes o, si se pide, desde el aviso de que falta algo. */
+function descargarTodo() {
+  requestPersistence(); // que el navegador no lo borre cuando le falte espacio
+  return app.descargas.empezar();
+}
+
+/** Quien se encarga de ello (descargas.js), con lo que la app hace en cada caso. */
+function crearDescargas() {
+  const mb = (bytes = 0, decimales = 1) => (bytes / 1e6).toLocaleString(app.cfg.idioma, { maximumFractionDigits: decimales });
+  let bajaba = false;
+  return new Descargas({
+    alCambiar: estado => {
+      app.ajustes?.ponerDescarga(estado);
+      // Se cerraron los ajustes mientras tanto: al acabar, lo dice un aviso.
+      if (bajaba && ['completo', 'falta'].includes(estado.fase) && !$('#ajustes').open && !app.descargas.parado) avisar(app.cfg.t(`descarga.${estado.error || estado.fase}`, { mb: mb(estado.ocupa, 0) }), { duracion: 10000 });
+      bajaba = estado.fase === 'bajando';
+    },
+    alFaltar: cosa => { if (app.cfg) avisar(app.cfg.t(`sin_red.${cosa}`), { duracion: 12000 }); },
+    alVolver: cosas => {
+      app.mapa?.reintentar(cosas);
+      if (cosas.has('biomas') && localStorage.getItem(CLAVE_PAISAJE) === 'biomas') cambiarPaisaje('biomas');
+    },
+    alPreguntar: bytes => avisar(app.cfg.t('descarga.pregunta', { mb: mb(bytes) }), { duracion: 0, accion: { texto: app.cfg.t('descarga.ya'), alPulsar: () => { $('#aviso').hidden = true; descargarTodo(); } } }),
+  });
+}
+
 function registrarServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
-  const habiaControlador = Boolean(navigator.serviceWorker.controller);
+  let habia = Boolean(navigator.serviceWorker.controller); // en la primera visita, el primero en llegar no es una versión nueva
   navigator.serviceWorker.register('sw.js').catch(error => console.warn('Service worker no registrado', error));
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     // Una versión nueva de la app se acaba de instalar: se ofrece recargar.
-    if (habiaControlador && app.cfg) avisar(app.cfg.t('aviso.version_nueva'), { duracion: 0, accion: { texto: app.cfg.t('aviso.recargar'), alPulsar: () => location.reload() } });
+    if (habia && app.cfg) avisar(app.cfg.t('aviso.version_nueva'), { duracion: 0, accion: { texto: app.cfg.t('aviso.recargar'), alPulsar: () => location.reload() } });
+    habia = true;
+    app.descargas.mirar();
   });
 }
 
@@ -1384,15 +1505,16 @@ function registrarServiceWorker() {
  * dónde está el deslizador: a su lado, abajo del todo, si caben sin tocarlo
  * (en una pantalla ancha, o con el deslizador recogido en su pastilla); si en
  * fila no cabe pero sí la leyenda sola, en columna, encima del ⓘ; y si no,
- * justo encima del deslizador, con aire. El deslizador se mide de verdad,
- * porque su alto cambia con el idioma, la letra y la pantalla:
+ * justo encima del deslizador, con aire. La caja de la escala mide lo que
+ * quepa en su hueco, así que no depende del zoom. El deslizador se mide de
+ * verdad, porque su alto cambia con el idioma, la letra y la pantalla:
  * --alto-deslizador es lo que ocupa desde el borde de abajo, y lo usa también
  * el panel.
  */
 function colocarLoDeAbajo() {
   const d = $('#deslizador')?.getBoundingClientRect();
   if (!d?.height) return;
-  const AIRE = 10, HUECO = 6, ENTRE = 8; // px: encima del deslizador, a su lado, entre la leyenda y el ⓘ
+  const AIRE = 10, HUECO = 6, ENTRE = 8, ESCALA_MINIMA = 90; // px: encima del deslizador, a su lado, entre la leyenda y el ⓘ, y la caja de la escala más estrecha
   const margen = parseFloat(getComputedStyle(document.body).getPropertyValue('--margen-lado')) || 12;
   const medida = selector => {
     const e = $(selector);
@@ -1404,8 +1526,8 @@ function colocarLoDeAbajo() {
   const encima = alto + AIRE;
   const libreHasta = d.left - HUECO + 0.5, libreDesde = d.right + HUECO - 0.5; // fuera de esto se tocaría el deslizador (medio píxel de tolerancia)
 
-  const escala = medida('.maplibregl-ctrl-bottom-left .escala');
-  const izquierda = !escala.ancho || margen + escala.ancho <= libreHasta ? borde : encima;
+  const hueco = Math.floor(libreHasta - margen), cabe = hueco >= ESCALA_MINIMA, izquierda = cabe ? borde : encima;
+  app.mapa.escala.ponerAncho(cabe ? Math.min(ANCHO_CAJA, hueco) : 0);
 
   const creditos = medida('.maplibregl-ctrl-bottom-right .maplibregl-ctrl');
   const leyenda = medida('.leyenda-paisaje');
@@ -1435,6 +1557,7 @@ function recolocarLoDeAbajo() {
 // ── Arranque ──────────────────────────────────────────────────────────────
 
 async function iniciar() {
+  app.descargas = crearDescargas();
   registrarServiceWorker();
   // Almacenamiento permanente: a una app instalada, Chrome se lo concede sin preguntar. Firefox
   // pregunta, así que en una pestaña normal solo se pide al conectar los datos (ver conectar()).
@@ -1443,6 +1566,7 @@ async function iniciar() {
   // Configuración de la app, solo para los textos de la pantalla de carga.
   const cfgCarga = await cargarConfiguracion(fuenteApp, fuenteApp);
   cfgCarga.setIdioma(localStorage.getItem(CLAVE_IDIOMA) || navigator.language?.slice(0, 2));
+  hablarCon(cfgCarga);
   mostrarCarga(cfgCarga.t('carga.abriendo'));
 
   const apertura = await abrirFuenteDatos(progreso => {
@@ -1471,13 +1595,21 @@ async function iniciar() {
   app.mapa.cargarDatos(modelo, simbolos, app.fuente);
 
   app.visor = new Visor($('#visor'), () => app.cfg);
+  app.recorrido = new Recorrido({
+    leer: antes => (app.paneles.elemento?.id === antes.id ? loDeAhora(antes) : null),
+    poner: volverA,
+    existe: id => app.modelo.elementos.has(id),
+  });
   app.paneles = new Paneles($('#panel'), {
     onIrAElemento: id => abrirElemento(id, { saltar: true }),
     onIrAAnio: anio => app.deslizador.irA(anio),
     onResaltarForma: senalarForma,
     onIrAForma: irAForma,
     onMarcarFormas: ids => app.mapa.marcarFormas(ids),
+    onDejar: () => app.recorrido.apuntar(),
     onCerrar: () => { app.formaPulsada = ''; app.mapa.resaltarForma(''); app.mapa.seleccionar(''); },
+    hayPaso: sentido => { const id = app.recorrido.hay(sentido); return id === null ? null : tituloDe(id); },
+    onPaso: sentido => app.recorrido.ir(sentido),
     onExportar: id => exportar([id]),
     onEditar: id => abrirEditor({ id }),
     editable: () => !app.vistaPrevia,
@@ -1504,11 +1636,10 @@ async function iniciar() {
   new MutationObserver(recolocarLoDeAbajo).observe($('#deslizador'), { attributes: true, attributeFilter: ['class'] });
   window.addEventListener('resize', recolocarLoDeAbajo);
   document.addEventListener('toggle', recolocarLoDeAbajo, true);
-  app.mapa.map.on('moveend', recolocarLoDeAbajo);
   app.mapa.onLeyenda = recolocarLoDeAbajo;
   recolocarLoDeAbajo();
 
-  app.ajustes = new Ajustes($('#ajustes'), { onIdioma: cambiarIdioma, onFronteras: cambiarFronteras, onPaisaje: cambiarPaisaje, onRelieve: cambiarRelieve, onTexturas: cambiarTexturas, onAhorro: cambiarAhorro, onAvisoFormas: cambiarAvisoFormas, onConectar: conectar, onSincronizar: () => sincronizar(true), onDesconectar: desconectar, onPaquete: archivo => verPaquete(archivo), onSubirPaquete: subirMiPaquete, onQuitarPaquete: quitarMiPaquete, onEditar: id => abrirEditor({ id }), onIndice: exportarIndiceDeDatos, onMedir: medirRendimiento,
+  app.ajustes = new Ajustes($('#ajustes'), { onIdioma: cambiarIdioma, onFronteras: cambiarFronteras, onPaisaje: cambiarPaisaje, onRelieve: cambiarRelieve, onTexturas: cambiarTexturas, onAhorro: cambiarAhorro, onAvisoFormas: cambiarAvisoFormas, onDescargar: descargarTodo, onPararDescarga: () => app.descargas.parar(), onAtajos: cambiarAtajos, onListaAtajos: () => app.atajos.verLista(), onConectar: conectar, onSincronizar: () => sincronizar(true), onDesconectar: desconectar, onPaquete: archivo => verPaquete(archivo), onSubirPaquete: subirMiPaquete, onQuitarPaquete: quitarMiPaquete, onEditar: id => abrirEditor({ id }), onIndice: exportarIndiceDeDatos, onMedir: medirRendimiento,
     onCambio: abrirCambio, onSubirCambios: () => subirCambios(), onDescargarCambios: descargarCambios, onPorTraducir: () => exportar(porTraducir()),
     onComprobarToken: () => comprobarEscritura(), onMostrar: ids => mostrarOcultos(ids) });
   app.editor = new Editor($('#editor'), {
@@ -1533,6 +1664,28 @@ async function iniciar() {
     if (archivo) verPaquete(archivo);
   });
   $('#boton-ajustes').addEventListener('click', () => abrirAjustes());
+  app.buscador = new Buscador($('#buscador'), {
+    cfg: () => app.cfg, modelo: () => app.modelo, anio: () => app.deslizador.anio,
+    base: () => app.mapa.indiceDeNombres(),
+    valeAnio: t => t >= app.deslizador.tMin && t <= app.deslizador.tMax,
+    onElegir: cosa => irAlHallado(cosa).catch(error => { console.error(error); avisar(mensajeError(error, app.cfg), { error: true }); }),
+  });
+  $('#boton-buscar').addEventListener('click', () => (app.buscador.abierto ? app.buscador.cerrar() : app.buscador.abrir()));
+  app.atajos = new Atajos({
+    buscar: () => app.buscador.abrir(),
+    ajustes: () => abrirAjustes(),
+    zoom: sentido => app.mapa.map[sentido > 0 ? 'zoomIn' : 'zoomOut'](),
+    fronteras: () => cambiarFronteras(app.mapa.estiloFronteras === 'ocultas' ? app.fronterasAntes || cfg.ajuste('mapa.fronteras', 'auto') : 'ocultas'),
+    biomas: () => cambiarPaisaje(app.mapa.modoPaisaje === 'biomas' ? 'ninguno' : 'biomas'),
+    relieve: () => cambiarRelieve(!app.mapa.relieve),
+    tiempo: pasos => app.deslizador.mover(pasos),
+    linea: () => app.deslizador.setRecogido(!app.deslizador.recogido),
+    recorrido: sentido => app.recorrido.ir(sentido, app.paneles.abierto),
+    pagina: sentido => { if (app.paneles.abierto) app.paneles.irAFase(sentido); },
+    // Con un panel abierto, lo que se lee; si no, el mapa, que también se inclina con el ratón o con dos dedos.
+    leer: sentido => { if (app.paneles.abierto) $('#panel').scrollBy({ top: sentido * 90, behavior: 'smooth' }); else app.mapa.inclinar(-sentido * 10); },
+    completo: () => { if (app.paneles.abierto) app.paneles.setCompleto(!app.paneles.completo); },
+  }, $('#atajos'), () => app.cfg, () => !app.mapa.trazando && !app.mapa.eligiendo);
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && app.mapa.eligiendo) { app.mapa.cancelarElegir(); return; }
     if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
@@ -1557,6 +1710,7 @@ async function iniciar() {
   // Un token conectado con una versión anterior de la app: se comprueba ahora si puede escribir (sin escribir nada).
   if (app.modo === 'github' && leerEscritura() === null) comprobarEscritura().catch(error => console.warn('Token sin comprobar', error));
   if (modelo.avisos.length) console.info('Avisos de datos:', modelo.avisos);
+  setTimeout(() => app.descargas.completar(), 8000); // si se quería todo el mapa aquí y falta algo; sin estorbar a lo que se ve al abrir
   window.mapaHistorico = app; // para depurar desde la consola del navegador
 }
 

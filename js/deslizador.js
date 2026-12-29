@@ -12,13 +12,14 @@
  * - Deslizar hacia abajo por la parte de arriba (la de la fecha) o tocar la
  *   rayita de arriba lo recoge en una pastilla con la fecha, para dejar más
  *   mapa; tocarla o deslizarla hacia arriba lo devuelve. En el ordenador,
- *   también la tecla T. Se recuerda en este dispositivo.
+ *   también la tecla T (atajos.js). Se recuerda en este dispositivo.
  *
  * Trabaja con años decimales astronómicos (ver fechas.js).
  */
 
 import { astro, partesDeDecimal, formatearFecha, formatearDecimal, textoAnio, historico } from './fechas.js';
 import { escuchar as escucharCarga } from './ocupado.js';
+import { conTecla } from './atajos.js';
 
 const ALTO = 64;              // alto de la regla en píxeles
 const SEPARACION_ANIOS = 90;  // píxeles mínimos entre dos marcas de año con texto
@@ -194,13 +195,6 @@ export class Deslizador {
     };
     this.el.asa.addEventListener('click', tocar(true));
     this.el.pastilla.addEventListener('click', tocar(false));
-    // En el ordenador, la tecla T (sin otras teclas, y no mientras se escribe o hay un diálogo abierto).
-    document.addEventListener('keydown', e => {
-      if (e.key.toLowerCase() !== 't' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-      if (e.target.closest?.('input, textarea, select, [contenteditable]') || document.querySelector('dialog[open]')) return;
-      e.preventDefault();
-      this.setRecogido(!this.recogido);
-    });
   }
 
   /** Textos de botones y estados en el idioma actual. */
@@ -212,9 +206,9 @@ export class Deslizador {
       boton.setAttribute('aria-label', cfg.t(clave));
     }
     this.el.regla.setAttribute('aria-label', cfg.t('deslizador.etiqueta'));
-    this.el.asa.title = cfg.t('deslizador.recoger');
+    this.el.asa.title = conTecla(cfg.t('deslizador.recoger'), 'linea');
     this.el.asa.setAttribute('aria-label', cfg.t('deslizador.recoger'));
-    this.el.pastilla.title = cfg.t('deslizador.sacar');
+    this.el.pastilla.title = conTecla(cfg.t('deslizador.sacar'), 'linea');
     this.el.pastilla.setAttribute('aria-label', cfg.t('deslizador.sacar'));
     this.setModo(this.modo);
     this.pedirDibujo();
@@ -231,6 +225,24 @@ export class Deslizador {
   irA(t) {
     this.t = this.limitarT(t);
     this.pedirDibujo();
+  }
+
+  /**
+   * Lleva el año a otra de las marcas de la regla (las pequeñas, donde las hay): tantas más adelante como diga `pasos` o,
+   * si es negativo, más atrás. Así se cae siempre en años redondos, y un paso es más o menos largo según el zoom.
+   */
+  mover(pasos) {
+    const U = this.unidad(), sentido = Math.sign(pasos);
+    if (U.u === 'y') {
+      const paso = U.paso >= 5 ? U.paso / 5 : 1, h = historico(Math.floor(this.t));
+      let i = (pasos > 0 ? Math.floor(h / paso) : Math.ceil(h / paso)) + pasos;
+      if (i === 0) i += sentido; // no existe el año 0
+      this.irA(astro(i * paso) + 0.5);
+      return;
+    }
+    const lejos = (Math.abs(pasos) + 2) * U.paso * (U.u === 'm' ? 1 / 11 : 1 / 360), POCO = 1e-4;
+    const marcas = this.marcasRegla(U, this.t - lejos, this.t + lejos, false).map(m => m.t).filter(t => (t - this.t) * sentido > POCO).sort((a, b) => (a - b) * sentido);
+    if (marcas.length) this.irA(marcas[Math.min(marcas.length, Math.abs(pasos)) - 1] + POCO / 2);
   }
 
   /** Barras de contenido bajo la regla: [{inicio, fin, color}] en años decimales. */

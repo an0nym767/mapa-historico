@@ -33,14 +33,16 @@ Para lo que se sube desde el editor y los paquetes subidos desde la vista previa
 
 `skill/scripts/ver.py`, en el repositorio de datos, abre esta app en un Chromium sin ventana, con un paquete en vista previa, para que Claude vea cómo queda antes de entregarlo. Si cambias algo de lo que usa, cámbialo también allí:
 
-- `window.mapaHistorico`: `deslizador` (`irA`, `k`, `anio`, `aniosPorPixel`), `mapa` (`map`, `alDia()`, `signos.listo`, `manchas`, `seleccionar()`, `resaltarForma()`), `modelo` (`elementos`, `formas`, `avisos`) y `paneles` (`abrir`, `cerrar`); y `enCurso()`, de `js/ocupado.js`, y `opacidadEn()`, de `js/tiempo.js`;
+- `window.mapaHistorico`: `deslizador` (`irA`, `k`, `anio`, `aniosPorPixel`), `mapa` (`map`, `alDia()`, `signos.listo`, `manchas`, `seleccionar()`, `resaltarForma()`), `modelo` (`elementos`, `formas` y `avisos`, que son textos ya escritos; la app usa `fallos`) y `paneles` (`abrir`, `cerrar`); y `enCurso()`, de `js/ocupado.js`, y `opacidadEn()`, de `js/tiempo.js`;
 - en la página: `?datos=RUTA`, `#carga`, `input[name="paquete"]` y `#vista-previa`;
 - en el mapa: la capa `elementos` (los símbolos); en `localStorage`: `mapa-historico.idioma` y `mapa-historico.paisaje`;
 - la dirección y la versión de la app, que `exportar.js` escribe en el `LEEME.md` de lo que exporta (`deLaApp`); de ella sale el repositorio de GitHub del que descarga la app.
 
 ### El service worker
 
-Los archivos de la lista `ESENCIALES` de `sw.js` se sirven desde la caché, así que un cambio en ellos no se ve al recargar. Mientras desarrollas, en las herramientas del navegador (F12 → Application → Service workers) marca *Update on reload*. Al publicar una versión, sube `VERSION` en `sw.js` y en `js/app.js`, y añade a `ESENCIALES` cualquier archivo nuevo que la app necesite para arrancar (los módulos de `js/`, a `MODULOS`; `herramientas/comprobar_sw.py` dice si falta o sobra alguno).
+Los archivos de la app se sirven desde la caché, así que un cambio en ellos no se ve al recargar. Mientras desarrollas, en las herramientas del navegador (F12 → Application → Service workers) marca *Bypass for network*.
+
+Al publicar una versión, sube `VERSION` en `sw.js` y en `js/app.js` y, con todo lo demás ya hecho, pasa `python3 herramientas/archivos_sw.py`: rehace `sw-archivos.js`, la lista de los archivos con su huella. Un archivo cambiado sin rehacerla no llegaría a quien ya tiene la app, porque su huella sería la de antes. Uno nuevo en `js/`, `css/`, `config/` o `ejemplo/` entra solo; si es de otro sitio, el script dice que no sabe de qué clase es, y hay que añadirlo a una de sus listas.
 
 ## Convenciones del código
 
@@ -48,7 +50,7 @@ Los archivos de la lista `ESENCIALES` de `sw.js` se sirven desde la caché, así
 - Nombres de variables y funciones en inglés o en español, pero coherentes dentro de cada módulo; comentarios y documentación en español. Los campos de datos conservan los nombres del esquema (`inicio`, `gestacion`…).
 - Cada archivo empieza con un comentario que dice para qué sirve. Dentro se comenta el porqué de lo que no es evidente, no lo que ya dice el propio código.
 - Las bibliotecas externas se guardan en `vendor/` con su licencia, para que la app funcione sin conexión y sin depender de servidores de terceros.
-- Ningún texto visible ni parámetro va en el código: los textos salen de `config/interfaz.csv` y los parámetros de `config/ajustes.csv` (los de la app, combinados con los del repositorio de datos). Un texto nuevo se añade en `config/interfaz.csv` en los tres idiomas.
+- Ningún texto visible ni parámetro va en el código: los textos salen de `config/interfaz.csv` y los parámetros de `config/ajustes.csv` (los de la app, combinados con los del repositorio de datos). Un texto nuevo se añade en `config/interfaz.csv` en los tres idiomas. Donde no hay configuración a mano (al leer los datos o en otro hilo), se lanza un `Fallo` o se apunta un `Aviso` con la clave del texto y sus datos (`js/fallos.js`). `python3 herramientas/comprobar_textos.py` falla si se ha colado uno en el código, si falta un idioma o si sobra una clave. Solo va siempre en español lo que la app escribe para Claude: los LEEME de lo exportado y la medición del rendimiento.
 - Todo texto que venga de los datos se escapa o pasa por DOMPurify antes de entrar en el HTML.
 - Los archivos de datos que se descargan llevan una extensión que GitHub Pages conoce y comprime (`.json`, `.geojson`, `.csv`): por eso las topologías se llaman `*.topo.json` y no `*.topojson`, que se mandaría sin comprimir (unas tres veces más). Lo que ya va comprimido (`biomas.bin.gz`) se descomprime en la app.
 
@@ -98,7 +100,8 @@ Los archivos de la lista `ESENCIALES` de `sw.js` se sirven desde la caché, así
 | `herramientas/referencias_skill.py` | Genera las listas de la capa base que usa el skill de Claude (`rios_lagos.csv`, `rios.geojson` y `fronteras.csv`): `python3 herramientas/referencias_skill.py ../mapa-historico-datos/skill/referencias`. Hay que repetirlo después de cada importación |
 | `herramientas/rios_nombres.csv` | Nombres de los ríos en los tres idiomas, por el nombre que les da Natural Earth |
 | `herramientas/lagos_nombres.csv` | Nombres completos de los lagos principales en los tres idiomas y, en los embalses y lagos modernos, desde cuándo existen |
-| `herramientas/comprobar_sw.py` | Comprueba que la lista de archivos de `sw.js` (lo que se guarda para funcionar sin conexión) coincide con lo que hay: que están todos los módulos de `js/` y que existe todo lo que nombra, y que la versión es la misma en `sw.js` y en `js/app.js` |
+| `herramientas/archivos_sw.py` | Hace `sw-archivos.js`, la lista de los archivos de la app con la huella y el peso de cada uno, con la que el service worker los guarda para funcionar sin conexión. Hay que pasarlo antes de publicar cada versión; con `--comprobar`, solo dice si está al día. También mira que la versión sea la misma en `sw.js` y en `js/app.js` |
+| `herramientas/comprobar_textos.py` | Comprueba los textos de la app: que todos salen de `config/interfaz.csv`, en los tres idiomas y con los mismos huecos, que no falta ninguno de los que pide el código ni sobra ninguno, y que no hay frases escritas en el código |
 | `herramientas/servidor_prueba_github.py` | API de GitHub de mentira para probar la sincronización y las subidas de los cambios y de las bajas (con una GitHub Action de mentira); `--token-lectura` da un token que solo puede leer |
 
 El validador de datos y el script que aplica los paquetes no están aquí sino en el repositorio de datos (`herramientas/validar.py` y `herramientas/aplicar_paquete.py`), junto a los datos que comprueban. `js/paquete.js` sigue sus mismas reglas para la vista previa: si cambian allí, hay que cambiarlo aquí.

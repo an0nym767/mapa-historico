@@ -1,5 +1,20 @@
 # Cambios
 
+## 0.22.0 · 29 de diciembre de 2026
+
+- **Buscar.** La lupa, junto a ⚙ (o la tecla S), encuentra todo lo que tiene nombre en el mapa: tus elementos y sus formas, los lugares, los estados, los pueblos y las culturas, los ríos, los lagos y la geografía de detalle; en cualquiera de los tres idiomas y sin acentos. Cada resultado lleva el símbolo de lo que es y sus años, y primero sale lo que existe en el año que se ve. Al elegir uno, el mapa va hasta ello; el año solo cambia si en el de ahora no existe, y *Volver* te devuelve adonde estabas. También se puede escribir un año.
+- **Descargar todo el mapa.** El botón de arriba de ⚙ guarda en el dispositivo las costas de la prehistoria, el relieve y los biomas (unos 25 MB), para que todo funcione sin conexión en cualquier época y sitio. Dice cuánto falta, se puede parar y seguir otro día, y desde entonces el dispositivo se mantiene completo solo. Sin conexión y sin haberlo descargado, la app avisa si la costa de esa época no está guardada: antes se quedaba otra sin decir nada.
+- **Las versiones nuevas solo descargan lo que cambia.** Cada una volvía a bajar la app entera (unos 14 MB) y borraba las costas y el relieve que habías visitado. Ahora, casi siempre, menos de medio MB, y lo visitado se queda. Si la descarga se corta, la siguiente sigue por donde iba. La primera visita también baja menos.
+- **Atajos de teclado:** S, buscar; X, ajustes; P, V y R, fronteras, biomas y relieve; la coma y el punto, una marca de la regla atrás o adelante (con Mayúsculas, diez); T, la línea del tiempo; F, el panel a pantalla completa; Mayúsculas y las flechas, pasar de página y moverse por el texto del panel; + y −, el zoom, también sin pulsar antes en el mapa. «?» enseña la lista. Se pueden apagar en ⚙.
+- **Volver al elemento de antes.** Z vuelve al elemento desde el que se llegó a este, y Mayúsculas + Z, otra vez al siguiente, cada uno como se dejó: la página, por dónde se iba leyendo, el año y el mapa. En el panel, unas flechas hacen lo mismo, también en el móvil.
+- **El nombre de un territorio alargado, en varios sitios.** El Imperio romano solo lo llevaba en Hispania, y en Italia no se sabía qué era aquello. Ahora, al acercarse, sale también ahí, en la Galia, en los Balcanes, en Anatolia, en Egipto y en África. Uno más o menos redondo lo sigue llevando una vez.
+- **La franja de las manchas, de cerca, suave en todos los navegadores.** Según cuál, salía muy clara, y con el borde en escalera.
+- **Inclinar el mapa con el ratón:** arrastrando con el botón derecho, o con Ctrl. En el móvil sigue siendo con dos dedos, y con el teclado, Mayúsculas + ↑ y ↓.
+- **Sin el arco blanco a lo lejos** al inclinar el mapa con los biomas, entre los zooms 5 y 6: era la otra cara del mundo, que se dibujaba delante de lo que sí se ve.
+- **La escala ya no salta.** Crecía con el zoom y, cuando no cabía junto al deslizador, se ponía encima. Ahora su recuadro mide siempre lo mismo y no se mueve.
+- **Todos los textos, en los tres idiomas.** Faltaban las fuentes del botón ⓘ, los botones del zoom, por qué no vale un paquete y los avisos de los datos. Un script comprueba que no se cuele otro.
+- El aviso de que hay una versión nueva sale también si la app llevaba abierta desde la primera visita.
+
 ## 0.21.1 · 27 de diciembre de 2026
 
 - **Cada trozo suelto de un territorio lleva su nombre.** Un estado o un pueblo lo escribía una sola vez, en su parte mayor: los trozos de Sicilia que eran de Cartago parecían otro estado, y las tramas de Córcega y Cerdeña no decían de quién eran. Ahora, al acercarse a un trozo, sale el nombre en él, desde que cabe y sin quedar pegado a otro igual; de lejos sigue habiendo uno solo. También en tus correcciones.

@@ -39,10 +39,13 @@ import { Hielo } from './hielo.js';
 import { Costas } from './costas.js';
 import { PROTOCOLOS_DEL_MAR, direccionDelMar, leerMar } from './cortar-mar.js';
 import { Escala } from './escala.js';
-import { usarHighpEnRaster } from './precision.js';
+import { retocarShaders } from './precision.js';
+import { Hallado, capasDebajo, capasEncima } from './hallado.js';
+import { Aviso, Fallo } from './fallos.js';
 import { aplazarMascaras } from './mascaras.js';
 import { mercX, mercY } from './rejilla.js';
-import { ZOOM_REPETIDOS } from './trozos.js';
+import { ZOOM_REPETIDOS, areaKm2 } from './trozos.js';
+import { conTecla } from './atajos.js';
 import { Rios } from './rios.js';
 
 // Fuentes del mapa con las fronteras de la capa base (las arma fronteras-cliente.js).
@@ -170,10 +173,12 @@ function imagenesGeografia() {
   });
   return [['geo-monte', monte]].map(([id, datos]) => [id, datos, { pixelRatio: escala }]);
 }
-// El hielo se ve siempre; su atribución lleva también la de las costas de la prehistoria (que no tienen capa propia).
-const ATRIBUCION_HIELO = 'Hielo y costas de la prehistoria: ICE-6G_C (Peltier, Argus y Drummond, 2015), Spratt y Lisiecki (2016), GEBCO';
-const ATRIBUCION_RELIEVE = 'Relieve: GEBCO_2026 Grid';
-
+/**
+ * Las fuentes del mapa con un crédito que se traduce (credito.<nombre>, en
+ * interfaz.csv). El del hielo, que se ve siempre, lleva también el de las costas
+ * de la prehistoria, que no tienen capa propia.
+ */
+const CON_CREDITO = ['relieve', 'hielo'];
 const ATRIBUCION_FRONTERAS = '<a href="https://github.com/aourednik/historical-basemaps" target="_blank" rel="noopener">historical-basemaps</a> (GPL-3.0), '
   + '<a href="https://github.com/Seshat-Global-History-Databank/cliopatria" target="_blank" rel="noopener">Cliopatria</a> (Seshat, CC BY 4.0), '
   + '<a href="https://www.openhistoricalmap.org" target="_blank" rel="noopener">OpenHistoricalMap</a> (CC0), '
@@ -535,7 +540,7 @@ function estilo(cfg, anio) {
       oceano: { type: 'geojson', data: direccionDelMar(`${base}base/fisica/oceano.geojson`) },
       // Alturas para el relieve sombreado (base/relieve/, ver herramientas/importar_relieve.py): teselas de 512
       // píxeles hasta el zoom 4; más cerca, MapLibre las interpola.
-      relieve: { type: 'raster-dem', tiles: [`${base}base/relieve/{z}/{x}/{y}.webp`], tileSize: 512, maxzoom: 4, encoding: 'terrarium', attribution: ATRIBUCION_RELIEVE },
+      relieve: { type: 'raster-dem', tiles: [`${base}base/relieve/{z}/{x}/{y}.webp`], tileSize: 512, maxzoom: 4, encoding: 'terrarium', attribution: cfg.t('credito.relieve') },
       // Fronteras históricas del año del deslizador (las arma js/fronteras.js) y las correcciones propias.
       // La atribución va en las tres fuentes: MapLibre solo la muestra si se ve alguna de sus capas.
       fronteras: { type: 'geojson', data: VACIO, attribution: ATRIBUCION_FRONTERAS },
@@ -544,7 +549,7 @@ function estilo(cfg, anio) {
       'fronteras-propias': { type: 'geojson', data: VACIO },
       'fronteras-nombres-propios': { type: 'geojson', data: VACIO },
       costa: { type: 'geojson', data: `${base}base/fisica/costa.geojson` },
-      hielo: { type: 'geojson', data: VACIO, attribution: ATRIBUCION_HIELO },
+      hielo: { type: 'geojson', data: VACIO, attribution: cfg.t('credito.hielo') },
       // Ríos y lagos de cada época (base/aguas/, ver herramientas/importar_aguas.py): los de Natural Earth, los ríos de la
       // prehistoria por las plataformas que estaban al aire y los lagos con los años en que existen.
       rios: { type: 'geojson', data: VACIO }, // en curva y afinados (aguas.js): los pone zonas-geografia.js
@@ -570,6 +575,7 @@ function estilo(cfg, anio) {
       rutas: { type: 'geojson', data: VACIO },
       elementos: { type: 'geojson', data: VACIO, promoteId: 'id' },
       cercanos: { type: 'geojson', data: VACIO }, // los distintivos «+3» (cercanos.js)
+      hallado: { type: 'geojson', data: VACIO }, // lo que se acaba de elegir en el buscador (hallado.js)
     },
     layers: [
       { id: 'mar', type: 'background', paint: { 'background-color': COLOR.mar } },
@@ -609,6 +615,8 @@ function estilo(cfg, anio) {
 
       // Áreas de los elementos que son de tierra: el agua (los ríos, los lagos y el mar) las tapa.
       ...capasDeArea(false, opacidadGeometria, esForma),
+
+      ...capasDebajo(), // lo que se acaba de elegir en el buscador, si es del mapa político
 
       // El relieve sombreado, encima de los colores (de los biomas, las fronteras, el terreno y las áreas): sombras y luces
       // semitransparentes, más marcadas de lejos (con teselas de poco detalle, el relieve se aplana). Se apaga en los
@@ -667,6 +675,8 @@ function estilo(cfg, anio) {
       { id: 'geo-resaltada-linea', type: 'line', source: 'geometrias', filter: ['all', esForma('linea'), MARCADA, ['!', ENLAZADA], enSuFecha], paint: { ...BORDE_MARCADA, 'line-opacity': opacidadGeometria(1) } },
       { id: 'rutas-tramo', type: 'line', source: 'rutas', filter: ['==', ['get', 'parte'], 'tramo'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 2.5, 'line-dasharray': [1.5, 1], 'line-opacity': ['*', 0.9, ['get', 'opacidad']] } },
       { id: 'rutas-posicion', type: 'circle', source: 'rutas', filter: ['==', ['get', 'parte'], 'posicion'], paint: { 'circle-radius': ['case', ENLAZADA, 7, 4.5], 'circle-color': ['get', 'color'], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1.5, 'circle-opacity': ['get', 'opacidad'], 'circle-stroke-opacity': ['get', 'opacidad'] } },
+
+      ...capasEncima(), // lo que se acaba de elegir en el buscador, si no lo es
 
       // Nombres de ríos (a lo largo) y lagos (en su centro): los grandes desde lejos, los demás al acercarse.
       ...[['rio', true, 2.2], ['rio', false, 4.5], ['lago', true, 3], ['lago', false, 5]].map(([clase, grande, minzoom]) => ({
@@ -795,7 +805,7 @@ export class Mapa {
   iniciar({ anio, centro = [15, 35], zoom = 1.6 }) {
     this.anio = anio;
     recargasEnOrden(maplibregl);
-    usarHighpEnRaster(); // sin esto, en el móvil los biomas y las manchas se ven en bloques al acercarse (ver precision.js)
+    retocarShaders(); // para los biomas y las manchas: sin bloques en el móvil y sin un arco blanco al inclinar el mapa (precision.js)
     // Que los hilos de MapLibre lean ellos mismos los datos grandes (ver maplibre-hilo.mjs).
     const hilos = maplibregl.importScriptInWorkers(new URL('./maplibre-hilo.mjs', import.meta.url).href)
       .catch(error => console.warn('Los hilos de MapLibre no han cargado lo de la app; lo hace el principal', error));
@@ -805,10 +815,12 @@ export class Mapa {
       style: estilo(this.cfg, anio),
       center: centro,
       zoom,
-      attributionControl: { compact: true, customAttribution: 'Natural Earth' },
+      attributionControl: false, // los pone ponerControles
       dragRotate: false,
     });
     this.map.touchZoomRotate.disableRotation();
+    this.map.keyboard.disableRotation(); // Mayúsculas y las flechas son de la app (atajos.js)
+    this.dejarInclinar(true);
     aplazarMascaras(this.map); // menos órdenes de dibujo en cada fotograma
     this.prepararVuelta();
     this.encuadre = new Encuadre(this.map);
@@ -860,11 +872,12 @@ export class Mapa {
     });
     this.trama = new CapaTrama(maplibregl, this.map, () => this.cliente, 'fronteras-frente-linea', ATRIBUCION_FRONTERAS);
     this.manchas = new Manchas(maplibregl, this.map);
+    this.hallado = new Hallado(this.map);
     this.signos = new Signos(this.map); // los pequeños: los de los biomas, los oasis y los pantanos
     this.signos.actualizar(anio);
     this.terreno = ['oasis', 'pantano'].map(tipo => new Terreno(tipo, this.map, this.signos, this.relojes));
     // Los biomas van debajo de las fronteras (y del mar, que los recorta por la costa).
-    this.paisaje = new Paisaje(maplibregl, this.map, new URL('.', location.href).href, 'fronteras-rendija', COLOR, this.signos, this.relojes);
+    this.paisaje = new Paisaje(maplibregl, this.map, new URL('.', location.href).href, 'fronteras-rendija', COLOR, this.signos, this.relojes, () => this.cfg.t('credito.biomas'));
     this.hielo = new Hielo(this.map, new URL('.', location.href).href, this.encuadre);
     this.costas = new Costas(this.map, new URL('.', location.href).href, { mar: COLOR.mar, tierra: COLOR.tierra }, this.encuadreJusto);
     // Las zonas de geografía: el mar y la costa de cada época pasan por ellas antes de llegar al mapa. Con ese mar se
@@ -874,17 +887,18 @@ export class Mapa {
     this.relievePropio = new RelievePropio(maplibregl, this.map, new URL('.', location.href).href);
     this.costas.salida = (clave, mar, costa) => this.zonasGeo.ponerMar(clave, mar, costa);
     this.map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+    this.ponerControles();
     // La escala (abajo a la izquierda, sobre el deslizador): mide en el centro del mapa (js/escala.js).
-    this.map.addControl(new Escala(() => this.cfg.idioma), 'bottom-left');
+    this.escala = new Escala(() => this.cfg.idioma);
+    this.map.addControl(this.escala, 'bottom-left');
     this.prepararInteraccion();
     return new Promise(resolve => this.map.once('load', () => {
       for (const [id, datos, opciones] of imagenesGeografia()) if (!this.map.hasImage(id)) this.map.addImage(id, datos, opciones);
       const distintivo = imagenDistintivo();
       if (!this.map.hasImage('distintivo-cercanos')) this.map.addImage('distintivo-cercanos', distintivo.datos, { pixelRatio: distintivo.pixelRatio });
-      // La atribución empieza plegada (el botón ⓘ la abre): desplegada quedaría debajo del deslizador.
-      this.contenedor.querySelector('.maplibregl-compact-show')?.classList.remove('maplibregl-compact-show');
+      this.plegarCreditos();
       // Las fronteras (unos 21 MB) se cargan después, sin hacer esperar al mapa.
-      this.cargarFronteras().catch(error => console.warn('Fronteras históricas no disponibles', error));
+      this.conFronteras = this.cargarFronteras().catch(error => console.warn('Fronteras históricas no disponibles', error));
       this.hielo.cargar().then(() => this.hielo.actualizar(this.anio)).catch(error => console.warn('Hielo no disponible', error));
       const locales = fetch(new URL('base/aguas/costas.geojson', location.href)).then(r => r.json()).then(({ features }) => { this.relojes.conCambios('costas', cambiosDe(features)); this.costas.setLocales(features); return features; })
         .catch(error => { console.warn('Costas locales sin fechas', error); return []; });
@@ -900,6 +914,43 @@ export class Mapa {
       }).catch(error => console.warn('Costas de la prehistoria no disponibles', error));
       resolve();
     }));
+  }
+
+  /** Lo que pone MapLibre alrededor del mapa, en el idioma de la app: los botones del zoom y los créditos (ⓘ). */
+  ponerControles() {
+    const { cfg, map } = this;
+    for (const nombre of CON_CREDITO) if (map.getSource(nombre)) map.getSource(nombre).attribution = cfg.t(`credito.${nombre}`);
+    this.paisaje.ponerCredito();
+    if (this.creditos) map.removeControl(this.creditos); // uno nuevo, que MapLibre no vuelve a leer los textos
+    this.creditos = new maplibregl.AttributionControl({ compact: true, customAttribution: 'Natural Earth' });
+    map.addControl(this.creditos, 'bottom-right');
+    this.plegarCreditos();
+    for (const [clase, texto] of [['ctrl-zoom-in', conTecla(cfg.t('mapa.acercar'), 'zoom')], ['ctrl-zoom-out', conTecla(cfg.t('mapa.alejar'), 'zoom', 1)], ['ctrl-attrib-button', cfg.t('mapa.fuentes')]]) {
+      const boton = this.contenedor.querySelector(`.maplibregl-${clase}`);
+      boton.title = texto;
+      boton.setAttribute('aria-label', texto);
+    }
+    map.getCanvas().setAttribute('aria-label', cfg.t('mapa.titulo'));
+  }
+
+  /** Los créditos empiezan plegados (el botón ⓘ los abre): desplegados quedarían debajo del deslizador. */
+  plegarCreditos() {
+    this.contenedor.querySelector('.maplibregl-compact-show')?.classList.remove('maplibregl-compact-show');
+  }
+
+  /**
+   * Si el mapa se puede inclinar: con dos dedos, arrastrándolos a la vez arriba o abajo; con el ratón, arrastrando con el
+   * botón derecho (un clic sin mover sigue abriendo el menú) o con Ctrl. Girarlo no se puede: el norte se queda arriba.
+   */
+  dejarInclinar(si) {
+    const { touchPitch, dragRotate } = this.map;
+    for (const gesto of [touchPitch, dragRotate]) gesto[si ? 'enable' : 'disable']();
+    dragRotate._mouseRotate?.disable(); // de los dos movimientos del ratón de MapLibre, girar e inclinar, solo el segundo
+  }
+
+  /** Inclina el mapa unos grados más (o menos, hasta dejarlo plano). */
+  inclinar(grados) {
+    this.map.easeTo({ pitch: Math.max(0, Math.min(this.map.getMaxPitch(), this.map.getPitch() + grados)), duration: 300 });
   }
 
   /**
@@ -1356,6 +1407,12 @@ export class Mapa {
     this.map.setPixelRatio(this.ahorro ? 1 : null); // null: la de la pantalla (y la sigue si cambia)
   }
 
+  /** Ha vuelto la conexión: pide otra vez lo que no se pudo descargar ('costas', 'relieve'). */
+  reintentar(cosas) {
+    if (cosas.has('costas')) this.costas.actualizar(this.anio);
+    if (cosas.has('relieve')) this.map.refreshTiles('relieve');
+  }
+
   /**
    * Paisaje de fondo: 'ninguno' o 'biomas'. Con los biomas, las fronteras en
    * modo automático pasan a líneas. Lanza un Error si no se pueden cargar.
@@ -1450,8 +1507,9 @@ export class Mapa {
   /** Un nombre de tus datos para un río o un lago que no hay en la capa base (una id mal escrita) se anota en los avisos. */
   avisarDeNombres(ids) {
     for (const id of this.modelo?.nombres.keys() || []) {
-      const aviso = `nombres.csv: no hay ningún río ni lago «${id}» en la capa base`;
-      if (/^(rio|lago)-/.test(id) && !ids.has(id) && !this.modelo.avisos.includes(aviso)) this.modelo.avisos.push(aviso);
+      if (!/^(rio|lago)-/.test(id) || ids.has(id)) continue;
+      const aviso = new Aviso('dato.archivo', { archivo: 'nombres.csv', que: new Fallo('dato.agua', { id }) });
+      if (!this.modelo.fallos.some(otro => String(otro) === String(aviso))) this.modelo.fallos.push(aviso);
     }
   }
 
@@ -1562,16 +1620,14 @@ export class Mapa {
     this.trazando = dibujo; // para avisarle cuando se mueva el deslizador
     this.map.setProjection({ type: 'mercator' });
     this.map.jumpTo({ center: this.map.getCenter().wrap(), bearing: 0, pitch: 0 });
-    this.map.touchPitch.disable();
-    this.map.keyboard.disableRotation(); // Mayúsculas y una flecha
+    this.dejarInclinar(false);
     this.apartar(id);
   }
 
   acabarDibujo() {
     this.trazando = null;
     this.map.setProjection(proyeccion(this.cfg));
-    this.map.touchPitch.enable();
-    this.map.keyboard.enableRotation();
+    this.dejarInclinar(true);
     this.apartar('');
   }
 
@@ -1684,6 +1740,7 @@ export class Mapa {
     }
     this.porColocar = true; // en otro idioma miden otra cosa
     this.ponerLeyenda();
+    this.ponerControles();
   }
 
   /** Marca un elemento como seleccionado (o ninguno, con ''). */
@@ -1728,6 +1785,29 @@ export class Mapa {
     this.map.easeTo({ ...camara, duration: 1000 });
   }
 
+  /** Todo lo que tiene nombre en la capa base, para el buscador (indice-nombres.js), cuando estén las fronteras. */
+  async indiceDeNombres() {
+    await this.conFronteras;
+    return this.cliente.indice();
+  }
+
+  /**
+   * Va a algo que se ha elegido en el buscador y lo señala un momento (hallado.js).
+   * @param {object} sitio  `geometria`; o `punto`, [lon, lat], y lo que mide (`tam`, en km) o el zoom desde el que se ve bien
+   * @param {object} margen  lo que tapan el panel y las barras, como en mostrarForma
+   * @param {boolean} politico  si es del mapa político
+   */
+  irAHallado({ geometria, punto, tam = 0, zoom = 6 }, margen = {}, politico = false) {
+    if (geometria) this.encuadrar(partePrincipal(geometria), margen);
+    else {
+      const llena = tam ? Math.log2(BIEN_VISTA * 40075 * Math.cos(punto[1] * Math.PI / 180) / (512 * tam)) : zoom;
+      const desplazamiento = [((margen.left || 0) - (margen.right || 0)) / 2, ((margen.top || 0) - (margen.bottom || 0)) / 2];
+      if (this.map.getZoom() >= llena - 0.5 && (!tam || this.map.getZoom() < llena + 3)) this.mostrarPunto(...punto, margen);
+      else this.map.easeTo({ center: punto, zoom: Math.min(12, Math.max(1.5, llena)), offset: desplazamiento, duration: 1000 });
+    }
+    this.hallado.senalar(geometria || { type: 'Point', coordinates: punto }, politico);
+  }
+
   /** Lleva la vista a un punto si no se ve en el hueco libre (`margen`, como en mostrarForma). */
   mostrarPunto(lon, lat, margen = {}) {
     if (this.seVe([[lon, lat], [lon, lat]], rellenoDe(margen), 0)) return;
@@ -1740,6 +1820,23 @@ export class Mapa {
     const c = this.map.getCenter();
     return { centro: [c.lng, c.lat], zoom: this.map.getZoom() };
   }
+
+  /** Vuelve a una vista de antes (la de `vista`, con su inclinación si la lleva). */
+  irAVista({ centro, zoom, inclinacion = 0 }) {
+    this.map.easeTo({ center: centro, zoom, pitch: inclinacion, duration: 800 });
+  }
+}
+
+/**
+ * De un territorio en varios trozos, los que hay que encuadrar para verlo: el mayor y los que no son mucho menores. Si aun
+ * así dan media vuelta al mundo (un imperio con colonias, o el que cruza el meridiano 180), solo el mayor.
+ */
+function partePrincipal(geometria) {
+  if (geometria.type !== 'MultiPolygon' || geometria.coordinates.length < 2) return geometria;
+  const areas = geometria.coordinates.map(([borde]) => areaKm2(borde)), mayor = Math.max(...areas);
+  const parte = suelo => ({ type: 'MultiPolygon', coordinates: geometria.coordinates.filter((_, i) => areas[i] >= suelo * mayor) });
+  const grandes = parte(0.12), lons = grandes.coordinates.flatMap(([borde]) => borde.map(p => p[0]));
+  return lons.reduce((a, b) => Math.max(a, b)) - lons.reduce((a, b) => Math.min(a, b)) > 150 ? parte(1) : grandes;
 }
 
 /** Unas ids entre barras («|una|otra|»), para buscar una de ellas en una expresión del mapa; '' si no hay ninguna. */

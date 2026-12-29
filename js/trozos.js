@@ -8,6 +8,9 @@
  * unos kilómetros al mar, y dos islas vecinas son una sola) y se decide desde
  * qué zoom repite cada uno el nombre: desde que cabe en él y no queda pegado a
  * otro igual. De lejos se lee uno solo; al acercarse a un trozo, sale el suyo.
+ * Lo mismo con los sitios de un territorio alargado que quedan lejos de su
+ * nombre (franjas.js), pero entre esos y los demás tiene que haber más espacio:
+ * es todo el mismo territorio.
  */
 
 import polygonClipping from '../vendor/polygon-clipping/polygon-clipping.esm.js';
@@ -21,6 +24,8 @@ export const ZOOM_REPETIDOS = 10;
 const CABE = 75;        // píxeles de lado que mide un trozo cuando el nombre cabe en él
 const SEPARADOS = 150;  // píxeles entre dos nombres iguales, como poco…
 const GRANDE = 50;      // …en un trozo de este lado (km) o más; en uno menor, más en proporción: en un archipiélago basta con unos pocos
+const CABE_FRANJA = 44; // píxeles que mide de ancho un territorio alargado cuando el nombre cabe en un sitio suyo…
+const SEPARADOS_FRANJA = 250; // …y los que hay de ese nombre al más cercano, como poco
 const MUNDO = 512;      // píxeles del mundo en el zoom 0
 const ECUADOR = 40075;  // km
 const ISLA = 20;        // km de lado: una isla menor va con la tierra que tiene al lado
@@ -111,7 +116,8 @@ export const enTrozo = (lon, lat, { ligero, caja, menos }) => lon >= caja[0] && 
   && puntoEnPoligonos(lon, lat, [ligero]) && !menos?.some(isla => puntoEnPoligonos(lon, lat, [isla]));
 
 /**
- * @param {{lon: number, lat: number, lado: number}[]} trozos  los que no tienen el nombre dentro: dónde iría y su lado, en km
+ * @param {{lon: number, lat: number, lado: number, ancho?: number}[]} trozos  los que no tienen el nombre dentro: dónde
+ *   iría y su lado, en km; y los sitios de los alargados (franjas.js), con lo que mide ahí el territorio (`ancho`)
  * @param {{lon: number, lat: number, z?: number}[]} escritos  los que ya hay de ese nombre, con el zoom desde el que se ven
  * @returns {object[]}  los que lo repiten, de mayor a menor, cada uno con su zoom (z)
  */
@@ -120,13 +126,13 @@ export function repetirNombre(trozos, escritos) {
   const pixel = z => (1 / (MUNDO * 2 ** z)) ** 2;
   const puestos = escritos.map(({ lon, lat, z = 0 }) => [mercX(lon), mercY(lat), pixel(z)]), salida = [];
   for (const trozo of [...trozos].sort((a, b) => b.lado - a.lado)) {
-    const x = mercX(trozo.lon), y = mercY(trozo.lat), separados = SEPARADOS * Math.max(1, GRANDE / trozo.lado);
+    const x = mercX(trozo.lon), y = mercY(trozo.lat), separados = trozo.ancho ? SEPARADOS_FRANJA : SEPARADOS * Math.max(1, GRANDE / trozo.lado);
     let cerca = Infinity; // el más cercano de los que aún estarían pegados al salir él (si uno sale más tarde, para entonces ya hay sitio)
     for (const [px, py, r] of puestos) {
       const d = (px - x) ** 2 + (py - y) ** 2;
       if (d < cerca && d < separados ** 2 * r) cerca = d;
     }
-    const cabe = Math.log2(CABE * ECUADOR * Math.cos(trozo.lat * Math.PI / 180) / (MUNDO * trozo.lado));
+    const cabe = Math.log2(trozo.ancho ? CABE_FRANJA / (MUNDO * trozo.ancho) : CABE * ECUADOR * Math.cos(trozo.lat * Math.PI / 180) / (MUNDO * trozo.lado));
     const z = Math.max(0, cabe, Math.log2(separados / (MUNDO * Math.sqrt(Math.max(1e-18, cerca)))));
     if (z > ZOOM_REPETIDOS) continue;
     puestos.push([x, y, pixel(z)]);

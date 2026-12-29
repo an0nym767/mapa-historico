@@ -9,7 +9,7 @@ La app es una web estática sin servidor propio: todo el trabajo lo hace el nave
 | `index.html` | La única página: mapa, barra superior, panel, deslizador, ajustes y pantalla de carga |
 | `css/app.css` | Estilos |
 | `js/` | Código, en módulos ES (tabla de abajo) |
-| `sw.js` | Service worker: funcionamiento sin conexión y actualizaciones |
+| `sw.js`, `sw-archivos.js` | Service worker: funcionamiento sin conexión y actualizaciones; y la lista de los archivos de la app con la huella de cada uno, que hace `herramientas/archivos_sw.py` |
 | `manifest.webmanifest`, `iconos/` | Lo que hace falta para instalarla como app |
 | `config/` | Configuración por defecto (textos, categorías, iconos, calendarios, ajustes); la del repositorio de datos manda sobre ella |
 | `base/` | Capa base importada: geografía física de Natural Earth, fronteras históricas de historical-basemaps, Cliopatria y OpenHistoricalMap, biomas de Beyer et al. (2020), el hielo de cada época según ICE-6G_C, el relieve de GEBCO, las costas de la prehistoria y los ríos, lagos y costas locales de cada época ([base/LEEME.md](../base/LEEME.md)) |
@@ -33,6 +33,8 @@ La app es una web estática sin servidor propio: todo el trabajo lo hace el nave
 | `diferencias.js` | Comparar textos: qué cambia de uno a otro, palabra a palabra, y juntar dos cambios del mismo texto párrafo a párrafo |
 | `cambios-almacen.js`, `mis-cambios.js` | Dónde se guardan esos cambios y los borradores del editor (otra base de IndexedDB), y quien los lleva: los lee, los pone, los quita cuando los datos ya los tienen y recuerda cuáles se han subido |
 | `csv.js` | Lector de CSV (RFC 4180) |
+| `fallos.js` | Lo que no cuadra al leer los datos o un paquete (`Fallo`, un error; `Aviso`, una nota en una lista): con la clave de su texto y sus datos, para escribirlo en el idioma de la app cuando se lee |
+| `descargas.js` | Tener todo el mapa en el dispositivo: pregunta al service worker qué falta, se lo pide archivo a archivo, y avisa si sin conexión falta algo que se quería ver |
 | `config.js` | Combina la configuración de la app y la de los datos; textos en el idioma elegido con sus respaldos, también los que pueden ser uno solo para todos los idiomas (`comun`) |
 | `fechas.js` | Fechas con precisión y ≈; años decimales; escritura en cada idioma; calendarios de la época |
 | `tiempo.js` | Motor de tiempo: para un año, qué se ve y con qué opacidad (las fórmulas y los filtros de las capas) |
@@ -46,6 +48,7 @@ La app es una web estática sin servidor propio: todo el trabajo lo hace el nave
 | `fronteras-cosidas.js` | Las fronteras del 3400 a. C. a 1800: líneas que se guardan una vez, con lo que hay a cada lado en cada época; arma con ellas las formas de un año |
 | `trama.js`, `trama-capa.js` | La trama de lo que no era un estado (pueblos, culturas…): cómo se pinta una tesela y a lo largo de qué recta va un nombre (en el hilo de las fronteras), y su capa en el mapa |
 | `trozos.js` | Los trozos sueltos de un territorio (las islas que junta una forma, lo que queda al otro lado del mar o de otro estado) y desde qué zoom repite cada uno el nombre |
+| `franjas.js` | En qué otros sitios lleva su nombre un territorio alargado (el Imperio romano, alrededor del Mediterráneo) |
 | `fronteras-hilo.js`, `fronteras-cliente.js` | El hilo aparte (Web Worker) en el que `fronteras.js` arma las fronteras, y lo que habla con él desde el hilo principal |
 | `hilo.js` | Un hilo al que se le piden trabajos de uno en uno (signos, parcelas, relieve detallado, manchas y bordes suaves, costas) y, si el navegador no puede con él, lo mismo en el principal |
 | `maplibre-hilo.mjs` | Lo que la app añade a los hilos de MapLibre: leer ahí los GeoJSON de los blobs, sin pasar por el principal, y cortar el mar |
@@ -71,7 +74,7 @@ La app es una web estática sin servidor propio: todo el trabajo lo hace el nave
 | `relieve-propio.js` | El relieve detallado de las regiones de los datos: sirve a MapLibre las teselas de más zoom, mezcladas con las de la app; y las alturas de una zona, para exportarla |
 | `relieve-alturas.js`, `relieve-hilo.js` | Las cuentas de ese relieve (leer alturas, ampliar, mezclar) y el hilo aparte en que se hacen |
 | `paisaje-celdas.js`, `paisaje-pintor.js` | Las cuentas para pintar un mapa de biomas (preparar las celdas, votar el color de cada píxel, desenfocar) y el hilo aparte (Web Worker) que lo pinta |
-| `precision.js` | Hace que el shader raster de MapLibre lea las imágenes (biomas, manchas) con precisión alta: en los móviles, con la media, se veían en bloques al acercarse |
+| `precision.js` | Dos retoques a los shaders de MapLibre, sin tocar su copia: que lea las imágenes (biomas, manchas) con precisión alta (en los móviles, con la media, se veían en bloques al acercarse) y que recorte por el horizonte mientras el globo se aplana |
 | `hielo.js` | El hielo de cada época: lee `base/hielo/` y pone en el mapa el del año, fundiendo un mapa con el siguiente |
 | `costas.js` | El mar y la costa de cada época antes de hace unos 7000 años, y en sus años las costas locales de tierra (el promontorio canópico): qué costa toca en cada año, y la pone en el mapa |
 | `costas-armar.js`, `costas-hilo.js` | Arma cada costa de `base/costas/` con el mar de hoy, en un hilo aparte |
@@ -85,8 +88,14 @@ La app es una web estática sin servidor propio: todo el trabajo lo hace el nave
 | `puntero.js` | Lo que hace el mapa con el ratón y con el dedo: abrir elementos, cuándo sale el aviso de una forma (al pasar, con un clic o con el ratón quieto) y el menú del botón derecho («Añadir un elemento aquí», «Exportar esta zona para Claude») |
 | `etiquetas.js` | Dónde van las etiquetas de las formas pequeñas (una tumba, un edificio): dentro si caben y, si no, pegadas a ellas, sin chocar con nada |
 | `cercanos.js` | Los distintivos «+N»: qué símbolos dibujados tapan a otros (los que MapLibre ha dejado sin sitio), el dibujo del distintivo y la cámara para separar un grupo |
-| `escala.js` | La escala del mapa: una barra en cuatro tramos, medida en el centro del mapa; en pantallas estrechas, más corta |
-| `deslizador.js` | La regla de tiempo: zoom, modo fino, modo directo, marcas y barras de contenido; recogerlo en una pastilla con la fecha (deslizando, tocando o con la T); el indicador de carga junto a la fecha |
+| `escala.js` | La escala del mapa: una barra en cuatro tramos, medida en el centro del mapa, en una caja que no cambia de ancho con el zoom |
+| `buscador.js` | El buscador: la lupa, la lista de resultados con su símbolo y sus años, y lo que se puede encontrar en los datos |
+| `busqueda.js` | Lo del buscador que no tiene que ver con la pantalla: comparar lo escrito con los nombres, ordenar y entender un año |
+| `indice-nombres.js` | Los nombres de la capa base para el buscador (estados, pueblos, culturas, ríos y lagos) y dónde está cada uno; en el hilo de las fronteras |
+| `hallado.js` | Señala unos segundos en el mapa lo que se ha elegido en el buscador y no tiene panel |
+| `atajos.js` | Los atajos de teclado: una tabla con cada tecla y lo que hace, y la lista que se abre con «?» |
+| `recorrido.js` | Los elementos que se han ido abriendo, para volver al de antes (Z, o la flecha del panel) tal como se dejó |
+| `deslizador.js` | La regla de tiempo: zoom, modo fino, modo directo, marcas y barras de contenido; recogerlo en una pastilla con la fecha (deslizando o tocando); el indicador de carga junto a la fecha |
 | `paneles.js` | El panel de un elemento: fases y páginas, texto (con el aviso si está en otro idioma), notas, enlaces a elementos (los que no existen, como texto normal) y a formas, relaciones y fuentes, qué formas del mapa político sustituye, la casilla «Su área en el mapa, solo al seleccionarlo», la marca de lo cambiado en el dispositivo y el aviso de una traducción que no está al día, y al final «Cambiar», «Exportar para Claude» y «Borrar» |
 | `visor.js` | Imágenes y esquemas del panel a pantalla completa: zoom con la rueda, pellizcando o con doble toque, arrastrar, pasar de una a otra y cerrar con «atrás» |
 | `markdown.js` | Markdown a HTML seguro, con notas, esquemas Mermaid, enlaces a elementos y a formas, e imágenes |
@@ -207,6 +216,8 @@ Cuando dos nombres chocan, MapLibre coloca primero los de las capas de arriba: l
 
 **Globo y plano.** De lejos, el mapa es un globo; entre los zooms 5 y 6 se va aplanando y desde el 6 es un mapa plano de Mercator (`proyeccion()` en `mapa.js`; el zoom se puede cambiar con `mapa.zoom_plano` en `config/ajustes.csv`). A esa escala no se nota la diferencia, y en el globo MapLibre dibuja cada tesela con una malla curva: de cinco a ocho veces más triángulos.
 
+**Inclinar.** Con dos dedos, con el botón derecho o Ctrl y el ratón, o con Mayús + ↑ y ↓ (`dejarInclinar()` e `inclinar()` en `mapa.js`; girar el mapa no se puede). Al inclinarlo entre los zooms 5 y 6 se veía a lo lejos un arco blanco, sin biomas. En el globo, los shaders de MapLibre recortan lo que queda detrás del horizonte; mientras se aplana, solo en parte. Con las teselas apenas se nota, porque MapLibre no pide las que están detrás, pero la imagen de los biomas es una sola para todo el mundo: su otra cara caía delante de lo que sí se ve, y su mar, transparente, lo tapaba igual (escribe en el búfer de profundidad). `precision.js` hace que durante el paso el horizonte recorte lo mismo que en el globo, en todas las capas.
+
 **Fronteras** (`fronteras.js`). Cada época, de donde mejor la cuenta. Cada línea se guarda una vez aunque la usen muchas formas:
 
 - `fronteras.topo.json`: los mapas de historical-basemaps anteriores al 3400 a. C.; cada uno se ve hasta el siguiente (el último, hasta el primer año de Cliopatria), salvo las formas con fechas propias (`d`, `h`: las corregidas y, en el mapa del 123000 a. C., Homo sapiens llegando a cada región, con las mismas líneas que la forma sin nombre o de los neandertales que había antes). `indice.json` trae sus años, los nombres en tres idiomas, un punto por estado y mapa para su nombre y qué líneas son costa.
@@ -250,6 +261,13 @@ En las correcciones propias, `clase` dice lo mismo de una forma nueva o cambia l
 - *Dónde.* En su centro, si alrededor hay sitio; si no, en el punto más lejos del borde. El de un pueblo, a lo largo del trozo.
 - *Desde qué zoom* (`repetirNombre`): desde que el trozo mide 75 píxeles y queda a 150 o más de otro nombre igual (más, en los trozos pequeños: en un archipiélago basta con unos pocos). De mayor a menor, y hasta el zoom 10. Va en `otra`, y el filtro de las capas de nombres lo mira: mientras no le toca, ni ocupa sitio.
 - *Sin repetir cuentas.* Los trozos se guardan por la huella de cada polígono, y los nombres de cada territorio, mientras no cambien ni sus formas ni los que ya hay. Antes de 1800, un año nuevo cuesta en el hilo de las fronteras unos 20 ms en vez de 14; desde 1800, un 10–20 % más.
+
+**Los nombres de los territorios alargados** (`franjas.js`, desde la 0.22). Un nombre deja claro de quién es lo que tiene alrededor. En un territorio más o menos redondo basta uno; en uno con forma de franja, no: el del Imperio romano está en Hispania, y en Italia no se sabía qué era aquello.
+
+- *A cuáles.* A los que llenan poco la caja que los rodea. Los redondos, y los que son hasta unas dos veces y media más largos que anchos, no repiten ninguno. Tampoco los de menos de 100 km de lado.
+- *Dónde.* En una rejilla de 80 celdas sobre el territorio se calcula lo lejos que queda cada sitio del borde. Cada nombre alcanza hasta una vez y media el círculo más grande que cabe donde está, y menos si de ahí al siguiente el territorio se estrecha a la mitad. De lo que queda fuera, del más ancho al más estrecho, llevan nombre los sitios del lomo que son otra parte tan ancha como la que ya lo tiene (la Galia, al lado de Hispania) o un brazo largo (Italia).
+- *Desde qué zoom.* Con `repetirNombre`, como los trozos sueltos, pero a 250 píxeles o más de otro igual, porque ahí no hay un mar en medio que los separe.
+- *Entre dos años,* si la forma casi no cambia, valen los sitios de la de antes: cuesta menos, y los nombres no bailan al mover el deslizador. En total, en el hilo de las fronteras, un año nuevo cuesta un 20–30 % más antes de 1800 (de 65 a 85 ms de mediana entre 1500 y 1800, en un equipo lento) y un 5 % más después.
 
 **Tierra sin estado.** Al pulsar el mapa donde no había un estado en ese año, el aviso dice qué había (su nombre, su clase y su fuente) o que ninguna fuente tiene nada, y las nombra (`sinEstadoEn` en `fronteras.js`; `mostrarLugar` en `mapa.js`): un hueco puede ser tierra sin estado o que a las fuentes les falte. No sale si lo de ahí lo ha cambiado una corrección propia ni con las fronteras ocultas.
 
@@ -337,7 +355,11 @@ Las fuentes no dependen del año: van en la misma fuente de datos que su río. U
 
 Los nombres de ríos y lagos van en una fuente propia (`aguas`), que prepara el hilo de `aguas.js` con las geometrías de `base/aguas/`, cada una en sus años, y los nombres por época de `base/nombres.csv` y `base/propio/nombres.csv` (por la id del río o lago). Los tramos de cada río se juntan otra vez en una línea, en curva (`juntarTramos`): si no, cada uno llevaría su nombre. Y cada línea se parte en las fechas en que un mar local o de los datos tapa un trozo, que se queda sin nombre mientras tanto (`enTierra`). Esa fuente se simplifica mucho (`tolerance`), porque solo sirve para colocar los nombres: sobre las curvas menudas de un río, MapLibre no encuentra sitio para ninguno. Los ríos y canales de los datos tienen la suya, igual (`geografia-nombres`).
 
-**Lo de abajo.** El deslizador ocupa el centro de abajo y cambia de alto (fino, recogido en una pastilla, en el móvil). La escala (abajo a la izquierda), la leyenda de los biomas y el botón ⓘ de los créditos (abajo a la derecha) se colocan con unas variables CSS que calcula `colocarLoDeAbajo()` en `app.js` (`--abajo-izquierda`, `--abajo-derecha`, `--abajo-leyenda`, `--derecha-leyenda`): mide el deslizador y cada pieza y, si la pieza cabe a su lado (con 6 px de hueco), la baja al borde de la pantalla; si no, la pone encima, con 10 px de aire. A la derecha prueba, por orden, la leyenda y el ⓘ en fila al lado del deslizador, en columna (el ⓘ en la esquina y la leyenda encima) y en fila encima. Se recalcula, una vez por fotograma, cuando cambian el tamaño o la clase del deslizador, la ventana, la leyenda (al plegarla), el ⓘ (un `<details>`) o el mapa (la escala cambia de ancho).
+**Lo de abajo.** El deslizador ocupa el centro de abajo y cambia de alto (fino, recogido en una pastilla, en el móvil). La escala (abajo a la izquierda), la leyenda de los biomas y el botón ⓘ de los créditos (abajo a la derecha) se colocan con unas variables CSS que calcula `colocarLoDeAbajo()` en `app.js` (`--abajo-izquierda`, `--abajo-derecha`, `--abajo-leyenda`, `--derecha-leyenda`): mide el deslizador y cada pieza y, si la pieza cabe a su lado (con 6 px de hueco), la baja al borde de la pantalla; si no, la pone encima, con 10 px de aire. La caja de la escala mide lo que haya en su hueco, hasta 156 px, y no lo que mida la barra (`ponerAncho` en `escala.js`): hasta la 0.21 crecía con el zoom y, cuando ya no cabía, saltaba encima del deslizador. A la derecha prueba, por orden, la leyenda y el ⓘ en fila al lado del deslizador, en columna (el ⓘ en la esquina y la leyenda encima) y en fila encima. Se recalcula, una vez por fotograma, cuando cambian el tamaño o la clase del deslizador, la ventana, la leyenda (al plegarla) o el ⓘ (un `<details>`).
+
+**Buscar** (`buscador.js`, `busqueda.js`). Lo de los datos se prepara en la página; lo de la capa base (unas 5000 cosas), en el hilo de las fronteras la primera vez que se abre (unos 130 ms). Ahí se juntan todas las piezas que se llaman igual, con los años en que de verdad se ve alguna: a veces, menos de los que dicen sus fechas, porque la tapan otras (`vistas` en `fronteras-cosidas.js`). Un nombre se compara sin acentos ni signos, palabra a palabra por el principio y, si no, como trozo; el del idioma de la app manda sobre los demás. El orden: lo que existe en el año del deslizador, lo más cercano en el tiempo, lo que mejor casa y lo más importante. Al elegir algo, `irAlHallado()` (`app.js`) pide dónde está y, si en ese año no existe, el año más cercano en que mide al menos la mitad de lo que llegó a medir (`anioParaVer`); `irAHallado()` (`mapa.js`) lo encuadra, y `hallado.js` lo señala. El aviso guarda cómo estaba todo antes, para *Volver*.
+
+**Atajos y recorrido** (`atajos.js`, `recorrido.js`). Un atajo nuevo es una fila más de la tabla, su acción (en `app.js`) y su texto (`atajos.<id>`): la lista de «?» se hace sola. Solo hay teclas sueltas o con Mayúsculas, porque las combinaciones con Ctrl y Alt son del navegador o del sistema. El recorrido guarda, de cada elemento por el que se pasa, su página, por dónde se iba leyendo, el año y la vista, justo antes de dejarlo.
 
 Un enlace `forma:` de un panel señala su forma (ver *Señalar una forma*) y, al pulsarlo, `mostrarForma()` la encuadra en el hueco que dejan libre el panel, el deslizador y la barra de la vista previa, si no se ve entera o se ve muy pequeña.
 
@@ -401,9 +423,16 @@ El texto no lleva nada de los datos del usuario, salvo el punto del mapa y el a�
 
 ## Sin conexión y actualizaciones
 
-- `sw.js` guarda al instalarse todo lo necesario para arrancar (la lista `ESENCIALES`) y lo sirve desde la caché. El resto de archivos de la app se piden a la red y, sin conexión, se sirven de la caché.
-- Los datos de GitHub no pasan por el service worker: viven en IndexedDB. Para que el navegador no los borre cuando le falte espacio, la app pide almacenamiento permanente al conectar los datos y, como app instalada, al abrirla; no en cada arranque, porque Firefox se lo pregunta al usuario.
-- Cada versión de la app cambia `VERSION` en `sw.js`. El navegador instala la versión nueva en segundo plano, borra la caché anterior y la app avisa con un botón para recargar.
+`sw-archivos.js` es la lista de todos los archivos de la app con su huella (el principio del SHA-256 de su contenido), lo que ocupa y lo que viaja al descargarlo. Con ella, `sw.js` los guarda en una sola caché, cada uno con su ruta y su huella:
+
+- **Al instalarse una versión** descarga los esenciales (lo que hace falta para abrir y todo lo que se ve siempre) que no estén ya con la misma huella. Así, una versión nueva solo descarga lo que ha cambiado, y si la instalación se corta, la siguiente sigue por donde iba. Hasta la 0.21 cada versión tenía su propia caché: se descargaba todo otra vez (unos 14 MB) y se perdían las costas y el relieve visitados. Lo que hubiera en una de esas se aprovecha si su huella es la de la lista.
+- **Los de aparte** (las costas de la prehistoria, el relieve y los biomas, unos 25 MB) se guardan la primera vez que se piden. *Descargar todo el mapa* (`descargas.js`) pregunta al service worker cuáles faltan y se los pide uno a uno, seis a la vez, con mensajes. En `localStorage` queda que ese dispositivo lo quiere todo: al abrir la app, si falta algo, se completa.
+- **Una vez guardado,** un archivo se sirve siempre de la caché. Al activarse, la versión nueva borra lo que ya no usa.
+- **La huella va en la dirección** al descargar (`js/app.js?h=…`), para que ni el navegador ni los servidores de GitHub Pages puedan dar una copia de antes. En la primera visita, en cambio, vale lo que la página acaba de descargar, si su huella es la buena.
+- **Sin conexión,** si el mapa pide algo de la lista que no está guardado, `sw.js` se lo dice a la página, y ella avisa una vez: la costa que se ve no es la de esa época. Al volver la conexión se pide otra vez (`reintentar()` en `mapa.js`).
+- **Lo que no está en la lista** (los datos de una prueba con `?datos=`) se pide primero a la red. Los datos de GitHub no pasan por el service worker: viven en IndexedDB.
+
+Cada versión cambia `VERSION` en `sw.js`, que es lo que mira el navegador para saber que hay una nueva. La instala en segundo plano, y la app avisa con un botón para recargar. Para que el navegador no borre nada cuando le falte espacio, la app pide almacenamiento permanente al conectar los datos, al descargar todo el mapa y, como app instalada, al abrirla; no en cada arranque, porque Firefox se lo pregunta al usuario.
 
 ## Seguridad
 
@@ -433,5 +462,6 @@ El texto no lleva nada de los datos del usuario, salvo el punto del mapa y el a�
 - **Un texto cambiado no borra sus traducciones:** se quedan, marcadas, con un aviso. Una traducción algo atrasada sirve más que un hueco, y la marca dice a Claude qué tiene que poner al día.
 - **Ocultar es de cada dispositivo; borrar, del repositorio:** ocultar no toca los datos (se deshace en un momento y no necesita un token que escriba), así que vale para quitar de en medio algo en un dispositivo sin perderlo en los demás; borrar pasa por un paquete y la GitHub Action, como cualquier cambio de los datos, y se deshace con git.
 - **Rellenos: el mismo estado lo decide la fuente principal.** historical-basemaps y la fuente principal a veces dibujan el mismo estado con extensiones distintas, y el relleno de lo que la principal no cubre dejaba un segundo trozo del mismo estado a su lado, con una frontera entre los dos (el Egipto del 3000 a. C. de historical-basemaps, hasta el mar Rojo y Libia, alrededor del Egipto del Nilo de Cliopatria). La principal es más precisa y tiene sus años, así que lo que sobra se quita; se une a ella solo donde se sabe que le falta tierra de ese estado. Cada caso está revisado a mano, con su motivo, porque los nombres engañan: «Egypt» junto al Sudán anglo-egipcio no es el mismo territorio.
+- **Los atajos, teclas sueltas y no combinaciones:** Ctrl y Alt con casi cualquier letra ya hacen algo en el navegador o en el sistema, y cambian de uno a otro. Una tecla suelta no choca con nada mientras no se escriba, y quien maneja el ordenador por voz, a quien se le dispararían al hablar, las puede apagar.
 - **Configuración por defecto en la app:** la app funciona sin datos (ejemplos), y un texto nuevo de una versión reciente aparece aunque los datos no lo tengan.
 - **Sin paso de compilación ni dependencias en tiempo de ejecución:** las bibliotecas están copiadas en `vendor/`.

@@ -17,7 +17,9 @@
  * por dentro), siempre aquí.
  */
 
+import { Aviso } from './fallos.js';
 import { Fronteras } from './fronteras.js';
+import { indiceDeBase, sitioDeBase } from './indice-nombres.js';
 
 export class ClienteFronteras {
   /** @param {string} base  URL de la app (donde está base/fronteras/) */
@@ -55,7 +57,7 @@ export class ClienteFronteras {
     this.copiar(this.local);
   }
 
-  copiar({ cortes, cambios, avisos }) { Object.assign(this, { cortes, cambios, avisos }); }
+  copiar({ cortes, cambios, avisos }) { Object.assign(this, { cortes, cambios, avisos: avisos.map(({ clave, datos }) => new Aviso(clave, datos)) }); }
 
   pedir(mensaje) {
     const id = this.siguienteId++;
@@ -152,6 +154,18 @@ export class ClienteFronteras {
   async nombresDePatrones(patrones) {
     if (this.local) return this.local.nombresDePatrones(patrones);
     return (await this.pedir({ tipo: 'nombres', patrones })).nombres;
+  }
+
+  /** Todo lo que tiene nombre en la capa base, para el buscador (ver indice-nombres.js). */
+  async indice() {
+    if (this.local) return indiceDeBase(this.local);
+    return (await this.pedir({ tipo: 'indice' })).indice;
+  }
+
+  /** Dónde está algo de ese índice en el año t o, si no existe, en el más cercano en que se ve bien: {anio, geometria, punto, tam}, lo que haya. */
+  async sitio(clave, t) {
+    if (this.local) return sitioDeBase(this.local, clave, t);
+    return (await this.pedir({ tipo: 'sitio', clave, t })).sitio;
   }
 
   /** MapLibre no ha podido leer un blob: desde ahora, el GeoJSON tal cual. */

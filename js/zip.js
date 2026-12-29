@@ -11,6 +11,8 @@
  * guarda sin comprimir.
  */
 
+import { Fallo } from './fallos.js';
+
 const LOCAL = 0x04034b50, CENTRAL = 0x02014b50, FIN = 0x06054b50;
 
 /**
@@ -24,15 +26,15 @@ export async function leerZip(buffer) {
   for (let i = buffer.byteLength - 22; i >= Math.max(0, buffer.byteLength - 22 - 65535); i--) {
     if (vista.getUint32(i, true) === FIN) { fin = i; break; }
   }
-  if (fin < 0) throw new Error('no es un archivo .zip');
+  if (fin < 0) throw new Fallo('zip.no_es');
   const total = vista.getUint16(fin + 10, true);
   let posicion = vista.getUint32(fin + 16, true);
-  if (posicion === 0xffffffff) throw new Error('.zip demasiado grande (ZIP64)');
+  if (posicion === 0xffffffff) throw new Fallo('zip.grande');
 
   const decodificador = new TextDecoder();
   const archivos = []; // [ruta, contenido o la promesa de tenerlo]: se descomprimen todos a la vez
   for (let n = 0; n < total; n++) {
-    if (vista.getUint32(posicion, true) !== CENTRAL) throw new Error('.zip dañado');
+    if (vista.getUint32(posicion, true) !== CENTRAL) throw new Fallo('zip.danado');
     const metodo = vista.getUint16(posicion + 10, true);
     const comprimido = vista.getUint32(posicion + 20, true);
     const largoNombre = vista.getUint16(posicion + 28, true);
@@ -43,12 +45,12 @@ export async function leerZip(buffer) {
     posicion += 46 + largoNombre + largoExtra + largoComentario;
     if (nombre.endsWith('/')) continue; // carpeta
 
-    if (vista.getUint32(local, true) !== LOCAL) throw new Error('.zip dañado');
+    if (vista.getUint32(local, true) !== LOCAL) throw new Fallo('zip.danado');
     const inicio = local + 30 + vista.getUint16(local + 26, true) + vista.getUint16(local + 28, true);
     const datos = new Uint8Array(buffer, inicio, comprimido);
     if (metodo === 0) archivos.push([nombre, datos.slice()]);
     else if (metodo === 8) archivos.push([nombre, inflar(datos)]);
-    else throw new Error(`«${nombre}» usa una compresión no admitida`);
+    else throw new Fallo('zip.compresion', { archivo: nombre });
   }
   return new Map(await Promise.all(archivos.map(async ([nombre, datos]) => [nombre, await datos])));
 }

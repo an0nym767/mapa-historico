@@ -7,7 +7,7 @@ La app está en `https://TU_USUARIO.github.io/mapa-historico/` (una vez activado
 - **Windows y Linux (Chrome o Edge):** el icono de instalar en la barra de direcciones, o el menú ⋮ → *Instalar Mapa histórico*. Queda como una aplicación más, con su ventana y su icono.
 - **Android (Chrome):** menú ⋮ → *Instalar aplicación* (o *Añadir a pantalla de inicio*).
 
-Instalada o no, funciona sin conexión después de la primera visita.
+Instalada o no, funciona sin conexión después de la primera visita, con lo que se haya visto. Para llevárselo todo, ⚙ → *Descargar todo el mapa* (ver *Sin conexión y varios dispositivos*).
 
 ## Conectar tus datos
 
@@ -29,7 +29,7 @@ En ⚙, bajo la conexión, la app dice qué puede hacer el token de ese disposit
 - **Arrastrar** mueve el tiempo despacio (modo fino, ×0,1), para afinar.
 - **Mantener pulsado medio segundo** y luego arrastrar sigue al dedo 1:1, para saltar lejos. Una barrita bajo la cabecera muestra cuándo se activa.
 - **Rueda del ratón o pellizco** sobre la regla, o los botones − y +: zoom, desde unos cien mil años hasta unos pocos días. ↔ muestra todo el rango.
-- Con el teclado, sobre la regla: flechas para moverse (con Mayúsculas, más deprisa) y + o − para el zoom.
+- Con el teclado: la coma y el punto llevan a la marca anterior o siguiente de la regla (con Mayúsculas, diez de golpe). Con el foco en la regla, las flechas afinan más y + o − cambian su zoom.
 - Las barras de colores bajo la regla indican dónde hay contenido.
 - **Recogerlo** para ver más mapa: desliza hacia abajo la cabecera (o la rayita de arriba del todo), toca la rayita o pulsa T. Queda abajo una pastilla con la fecha; deslízala hacia arriba, tócala o pulsa T otra vez para sacarlo. Se acuerda en ese dispositivo.
 
@@ -38,6 +38,37 @@ La fecha de arriba se ajusta al zoom: con poco zoom se redondea y lleva ≈, por
 Al arrastrar, el mapa se pone al día tan deprisa como puede el equipo: las fronteras se preparan en segundo plano, y si el deslizador ya está en otro año cuando acaban, se preparan las de ese año, sin pasar por los de en medio. En un equipo lento el mapa salta algunos años mientras arrastras, pero al soltar se queda enseguida en el año del deslizador. Lo mismo con las costas y los biomas de la prehistoria.
 
 Mientras algo se está preparando (las fronteras, los biomas, la costa de la prehistoria o el dibujo del mapa), junto al año gira un anillo pequeño (también en la pastilla, si el deslizador está recogido); al pasar por encima dice qué falta. Si todo está listo enseguida, ni aparece.
+
+## Buscar
+
+La lupa, junto a ⚙ (o la tecla **S**), encuentra todo lo que tiene nombre en el mapa: tus elementos, sus formas (una ruta, una mancha), los lugares con los nombres de cada época, la geografía de detalle, los estados, los pueblos y las culturas, y los ríos y los lagos.
+
+- Vale el nombre en cualquiera de los tres idiomas, sin acentos ni mayúsculas, y el principio de cada palabra: «weichsel» encuentra el Vístula, e «imp rom», el Imperio romano. Si ha servido el nombre en otro idioma, sale al lado en pequeño.
+- Cada resultado lleva un símbolo que dice qué es (al pasar el ratón, con su nombre; en el móvil, escrito debajo) y sus años. Primero sale lo que existe en el año que estás viendo; lo demás, más tenue, de lo más cercano en el tiempo a lo más lejano.
+- Al elegir uno (con un clic, o con las flechas e Intro), el mapa va hasta ello. Un elemento abre su panel; lo demás se señala unos segundos en rojo. El año solo cambia si en el de ahora no existe: entonces va al más cercano en que se ve bien (de un imperio, no el último rincón que le quedó). Arriba, *Volver* te devuelve adonde estabas.
+- Si escribes un año (`476`, `1200 a. C.`, `-3000`), ofrece ir a él.
+
+## Atajos de teclado
+
+Con un teclado, casi todo se puede hacer sin el ratón. **?** enseña la lista.
+
+| Teclas | Qué hacen |
+| --- | --- |
+| S | Buscar |
+| ← → ↑ ↓ | Mover el mapa (después de pulsar en él) |
+| + − | Acercar y alejar |
+| P, V, R | Mostrar u ocultar las fronteras, los biomas y el relieve |
+| , y . | Una marca de la regla atrás o adelante; con Mayúsculas, diez |
+| T | Mostrar u ocultar la línea del tiempo |
+| Z, Mayús + Z | Volver al elemento desde el que se llegó a este y, otra vez, al siguiente (ver *Los paneles*) |
+| Mayús + ← → | Página anterior y siguiente del panel |
+| Mayús + ↑ ↓ | Subir y bajar por el texto del panel; sin ninguno abierto, inclinar el mapa |
+| F | Panel a pantalla completa |
+| Esc | Cerrar el panel, un aviso o un diálogo |
+| X | Ajustes |
+| ? | La lista de atajos |
+
+Son teclas sueltas a propósito: las que llevan Ctrl o Alt son del navegador o del sistema. No hacen nada mientras escribes. Se apagan en ⚙ → *Atajos de teclado* (en ese dispositivo), por ejemplo si manejas el ordenador con la voz.
 
 ## El mapa
 
@@ -66,7 +97,8 @@ Mientras algo se está preparando (las fronteras, los biomas, la costa de la pre
 - De cerca, una mancha difusa mucho más grande que la pantalla ya no tiñe todo el mapa: su interior se apaga poco a poco al acercarse y queda una franja suave por dentro de su borde, para ver dónde acaba. La franja mide siempre más o menos lo mismo en la pantalla, así que cuanto más te acercas, menos terreno cubre. Seleccionada, la mancha se ve entera.
 - En el panel de un elemento con áreas, *Su área en el mapa, solo al seleccionarlo* hace que sus áreas y manchas solo se vean con su panel abierto (o resaltadas desde un enlace). Se guarda en ese dispositivo; los datos pueden traerlo marcado por defecto (`solo_seleccion`).
 - De lejos, el mapa es un globo; al acercarte (entre los zooms 5 y 6, cuando ya solo se ve una parte de un continente) se va aplanando y sigue como un mapa plano. No se nota, y así va más rápido.
-- La escala, abajo a la izquierda, en cuatro tramos como la de los mapas de papel, mide en el centro del mapa: con el globo entero a la vista, las distancias cambian mucho de un sitio a otro y es solo orientativa.
+- **Inclinarlo:** con dos dedos, arrastrándolos a la vez hacia arriba o hacia abajo; con el ratón, arrastrando con el botón derecho (o con Ctrl y el izquierdo); con el teclado, Mayús + ↑ o ↓ sin ningún panel abierto. El norte siempre queda arriba.
+- La escala, abajo a la izquierda, en cuatro tramos como la de los mapas de papel, mide en el centro del mapa: con el globo entero a la vista, las distancias cambian mucho de un sitio a otro y es solo orientativa. Su recuadro no cambia de tamaño ni de sitio al acercar o alejar el mapa.
 - Lo de abajo (la escala, la leyenda de los biomas y el botón ⓘ) no pisa el deslizador: va a su lado, en el borde de la pantalla, si cabe, y si no, encima, con algo de aire. Al recoger el deslizador baja al borde. En el móvil, la leyenda va encima del ⓘ.
 - Un clic (o un toque) en algo de la geografía de detalle dice qué es (ver abajo); en otro sitio, con los biomas encendidos, qué bioma hay y la altura media del terreno; y si ahí no había un estado en ese año, qué había (un pueblo, una cultura, un imperio de las estepas…), o que ninguna fuente tiene nada. En el mar o en un lago, nada.
 
@@ -80,7 +112,7 @@ Mientras algo se está preparando (las fronteras, los biomas, la costa de la pre
 - **Solo los estados llevan línea y color.** Las fuentes mezclan estados con pueblos y con culturas de la arqueología, y dibujados todos igual parecía que los fineses o la cultura de La Tène tenían fronteras. Lo que no era un estado lleva una trama fina de rayas que se apaga poco a poco hacia su borde y deja ver el bioma de debajo; hacia el mar o hacia un estado no se apaga, porque ahí sí se sabe hasta dónde llegaba. Los nombres de los pueblos, las culturas y los grupos de ciudades o reinos pequeños sin un gobierno común van en cursiva, a lo largo de su territorio (en el globo, tumbados sobre él); los de los imperios de las estepas y las zonas de influencia, como los de los estados. Un clic (o un toque) dice qué era cada cosa y de qué fuente sale. Qué era cada nombre se ha revisado uno a uno, y algunos son discutibles (la lista, en `herramientas/clases.csv`): si no estás de acuerdo con alguno, se cambia en tus datos con `clase` (díselo a Claude).
 - **Los pueblos de la Antigüedad** (galos, britanos, íberos, ilirios, germanos, sármatas, bereberes, árabes…), unos 350, están donde los sitúa el Barrington Atlas (por Pleiades) o, si ahí no están, donde se sabe que vivían. Hasta dónde llegaba cada uno es aproximado: se le da la tierra que le queda más cerca que a sus vecinos.
 - **Antes de 1800, todas las fronteras cierran.** En las fuentes, los contornos de dos vecinos casi nunca casan. La app los trae ya encajados: los huecos estrechos se reparten entre los vecinos, cada estado llega justo hasta la costa de su época, las fronteras que siguen a un río grande (el Rin y el Danubio de los romanos) van por él, a trazos encima del agua en el mapa de solo líneas, y las líneas de Cliopatria ya no van a escalones. Para eso una línea se mueve unos pocos km, menos de lo que valen los datos de esas épocas; las de OpenHistoricalMap no se tocan. Los huecos grandes se quedan: ahí ninguna fuente tiene un estado, y un clic lo dice (con el nombre de las fuentes). Puede ser tierra sin estado o que a ellas les falte. Cómo está hecho, en `base/fronteras/FUENTES-COSIDAS.md`.
-- **Un territorio en varios trozos lleva su nombre en cada uno**: el estado que está a los dos lados del mar (Cartago, en África y en Sicilia) o el pueblo que vive en varias islas. De lejos se lee una vez; al acercarte a un trozo, sale también en él, en cuanto cabe.
+- **Un territorio en varios trozos lleva su nombre en cada uno**: el estado que está a los dos lados del mar (Cartago, en África y en Sicilia) o el pueblo que vive en varias islas. De lejos se lee una vez; al acercarte a un trozo, sale también en él, en cuanto cabe. **Y un territorio con forma de franja, en varios sitios:** el Imperio romano da la vuelta al Mediterráneo, y al acercarte a Italia, a la Galia o a Egipto se lee también ahí. En uno más o menos redondo, donde se ve a qué pertenece cada parte, sigue saliendo una sola vez.
 - Las fronteras fijadas son líneas nítidas; las aproximadas (en la Antigüedad y la Edad Media, casi todas), difuminadas. Donde un estado limita con tierra sin estado, su color se desvanece hacia ese borde (con solo líneas, el borde es discontinuo); si el límite es un río, el color llega hasta él. El mismo estado conserva su color en todas las épocas, y las colonias llevan el de su imperio.
 - **Un área difusa de un elemento puede ocupar el lugar del mapa político** mientras se ve: el Imperio Antiguo de Egipto de los datos de ejemplo es una mancha a lo largo del Nilo, y las formas de Egipto de Cliopatria de esos años, con sus bordes, no se dibujan (los vecinos se desvanecen hacia ella como hacia tierra sin estado). El panel del elemento lo dice: «Mientras se ve su mancha, el mapa político no dibuja: …». Solo mientras el área se ve entera: fuera de sus años, mientras aparece o se desvanece, y cuando no se ve porque su elemento no está seleccionado, el mapa político se ve como siempre. Claude solo lo pone si se lo pides, o te pregunta antes; en el editor lo pones tú (ver *Las formas del mapa*).
 - Con solo líneas, cada estado queda rodeado por las suyas o por las de sus vecinos. Desde 1800, donde dos vecinos dibujaron cada uno su frontera, a pocos km la una de la otra, se ve una sola. Las fronteras por un lago no se dibujan: se ve el agua.
@@ -99,12 +131,12 @@ Mientras algo se está preparando (las fronteras, los biomas, la costa de la pre
 - Para hacer las de un valle, exporta la zona (botón derecho o mantener pulsado → *Exportar esta zona para Claude*) y dásela al skill. Mejor con un recorte de GEBCO de la región (ver «El relieve»): el valle sale más preciso, y el skill puede redibujar además el río por donde va de verdad, en los mismos años que la vega (en la capa base se desvía hasta varios kilómetros).
 - El hielo no es parte de los biomas: es su propia capa (ver abajo). Con los biomas, un clic en el hielo dice de qué época es su mapa.
 - Con los biomas, las fronteras automáticas pasan a solo líneas, para que se vea el paisaje.
-- Los datos (algo más de 1 MB) se descargan la primera vez que se encienden y desde entonces funcionan sin conexión.
+- Los datos (algo más de 1 MB) se descargan la primera vez que se encienden, o con *Descargar todo el mapa*, y desde entonces funcionan sin conexión.
 
 ## El relieve
 
 - ⚙ → *Relieve sombreado* (encendido por defecto) sombrea montañas y valles, encima de los colores de los estados y de los biomas. Viene de GEBCO_2026, el modelo del terreno y del fondo del mar de GEBCO y Seabed 2030, en celdas de unos 3,7 km: sirve para ver el terreno de una región, no para detalles de pocos km.
-- Se descarga a trozos, solo lo que se ve, y desde entonces funciona sin conexión. Lo que elijas se guarda en ese dispositivo.
+- Se descarga a trozos, solo lo que se ve (o entero, con *Descargar todo el mapa*), y desde entonces funciona sin conexión. Lo que elijas se guarda en ese dispositivo.
 
 **Más detalle en una región.** El relieve de la app tiene unos 4 km de detalle. Si le das a Claude un recorte de GEBCO (en [download.gebco.net](https://download.gebco.net/): la caja de la región, en GeoTIFF), el skill te dice qué resoluciones puede hacer y cuántos MB pesa cada una, y prepara un paquete con la que elijas. Esos MB van a tu repositorio de datos y se descargan en cada dispositivo. Al acercarte a la región se ve su relieve, y el clic que dice la altura la toma de ahí.
 
@@ -112,7 +144,7 @@ Mientras algo se está preparando (las fronteras, los biomas, la costa de la pre
 
 - Los casquetes de hielo de cada época se ven siempre: los de los últimos 26 000 años, de la reconstrucción ICE-6G_C (un mapa cada 500 o 1000 años); los de antes, hasta hace 120 000 años, de los biomas. Entre dos mapas, el hielo que llega o se va se funde poco a poco.
 - Hasta hace unos 7000 años el mar estaba más bajo (en el último máximo glacial, hace unos 21 000 años, unos 120 m) y había tierra donde hoy hay mar: Gran Bretaña unida al continente (el Doggerland), el canal de la Mancha seco, Beringia entre Siberia y Alaska, la Sonda, Sahul, el golfo Pérsico. Al llevar el deslizador tan atrás, la costa cambia con la época: cada 500 o 1000 años hasta hace 26 000; antes, cada 2000. Junto a los casquetes, el peso del hielo hundía la tierra y el mar entraba donde hoy no llega (hace 10 000 años, en buena parte de Finlandia; hace 8000, alrededor de la bahía de Hudson).
-- Cada costa se descarga la primera vez que hace falta (unos 130 kB) y desde entonces funciona sin conexión. Son aproximadas: sirven para ver qué estaba al aire, no para trazar una costa exacta.
+- Cada costa se descarga la primera vez que hace falta (unos 150 kB), o todas con *Descargar todo el mapa*, y desde entonces funciona sin conexión. Son aproximadas: sirven para ver qué estaba al aire, no para trazar una costa exacta.
 - La atribución (ICE-6G_C, Spratt y Lisiecki, GEBCO) está en el botón ⓘ.
 
 ## Los ríos, los lagos y las costas de cada época
@@ -141,6 +173,7 @@ Lo que no hace falta en todo el mundo pero sí en la región que estudias: la cu
 
 - Arriba, las fechas y, si aporta algo, la fecha en el calendario de la época.
 - Los elementos con varias fases tienen flechas: al pasar de fase, el deslizador salta a ella; y al mover el deslizador con el panel abierto, la fase cambia sola. Algunos elementos tienen además páginas sin fechas (imágenes, un esquema), que se recorren con las mismas flechas.
+- **Volver:** si has llegado a un elemento desde otro (por un enlace, por el mapa o por el buscador), arriba a la izquierda del panel hay una flecha para volver al de antes, y después otra para ir otra vez al siguiente (Z y Mayús + Z). Cada uno sale como lo dejaste: la página, por dónde ibas leyendo, el año y el mapa. Con el panel cerrado, Z abre el último que viste.
 - Los enlaces subrayados normales llevan a otros elementos del mapa, y el mapa va a ellos con el zoom que les toca: sus áreas y rutas encuadradas o, si no tienen, un zoom según su importancia (un imperio, de lejos; una villa, de cerca). Uno a un elemento que no existe (porque se borró, o porque aún no lo has añadido) se ve como texto normal.
 - Los enlaces de color con subrayado discontinuo son una ruta, una línea o un área del mapa: al pasar por encima se señala en el mapa con un borde, y al pulsarlo el mapa la enseña (si no se ve en el año del deslizador, el deslizador va a un año en que se ve; en una ruta, al final del recorrido).
 - Las notas con fondo amarillo son tuyas, copiadas tal cual. En otro idioma aparecen traducidas, con un botón para ver tu original.
@@ -277,9 +310,16 @@ Un paquete añadido así se ve como si ya estuviera en tus datos, también sin c
 
 ## Sin conexión y varios dispositivos
 
-Cada dispositivo, y cada navegador, guarda su propia copia: la app (unos 44 MB, con el mapa, las fronteras, los ríos y lagos de cada época y las letras; unos 14 MB de descarga, porque viajan comprimidos; los biomas, algo más de 1 MB, solo si se encienden) en cuanto se abre con internet, y tus datos al conectarlos. Sin internet, la app abre con la última copia y lo avisa arriba. Con internet, cada vez que se abre pregunta a GitHub y descarga solo lo que cambió.
+Cada dispositivo, y cada navegador, guarda su propia copia: la app, en cuanto se abre con internet, y tus datos (con sus imágenes) al conectarlos. Sin internet, la app abre con la última copia y lo avisa arriba. Con internet, cada vez que se abre pregunta a GitHub y descarga solo lo que cambió.
 
-Cuánto ocupa cada parte (versión 0.21.1; entre paréntesis, lo que se descarga):
+**Descargar todo el mapa.** Con la app se guarda todo lo que se ve siempre. Las costas de la prehistoria, el relieve y los biomas pesan más y se guardan según los visitas. El botón de arriba de ⚙ los descarga todos de una vez y dice cuánto falta: unos 25 MB. Puedes cerrar los ajustes y seguir usando el mapa mientras tanto, pararlo y seguir otro día; si se corta la conexión, continúa solo al volver. Al acabar, ⚙ lo dice, y todo funciona sin conexión, en cualquier época y en cualquier sitio.
+
+- Desde entonces, ese dispositivo se mantiene completo: si una versión nueva de la app cambia algo de eso, lo descarga sola al abrirla. Con los datos del móvil, si el navegador lo dice (Chrome en Android), antes pregunta.
+- Si te quedas sin conexión sin haberlo descargado y vas a una época o a un sitio que no se ha guardado, la app lo dice, porque la costa que se ve entonces no es la de esa época.
+
+**Al actualizar la app** solo se descarga lo que ha cambiado, casi siempre menos de medio MB. Lo demás, también las épocas y el relieve que hayas visitado, se queda.
+
+Cuánto ocupa cada parte (versión 0.22.0; entre paréntesis, lo que se descarga):
 
 | Parte | En el dispositivo | Cuándo |
 | --- | --- | --- |
@@ -289,15 +329,15 @@ Cuánto ocupa cada parte (versión 0.21.1; entre paréntesis, lo que se descarga
 | Ríos, lagos y costas locales | 2,1 MB (0,5) | siempre |
 | MapLibre, la biblioteca del mapa | 1,7 MB (0,5) | siempre |
 | Letras de los nombres del mapa | 1,5 MB (1,5) | siempre |
-| El código de la app | 1,3 MB (0,4) | siempre |
+| El código de la app | 1,4 MB (0,5) | siempre |
 | Hielo | 0,8 MB (0,2) | siempre |
-| Lo demás (configuración, iconos, bibliotecas pequeñas) | 0,3 MB (0,1) | siempre |
-| **Todo lo de siempre** | **43,5 MB (14,3)** | |
+| Lo demás (configuración, ejemplos, iconos, bibliotecas pequeñas) | 0,4 MB (0,1) | siempre |
+| **Todo lo de siempre** | **43,7 MB (14,4)** | |
 | Costas de la prehistoria | 21,1 MB (7,7) | cada época (unos 0,4 MB), al pasar por ella |
 | Relieve | 15,7 MB (15,7) | cada trozo del mapa, al verlo |
 | Biomas | 1,3 MB (1,3) | al encenderlos |
 
-Con todo visto, unos 82 MB. Tus datos van aparte: depende sobre todo de las imágenes y del relieve detallado que añadas.
+Con todo, unos 82 MB. Tus datos van aparte: depende sobre todo de las imágenes y del relieve detallado que añadas.
 
 Los dispositivos no hablan entre sí: todos leen el mismo repositorio de datos, así que lo que añadas allí llega a cada uno la próxima vez que se abra con internet. Solo leen; el único que escribe, si le das un token que puede, es el dispositivo desde el que subes tus cambios, y lo hace como cualquier paquete (un archivo nuevo en `paquetes/entrada/`, que aplica la Action). Lo que cambias en la app y no subes se queda en ese dispositivo (ver *Dónde se guarda*).
 

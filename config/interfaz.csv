@@ -52,6 +52,13 @@ republicano.mes.10,mesidor,Messidor,Messidor
 republicano.mes.11,termidor,Thermidor,Thermidor
 republicano.mes.12,fructidor,Fructidor,Fructidor
 mapa.abrir,Abrir,Open,Öffnen
+mapa.titulo,Mapa,Map,Karte
+mapa.acercar,Acercar,Zoom in,Hineinzoomen
+mapa.alejar,Alejar,Zoom out,Herauszoomen
+mapa.fuentes,Fuentes del mapa,Map sources,Quellen der Karte
+credito.relieve,Relieve: GEBCO_2026 Grid,Relief: GEBCO_2026 Grid,Relief: GEBCO_2026 Grid
+credito.hielo,"Hielo y costas de la prehistoria: ICE-6G_C (Peltier, Argus y Drummond, 2015), Spratt y Lisiecki (2016), GEBCO","Ice and prehistoric coastlines: ICE-6G_C (Peltier, Argus and Drummond, 2015), Spratt and Lisiecki (2016), GEBCO","Eis und Küsten der Vorgeschichte: ICE-6G_C (Peltier, Argus und Drummond, 2015), Spratt und Lisiecki (2016), GEBCO"
+credito.biomas,"Biomas: Beyer, Krapp y Manica (2020)","Biomes: Beyer, Krapp and Manica (2020)","Biome: Beyer, Krapp und Manica (2020)"
 tipo.evento,Evento,Event,Ereignis
 tipo.desarrollo,Desarrollo,Development,Entwicklung
 tipo.persona,Persona,Person,Person
@@ -72,6 +79,8 @@ unidad.dias,días,days,Tage
 panel.anterior,Anterior,Previous,Zurück
 panel.siguiente,Siguiente,Next,Weiter
 panel.cerrar,Cerrar,Close,Schließen
+panel.atras,Atrás: {titulo},Back: {titulo},Zurück: {titulo}
+panel.adelante,Adelante: {titulo},Forward: {titulo},Vor: {titulo}
 panel.ampliar,Pantalla completa,Full screen,Vollbild
 panel.reducir,Salir de la pantalla completa,Exit full screen,Vollbild verlassen
 panel.fuentes,Fuentes,Sources,Quellen
@@ -96,6 +105,23 @@ relacion.participa_en,Participa en,Takes part in,Beteiligt an
 relacion.participa_en.inversa,Participantes,Participants,Beteiligte
 relacion.relacionado_con,Relacionado con,Related to,Siehe auch
 ajustes.titulo,Ajustes,Settings,Einstellungen
+descarga.titulo,Usar sin conexión,Offline use,Offline nutzen
+descarga.mirando,Guardando la app en este dispositivo…,Saving the app on this device…,Die App wird auf diesem Gerät gespeichert…
+descarga.imposible,"Este navegador no deja guardar la app para usarla sin conexión (pasa, por ejemplo, en una ventana privada).","This browser does not allow saving the app for offline use (this happens, for example, in a private window).","Dieser Browser lässt es nicht zu, die App für die Offline-Nutzung zu speichern (zum Beispiel in einem privaten Fenster)."
+descarga.falta,"La app, las fronteras y tus datos ya están en este dispositivo. Las costas de la prehistoria, el relieve y los biomas se guardan al visitarlos, o todos de una vez con este botón.","The app, the borders and your data are already on this device. Prehistoric coastlines, relief and biomes are saved as you visit them, or all at once with this button.","Die App, die Grenzen und deine Daten sind schon auf diesem Gerät. Die Küsten der Vorgeschichte, das Relief und die Biome werden beim Ansehen gespeichert, oder alle auf einmal mit diesem Knopf."
+descarga.boton,Descargar todo el mapa ({mb} MB),Download the whole map ({mb} MB),Ganze Karte herunterladen ({mb} MB)
+descarga.seguir,Descargar lo que falta ({mb} MB),Download what is missing ({mb} MB),Rest herunterladen ({mb} MB)
+descarga.bajando,Descargando: {hechos} de {total} MB. Puedes cerrar los ajustes y seguir usando el mapa.,Downloading: {hechos} of {total} MB. You can close the settings and keep using the map.,Wird heruntergeladen: {hechos} von {total} MB. Du kannst die Einstellungen schließen und die Karte weiter benutzen.
+descarga.parar,Parar,Stop,Anhalten
+descarga.red,"Se ha cortado la conexión. Lo descargado se queda, y al volver la conexión sigue solo.","The connection was lost. What has been downloaded is kept, and it will continue when the connection is back.","Die Verbindung wurde unterbrochen. Das Heruntergeladene bleibt, und es geht weiter, sobald die Verbindung wieder da ist."
+descarga.servidor,Algún archivo no se ha podido descargar. Prueba otra vez más tarde.,Some files could not be downloaded. Try again later.,Einige Dateien konnten nicht heruntergeladen werden. Versuch es später noch einmal.
+descarga.sitio,No queda sitio en este dispositivo. Lo descargado se queda.,There is no space left on this device. What has been downloaded is kept.,Auf diesem Gerät ist kein Platz mehr. Das Heruntergeladene bleibt.
+descarga.completo,Todo el mapa está en este dispositivo ({mb} MB): funciona entero sin conexión.,The whole map is on this device ({mb} MB): everything works offline.,Die ganze Karte ist auf diesem Gerät ({mb} MB): Alles funktioniert offline.
+descarga.pregunta,"Faltan {mb} MB para tener todo el mapa en este dispositivo, y ahora se usan los datos del móvil.","{mb} MB are missing to have the whole map on this device, and you are using mobile data now.","Für die ganze Karte auf diesem Gerät fehlen {mb} MB, und du benutzt gerade mobile Daten."
+descarga.ya,Descargar,Download,Herunterladen
+sin_red.costas,"Sin conexión: la costa de esta época no está guardada en este dispositivo, y la que se ve es de otra. En ⚙ se puede descargar todo.","Offline: the coastline of this period is not saved on this device, so the one you see is from another. You can download everything in ⚙.","Offline: Die Küste dieser Zeit ist auf diesem Gerät nicht gespeichert, du siehst die einer anderen. Unter ⚙ kannst du alles herunterladen."
+sin_red.relieve,Sin conexión: el relieve de esta zona no está guardado en este dispositivo. En ⚙ se puede descargar todo.,Offline: the relief of this area is not saved on this device. You can download everything in ⚙.,Offline: Das Relief dieser Gegend ist auf diesem Gerät nicht gespeichert. Unter ⚙ kannst du alles herunterladen.
+sin_red.biomas,Sin conexión: los biomas no están guardados en este dispositivo. En ⚙ se puede descargar todo.,Offline: the biomes are not saved on this device. You can download everything in ⚙.,Offline: Die Biome sind auf diesem Gerät nicht gespeichert. Unter ⚙ kannst du alles herunterladen.
 ajustes.idioma,Idioma,Language,Sprache
 ajustes.fronteras,Fronteras,Borders,Grenzen
 ajustes.fronteras_auto,Automático (colores en el mapa político),Automatic (colours on the political map),Automatisch (Farben auf der politischen Karte)
@@ -115,17 +141,60 @@ ajustes.aviso_formas_quieto,Con el ratón quieto un momento; un clic abre el ele
 ajustes.aviso_formas_pasar_dedo,Con un toque; el botón «Abrir» abre el elemento,On tap; the “Open” button opens the item,Beim Tippen; der Knopf „Öffnen“ öffnet das Element
 ajustes.aviso_formas_clic_dedo,Con un toque; dos toques abren el elemento,On tap; a double tap opens the item,Beim Tippen; Doppeltippen öffnet das Element
 ajustes.aviso_formas_quieto_dedo,Manteniendo pulsado; un toque abre el elemento,On long press; a tap opens the item,Beim Gedrückthalten; Tippen öffnet das Element
+ajustes.atajos,Atajos de teclado,Keyboard shortcuts,Tastenkürzel
+ajustes.atajos_lista,Ver la lista,Show the list,Liste anzeigen
+buscar.titulo,Buscar,Search,Suchen
+buscar.texto,Buscar en el mapa…,Search the map…,Auf der Karte suchen…
+buscar.ayuda,"Estados, pueblos, culturas, ríos, lagos y todo lo que hay en tus datos. También un año: 476 o 1200 a. C.","States, peoples, cultures, rivers, lakes and everything in your data. A year works too: 476 or 1200 BC.","Staaten, Völker, Kulturen, Flüsse, Seen und alles aus deinen Daten. Auch ein Jahr: 476 oder 1200 v. Chr."
+buscar.cargando,Preparando los nombres del mapa…,Preparing the names on the map…,Namen der Karte werden vorbereitet…
+buscar.nada,No hay nada en el mapa con ese nombre.,Nothing on the map has that name.,Nichts auf der Karte heißt so.
+buscar.sin_sitio,{nombre}: no se ha podido encontrar su sitio en el mapa.,{nombre}: its place on the map could not be found.,{nombre}: Der Ort auf der Karte wurde nicht gefunden.
+buscar.ir_al_anio,Ir al año {anio},Go to the year {anio},Zum Jahr {anio} gehen
+buscar.volver,Volver,Go back,Zurück
+buscar.clase.anio,Año,Year,Jahr
+buscar.clase.estado,Estado,State,Staat
+buscar.clase.confederacion,Confederación o imperio de las estepas,Confederation or steppe empire,Konföderation oder Steppenreich
+buscar.clase.influencia,Zona de influencia,Sphere of influence,Einflussgebiet
+buscar.clase.pueblo,Pueblo,People,Volk
+buscar.clase.cultura,Cultura arqueológica,Archaeological culture,Archäologische Kultur
+buscar.clase.ciudades,Ciudades o reinos pequeños,Cities or small kingdoms,Städte oder kleine Reiche
+buscar.clase.ciudad,Ciudad,City,Stadt
+buscar.clase.lugar,Lugar,Place,Ort
+atajos.titulo,Atajos de teclado,Keyboard shortcuts,Tastenkürzel
+atajos.nota,No hacen nada mientras escribes. Al dibujar una forma valen las letras de sus herramientas.,"They do nothing while you type. When you draw a shape, the letters of its tools apply.",Beim Tippen tun sie nichts. Beim Zeichnen einer Form gelten die Buchstaben ihrer Werkzeuge.
+atajos.mayus,Mayús,Shift,Umschalt
+atajos.raton,Arrastrar con el botón derecho (o con Ctrl),Drag with the right button (or with Ctrl),Mit der rechten Maustaste ziehen (oder mit Strg)
+atajos.grupo.mapa,Mapa,Map,Karte
+atajos.buscar,Buscar,Search,Suchen
+atajos.mover,Mover el mapa (después de pulsar en él),Move the map (after clicking on it),Karte bewegen (nach einem Klick darauf)
+atajos.zoom,Acercar y alejar,Zoom in and out,Hinein- und herauszoomen
+atajos.inclinar,Inclinar el mapa,Tilt the map,Karte neigen
+atajos.fronteras,Mostrar u ocultar las fronteras,Show or hide the borders,Grenzen ein- oder ausblenden
+atajos.biomas,Mostrar u ocultar los biomas,Show or hide the biomes,Biome ein- oder ausblenden
+atajos.relieve,Mostrar u ocultar el relieve,Show or hide the relief,Relief ein- oder ausblenden
+atajos.grupo.tiempo,Tiempo,Time,Zeit
+atajos.tiempo,"Una marca de la regla atrás o adelante (con Mayús, diez)","One mark of the ruler back or forward (with Shift, ten)",Eine Marke der Zeitleiste zurück oder vor (mit Umschalt zehn)
+atajos.linea,Mostrar u ocultar la línea del tiempo,Show or hide the timeline,Zeitleiste ein- oder ausblenden
+atajos.grupo.panel,Elementos,Items,Elemente
+atajos.recorrido,"Volver al elemento de antes, y otra vez al siguiente","Back to the previous item, and forward again",Zurück zum vorigen Element und wieder vor
+atajos.paginas,Página anterior y siguiente,Previous and next page,Vorige und nächste Seite
+atajos.leer,"Subir y bajar por el texto (sin ningún panel abierto, inclinar el mapa)","Scroll the text up and down (with no panel open, tilt the map)",Text nach oben und unten scrollen (ohne offenes Panel: Karte neigen)
+atajos.completo,Panel a pantalla completa,Full-screen panel,Panel im Vollbild
+atajos.cerrar,"Cerrar el panel, un aviso o un diálogo","Close the panel, a message or a dialog","Panel, Hinweis oder Dialog schließen"
+atajos.grupo.app,App,App,App
+atajos.ajustes,Ajustes,Settings,Einstellungen
+atajos.lista,Esta lista,This list,Diese Liste
 paisaje.leyenda,Biomas,Biomes,Biome
 paisaje.nota,"Vegetación natural según un modelo del clima, sin la acción humana (Beyer y otros, 2020).","Natural vegetation according to a climate model, without human impact (Beyer et al., 2020).","Natürliche Vegetation nach einem Klimamodell, ohne menschlichen Einfluss (Beyer u. a., 2020)."
 paisaje.nota_propias,"Encima, las áreas de tus datos.","On top, the areas in your data.",Darüber die Flächen aus deinen Daten.
 paisaje.modelo,Modelo para hace {anios} años,Model for {anios} years ago,Modell für vor {anios} Jahren
 paisaje.preindustrial,Modelo para la época preindustrial,Model for pre-industrial times,Modell für die vorindustrielle Zeit
 paisaje.error,No se pudieron cargar los biomas,Could not load the biomes,Die Biome konnten nicht geladen werden
-fronteras.sin_estado,"{fecha}: en las fuentes del mapa político ({fuentes}) no hay aquí ningún estado.","{fecha}: the sources of the political map ({fuentes}) have no state here.","{fecha}: In den Quellen der politischen Karte ({fuentes}) gibt es hier keinen Staat."
-fronteras.clase.confederacion,"Una confederación o un imperio de las estepas, sin fronteras fijas. El territorio es aproximado.","A confederation or a steppe empire, without fixed borders. The territory is approximate.","Eine Konföderation oder ein Steppenreich ohne feste Grenzen. Das Gebiet ist nur ungefähr."
+fronteras.sin_estado,{fecha}: en las fuentes del mapa político ({fuentes}) no hay aquí ningún estado.,{fecha}: the sources of the political map ({fuentes}) have no state here.,{fecha}: In den Quellen der politischen Karte ({fuentes}) gibt es hier keinen Staat.
+fronteras.clase.confederacion,"Una confederación o un imperio de las estepas, sin fronteras fijas. El territorio es aproximado.","A confederation or a steppe empire, without fixed borders. The territory is approximate.",Eine Konföderation oder ein Steppenreich ohne feste Grenzen. Das Gebiet ist nur ungefähr.
 fronteras.clase.influencia,"Una zona de influencia, no un territorio gobernado directamente.","A sphere of influence, not a directly governed territory.","Ein Einflussgebiet, kein direkt regiertes Gebiet."
-fronteras.clase.pueblo,"Un pueblo (o varios) sin un estado. El territorio es aproximado.","A people (or several) without a state. The territory is approximate.","Ein Volk (oder mehrere) ohne Staat. Das Gebiet ist nur ungefähr."
-fronteras.clase.cultura,"Una cultura que se conoce por la arqueología: ni un estado ni, por fuerza, un solo pueblo.","A culture known from archaeology: neither a state nor necessarily a single people.","Eine Kultur, die man aus der Archäologie kennt: kein Staat und nicht unbedingt ein einziges Volk."
+fronteras.clase.pueblo,Un pueblo (o varios) sin un estado. El territorio es aproximado.,A people (or several) without a state. The territory is approximate.,Ein Volk (oder mehrere) ohne Staat. Das Gebiet ist nur ungefähr.
+fronteras.clase.cultura,"Una cultura que se conoce por la arqueología: ni un estado ni, por fuerza, un solo pueblo.",A culture known from archaeology: neither a state nor necessarily a single people.,"Eine Kultur, die man aus der Archäologie kennt: kein Staat und nicht unbedingt ein einziges Volk."
 fronteras.clase.ciudades,"Varias ciudades o reinos pequeños de la misma región, cada uno con su gobierno: no formaban un solo estado.","Several cities or small kingdoms of the same region, each with its own government: they did not form a single state.","Mehrere Städte oder kleine Reiche derselben Region, jedes mit eigener Regierung: Sie bildeten keinen gemeinsamen Staat."
 fronteras.fuente,Fuente: {fuente},Source: {fuente},Quelle: {fuente}
 fronteras.a_mano,"puesto a mano para esta app, a partir de lo que se sabe","placed by hand for this app, from what is known","für diese App von Hand platziert, nach dem, was man weiß"
@@ -150,6 +219,53 @@ ajustes.estado_local,Datos de una carpeta local (modo de desarrollo).,Data from 
 ajustes.estado_ejemplo,Estás viendo los datos de ejemplo. Conecta tu repositorio de datos para ver los tuyos.,You are looking at the example data. Connect your data repository to see your own.,"Du siehst die Beispieldaten. Verbinde dein Datenrepository, um deine eigenen zu sehen."
 ajustes.etiqueta_ejemplo,Ejemplo,Example,Beispiel
 ajustes.avisos,Avisos de los datos ({n}),Data warnings ({n}),Hinweise zu den Daten ({n})
+dato.fila,"{archivo}, fila {fila}: {que}","{archivo}, row {fila}: {que}","{archivo}, Zeile {fila}: {que}"
+dato.fila_id,"{archivo}, fila {fila} ({id}): {que}","{archivo}, row {fila} ({id}): {que}","{archivo}, Zeile {fila} ({id}): {que}"
+dato.forma,"{archivo}, «{id}»: {que}","{archivo}, “{id}”: {que}","{archivo}, „{id}“: {que}"
+dato.archivo,{archivo}: {que},{archivo}: {que},{archivo}: {que}
+dato.leer,no se ha podido leer {archivo} ({estado}),could not read {archivo} ({estado}),{archivo} konnte nicht gelesen werden ({estado})
+dato.falta,falta {archivo},{archivo} is missing,{archivo} fehlt
+dato.geojson,no es un GeoJSON válido ({detalle}),not valid GeoJSON ({detalle}),kein gültiges GeoJSON ({detalle})
+dato.sin_id,falta la id,the id is missing,die ID fehlt
+dato.id_repetida,id repetida: {id},duplicate id: {id},doppelte ID: {id}
+dato.tipo,tipo no válido: «{tipo}» (valen: {valen}),invalid type: “{tipo}” (valid ones: {valen}),ungültiger Typ: „{tipo}“ (möglich: {valen})
+dato.categoria,categoría desconocida: «{categoria}»,unknown category: “{categoria}”,unbekannte Kategorie: „{categoria}“
+dato.sin_inicio,falta la fecha de inicio,the start date is missing,das Anfangsdatum fehlt
+dato.fin_antes,el fin es anterior al inicio,the end is before the start,das Ende liegt vor dem Anfang
+dato.impacto,«impacto» no es un número de 1 a 5: «{impacto}»,“impacto” is not a number from 1 to 5: “{impacto}”,„impacto“ ist keine Zahl von 1 bis 5: „{impacto}“
+dato.coordenadas,coordenadas no válidas,invalid coordinates,ungültige Koordinaten
+dato.elemento,elemento desconocido: «{elemento}»,unknown item: “{elemento}”,unbekanntes Element: „{elemento}“
+dato.geometria,geometría no prevista: {geometria},unexpected geometry: {geometria},unerwartete Geometrie: {geometria}
+dato.solo_area,«{columna}» solo vale en un área,“{columna}” only works on an area,„{columna}“ gilt nur für eine Fläche
+dato.color,«color» tiene que ser como #b23a3a; se dibuja con el de su categoría,“color” must look like #b23a3a; it is drawn with the one of its category,„color“ muss wie #b23a3a aussehen; gezeichnet wird mit der Farbe der Kategorie
+dato.relieve,la caja o «zoom_max» no valen,the box or “zoom_max” is not valid,der Rahmen oder „zoom_max“ ist ungültig
+dato.sin_tipo,sin «tipo»: se dibuja como «{tipo}»,without “tipo”: it is drawn as “{tipo}”,ohne „tipo“: wird als „{tipo}“ gezeichnet
+dato.geometria_de,un «{tipo}» no puede tener esta geometría: {geometria},a “{tipo}” cannot have this geometry: {geometria},„{tipo}“ kann diese Geometrie nicht haben: {geometria}
+dato.hasta_antes,«hasta» es anterior a «desde»,“hasta” is before “desde”,„hasta“ liegt vor „desde“
+dato.zoom,«zoom_min» no válido: «{zoom}» (de 0 a 22),invalid “zoom_min”: “{zoom}” (0 to 22),ungültiges „zoom_min“: „{zoom}“ (0 bis 22)
+dato.sustituye,«sustituye» no puede ser {raras} (valen: {valen}),“sustituye” cannot be {raras} (valid ones: {valen}),„sustituye“ kann nicht {raras} sein (möglich: {valen})
+dato.sin_bioma,falta «bioma»,“bioma” is missing,„bioma“ fehlt
+dato.bioma_orden,"las fechas no van en orden (desde, pleno_desde, pleno_hasta, hasta)","the dates are not in order (desde, pleno_desde, pleno_hasta, hasta)","die Datumsangaben sind nicht in der richtigen Reihenfolge (desde, pleno_desde, pleno_hasta, hasta)"
+dato.bioma_plenos,"«pleno_desde» necesita «desde», y «pleno_hasta», «hasta»","“pleno_desde” needs “desde”, and “pleno_hasta” needs “hasta”","„pleno_desde“ braucht „desde“, und „pleno_hasta“ braucht „hasta“"
+dato.ancho,«ancho» no válido: «{ancho}» (en metros),invalid “ancho”: “{ancho}” (in metres),ungültiges „ancho“: „{ancho}“ (in Metern)
+dato.agua,no hay ningún río ni lago «{id}» en la capa base,there is no river or lake “{id}” in the base layer,in der Grundkarte gibt es keinen Fluss oder See „{id}“
+dato.fecha,fecha mal escrita: «{fecha}»,badly written date: “{fecha}”,falsch geschriebenes Datum: „{fecha}“
+dato.anio_cero,no existe el año 0,there is no year 0,das Jahr 0 gibt es nicht
+dato.mes,mes no válido en «{fecha}»,invalid month in “{fecha}”,ungültiger Monat in „{fecha}“
+dato.dia,día no válido en «{fecha}»,invalid day in “{fecha}”,ungültiger Tag in „{fecha}“
+dato.precision,precisión no válida: «{precision}»,invalid precision: “{precision}”,ungültige Genauigkeit: „{precision}“
+dato.precision_anio,"con precisión «{precision}», la fecha tiene que ser solo un año","with precision “{precision}”, the date must be just a year",mit der Genauigkeit „{precision}“ darf das Datum nur ein Jahr sein
+dato.tiempos,«tiempos» necesita una línea simple con una fecha (o nada) por vértice,“tiempos” needs a simple line with one date (or nothing) per vertex,„tiempos“ braucht eine einfache Linie mit einem Datum (oder nichts) pro Eckpunkt
+dato.tiempos_punto,"«tiempos», punto {punto}: {que}","“tiempos”, point {punto}: {que}","„tiempos“, Punkt {punto}: {que}"
+dato.tiempos_fecha,hay una fecha mal escrita,there is a badly written date,ein Datum ist falsch geschrieben
+dato.tiempos_falta,el primer punto y el último necesitan fecha,the first and last points need a date,der erste und der letzte Punkt brauchen ein Datum
+dato.tiempos_orden,las fechas tienen que ir en orden,the dates must be in order,die Datumsangaben müssen der Reihe nach kommen
+dato.zona,la zona necesita un polígono,the area needs a polygon,der Bereich braucht ein Polygon
+dato.clase,clase desconocida: «{clase}» (valen: {valen}),unknown class: “{clase}” (valid ones: {valen}),unbekannte Klasse: „{clase}“ (möglich: {valen})
+dato.frontera_nada,no es ninguna frontera de la capa base: no cambia nada,it is not a border of the base layer: nothing changes,ist keine Grenze der Grundkarte: Es ändert sich nichts
+dato.frontera_nueva,no es ninguna frontera de la capa base: se añade como forma nueva,it is not a border of the base layer: it is added as a new shape,ist keine Grenze der Grundkarte: Sie wird als neue Form hinzugefügt
+dato.agrupacion,"es el nombre de una agrupación, que no tiene forma ni color propios: el color no cambia nada","it is the name of a group, which has no shape or colour of its own: the colour changes nothing","ist der Name einer Gruppe, die weder Form noch Farbe hat: Die Farbe ändert nichts"
+dato.sustituye_nada,"sustituye a «{patron}», que no es ninguna forma del mapa político","it replaces “{patron}”, which is not a shape of the political map","ersetzt „{patron}“, das keine Form der politischen Karte ist"
 ajustes.version,Versión {v},Version {v},Version {v}
 ajustes.paquete,Paquetes,Packages,Pakete
 ajustes.paquete_ayuda,"Elige el .zip que te ha dado Claude (o arrástralo sobre el mapa) para verlo en el mapa. Desde ahí lo puedes subir, o quedártelo solo en este dispositivo.","Choose the .zip that Claude gave you (or drag it onto the map) to see it on the map. From there you can upload it, or keep it on this device only.","Wähle die .zip-Datei, die dir Claude gegeben hat (oder zieh sie auf die Karte), um sie auf der Karte zu sehen. Von dort aus kannst du sie hochladen oder nur auf diesem Gerät behalten."
@@ -160,11 +276,22 @@ vista.problemas,Problemas ({n}): el paquete se rechazaría,Problems ({n}): the p
 vista.salir,Salir de la vista previa,Exit preview,Vorschau beenden
 vista.salir_corto,Salir,Exit,Beenden
 vista.error,No se puede abrir el paquete: {detalle},Cannot open the package: {detalle},Das Paket lässt sich nicht öffnen: {detalle}
+paquete.sin_cabecera,falta paquete.csv: no parece un paquete del mapa,paquete.csv is missing: this does not look like a map package,paquete.csv fehlt: Das sieht nicht wie ein Paket für die Karte aus
+paquete.accion,acción no válida: «{accion}»,invalid action: “{accion}”,ungültige Aktion: „{accion}“
+paquete.ya_existe,ya existe,it already exists,gibt es schon
+paquete.no_existe,no existe,it does not exist,gibt es nicht
+paquete.cambios,cambios.json tiene un formato desconocido (¿de una versión más nueva de la app?),cambios.json has an unknown format (from a newer version of the app?),cambios.json hat ein unbekanntes Format (aus einer neueren Version der App?)
+zip.no_es,no es un archivo .zip,it is not a .zip file,das ist keine .zip-Datei
+zip.grande,el .zip es demasiado grande (ZIP64),the .zip is too big (ZIP64),die .zip-Datei ist zu groß (ZIP64)
+zip.danado,el .zip está dañado,the .zip is damaged,die .zip-Datei ist beschädigt
+zip.compresion,«{archivo}» usa una compresión no admitida,“{archivo}” uses an unsupported compression,„{archivo}“ benutzt eine nicht unterstützte Komprimierung
 error.token,GitHub no acepta el token: puede que haya caducado o que esté mal copiado.,GitHub does not accept the token: it may have expired or been copied incorrectly.,GitHub akzeptiert das Token nicht: Es ist vielleicht abgelaufen oder falsch kopiert.
 error.repositorio,"No se encuentra el repositorio, o el token no tiene acceso a él.","The repository was not found, or the token has no access to it.","Das Repository wurde nicht gefunden, oder das Token hat keinen Zugriff darauf."
 error.limite,GitHub ha limitado las consultas por ahora. Prueba otra vez más tarde.,GitHub is limiting requests for now. Try again later.,GitHub begrenzt die Anfragen gerade. Versuche es später noch einmal.
 error.red,No hay conexión con GitHub.,Cannot reach GitHub.,Keine Verbindung zu GitHub.
 error.otro,Algo ha fallado: {detalle},Something went wrong: {detalle},Etwas ist schiefgelaufen: {detalle}
+error.sin_red,"No hay conexión, o el servidor no contesta.","There is no connection, or the server does not respond.","Keine Verbindung, oder der Server antwortet nicht."
+error.demasiados,El repositorio tiene demasiados archivos para listarlos de una vez.,The repository has too many files to list at once.,"Das Repository hat zu viele Dateien, um sie auf einmal aufzulisten."
 aviso.datos_actualizados,Datos actualizados.,Data updated.,Daten aktualisiert.
 aviso.sin_cambios,Los datos ya estaban al día.,The data was already up to date.,Die Daten waren schon aktuell.
 aviso.sin_conexion,Sin conexión: se usa la copia guardada.,Offline: using the saved copy.,Offline: Die gespeicherte Kopie wird verwendet.
@@ -275,8 +402,8 @@ borrar.descargar,Descargar el paquete,Download the package,Paket herunterladen
 visor.cerrar,Cerrar,Close,Schließen
 visor.anterior,Imagen anterior,Previous image,Vorheriges Bild
 visor.siguiente,Imagen siguiente,Next image,Nächstes Bild
-deslizador.recoger,Esconder la línea del tiempo (T),Hide the timeline (T),Zeitleiste ausblenden (T)
-deslizador.sacar,Mostrar la línea del tiempo (T),Show the timeline (T),Zeitleiste einblenden (T)
+deslizador.recoger,Esconder la línea del tiempo,Hide the timeline,Zeitleiste ausblenden
+deslizador.sacar,Mostrar la línea del tiempo,Show the timeline,Zeitleiste einblenden
 ajustes.claude,Para Claude,For Claude,Für Claude
 ajustes.indice_ayuda,"El índice es la lista de todo lo que hay en tus datos (elementos, formas, fronteras, lugares y geografía), sin los textos. Dáselo a Claude cuando le pidas enlazar con lo que ya tienes, cambiar algo o borrar elementos.","The index is the list of everything in your data (items, shapes, borders, places and geography), without the texts. Give it to Claude when you ask it to link to what you already have, change something or delete items.","Der Index ist die Liste von allem in deinen Daten (Elemente, Formen, Grenzen, Orte und Geografie), ohne die Texte. Gib ihn Claude, wenn du etwas mit Vorhandenem verknüpfen, etwas ändern oder Elemente löschen lassen willst."
 ajustes.indice_boton,Exportar el índice,Export the index,Index exportieren
@@ -379,7 +506,7 @@ editor.nota_opcional,"Nota, opcional","Note, optional","Anmerkung, optional"
 editor.quitar,Quitar,Remove,Entfernen
 editor.subir_puesto,Subir,Move up,Nach oben
 editor.bajar_puesto,Bajar,Move down,Nach unten
-editor.fuentes_ayuda,"De dónde sale lo que cuenta el elemento. La referencia vale para todos los idiomas; para qué se usó, se escribe en cada uno.","Where the information in the item comes from. The reference is the same in every language; what it was used for is written in each one.","Woher die Informationen des Elements stammen. Die Angabe gilt für alle Sprachen; wofür sie verwendet wurde, steht in jeder Sprache für sich."
+editor.fuentes_ayuda,"De dónde sale lo que cuenta el elemento. La referencia vale para todos los idiomas; para qué se usó, se escribe en cada uno.",Where the information in the item comes from. The reference is the same in every language; what it was used for is written in each one.,"Woher die Informationen des Elements stammen. Die Angabe gilt für alle Sprachen; wofür sie verwendet wurde, steht in jeder Sprache für sich."
 editor.fuente_anadir,Añadir una fuente,Add a source,Quelle hinzufügen
 editor.fuente_tipo,Tipo de fuente,Type of source,Art der Quelle
 editor.referencia,"Referencia (autor, título, año, páginas)","Reference (author, title, year, pages)","Angabe (Autor, Titel, Jahr, Seiten)"

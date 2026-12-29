@@ -10,6 +10,7 @@
  * Dibujarlas es cosa de dibujo.js, con las cuentas de trazos.js.
  */
 
+import { Fallo } from './fallos.js';
 import { leerFecha, periodo } from './fechas.js';
 
 const lista = texto => (texto ? String(texto).split('|').map(s => s.trim()).filter(Boolean) : []);
@@ -118,18 +119,17 @@ export function problemaDeRuta(tiempos) {
   }
   return null;
 }
-const MOTIVOS = { fecha: 'hay una fecha mal escrita', falta: 'el primer punto y el último necesitan fecha', orden: 'las fechas deben ir en orden' };
 
 /**
  * El momento (año decimal) en que una ruta pasa por cada punto. `tiempos` trae
  * la fecha de los que la tienen; los demás ('' o null: puntos que solo dan
  * forma al recorrido) se calculan a paso constante entre los dos con fecha que
- * tienen a los lados. Lanza un Error si no se puede (ver problemaDeRuta).
+ * tienen a los lados. Lanza un Fallo si no se puede (ver problemaDeRuta).
  */
 export function momentosDeRuta(puntos, tiempos) {
-  if (!Array.isArray(tiempos) || tiempos.length !== puntos.length || puntos.length < 2) throw new Error('«tiempos» necesita una línea simple con una fecha (o nada) por vértice');
+  if (!Array.isArray(tiempos) || tiempos.length !== puntos.length || puntos.length < 2) throw new Fallo('dato.tiempos');
   const problema = problemaDeRuta(tiempos);
-  if (problema) throw new Error(`«tiempos», punto ${problema.punto + 1}: ${MOTIVOS[problema.motivo]}`);
+  if (problema) throw new Fallo('dato.tiempos_punto', { punto: problema.punto + 1, que: new Fallo(`dato.tiempos_${problema.motivo}`) });
   const momentos = tiempos.map(t => (t ? periodo(leerFecha(String(t)))[0] : null));
   let previo = 0;
   for (let i = 1; i < momentos.length; i++) {

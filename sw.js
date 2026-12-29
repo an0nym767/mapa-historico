@@ -1,115 +1,210 @@
 /**
- * Service worker: hace que la app funcione sin conexión.
+ * Service worker: hace que la app funcione sin conexión y que cada versión
+ * nueva descargue solo lo que ha cambiado.
  *
- * - Al instalarse, guarda en la caché todo lo que la app necesita para
- *   arrancar (la lista ESENCIALES). Esos archivos se sirven siempre desde la
- *   caché, así que la app abre al instante y sin red.
- * - Cada versión de la app cambia VERSION. El navegador detecta que este
- *   archivo ha cambiado, instala la versión nueva con su propia caché y borra
- *   la anterior; la app avisa de que hay versión nueva y ofrece recargar.
- * - El resto de archivos de la app (los datos de ejemplo, los biomas, el
- *   relieve, las costas de la prehistoria) se piden primero a la red y, si no
- *   hay conexión, se sirven de la caché: los biomas (~1 MB) solo se descargan
- *   si se encienden; del relieve, las teselas que se ven; de las costas, las
- *   de las épocas que se visitan. Desde entonces funcionan sin conexión.
- * - Las peticiones a otros dominios (la API de GitHub) no pasan por aquí: los
- *   datos sincronizados se guardan aparte, en IndexedDB (ver js/almacen.js).
+ * La lista de los archivos de la app (sw-archivos.js, que hace
+ * herramientas/archivos_sw.py) dice la huella de cada uno, un resumen de su
+ * contenido. Se guardan todos en una sola caché, con su ruta y su huella
+ * («js/app.js?h=1f0c…»):
  *
- * Si se añade un archivo que la app necesita para arrancar, hay que añadirlo
- * a ESENCIALES y subir VERSION.
+ * - Los esenciales, lo que la app necesita para abrir, al instalarse esta
+ *   versión. Los que ya estaban con la misma huella no se descargan otra vez, y
+ *   si la instalación se corta, sigue por donde iba.
+ * - Los demás (las costas de la prehistoria, el relieve y los biomas), la
+ *   primera vez que se piden, o todos con el botón de los ajustes
+ *   (js/descargas.js), que lo pide con mensajes: 'falta' y 'bajar'.
+ * - Una vez guardado, un archivo se sirve siempre de la caché: la app abre al
+ *   instante y sin red. Al activarse, esta versión borra lo que ya no usa.
+ *
+ * Lo que no está en la lista (los datos de una prueba, por ejemplo) se pide a la
+ * red y, sin conexión, se sirve lo último que se guardó. Las peticiones a otros
+ * dominios (la API de GitHub) no pasan por aquí: los datos sincronizados se
+ * guardan aparte, en IndexedDB (js/almacen.js).
+ *
+ * Cada versión de la app cambia VERSION, que es lo que mira el navegador para
+ * saber que hay una nueva; la app avisa y ofrece recargar.
  */
 
-const VERSION = '0.21.1';
-const CACHE = `mapa-historico-${VERSION}`;
+const VERSION = '0.22.0';
+importScripts(`sw-archivos.js?${VERSION}`); // define self.ARCHIVOS
+
 const PREFIJO = 'mapa-historico-';
+const CACHE = `${PREFIJO}archivos`;
+const A_LA_VEZ = 8; // descargas al instalarse
+const { esenciales, aparte } = self.ARCHIVOS;
+const ARCHIVOS = new Map(Object.entries({ ...esenciales, ...aparte })); // ruta → [huella, bytes, bytes que viajan]
+const CARPETAS = new Set([...ARCHIVOS.keys()].filter(ruta => ruta.includes('/')).map(ruta => ruta.split('/')[0]));
 
-const MODULOS = ['aguas', 'aguas-hilo', 'ajustes', 'almacen', 'app', 'area', 'areas-bioma', 'cambios', 'cambios-almacen', 'cercanos', 'colores', 'comparar', 'config', 'cortar-mar', 'costas', 'costas-armar', 'costas-hilo', 'csv', 'curvas', 'datos', 'deslizador', 'dibujo', 'dibujo-barra', 'dibujo-capas', 'dibujo-lienzo', 'diferencias', 'editor', 'editor-datos', 'editor-formas', 'editor-imagenes', 'editor-texto', 'encuadre', 'escala', 'etiquetas', 'exportar', 'fechas', 'formas', 'fronteras', 'fronteras-cliente', 'fronteras-cosidas', 'fronteras-hilo', 'github', 'hielo', 'hilo', 'iconos', 'leyenda', 'manchas', 'mapa', 'markdown', 'mascaras', 'medir', 'miniatura', 'mis-cambios', 'mis-paquetes', 'modelo', 'ocultos', 'ocupado', 'paisaje', 'paisaje-celdas', 'paisaje-pintor', 'paneles', 'paquete', 'parcelas', 'parcelas-hilo', 'precision', 'pregunta', 'puntero', 'recargas', 'recorte', 'rejilla', 'relieve-alturas', 'relieve-hilo', 'relieve-propio', 'relojes', 'remates', 'rios', 'signos', 'signos-capa', 'signos-hilo', 'signos-teselas', 'siluetas', 'siluetas-hilo', 'solo-seleccion', 'suaves', 'tandas', 'terreno', 'tesela-vectorial', 'texturas', 'tiempo', 'trama', 'trama-capa', 'trazos', 'trozos', 'ultimo', 'visor', 'zip', 'zonas', 'zonas-geografia'];
-const RANGOS_GLIFOS = ['0-255', '256-511', '512-767', '768-1023', '1024-1279', '7680-7935', '8192-8447', '8448-8703', '8704-8959'];
-const ICONOS_CATEGORIAS = ['campfire', 'coins', 'compass', 'crown', 'flask', 'palette', 'pray', 'swords', 'users-group'];
+const direccion = ruta => new URL(ruta, self.registration.scope).href;
+/** Con qué dirección se guarda un archivo de la lista. */
+const claveDe = ruta => direccion(`${ruta}?h=${ARCHIVOS.get(ruta)[0]}`);
+/** La huella de un contenido: el principio de su SHA-256, como en la lista. */
+const huellaDe = async bytes => [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].slice(0, 6).map(b => b.toString(16).padStart(2, '0')).join('');
 
-const ESENCIALES = [
-  './',
-  'index.html',
-  'manifest.webmanifest',
-  'css/app.css',
-  ...MODULOS.map(m => `js/${m}.js`),
-  'js/maplibre-hilo.mjs',
-  'vendor/maplibre-gl/maplibre-gl.mjs',
-  'vendor/maplibre-gl/maplibre-gl-worker.mjs',
-  'vendor/maplibre-gl/maplibre-gl.css',
-  'vendor/marked/marked.esm.js',
-  'vendor/dompurify/purify.es.mjs',
-  'vendor/polygon-clipping/polygon-clipping.esm.js',
-  // Mermaid solo se carga al abrir un esquema, pero se guarda ya para que los esquemas funcionen sin conexión.
-  'vendor/mermaid/mermaid.min.js',
-  ...['Noto Sans Regular', 'Noto Sans Italic'].flatMap(fuente => RANGOS_GLIFOS.map(r => `vendor/fuentes/${fuente}/${r}.pbf`)),
-  ...['idiomas', 'interfaz', 'categorias', 'calendarios', 'ajustes', 'biomas'].map(n => `config/${n}.csv`),
-  ...ICONOS_CATEGORIAS.map(n => `config/iconos/${n}.svg`),
-  ...['tierra', 'oceano', 'costa'].map(n => `base/fisica/${n}.geojson`),
-  // Los ríos y los lagos de cada época.
-  ...['rios', 'lagos', 'costas'].map(n => `base/aguas/${n}.geojson`),
-  // Las fronteras históricas: la capa base se ve siempre, así que se guardan con la app.
-  'base/fronteras/fronteras.topo.json',
-  'base/fronteras/rellenos.topo.json',
-  'base/fronteras/indice.json',
-  'base/fronteras/cosidas.json',
-  'base/fronteras/ohm.topo.json',
-  'base/fronteras/ohm-indice.json',
-  // El hielo de cada época (cerca de 1 MB).
-  'base/hielo/hielo.topo.json',
-  'base/hielo/indice.json',
-  'base/lugares.csv',
-  'base/nombres.csv',
-  'iconos/icono.svg',
-  'iconos/icono-192.png',
-];
+/** Hace algo con cada elemento de una lista, unos cuantos a la vez. */
+async function enTandas(lista, cuantos, hacer) {
+  const cola = [...lista];
+  await Promise.all(Array.from({ length: cuantos }, async () => { while (cola.length) await hacer(cola.shift()); }));
+}
 
-self.addEventListener('install', evento => {
-  evento.waitUntil((async () => {
-    const cache = await caches.open(CACHE);
-    // cache: 'reload' salta la caché HTTP del navegador, para no guardar archivos de la versión anterior.
-    await cache.addAll(ESENCIALES.map(ruta => new Request(ruta, { cache: 'reload' })));
-    await self.skipWaiting();
-  })());
-});
+// ── Instalar y activar ────────────────────────────────────────────────────
 
-self.addEventListener('activate', evento => {
-  evento.waitUntil((async () => {
-    for (const nombre of await caches.keys()) {
-      if (nombre.startsWith(PREFIJO) && nombre !== CACHE) await caches.delete(nombre);
+self.addEventListener('install', evento => evento.waitUntil(instalar()));
+self.addEventListener('activate', evento => evento.waitUntil(limpiar().then(() => self.clients.claim())));
+
+async function instalar() {
+  const hay = await guardadas();
+  await aprovechar(hay);
+  const primera = !self.registration.active;
+  await enTandas(Object.keys(esenciales).filter(ruta => !hay.has(claveDe(ruta))), A_LA_VEZ, ruta => descargar(ruta, primera));
+  await self.skipWaiting();
+}
+
+/** Las direcciones de todo lo que hay guardado. */
+const guardadas = async () => new Set((await (await caches.open(CACHE)).keys()).map(({ url }) => url));
+
+/**
+ * Hasta la 0.21, cada versión tenía su caché, con las rutas sin huella: lo que
+ * hay en ellas y no ha cambiado se pasa a la de ahora.
+ */
+async function aprovechar(hay) {
+  const viejas = await Promise.all((await caches.keys()).filter(nombre => nombre.startsWith(PREFIJO) && nombre !== CACHE).map(nombre => caches.open(nombre)));
+  if (!viejas.length) return;
+  await enTandas([...ARCHIVOS.keys()].filter(ruta => !hay.has(claveDe(ruta))), 4, async ruta => {
+    for (const cache of viejas) {
+      const respuesta = await cache.match(direccion(ruta), { ignoreSearch: true });
+      if (!respuesta?.ok) continue;
+      const bytes = await respuesta.arrayBuffer();
+      if (await huellaDe(bytes) !== ARCHIVOS.get(ruta)[0]) continue;
+      await guardar(ruta, bytes, respuesta.headers.get('Content-Type'));
+      hay.add(claveDe(ruta));
+      return;
     }
-    await self.clients.claim();
-  })());
-});
+  });
+}
+
+/** Borra lo que esta versión no usa: los archivos que han cambiado o ya no están, y las cachés de las versiones de antes de la 0.22. */
+async function limpiar() {
+  for (const nombre of await caches.keys()) if (nombre.startsWith(PREFIJO) && nombre !== CACHE) await caches.delete(nombre);
+  const cache = await caches.open(CACHE), valen = new Set([...ARCHIVOS.keys()].map(claveDe));
+  for (const peticion of await cache.keys()) if (!valen.has(peticion.url)) await cache.delete(peticion);
+}
+
+// ── Descargar y guardar ───────────────────────────────────────────────────
+
+/** Una respuesta con esos bytes, sin dirección propia: vale para la petición a la que conteste. */
+const respuestaCon = (bytes, tipo) => new Response(bytes, { headers: tipo ? { 'Content-Type': tipo } : {} });
+
+/** Lo que hay guardado con una dirección. Si el navegador no puede leerlo (le falta sitio, se ha estropeado), como si no estuviera: se descarga. */
+const buscar = clave => caches.open(CACHE).then(cache => cache.match(clave)).catch(() => undefined);
+
+async function guardar(ruta, bytes, tipo) {
+  await (await caches.open(CACHE)).put(claveDe(ruta), respuestaCon(bytes, tipo));
+}
+
+const enCamino = new Map(); // ruta → lo que devuelve descargar: si se pide otra vez mientras tanto, no se descarga dos veces
+
+/**
+ * Descarga un archivo de la lista y lo guarda. Lanza un error sin conexión, si
+ * el servidor no lo da (`estado`) o si no cabe (`sinSitio`, con los `bytes`).
+ * @param {boolean} primera  la app se instala por primera vez: la página acaba de
+ *   descargar casi todo, y vale lo que tenga el navegador si es lo de la lista
+ * @returns {Promise<{bytes: ArrayBuffer, tipo: string}>}
+ */
+function descargar(ruta, primera = false) {
+  if (!enCamino.has(ruta)) enCamino.set(ruta, traer(ruta, primera).finally(() => enCamino.delete(ruta)));
+  return enCamino.get(ruta);
+}
+
+async function traer(ruta, primera) {
+  const [huella] = ARCHIVOS.get(ruta);
+  let bytes, tipo, es = false;
+  // Con la huella en la dirección, ni el navegador ni el servidor pueden dar una copia de una versión anterior.
+  for (const [cual, cache] of [...(primera ? [[ruta, 'default']] : []), [`${ruta}?h=${huella}`, 'no-cache']]) {
+    const respuesta = await fetch(direccion(cual), { cache });
+    if (!respuesta.ok) throw Object.assign(new Error(`${ruta}: ${respuesta.status}`), { estado: respuesta.status });
+    [bytes, tipo] = [await respuesta.arrayBuffer(), respuesta.headers.get('Content-Type')];
+    es = await huellaDe(bytes) === huella;
+    if (es) break;
+  }
+  // Un archivo cambiado sin rehacer la lista: se usa igual, o la app no se podría instalar.
+  if (!es) console.warn(`${ruta} no es como dice sw-archivos.js: falta pasar herramientas/archivos_sw.py`);
+  try {
+    await guardar(ruta, bytes, tipo);
+  } catch (error) {
+    throw Object.assign(new Error(`${ruta}: ${error.message}`), { sinSitio: true, bytes, tipo });
+  }
+  return { bytes, tipo };
+}
+
+// ── Responder a la app ────────────────────────────────────────────────────
 
 self.addEventListener('fetch', evento => {
-  const peticion = evento.request;
-  const url = new URL(peticion.url);
-  if (peticion.method !== 'GET' || url.origin !== self.location.origin) return;
-  evento.respondWith(responder(peticion, url));
+  const { request } = evento, url = new URL(request.url);
+  if (request.method === 'GET' && url.origin === self.location.origin) evento.respondWith(responder(request, url));
 });
 
 async function responder(peticion, url) {
-  // Si una versión más nueva ya ha borrado esta caché, no se vuelve a crear: se va a la red.
-  if (!(await caches.has(CACHE))) return fetch(peticion);
-  const cache = await caches.open(CACHE);
-  // Los esenciales, desde la caché (la ruta sin parámetros: index.html?datos=… es el mismo archivo).
-  const guardada = await cache.match(peticion, { ignoreSearch: url.pathname.endsWith('/') || url.pathname.endsWith('.html') });
-  if (guardada && esEsencial(url)) return guardada;
+  const ruta = decodeURIComponent(url.pathname.slice(new URL(self.registration.scope).pathname.length)) || 'index.html';
+  if (ARCHIVOS.has(ruta)) {
+    const guardada = await buscar(claveDe(ruta));
+    if (guardada) return guardada;
+    try {
+      const { bytes, tipo } = await descargar(ruta);
+      return respuestaCon(bytes, tipo);
+    } catch (error) {
+      if (error.sinSitio) return respuestaCon(error.bytes, error.tipo);
+      if (error.estado) return new Response(null, { status: error.estado });
+      await decirQueFalta(ruta);
+      throw error;
+    }
+  }
   try {
     const respuesta = await fetch(peticion);
     // También se guardan los 404: sin conexión, un archivo que no existe sigue sin existir.
-    if ((respuesta.status === 200 || respuesta.status === 404) && respuesta.type === 'basic') cache.put(peticion, respuesta.clone()).catch(() => {});
+    if ((respuesta.status === 200 || respuesta.status === 404) && respuesta.type === 'basic') {
+      const copia = respuesta.clone();
+      caches.open(CACHE).then(cache => cache.put(peticion, copia)).catch(() => {});
+    }
     return respuesta;
   } catch (error) {
+    const guardada = await buscar(peticion);
     if (guardada) return guardada;
+    // De las carpetas de la app, en la lista está todo: lo que no, no existe.
+    if (CARPETAS.has(ruta.split('/')[0])) return new Response(null, { status: 404 });
     throw error;
   }
 }
 
-/** ¿Es uno de los archivos de ESENCIALES? */
-function esEsencial(url) {
-  const base = new URL('./', self.location.href).pathname;
-  const ruta = decodeURIComponent(url.pathname.slice(base.length));
-  return ruta === '' || ESENCIALES.includes(ruta);
+/** Sin conexión, la app ha pedido un archivo que no está guardado: se le dice, para que avise de lo que no se ve. */
+async function decirQueFalta(ruta) {
+  for (const cliente of await self.clients.matchAll({ type: 'window' })) cliente.postMessage({ tipo: 'sin-red', ruta });
+}
+
+// ── Lo que pide js/descargas.js ───────────────────────────────────────────
+
+self.addEventListener('message', evento => {
+  const { tipo, ruta } = evento.data || {}, contestar = datos => evento.ports[0]?.postMessage(datos);
+  if (tipo === 'falta') evento.waitUntil(loQueFalta().then(contestar, error => contestar({ error: error.message })));
+  if (tipo === 'bajar') evento.waitUntil(bajar(ruta).then(contestar));
+});
+
+/** Guarda un archivo de la lista. Si no se puede, dice por qué: {error, estado (el del servidor), sinSitio}. */
+async function bajar(ruta) {
+  try {
+    if (!ARCHIVOS.has(ruta)) throw Object.assign(new Error(`${ruta} no está en la lista`), { estado: 404 });
+    await descargar(ruta);
+    return {};
+  } catch ({ message, estado, sinSitio }) {
+    return { error: message, estado, sinSitio };
+  }
+}
+
+/** Los archivos de la app que aún no están guardados, con lo que viaja de cada uno, y lo que ocupan todos: {falta: [[ruta, bytes], …], ocupa}. */
+async function loQueFalta() {
+  const hay = await guardadas();
+  return {
+    falta: [...ARCHIVOS].filter(([ruta]) => !hay.has(claveDe(ruta))).map(([ruta, [, , viajan]]) => [ruta, viajan]),
+    ocupa: [...ARCHIVOS.values()].reduce((suma, [, bytes]) => suma + bytes, 0),
+  };
 }

@@ -13,6 +13,7 @@
  */
 
 import { store } from './almacen.js';
+import { Fallo } from './fallos.js';
 import { GitHubRepo, syncRepo } from './github.js';
 
 const TIPOS_IMAGEN = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml' };
@@ -38,7 +39,7 @@ export class HttpSource {
   async fetch(ruta) {
     const response = await fetch(this.url(ruta));
     if (response.status === 404) return null;
-    if (!response.ok) throw new Error(`No se pudo leer ${ruta} (${response.status})`);
+    if (!response.ok) throw new Fallo('dato.leer', { archivo: ruta, estado: response.status });
     return response;
   }
 

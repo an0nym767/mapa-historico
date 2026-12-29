@@ -13,6 +13,7 @@ import { leerFecha, periodo } from './fechas.js';
 import { momentosDeRuta } from './formas.js';
 import { calcularSpan, opacidadEn, seVe, seVeForma, SIEMPRE_ANTES, SIEMPRE_DESPUES } from './tiempo.js';
 import { esPequena, sitioInicial } from './etiquetas.js';
+import { Aviso, Fallo } from './fallos.js';
 import { puntoParaNombre } from './fronteras.js';
 import { kmDifusa } from './manchas.js';
 import { prepararZonas, restarGeometria } from './zonas.js';
@@ -50,12 +51,16 @@ function fechaDeFila(fila, columna) {
   return leerFecha(fila[columna], fila[`${columna}_precision`] || '', fila[`${columna}_aprox`] || '');
 }
 
+/** Lo que no cuadra en una fila de una tabla, o en una forma de un GeoJSON. */
+const deFila = (tabla, fila, que) => new Aviso('dato.fila', { archivo: `${tabla}.csv`, fila: fila._fila, que });
+const deForma = (archivo, id, que) => new Aviso('dato.forma', { archivo: `${archivo}.geojson`, id, que });
+
 /** Lee un archivo de texto; si no se puede (por ejemplo, sin conexión), lo anota y sigue sin él. */
 async function leerTexto(fuente, ruta, avisos) {
   try {
     return await fuente.text(ruta);
   } catch (error) {
-    avisos.push(`${ruta}: ${error.message}`);
+    avisos.push(new Aviso('dato.archivo', { archivo: ruta, que: error }));
     return null;
   }
 }
@@ -71,7 +76,7 @@ async function leerGeoJson(fuente, ruta, avisos) {
   try {
     return JSON.parse(texto).features || [];
   } catch (error) {
-    avisos.push(`${ruta}: no es un GeoJSON válido (${error.message})`);
+    avisos.push(new Aviso('dato.archivo', { archivo: ruta, que: new Fallo('dato.geojson', { detalle: error.message }) }));
     return [];
   }
 }
@@ -105,33 +110,33 @@ export async function cargarModelo(fuente, fuenteApp, cfg) {
   const elementos = new Map();
   for (const fila of filasElementos) {
     try {
-      if (!fila.id) throw new Error('falta la id');
-      if (elementos.has(fila.id)) throw new Error(`id repetida: ${fila.id}`);
-      if (!TIPOS.includes(fila.tipo)) throw new Error(`tipo no válido: «${fila.tipo}»`);
-      if (!cfg.categorias.has(fila.categoria)) avisos.push(`elementos.csv, fila ${fila._fila}: categoría desconocida «${fila.categoria}»`);
+      if (!fila.id) throw new Fallo('dato.sin_id');
+      if (elementos.has(fila.id)) throw new Fallo('dato.id_repetida', { id: fila.id });
+      if (!TIPOS.includes(fila.tipo)) throw new Fallo('dato.tipo', { tipo: fila.tipo, valen: TIPOS.join(', ') });
+      if (!cfg.categorias.has(fila.categoria)) avisos.push(deFila('elementos', fila, new Fallo('dato.categoria', { categoria: fila.categoria })));
       const inicio = fechaDeFila(fila, 'inicio');
-      if (!inicio) throw new Error('falta la fecha de inicio');
+      if (!inicio) throw new Fallo('dato.sin_inicio');
       const fin = fechaDeFila(fila, 'fin');
       const span = calcularSpan(inicio, fin, numero(fila.gestacion), numero(fila.repercusion));
-      if (span.nFin < span.nInicio) throw new Error('el fin es anterior al inicio');
+      if (span.nFin < span.nInicio) throw new Fallo('dato.fin_antes');
       const impacto = numero(fila.impacto, 3);
-      if (!(impacto >= 1 && impacto <= 5)) throw new Error(`impacto fuera de 1–5: «${fila.impacto}»`);
+      if (!(impacto >= 1 && impacto <= 5)) throw new Fallo('dato.impacto', { impacto: fila.impacto });
       const lat = Number(fila.lat), lon = Number(fila.lon);
-      if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180) || fila.lat === '' || fila.lon === '') throw new Error('coordenadas no válidas');
+      if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180) || fila.lat === '' || fila.lon === '') throw new Fallo('dato.coordenadas');
       elementos.set(fila.id, {
         id: fila.id, tipo: fila.tipo, categoria: fila.categoria, impacto, lat, lon, inicio, fin, span, fila,
         calendario: fila.calendario_epoca || '', idiomaOrigen: fila.idioma_origen || 'es', etiquetas: lista(fila.etiquetas),
         paneles: [], relaciones: [], fuentes: [], geometrias: [],
       });
     } catch (error) {
-      avisos.push(`elementos.csv, fila ${fila._fila}: ${error.message}`);
+      avisos.push(deFila('elementos', fila, error));
     }
   }
 
   // ── Paneles ──
   for (const fila of filasPaneles) {
     const elemento = elementos.get(fila.elemento_id);
-    if (!elemento) { avisos.push(`paneles.csv, fila ${fila._fila}: elemento desconocido «${fila.elemento_id}»`); continue; }
+    if (!elemento) { avisos.push(deFila('paneles', fila, new Fallo('dato.elemento', { elemento: fila.elemento_id }))); continue; }
     try {
       const desde = fechaDeFila(fila, 'desde');
       const hasta = fechaDeFila(fila, 'hasta');
@@ -142,7 +147,7 @@ export async function cargarModelo(fuente, fuenteApp, cfg) {
         resaltar: lista(fila.resaltar),
       });
     } catch (error) {
-      avisos.push(`paneles.csv, fila ${fila._fila}: ${error.message}`);
+      avisos.push(deFila('paneles', fila, error));
     }
   }
   for (const elemento of elementos.values()) elemento.paneles.sort((a, b) => a.orden - b.orden);
@@ -150,8 +155,8 @@ export async function cargarModelo(fuente, fuenteApp, cfg) {
   // ── Relaciones (se guardan en los dos elementos, cada una con su sentido) ──
   for (const fila of filasRelaciones) {
     const origen = elementos.get(fila.origen), destino = elementos.get(fila.destino);
-    if (!origen || !destino) { avisos.push(`relaciones.csv, fila ${fila._fila}: elemento desconocido`); continue; }
-    if (!TIPOS_RELACION.includes(fila.tipo)) { avisos.push(`relaciones.csv, fila ${fila._fila}: tipo no válido «${fila.tipo}»`); continue; }
+    if (!origen || !destino) { avisos.push(deFila('relaciones', fila, new Fallo('dato.elemento', { elemento: origen ? fila.destino : fila.origen }))); continue; }
+    if (!TIPOS_RELACION.includes(fila.tipo)) { avisos.push(deFila('relaciones', fila, new Fallo('dato.tipo', { tipo: fila.tipo, valen: TIPOS_RELACION.join(', ') }))); continue; }
     origen.relaciones.push({ tipo: fila.tipo, otro: destino.id, inversa: false, fila });
     destino.relaciones.push({ tipo: fila.tipo, otro: origen.id, inversa: true, fila });
   }
@@ -165,11 +170,11 @@ export async function cargarModelo(fuente, fuenteApp, cfg) {
   for (const feature of geometrias) {
     const props = feature.properties || {};
     const elemento = elementos.get(props.elemento_id);
-    if (!elemento) { avisos.push(`geometrias.geojson: elemento desconocido «${props.elemento_id}» en «${props.id}»`); continue; }
+    if (!elemento) { avisos.push(deForma('geometrias', props.id, new Fallo('dato.elemento', { elemento: props.elemento_id }))); continue; }
     try {
       const tipoGeo = feature.geometry?.type || '';
       const esLinea = tipoGeo.endsWith('LineString');
-      if (!esLinea && !tipoGeo.endsWith('Polygon')) throw new Error(`geometría no prevista: ${tipoGeo}`);
+      if (!esLinea && !tipoGeo.endsWith('Polygon')) throw new Fallo('dato.geometria', { geometria: tipoGeo || '—' });
       const desde = props.desde ? periodo(leerFecha(String(props.desde)))[0] : SIEMPRE_ANTES;
       const hasta = props.hasta ? periodo(leerFecha(String(props.hasta)))[1] : SIEMPRE_DESPUES;
       // Cuándo pasa una ruta por cada punto: por los que no traen fecha, según el camino que llevan entre los que sí.
@@ -179,17 +184,17 @@ export async function cargarModelo(fuente, fuenteApp, cfg) {
       // Formas del mapa político que esta área representa (y que no se dibujan mientras se ve): ids o principios de
       // ids acabados en «*», en una lista o separados por «|».
       const sustituye = esLinea ? [] : listaDe(props.sustituye);
-      if (esLinea && props.sustituye) avisos.push(`geometrias.geojson, «${props.id}»: «sustituye» solo vale en un área`);
+      if (esLinea && props.sustituye) avisos.push(deForma('geometrias', props.id, new Fallo('dato.solo_area', { columna: 'sustituye' })));
       // Un área que solo se ve con su elemento seleccionado (cada dispositivo puede cambiarlo: solo-seleccion.js).
       const soloSeleccion = !esLinea && props.solo_seleccion === 'si';
-      if (esLinea && props.solo_seleccion === 'si') avisos.push(`geometrias.geojson, «${props.id}»: «solo_seleccion» solo vale en un área`);
+      if (esLinea && props.solo_seleccion === 'si') avisos.push(deForma('geometrias', props.id, new Fallo('dato.solo_area', { columna: 'solo_seleccion' })));
       // Su color, si no es el de la categoría de su elemento.
       const colorDado = String(props.color ?? '').trim(), color = /^#[0-9a-f]{6}$/i.test(colorDado) ? colorDado : '';
-      if (colorDado && !color) avisos.push(`geometrias.geojson, «${props.id}»: «color» tiene que ser como #b23a3a; se dibuja con el de su categoría`);
+      if (colorDado && !color) avisos.push(deForma('geometrias', props.id, new Fallo('dato.color')));
       // Las áreas se recortan por la costa, salvo las que son también de mar (una zona naval, un mar interior).
       elemento.geometrias.push({ id: props.id, forma, desde, hasta, tiempos, feature, mar: props.mar === 'si', difusa, sustituye, soloSeleccion, color });
     } catch (error) {
-      avisos.push(`geometrias.geojson, «${props.id}»: ${error.message}`);
+      avisos.push(deForma('geometrias', props.id, error));
     }
   }
 
@@ -203,7 +208,7 @@ export async function cargarModelo(fuente, fuenteApp, cfg) {
         desde: desde ? periodo(desde)[0] : SIEMPRE_ANTES, hasta: hasta ? periodo(hasta)[1] : SIEMPRE_DESPUES,
       });
     } catch (error) {
-      avisos.push(`lugares.csv, fila ${fila._fila}: ${error.message}`);
+      avisos.push(deFila('lugares', fila, error));
     }
   }
   const nombres = new Map();
@@ -219,7 +224,7 @@ export async function cargarModelo(fuente, fuenteApp, cfg) {
       });
       nombres.set(fila.objeto_id, delObjeto);
     } catch (error) {
-      avisos.push(`nombres.csv, fila ${fila._fila}: ${error.message}`);
+      avisos.push(deFila('nombres', fila, error));
     }
   }
 
@@ -230,7 +235,11 @@ export async function cargarModelo(fuente, fuenteApp, cfg) {
   const zonasGeografia = [], biomas = [];
   const geografia = leerGeografia(geografiaPropia, avisos, zonasGeografia, biomas);
 
-  return { elementos, imagenes, lugares, nombres, formas, fronteras, geografia, zonasGeografia, biomas, relieve: leerRelieve(filasRelieve, avisos), avisos };
+  return {
+    elementos, imagenes, lugares, nombres, formas, fronteras, geografia, zonasGeografia, biomas, relieve: leerRelieve(filasRelieve, avisos),
+    fallos: avisos, // lo que no cuadra (Aviso, de fallos.js)
+    get avisos() { return avisos.map(String); }, // y lo mismo ya escrito, en el idioma de la app: lo lee el skill (docs/desarrollo.md)
+  };
 }
 
 /** Las regiones con relieve detallado (relieve-propio.js): [{id, zoom, caja}]. */
@@ -239,7 +248,7 @@ function leerRelieve(filas, avisos) {
     const caja = ['oeste', 'sur', 'este', 'norte'].map(c => Number(fila[c] || NaN));
     const zoom = Number(fila.zoom_max);
     if (fila.id && Number.isInteger(zoom) && zoom >= 5 && zoom <= 8 && caja[0] < caja[2] && caja[1] < caja[3]) return [{ id: fila.id, zoom, caja }];
-    avisos.push(`relieve.csv, fila ${fila._fila} (${fila.id || '?'}): caja o zoom_max no válidos`);
+    avisos.push(deFila('relieve', fila, new Fallo('dato.relieve')));
     return [];
   });
 }
@@ -257,50 +266,50 @@ function leerGeografia(features, avisos, zonas = [], biomas = []) {
   const vistas = new Set();
   for (const feature of features) {
     const props = feature.properties || {};
-    const donde = `geografia.geojson, «${props.id || '?'}»`;
+    const avisar = que => avisos.push(deForma('geografia', props.id || '?', que));
     try {
       const tipoGeo = feature.geometry?.type || '';
       // Sin tipo (las formas del antiguo agua.geojson): un polígono es un lago y una línea, un río.
       let tipo = props.tipo;
       if (!tipo) {
         tipo = tipoGeo.endsWith('Polygon') ? 'lago' : 'rio';
-        avisos.push(`${donde}: sin «tipo»; se dibuja como ${tipo}`);
+        avisar(new Fallo('dato.sin_tipo', { tipo }));
       }
       const definicion = TIPOS_GEOGRAFIA[tipo];
-      if (!props.id) throw new Error('falta la id');
-      if (vistas.has(props.id)) throw new Error('id repetida');
-      if (!definicion) throw new Error(`tipo «${tipo}» no válido (${Object.keys(TIPOS_GEOGRAFIA).join(', ')})`);
-      if (!GEOMETRIAS_GEOGRAFIA[definicion.geometria].includes(tipoGeo)) throw new Error(`un «${tipo}» no puede ser un ${tipoGeo || 'objeto sin geometría'}`);
+      if (!props.id) throw new Fallo('dato.sin_id');
+      if (vistas.has(props.id)) throw new Fallo('dato.id_repetida', { id: props.id });
+      if (!definicion) throw new Fallo('dato.tipo', { tipo, valen: Object.keys(TIPOS_GEOGRAFIA).join(', ') });
+      if (!GEOMETRIAS_GEOGRAFIA[definicion.geometria].includes(tipoGeo)) throw new Fallo('dato.geometria_de', { tipo, geometria: tipoGeo || '—' });
       const desde = props.desde ? periodo(leerFecha(String(props.desde)))[0] : SIEMPRE_ANTES;
       const hasta = props.hasta ? periodo(leerFecha(String(props.hasta)))[1] : SIEMPRE_DESPUES;
-      if (hasta <= desde) throw new Error('«hasta» es anterior a «desde»');
+      if (hasta <= desde) throw new Fallo('dato.hasta_antes');
       const zoom = props.zoom_min === undefined || props.zoom_min === '' ? definicion.zoom : Number(props.zoom_min);
-      if (!(zoom >= 0 && zoom <= 22)) throw new Error(`zoom_min «${props.zoom_min}» no válido (de 0 a 22)`);
+      if (!(zoom >= 0 && zoom <= 22)) throw new Fallo('dato.zoom', { zoom: props.zoom_min });
       if (tipo === 'zona') {
         const sustituye = props.sustituye === undefined || props.sustituye === '' ? SUSTITUYE_ZONA : listaDe(props.sustituye);
         const raras = sustituye.filter(s => !SUSTITUYE_ZONA.includes(s));
-        if (raras.length) throw new Error(`«sustituye»: ${raras.join(', ')} no vale (${SUSTITUYE_ZONA.join(', ')})`);
+        if (raras.length) throw new Fallo('dato.sustituye', { raras: raras.join(', '), valen: SUSTITUYE_ZONA.join(', ') });
         vistas.add(props.id);
         zonas.push({ id: props.id, desde, hasta, sustituye: new Set(sustituye), geometria: feature.geometry,
                      desde_texto: String(props.desde ?? ''), hasta_texto: String(props.hasta ?? '') });
         continue;
       }
       if (tipo === 'bioma') {
-        if (!props.bioma) throw new Error('falta «bioma»');
+        if (!props.bioma) throw new Fallo('dato.sin_bioma');
         // Entre «desde» y «pleno_desde» se va extendiendo; entre «pleno_hasta» y «hasta», retirando.
         const plenoDesde = props.pleno_desde ? periodo(leerFecha(String(props.pleno_desde)))[0] : desde;
         const plenoHasta = props.pleno_hasta ? periodo(leerFecha(String(props.pleno_hasta)))[1] : hasta;
-        if (!(desde <= plenoDesde && plenoDesde <= plenoHasta && plenoHasta <= hasta)) throw new Error('las fechas no van en orden (desde, pleno_desde, pleno_hasta, hasta)');
-        if ((props.pleno_desde && !props.desde) || (props.pleno_hasta && !props.hasta)) throw new Error('«pleno_desde» necesita «desde», y «pleno_hasta», «hasta»');
+        if (!(desde <= plenoDesde && plenoDesde <= plenoHasta && plenoHasta <= hasta)) throw new Fallo('dato.bioma_orden');
+        if ((props.pleno_desde && !props.desde) || (props.pleno_hasta && !props.hasta)) throw new Fallo('dato.bioma_plenos');
         vistas.add(props.id);
         biomas.push({ id: props.id, bioma: String(props.bioma), desde, pleno_desde: plenoDesde, pleno_hasta: plenoHasta, hasta, geometria: feature.geometry, feature });
         continue;
       }
-      if (props.ancho !== undefined && props.ancho !== '' && !(Number(props.ancho) > 0)) throw new Error(`ancho «${props.ancho}» no válido (en metros)`);
+      if (props.ancho !== undefined && props.ancho !== '' && !(Number(props.ancho) > 0)) throw new Fallo('dato.ancho', { ancho: props.ancho });
       vistas.add(props.id);
       salida.push({ id: props.id, tipo, desde, hasta, zoom: Math.floor(zoom), feature });
     } catch (error) {
-      avisos.push(`${donde}: ${error.message}`);
+      avisar(error);
     }
   }
   return salida;

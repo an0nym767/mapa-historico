@@ -9,6 +9,9 @@
  * navegador no puede con otro hilo, o el hilo falla, la misma función se llama
  * aquí, en el principal: más lento, pero sale lo mismo.
  */
+
+import { deOtroHilo, enPlano } from './fallos.js';
+
 export class Hilo {
   /**
    * @param {URL} url  el módulo del hilo
@@ -25,7 +28,7 @@ export class Hilo {
         const { trabajo } = this;
         this.trabajo = null;
         if (!trabajo) console.warn(`${nombre}: el otro hilo no ha podido con los datos`, data?.error);
-        else if (data?.error) trabajo.reject(new Error(data.error));
+        else if (data?.error) trabajo.reject(deOtroHilo(data.error));
         else trabajo.resolve(data);
       };
       this.hilo.onerror = error => this.sinHilo(error);
@@ -83,7 +86,7 @@ export function atenderMensajes(atender, pasar = () => []) {
       const respuesta = await atender(data);
       if (respuesta !== undefined) self.postMessage(respuesta, pasar(respuesta));
     } catch (error) {
-      self.postMessage({ error: String(error?.message || error) });
+      self.postMessage({ error: enPlano(error) || String(error) });
     }
   };
 }

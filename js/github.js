@@ -23,9 +23,10 @@ const CARPETAS_USADAS = ['config/', 'contenido/', 'base/'];
 const DESCARGAS_PARALELAS = 6;
 
 export class GitHubError extends Error {
-  constructor(tipo, mensaje, status) {
-    super(mensaje);
-    this.tipo = tipo; // 'token', 'repositorio', 'limite', 'red', 'escritura' u 'otro'
+  /** `detalle`: lo que se sabe de él, además de su tipo (que es el que tiene un texto en la app). */
+  constructor(tipo, detalle = '', status) {
+    super(detalle || tipo);
+    this.tipo = tipo; // 'token', 'repositorio', 'limite', 'red', 'escritura', 'demasiados' u 'otro'
     this.status = status;
   }
 }
@@ -63,17 +64,17 @@ export class GitHubRepo {
       throw new GitHubError('red', error.message);
     }
     if (response.ok) return raw ? response.blob() : response.json();
-    if (response.status === 401) throw new GitHubError('token', 'Token no válido o caducado', 401);
+    if (response.status === 401) throw new GitHubError('token', '', 401);
     const escribiendo = method !== 'GET';
     if (response.status === 404) {
       // Al escribir, GitHub contesta 404 (y no 403) si el token no tiene ese permiso en un repositorio privado.
-      throw new GitHubError(escribiendo ? 'escritura' : 'repositorio', 'Repositorio no encontrado o sin acceso', 404);
+      throw new GitHubError(escribiendo ? 'escritura' : 'repositorio', '', 404);
     }
     if (response.status === 403 || response.status === 429) {
       const sinCuota = response.headers.get('x-ratelimit-remaining') === '0';
-      throw new GitHubError(sinCuota ? 'limite' : escribiendo ? 'escritura' : 'token', 'Acceso denegado', response.status);
+      throw new GitHubError(sinCuota ? 'limite' : escribiendo ? 'escritura' : 'token', '', response.status);
     }
-    throw new GitHubError('otro', `Error ${response.status}`, response.status);
+    throw new GitHubError('otro', `GitHub: ${response.status}`, response.status);
   }
 
   /** Comprueba que el token da acceso al repositorio. */
@@ -90,7 +91,7 @@ export class GitHubRepo {
   /** Lista todos los archivos (blobs) del árbol, con su ruta, huella y tamaño. */
   async listBlobs(arbolSha) {
     const tree = await this.request(`/git/trees/${arbolSha}?recursive=1`);
-    if (tree.truncated) throw new GitHubError('otro', 'El repositorio tiene demasiados archivos para listarlos de una vez');
+    if (tree.truncated) throw new GitHubError('demasiados');
     return tree.tree.filter(e => e.type === 'blob').map(e => ({ ruta: e.path, sha: e.sha, size: e.size }));
   }
 

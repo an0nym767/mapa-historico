@@ -45,6 +45,33 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .boton-icono:hover { background: var(--papel-oscuro); }
 .boton-icono svg { width: 20px; height: 20px; }
 
+/* ── El buscador (buscador.js): debajo de la barra, por encima de lo demás ── */
+.buscar {
+  position: fixed; top: 64px; left: 12px; z-index: 18; width: min(440px, calc(100vw - 24px)); box-sizing: border-box;
+  display: flex; flex-direction: column; max-height: min(620px, calc(var(--alto-visible, 100vh) - 76px)); padding: 8px;
+  border-radius: var(--radio); background: var(--papel); box-shadow: var(--sombra);
+}
+.buscar[hidden] { display: none; }
+.buscar-texto { flex: none; width: 100%; box-sizing: border-box; padding: 9px 12px; border: 1px solid var(--borde); border-radius: 9px; background: #fffdf7; color: var(--tinta); font: 16px var(--letra-ui); }
+.buscar-lista { margin: 6px 0 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; }
+.buscar-lista:empty { display: none; }
+.buscar-lista li { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 2px 10px; padding: 7px 8px; border-radius: 8px; cursor: pointer; font-size: 14.5px; line-height: 1.3; }
+.buscar-lista li:hover { background: color-mix(in srgb, var(--papel-oscuro) 60%, transparent); }
+.buscar-lista li[aria-selected="true"] { background: var(--papel-oscuro); }
+.buscar-simbolo { display: grid; place-items: center; color: var(--tinta-suave); }
+.buscar-simbolo svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.buscar-simbolo img { width: 22px; height: 22px; }
+.buscar-nombre { min-width: 0; overflow-wrap: anywhere; }
+.buscar-nombre small { color: var(--tinta-suave); font-size: 12.5px; }
+.buscar-clase { display: none; }
+.buscar-anios { color: var(--tinta); font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
+.buscar-lista .lejos .buscar-anios { color: var(--tinta-suave); opacity: 0.8; }
+.buscar-nota { margin: 8px 8px 4px; color: var(--tinta-suave); font-size: 13px; line-height: 1.4; }
+.buscar-nota[hidden] { display: none; }
+/* Sin ratón no se puede pasar por encima del símbolo: lo que es va escrito debajo del nombre. */
+@media (hover: none) { .buscar-clase { display: block; } }
+@media (max-width: 700px) { .buscar { left: 6px; width: calc(100vw - 12px); top: 60px; } }
+
 /* ── Avisos breves ── */
 .aviso {
   /* Centrado con left y right (no con left: 50%, que dejaría a su texto solo media pantalla de ancho). */
@@ -129,7 +156,10 @@ body.deslizador-recogido { --alto-deslizador: 36px; }
 .panel-cerrar { width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; cursor: pointer; display: grid; place-items: center; }
 .panel-cerrar:hover { background: var(--papel-oscuro); }
 .panel-cerrar svg { width: 18px; height: 18px; }
-.panel-botones { display: flex; gap: 2px; }
+.panel-botones { display: flex; gap: 2px; margin-left: auto; }
+/* Las flechas para volver al elemento de antes (recorrido.js), delante de la categoría */
+.panel-recorrido { display: flex; margin: 0 -4px 0 -8px; }
+.panel-recorrido[hidden] { display: none; }
 /* Pantalla completa: todo el espacio, con el texto en una columna cómoda de leer */
 .panel.panel-completo {
   top: 0; left: 0; right: 0; bottom: 0; width: auto; max-height: none; z-index: 25; border-radius: 0;
@@ -196,16 +226,37 @@ body.deslizador-recogido { --alto-deslizador: 36px; }
 .aviso-mapa button { display: block; margin-top: 8px; padding: 5px 12px; border: 1px solid var(--borde); border-radius: 8px; background: var(--papel-oscuro); color: var(--tinta); font-size: 13px; cursor: pointer; }
 
 /* ── Ajustes ── */
-#ajustes, #editor { width: min(520px, 94vw); max-height: 90vh; padding: 0; border: 0; border-radius: 14px; background: var(--papel); color: var(--tinta); box-shadow: var(--sombra); }
-#ajustes::backdrop, #editor::backdrop { background: rgba(40, 30, 20, 0.35); }
+#ajustes, #editor, #atajos { width: min(520px, 94vw); max-height: 90vh; padding: 0; border: 0; border-radius: 14px; background: var(--papel); color: var(--tinta); box-shadow: var(--sombra); }
+#ajustes::backdrop, #editor::backdrop, #atajos::backdrop { background: rgba(40, 30, 20, 0.35); }
 .ajustes { padding: 14px 20px 18px; }
 .ajustes-cabecera { display: flex; justify-content: space-between; align-items: center; }
 .ajustes-cabecera h2 { margin: 0; font: 600 20px var(--letra-texto); }
 .ajustes-cerrar { width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; cursor: pointer; display: grid; place-items: center; }
 .ajustes-cerrar svg { width: 18px; height: 18px; }
+/* Descargar todo el mapa (descargas.js): lo primero, y que se vea */
+.ajustes-descarga { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; align-items: center; margin: 14px 0 16px; padding: 12px 14px 14px; border: 1px solid var(--borde); border-radius: 12px; background: var(--papel-oscuro); }
+.ajustes-descarga svg { grid-row: span 2; width: 34px; height: 34px; padding: 6px; border-radius: 50%; background: var(--tinta); fill: none; stroke: var(--papel); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.ajustes-descarga h3 { margin: 0; font: 600 15px var(--letra-ui); }
+.ajustes-descarga p { margin: 0; font-size: 13px; line-height: 1.4; }
+.ajustes-descarga progress { grid-column: 1 / -1; width: 100%; height: 10px; margin-top: 10px; accent-color: var(--tinta); }
+.ajustes-descarga button { grid-column: 1 / -1; margin-top: 10px; padding: 11px 14px; border: 1px solid var(--borde); border-radius: 9px; background: var(--papel); color: var(--tinta); font: 600 15px var(--letra-ui); cursor: pointer; }
+.ajustes-descarga button.principal { border-color: var(--tinta); background: var(--tinta); color: var(--papel); }
+.ajustes-descarga[data-fase="completo"] { padding-bottom: 12px; }
+.ajustes-descarga[data-fase="completo"] svg { background: #4d7a4a; }
 .ajustes-campo { display: flex; flex-direction: column; gap: 4px; margin: 12px 0; font-size: 14px; font-weight: 600; }
 .ajustes-casilla { display: flex; align-items: center; gap: 8px; margin: 12px 0; font-size: 14px; font-weight: 600; cursor: pointer; }
 .ajustes-casilla input { width: 18px; height: 18px; accent-color: var(--tinta); }
+p.ajustes-casilla { justify-content: space-between; cursor: auto; }
+p.ajustes-casilla label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+p.ajustes-casilla .ajustes-enlace { font-weight: 400; font-size: 13px; }
+.ajustes-casilla[hidden] { display: none; }
+/* La lista de atajos (atajos.js): más ancha que los demás diálogos, para que en un portátil se vea entera */
+#atajos { width: min(660px, 94vw); }
+.atajos table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.35; }
+.atajos th { padding: 7px 0 2px; text-align: left; font: 600 13px var(--letra-ui); color: var(--tinta-suave); }
+.atajos td { padding: 3px 0; vertical-align: top; border-top: 1px solid var(--borde); }
+.atajos td:first-child { width: 36%; padding-right: 12px; }
+.atajos kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border: 1px solid var(--borde); border-bottom-width: 2px; border-radius: 5px; background: var(--papel-oscuro); font: 600 12.5px var(--letra-ui); text-align: center; }
 .ajustes-campo input, .ajustes-campo select { font: 15px var(--letra-ui); font-weight: 400; padding: 8px 10px; border: 1px solid var(--borde); border-radius: 8px; background: #fffdf7; color: var(--tinta); }
 .ajustes-datos { border: 1px solid var(--borde); border-radius: 10px; padding: 4px 14px 10px; margin: 16px 0; }
 .ajustes-datos legend { font-weight: 600; padding: 0 6px; }
@@ -555,13 +606,13 @@ svg.visor-imagen { width: 94vw; height: 84vh; height: 84dvh; padding: 12px; bord
 /* Controles del mapa por debajo de la barra superior en pantallas estrechas */
 .maplibregl-ctrl-top-right { top: 4px; }
 /* La escala (js/escala.js): abajo a la izquierda, sobre el deslizador (como la leyenda de los biomas a la derecha).
-   Cuatro tramos alternos, oscuros y claros, con el 0, la mitad y el final encima. */
+   Cuatro tramos alternos, oscuros y claros, con el 0, la mitad y el final encima. Lo que mide la caja lo pone escala.js. */
 .maplibregl-ctrl-bottom-left { bottom: var(--abajo-izquierda); transition: bottom 0.2s; }
 /* El ⓘ de los créditos: en la misma fila que la leyenda, en la esquina (en el móvil, el deslizador lo tapaba). */
 .maplibregl-ctrl-bottom-right { bottom: var(--abajo-derecha); transition: bottom 0.2s; }
 .maplibregl-ctrl-bottom-right .maplibregl-ctrl { margin: 0 var(--margen-lado) 0 0; }
 .maplibregl-ctrl-bottom-left .escala {
-  margin: 0 0 0 var(--margen-lado); padding: 3px 18px 5px 10px; border-radius: 8px; pointer-events: none;
+  margin: 0 0 0 var(--margen-lado); padding: 3px 0 5px; box-sizing: border-box; border-radius: 8px; pointer-events: none;
   background: color-mix(in srgb, var(--papel) 88%, transparent); box-shadow: 0 1px 5px rgba(40, 30, 20, 0.16);
   color: var(--tinta); font: 11px/1 var(--letra-ui); font-variant-numeric: tabular-nums;
 }

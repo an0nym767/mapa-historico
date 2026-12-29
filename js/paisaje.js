@@ -38,7 +38,7 @@ const ANCHO = 2880;              // píxeles de la imagen para 360° (cuatro por
 const ANCHO_DEPRISA = 1440;      // y mientras se mueve el deslizador
 const FUERZA = 0.85;             // lo que pesa el color de un bioma; el resto, el papel del mapa
 const NORTE = 85.0511;           // la proyección de Mercator llega hasta aquí
-const ATRIBUCION = '<a href="https://doi.org/10.1038/s41597-020-0552-1" target="_blank" rel="noopener">Biomas: Beyer, Krapp &amp; Manica (2020)</a>';
+const ARTICULO = 'https://doi.org/10.1038/s41597-020-0552-1'; // de donde salen los biomas, para los créditos
 const FUENTES = ['paisaje-a', 'paisaje-b'], CAPAS = [...FUENTES, 'paisaje-atribucion'];
 
 const comoImagen = (pixeles, ancho) => new ImageData(new Uint8ClampedArray(pixeles.buffer), ancho);
@@ -55,9 +55,11 @@ export class Paisaje {
    * @param {{tierra: string, hielo: string}} colores  los del mapa: el del papel, para mezclar los de los biomas, y el del hielo (hielo.js)
    * @param signos  los signos del mapa (signos-capa.js), para las texturas
    * @param relojes  los del mapa (relojes.js), para las áreas de bioma
+   * @param {() => string} credito  el texto de los créditos, en el idioma de la app
    */
-  constructor(maplibregl, map, base, antesDe, colores, signos, relojes) {
+  constructor(maplibregl, map, base, antesDe, colores, signos, relojes, credito) {
     this.map = map;
+    this.credito = credito;
     this.signos = signos;
     this.base = base;
     this.antesDe = antesDe;
@@ -73,6 +75,14 @@ export class Paisaje {
     this.areas = new AreasBioma(maplibregl, map, antesDe, relojes);
     this.deLosDatos = { areas: [], biomas: [] };
     this.imagenesUltimo = new Ultimo(() => this.ponerImagenes(), 'biomas'); // pinta y pone el último par pedido
+  }
+
+  htmlCredito() { return `<a href="${ARTICULO}" target="_blank" rel="noopener">${this.credito()}</a>`; }
+
+  /** El idioma de la app ha cambiado: los créditos, en el de ahora (los enseña mapa.js). */
+  ponerCredito() {
+    const fuente = this.map.getSource('paisaje-atribucion');
+    if (fuente) fuente.attribution = this.htmlCredito();
   }
 
   /** Descarga los datos y prepara el otro hilo, una vez (aunque se pida otra mientras se descargan). */
@@ -182,7 +192,7 @@ export class Paisaje {
         this.map.addLayer({ id: capa, type: 'raster', source: capa, paint: { 'raster-opacity': capa === 'paisaje-a' ? 1 : 0, 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, this.antesDe);
       }
       // Las fuentes de imagen no llevan atribución: va en una fuente vacía con una capa invisible, que se ve con los biomas.
-      this.map.addSource('paisaje-atribucion', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: ATRIBUCION });
+      this.map.addSource('paisaje-atribucion', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: this.htmlCredito() });
       this.map.addLayer({ id: 'paisaje-atribucion', type: 'fill', source: 'paisaje-atribucion', paint: { 'fill-opacity': 0 } }, this.antesDe);
     }
     for (const capa of CAPAS) this.map.setLayoutProperty(capa, 'visibility', 'visible');

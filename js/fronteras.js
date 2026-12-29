@@ -57,9 +57,11 @@ import { cajaDeGeometria, listaDeCambios } from './encuadre.js';
 import { historico, leerFecha, periodo } from './fechas.js';
 import { Cosidas, MAR, SIN_ESTADO } from './fronteras-cosidas.js';
 import { SIEMPRE_ANTES, SIEMPRE_DESPUES } from './tiempo.js';
+import { Aviso, Fallo } from './fallos.js';
 import { cajasSeTocan, lineaFueraDe, poligonoEnCaja, poligonosDe, prepararZona, puntoEnPoligonos, puntoEnZona, tramoEnBorde } from './recorte.js';
 import { ejeParaNombre, pintarTrama, prepararTrama, prepararZonaDeTrama } from './trama.js';
 import { LADO_MINIMO, aligerar, areaKm2, enTrozo, partir, prepararIslas, repetirNombre } from './trozos.js';
+import { sitiosDeFranja } from './franjas.js';
 
 /** Paleta suave, a juego con el papel del mapa; los importadores reparten estos 8 colores. */
 // Sin azules: en tierra se confundirían con el mar.
@@ -81,6 +83,8 @@ const HB = 0, RELLENO = 1, OHM = 2, COSIDA = 3; // fuentes
 const SEPIA = '#543a2b', TINTAS = PALETA.map(color => [mezclar(color, SEPIA, 0.5), 0.55]);
 /** Cuántas tramas se guardan: MapLibre puede estar pidiendo aún teselas de la de antes. */
 const GUARDAR_TRAMAS = 8;
+/** Un trozo de menos de esto (la raíz de su superficie, en km) no repite el nombre a lo largo, por alargado que sea (franjas.js). */
+const LADO_FRANJA = 100;
 
 /** Arcos de un TopoJSON cuantizado → un Float32Array con todos los puntos en grados y dónde empieza cada arco. */
 function decodificar(topo) {
@@ -226,7 +230,7 @@ export class Fronteras {
     const cajas = this.cosidas.cajas();
     this.primeraCosida = this.piezas.length; // la pieza i de las cosidas es this.piezas[primeraCosida + i]
     // Un miembro que se llama como su agrupación («Kingdom of France» en «(Kingdom of France)») no escribe su nombre (sinNombre).
-    for (const pieza of this.cosidas.piezas) this.piezas.push({ ...pieza, fuente: COSIDA, n: pieza.n + desplazamientoCosidas, caja: cajas[pieza.i], arcos: [] });
+    for (const pieza of this.cosidas.piezas) this.piezas.push({ ...pieza, fuente: COSIDA, n: pieza.n + desplazamientoCosidas, caja: cajas[pieza.i], vista: this.cosidas.vistas[pieza.i], arcos: [] });
     // Nombres de las agrupaciones de Cliopatria (no tienen forma propia: la cubren sus miembros). Su id
     // («clio-grupo-…») sirve para renombrarlas u ocultarlas desde las correcciones.
     this.agrupaciones = cosidas.agrupaciones.map(([desde, hasta, n, lon, lat, z, tam, id]) => ({ desde, hasta, n: n + desplazamientoCosidas, lon, lat, z, tam, id }));
@@ -534,7 +538,8 @@ export class Fronteras {
       const suyos = escritos.get(suyo) || [], antes = this.repetidosDe.get(suyo);
       const iguales = (a, b, igual) => a.length === b.length && a.every((x, i) => igual(x, b[i]));
       if (antes && iguales(lista, antes.lista, (a, b) => a.k === b.k && a.trozos === b.trozos) && iguales(suyos, antes.suyos, (a, b) => a.lon === b.lon && a.lat === b.lat)) return antes.salida;
-      const salida = nombresSueltos(lista.flatMap(({ k, trozos }) => trozos.map(trozo => ({ trozo, recto: COMO_ESTADO.has(this.claseDe(this.piezas[k])), n: this.piezas[k].n }))), suyos);
+      const salida = nombresSueltos(lista.flatMap(({ k, trozos }) => trozos.map(trozo => ({ trozo, recto: COMO_ESTADO.has(this.claseDe(this.piezas[k])), n: this.piezas[k].n }))), suyos,
+        antes?.lista.flatMap(({ trozos }) => trozos));
       this.repetidosDe.set(suyo, { lista, suyos, salida });
       return salida;
     });
@@ -985,14 +990,14 @@ export class Fronteras {
     this.cache.clear();
     this.repetidosDe.clear();
     this.revision++;
-    const archivo = 'base/propio/fronteras.geojson';
+    const avisar = (id, que) => this.avisos.push(new Aviso('dato.forma', { archivo: 'base/propio/fronteras.geojson', id, que }));
     for (const f of this.propiasCrudas || []) {
       const p = f.properties || {};
       if (!p.id) continue;
       if (p.zona === 'si' || p.zona === true) {
         // Una zona: en sus años, dentro de ella mandan las formas propias (ver el principio del archivo).
         if (!poligonosDe(f.geometry).length) {
-          this.avisos.push(`${archivo}: la zona «${p.id}» necesita un polígono`);
+          avisar(p.id, new Fallo('dato.zona'));
           continue;
         }
         try {
@@ -1000,7 +1005,7 @@ export class Fronteras {
           const hasta = p.hasta ? periodo(leerFecha(String(p.hasta)))[1] : SIEMPRE_DESPUES;
           this.zonas.push({ id: p.id, desde, hasta, ...prepararZona(f.geometry) });
         } catch (error) {
-          this.avisos.push(`${archivo}: «${p.id}»: ${error.message}`);
+          avisar(p.id, error);
         }
         continue;
       }
@@ -1009,14 +1014,14 @@ export class Fronteras {
       const nombresPropios = Object.fromEntries(Object.entries(p).filter(([c, v]) => c.startsWith('nombre_') && v));
       const color = /^\d+$/.test(String(p.color ?? '').trim()) ? Number(p.color) % PALETA.length : null;
       const claseSuya = CLASES.indexOf(String(p.clase ?? '').trim());
-      if (p.clase && claseSuya < 0) this.avisos.push(`${archivo}: «${p.id}»: clase desconocida («${p.clase}»); vale una de: ${CLASES.join(', ')}`);
+      if (p.clase && claseSuya < 0) avisar(p.id, new Fallo('dato.clase', { clase: p.clase, valen: CLASES.join(', ') }));
       // Las formas nuevas no deberían llevar una id como las de la capa base («1500-castilla», «ohm-2798835»,
       // «clio-lydia-699ac»): si la lleva y no existe, casi seguro es una errata y la forma que se quería cambiar sigue igual.
       if (!deLaBase && /^(\d+(ac)?|ohm|clio)-/.test(p.id)) {
-        this.avisos.push(`${archivo}: «${p.id}» no es ninguna frontera de la capa base; ${p.ocultar === 'si' || !f.geometry ? 'no cambia nada' : 'se añade como forma nueva'}`);
+        avisar(p.id, new Fallo(p.ocultar === 'si' || !f.geometry ? 'dato.frontera_nada' : 'dato.frontera_nueva'));
       }
       if (grupo && color !== null && p.ocultar !== 'si') {
-        this.avisos.push(`${archivo}: «${p.id}» es el nombre de una agrupación, que no tiene forma ni color propios; el color no cambia nada`);
+        avisar(p.id, new Fallo('dato.agrupacion'));
       }
       if (deLaBase && !f.geometry && p.ocultar !== 'si') {
         // Sin geometría: solo cambia el nombre, el color o la clase, y la forma de la capa base se queda.
@@ -1033,7 +1038,7 @@ export class Fronteras {
         if (p.desde) desde = periodo(leerFecha(String(p.desde)))[0];
         if (p.hasta) hasta = periodo(leerFecha(String(p.hasta)))[1];
       } catch (error) {
-        this.avisos.push(`${archivo}: «${p.id}»: ${error.message}`);
+        avisar(p.id, error);
         continue;
       }
       // Una sustituta sin nombres, color ni precisión propios conserva los de la forma a la que sustituye (de una
@@ -1091,7 +1096,7 @@ export class Fronteras {
       const ids = new Set();
       for (const patron of s.patrones) {
         const encontradas = patron.endsWith('*') ? todas.filter(id => id.startsWith(patron.slice(0, -1))) : todas.filter(id => id === patron);
-        if (!encontradas.length) this.avisos.push(`geometrias.geojson: «${s.forma}» sustituye a «${patron}», que no es ninguna forma del mapa político`);
+        if (!encontradas.length) this.avisos.push(new Aviso('dato.forma', { archivo: 'geometrias.geojson', id: s.forma, que: new Fallo('dato.sustituye_nada', { patron }) }));
         encontradas.forEach(id => ids.add(id));
       }
       if (!ids.size || !(s.desde < s.hasta)) continue;
@@ -1351,19 +1356,48 @@ export function puntoParaNombre(geometria, enTierra = null, aproximado = false) 
 }
 
 /**
- * De los trozos de un territorio, los que repiten su nombre (trozos.js): dónde
- * va en cada uno, desde qué zoom (`z` y `otra`, para que los de los pueblos
- * también lo respeten) y su tamaño.
+ * Los nombres que repite un territorio (trozos.js): el de cada trozo que no lo
+ * tiene dentro y, en los alargados, los de los sitios a los que no llega ninguno
+ * (franjas.js). De cada uno, dónde va, desde qué zoom (`z` y `otra`, para que
+ * los de los pueblos también lo respeten) y su tamaño.
  * @param {{trozo: object, recto: boolean}[]} trozos  `recto`: se escribe como el de un estado, y no a lo largo de su territorio
  * @param {object[]} escritos  los nombres que ya tiene
+ * @param {object[]} [antes]  los trozos que tenía ese nombre en el último año que se pidió
  */
-function nombresSueltos(trozos, escritos) {
-  const sueltos = trozos.filter(({ trozo }) => !escritos.some(({ lon, lat }) => enTrozo(lon, lat, trozo))).map(suyo => {
-    const [lon, lat] = suyo.trozo.punto ??= sitioDelNombre(suyo.trozo);
-    return { ...suyo, lon, lat, lado: suyo.trozo.lado };
+function nombresSueltos(trozos, escritos, antes = []) {
+  const nuevos = trozos.flatMap(suyo => {
+    const { trozo } = suyo, dentro = escritos.filter(({ lon, lat }) => enTrozo(lon, lat, trozo)).map(({ lon, lat }) => [lon, lat]);
+    if (!dentro.length) trozo.punto ??= sitioDelNombre(trozo);
+    const suyos = dentro.length ? dentro : [trozo.punto];
+    return [
+      ...(dentro.length ? [] : [{ ...suyo, lon: trozo.punto[0], lat: trozo.punto[1], lado: trozo.lado }]),
+      ...sitiosDe(trozo, suyos, antes).map(sitio => ({ ...suyo, ...sitio, lado: trozo.lado / 2 })),
+    ];
   });
-  return repetirNombre(sueltos, escritos).map(({ trozo, recto, lon, lat, lado, z, ...resto }) => (
-    { ...resto, lon, lat, ...(recto ? {} : trozo.eje ??= ejeParaNombre(trozo.ligero, trozo.punto)), z, tam: Math.round(lado), otra: z }));
+  return repetirNombre(nuevos, escritos).map(({ trozo, recto, lon, lat, lado, ancho, z, ...resto }) => {
+    const clave = `${lon},${lat}`;
+    if (!recto) { trozo.ejes ??= {}; trozo.ejes[clave] ??= ejeParaNombre(trozo.ligero, [lon, lat], Boolean(ancho)); }
+    return { ...resto, lon, lat, ...(recto ? {} : trozo.ejes[clave]), z, tam: Math.round(lado), otra: z };
+  });
+}
+
+/**
+ * Los sitios de un trozo en los que se repite el nombre (franjas.js), a partir
+ * de los que ya hay en él. Si cambia un vecino, la forma es otra, aunque casi no
+ * se note: entonces valen los sitios de la de antes. Así se tarda menos al mover
+ * el deslizador, y los nombres no van bailando de un año a otro.
+ */
+function sitiosDe(trozo, puestos, antes) {
+  if (trozo.lado < LADO_FRANJA) return [];
+  trozo.sitios ??= new Map();
+  const clave = puestos.join();
+  if (!trozo.sitios.has(clave)) {
+    const [x0, y0, x1, y1] = trozo.caja, poco = 0.03 * Math.max(x1 - x0, y1 - y0);
+    const igual = antes.find(otro => otro.sitios && Math.abs(otro.lado - trozo.lado) < 0.03 * trozo.lado && otro.caja.every((v, i) => Math.abs(v - trozo.caja[i]) < poco));
+    const [, suyos] = [...igual?.sitios || []].find(([de]) => { const otros = de.split(',').map(Number); return otros.length === 2 * puestos.length && puestos.flat().every((v, i) => Math.abs(v - otros[i]) < poco); }) || [];
+    trozo.sitios.set(clave, suyos?.every(({ lon, lat }) => enTrozo(lon, lat, trozo)) ? suyos : sitiosDeFranja(trozo, puestos));
+  }
+  return trozo.sitios.get(clave);
 }
 
 /**

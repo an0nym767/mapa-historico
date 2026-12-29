@@ -23,6 +23,7 @@
 
 import { filasACsv } from './csv.js';
 import { fusionarTextos } from './diferencias.js';
+import { Fallo } from './fallos.js';
 import { comoGeoJson, esDeEsquema13, filaDeForma, rasgosEntre } from './formas.js';
 import { Aplicacion, FuenteSuperpuesta, TABLAS } from './paquete.js';
 
@@ -486,7 +487,7 @@ export function leerCambios(archivos) {
   const contenido = archivos.get(ARCHIVO_CAMBIOS);
   if (!contenido) return null;
   const { formato, cambios } = JSON.parse(new TextDecoder().decode(contenido));
-  if (!(formato <= 1) || !Array.isArray(cambios)) throw new Error('cambios.json: formato desconocido (¿de una versión más nueva de la app?)');
+  if (!(formato <= 1) || !Array.isArray(cambios)) throw new Fallo('paquete.cambios');
   return cambios.map(({ id, base, ahora, creado, cambiado }) => ({
     id, base, ahora, creado, cambiado,
     archivos: Object.fromEntries((ahora?.imagenes || []).filter(i => archivos.has(i.archivo)).map(i => [i.archivo, new Blob([archivos.get(i.archivo)])])),

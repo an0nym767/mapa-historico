@@ -214,11 +214,12 @@ function rectaMasLarga(anillos, px, py) {
  * cerca del centro: el punto más ancho de un territorio alargado puede quedar en
  * una punta, y el nombre parecería solo de esa parte.
  * @param {number[][][]} poligono  en grados
+ * @param {boolean} [ahi]  justo en el punto (un nombre que se repite en un territorio alargado, franjas.js)
  * @returns {{lon: number, lat: number, giro: number, largo: number}}  dónde va su centro, cuánto gira (en grados, hacia la
  *   derecha) y cuánto mide el sitio que hay (en vueltas al mundo, de 0 a 1)
  */
-export function ejeParaNombre(poligono, [lon, lat]) {
-  const anillos = enMercator(poligono), px = mercX(lon), py = mercY(lat), centro = centroDe(anillos), ancho = Math.max(1e-9, hastaElBorde(anillos, px, py));
+export function ejeParaNombre(poligono, [lon, lat], ahi = false) {
+  const anillos = enMercator(poligono), px = mercX(lon), py = mercY(lat), centro = ahi ? null : centroDe(anillos), ancho = Math.max(1e-9, hastaElBorde(anillos, px, py));
   let mejor = null;
   for (const parte of centro ? [0, 0.25, 0.5, 0.75, 1] : [0]) { // del punto más ancho al centro
     const x = px + parte * (centro ? centro.x - px : 0), y = py + parte * (centro ? centro.y - py : 0), sitio = parte ? hastaElBorde(anillos, x, y) : ancho;
@@ -227,7 +228,7 @@ export function ejeParaNombre(poligono, [lon, lat]) {
     const valor = recta.valor * Math.min(1, sitio / (ESTRECHO * ancho)) * (1 - PIERDE_LEJOS * lejos);
     if (!mejor || valor > mejor.valor) mejor = { ...recta, valor, x, y };
   }
-  const { giro, a, b } = mejor, corre = (a - b) / 2 * 0.7; // hacia el medio de lo que hay, sin llegar del todo: el punto era el más ancho
+  const { giro, a, b } = mejor, corre = ahi ? 0 : (a - b) / 2 * 0.7; // hacia el medio de lo que hay, sin llegar del todo: el punto era el más ancho
   const x = mejor.x + corre * Math.cos(giro * Math.PI / 180), y = mejor.y + corre * Math.sin(giro * Math.PI / 180);
   return { lon: x * 360 - 180, lat: Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180 / Math.PI, giro, largo: 2 * Math.min(a - corre, b + corre) };
 }

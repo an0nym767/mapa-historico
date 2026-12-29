@@ -1,10 +1,11 @@
 /**
- * Diálogo de ajustes: idioma, estilo de las fronteras, paisaje de fondo,
- * cuándo sale el aviso de las formas, conexión con el repositorio de datos (y si su token puede escribir), tus
- * elementos (añadir uno, lo que está a medias y los cambios de este
- * dispositivo), lo que se exporta para Claude, los elementos ocultos en este
- * dispositivo, los paquetes (vista previa y los que están solo aquí), medir el
- * rendimiento y avisos.
+ * Diálogo de ajustes: descargar todo el mapa para usarlo sin conexión, idioma,
+ * estilo de las fronteras, paisaje de fondo, cuándo sale el aviso de las
+ * formas, los atajos de teclado, conexión con el repositorio de datos (y si su
+ * token puede escribir), tus elementos (añadir uno, lo que está a medias y los
+ * cambios de este dispositivo), lo que se exporta para Claude, los elementos
+ * ocultos en este dispositivo, los paquetes (vista previa y los que están solo
+ * aquí), medir el rendimiento y avisos.
  *
  * La conexión (repositorio y token) se guarda solo en este dispositivo. El
  * token nunca se muestra después de guardarlo.
@@ -31,6 +32,10 @@ export class Ajustes {
    * @param {() => void} acciones.onDescargarCambios  los descarga en un archivo
    * @param {() => void} acciones.onIndice  exporta el índice de tus datos para Claude
    * @param {() => void} acciones.onPorTraducir  exporta para Claude los elementos con algo por traducir
+   * @param {() => void} acciones.onDescargar  descarga todo el mapa en este dispositivo
+   * @param {() => void} acciones.onPararDescarga
+   * @param {(encendidos: boolean) => void} acciones.onAtajos  enciende o apaga los atajos de teclado
+   * @param {() => void} acciones.onListaAtajos  enseña la lista de atajos
    * @param {() => void} acciones.onMedir  mide lo fluido que va el mapa en este dispositivo
    * @param {() => Promise<boolean|null>} acciones.onComprobarToken  pregunta a GitHub si el token puede escribir
    * @param {(ids: string[]|null) => void} acciones.onMostrar  vuelve a mostrar elementos ocultos (null: todos)
@@ -64,6 +69,49 @@ export class Ajustes {
     if (token) token.textContent = this.textoToken();
   }
 
+  /**
+   * Cómo va lo de tener todo el mapa en este dispositivo (el `estado` de descargas.js). Mientras
+   * descarga cambia a menudo: solo la cifra y la barra, y así el botón no pierde el foco.
+   */
+  ponerDescarga(descarga) {
+    if (!this.estado) return;
+    this.estado.descarga = descarga;
+    const caja = this.dialogo.querySelector('.ajustes-descarga');
+    if (!caja) return;
+    if (caja.dataset.fase !== descarga.fase || descarga.fase !== 'bajando') { caja.outerHTML = this.dibujoDescarga(); this.escucharDescarga(); return; }
+    caja.querySelector('p').textContent = this.textoDescarga();
+    caja.querySelector('progress').value = descarga.hechos / descarga.total;
+  }
+
+  textoDescarga() {
+    const { cfg, estado: { descarga: { fase, error, hechos, total, ocupa } } } = this;
+    if (fase === 'bajando') return cfg.t('descarga.bajando', { hechos: this.megas(hechos), total: this.megas(total) });
+    return cfg.t(`descarga.${(fase === 'falta' && error) || fase}`, { mb: this.megas(ocupa, 0) });
+  }
+
+  megas(bytes = 0, decimales = 1) {
+    return (bytes / 1e6).toLocaleString(this.cfg.idioma, { minimumFractionDigits: decimales, maximumFractionDigits: decimales });
+  }
+
+  dibujoDescarga() {
+    const { cfg, estado: { descarga: { fase, bytes, hechos, total, empezada } } } = this;
+    const dibujo = fase === 'completo' ? 'M5 12.5l4.5 4.5L19 7.5' : 'M12 4v11M7 10.5l5 5 5-5M5 20h14';
+    const boton = { falta: cfg.t(empezada ? 'descarga.seguir' : 'descarga.boton', { mb: this.megas(Math.max(bytes, 1e5)) }), bajando: cfg.t('descarga.parar') }[fase];
+    return `<section class="ajustes-descarga" data-fase="${fase}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${dibujo}"/></svg>
+          <h3>${escapar(cfg.t('descarga.titulo'))}</h3>
+          <p>${escapar(this.textoDescarga())}</p>
+          ${fase === 'bajando' ? `<progress max="1" value="${hechos / total}"></progress>` : ''}
+          ${boton ? `<button type="button" class="${fase === 'falta' ? 'principal' : ''}">${escapar(boton)}</button>` : ''}
+        </section>`;
+  }
+
+  /** Su botón va aparte de los demás, que se apagan mientras uno de ellos trabaja. */
+  escucharDescarga() {
+    const { fase } = this.estado.descarga;
+    this.dialogo.querySelector('.ajustes-descarga button')?.addEventListener('click', () => this.acciones[fase === 'bajando' ? 'onPararDescarga' : 'onDescargar']());
+  }
+
   /** Lo que puede hacer el token de este dispositivo: leer y escribir, solo leer, o aún no se sabe. */
   textoToken() {
     const { cfg, estado } = this;
@@ -91,6 +139,8 @@ export class Ajustes {
           <h2>${escapar(cfg.t('ajustes.titulo'))}</h2>
           <button type="submit" class="ajustes-cerrar" aria-label="${escapar(cfg.t('panel.cerrar'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
         </header>
+
+        ${this.dibujoDescarga()}
 
         <label class="ajustes-campo">${escapar(cfg.t('ajustes.idioma'))}
           <select name="idioma">${opciones}</select>
@@ -120,6 +170,11 @@ export class Ajustes {
           <select name="avisoFormas">${MODOS_AVISO.map(v =>
             `<option value="${v}" ${v === estado.avisoFormas ? 'selected' : ''}>${escapar(cfg.t(`ajustes.aviso_formas_${v}${estado.conRaton ? '' : '_dedo'}`))}</option>`).join('')}</select>
         </label>
+
+        <p class="ajustes-casilla" ${estado.conRaton ? '' : 'hidden'}>
+          <label><input type="checkbox" name="atajos" ${estado.atajos ? 'checked' : ''}> ${escapar(cfg.t('ajustes.atajos'))}</label>
+          <button type="button" data-accion="lista-atajos" class="ajustes-enlace">${escapar(cfg.t('ajustes.atajos_lista'))}</button>
+        </p>
 
         <fieldset class="ajustes-datos">
           <legend>${escapar(cfg.t('ajustes.datos'))}</legend>
@@ -214,6 +269,7 @@ export class Ajustes {
         <p class="ajustes-version">${escapar(cfg.t('ajustes.version', { v: estado.version }))}</p>
       </form>`;
 
+    this.escucharDescarga();
     const form = this.dialogo.querySelector('form');
     form.idioma.addEventListener('change', () => this.acciones.onIdioma(form.idioma.value));
     form.fronteras.addEventListener('change', () => this.acciones.onFronteras?.(form.fronteras.value));
@@ -225,6 +281,7 @@ export class Ajustes {
     form.relieve.addEventListener('change', () => this.acciones.onRelieve?.(form.relieve.checked));
     form.ahorro.addEventListener('change', () => this.acciones.onAhorro?.(form.ahorro.checked));
     form.avisoFormas.addEventListener('change', () => this.acciones.onAvisoFormas?.(form.avisoFormas.value));
+    form.atajos.addEventListener('change', () => this.acciones.onAtajos?.(form.atajos.checked));
     form.querySelectorAll('[data-accion]').forEach(boton => boton.addEventListener('click', () => this.ejecutar(boton.dataset.accion, form, boton)));
     form.paquete.addEventListener('change', () => {
       const archivo = form.paquete.files[0];
@@ -279,6 +336,9 @@ export class Ajustes {
       } else if (accion === 'por-traducir') {
         this.dialogo.close();
         this.acciones.onPorTraducir?.();
+      } else if (accion === 'lista-atajos') {
+        this.dialogo.close();
+        this.acciones.onListaAtajos?.();
       } else if (accion === 'medir') {
         this.dialogo.close();
         this.acciones.onMedir?.();

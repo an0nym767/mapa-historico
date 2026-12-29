@@ -184,6 +184,23 @@ export function teselaFranja({ poligonos, color, km }, z, x, y) {
   return imagen;
 }
 
+/**
+ * Una imagen (ImageData) como ImageBitmap para MapLibre, con los colores ya
+ * multiplicados por su opacidad, que es como los quiere la tarjeta gráfica. Si
+ * no se dice nada, cada navegador hace lo suyo: Chrome los multiplica y Firefox
+ * los deja como están, y allí todo lo transparente salía con el color entero (la
+ * franja, muy clara por los lados y con el borde en escalera). Multiplicados
+ * aquí, y pidiendo que no se toquen ('none'), sale igual en todos.
+ */
+export function comoMapaDeBits(imagen) {
+  const { data } = imagen;
+  for (let i = 0; i < data.length; i += 4) {
+    const alfa = data[i + 3] / 255;
+    if (alfa < 1) for (let k = i; k < i + 3; k++) data[k] = Math.round(data[k] * alfa);
+  }
+  return createImageBitmap(imagen, { premultiplyAlpha: 'none' });
+}
+
 // ── En otro hilo ──────────────────────────────────────────────────────────
 
 let trazos = []; // las manchas de las que se piden franjas
@@ -197,7 +214,7 @@ export async function atender(mensaje) {
   if (mensaje.trazos) { trazos = mensaje.trazos; return undefined; }
   if (mensaje.franja) {
     const [i, z, x, y] = mensaje.franja;
-    return { tesela: await createImageBitmap((trazos[i] && teselaFranja(trazos[i], z, x, y)) || new ImageData(1, 1)) };
+    return { tesela: await comoMapaDeBits((trazos[i] && teselaFranja(trazos[i], z, x, y)) || new ImageData(1, 1)) };
   }
   const { lienzo, coordenadas } = pintarSilueta(mensaje.geometria, mensaje.color, mensaje.km);
   const blob = lienzo.convertToBlob ? await lienzo.convertToBlob({ type: 'image/png' })

@@ -6,12 +6,16 @@
  * Mide en el centro del mapa, que es lo que se está mirando: en el globo (y
  * en Mercator lejos del ecuador) la escala cambia de un sitio a otro. Si el
  * centro no cae sobre la Tierra, la barra se esconde.
+ *
+ * La barra se alarga y se acorta con el zoom, pero su caja no: mide siempre lo
+ * que le diga la app (ponerAncho), que es quien sabe el hueco que hay junto al
+ * deslizador. Así no cambia de sitio al acercarse o alejarse.
  */
 
-const ANCHO_MAXIMO = 120; // píxeles; en una pantalla estrecha, menos (ver anchoMaximo)
-
-/** En el móvil, la escala más corta: así cabe abajo del todo junto a la pastilla del deslizador recogido. */
-const anchoMaximo = () => Math.min(ANCHO_MAXIMO, Math.round(innerWidth / 4.5));
+/** Lo que mide la caja: como mucho, y si nadie dice otra cosa (en una pantalla estrecha, menos). */
+export const ANCHO_CAJA = 156;
+const anchoSuelta = () => Math.min(ANCHO_CAJA, Math.round(innerWidth * 0.3));
+const AIRE_IZQUIERDA = 10, AIRE_DERECHA = 26; // de la caja a la barra; a la derecha asoma la mitad del último número, con su unidad
 const TRAMOS = 4;
 
 /** Distancia en metros entre dos puntos {lng, lat} (fórmula del semiverseno). */
@@ -32,6 +36,14 @@ export class Escala {
   constructor(idioma) {
     this.idioma = idioma;
     this.pendiente = false;
+    this.ancho = 0; // el de la caja, si lo ha dicho la app
+  }
+
+  /** Lo que mide la caja, en píxeles (0: lo de siempre, según la pantalla). La barra más larga es la que cabe en ella. */
+  ponerAncho(ancho) {
+    if (this.ancho === ancho) return;
+    this.ancho = ancho;
+    this.actualizar();
   }
 
   onAdd(map) {
@@ -69,16 +81,18 @@ export class Escala {
     const valida = Number.isFinite(porPixel) && porPixel > 0 && porPixel < 2e5;
     this.contenedor.hidden = !valida;
     if (!valida) return;
-    const total = redondo(porPixel * anchoMaximo());
+    const caja = this.ancho || anchoSuelta(), total = redondo(porPixel * (caja - AIRE_IZQUIERDA - AIRE_DERECHA));
     // Mientras se mueve el mapa, casi siempre queda igual: entonces no se toca la página (medir los textos obliga a recolocarla).
-    const ancha = Math.round(total / porPixel), puesta = [total, ancha, this.idioma()].join();
+    const ancha = Math.round(total / porPixel), puesta = [caja, total, ancha, this.idioma()].join();
     if (puesta === this.puesta) return;
     this.puesta = this.contenedor.isConnected ? puesta : ''; // antes de estar en la página, los textos no se pueden medir
     const enKm = total >= 1000;
     const unidad = enKm ? 'km' : 'm';
     const valor = v => (enKm ? v / 1000 : v).toLocaleString(this.idioma(), { maximumFractionDigits: 2 });
+    Object.assign(this.contenedor.style, { width: `${caja}px`, paddingLeft: `${AIRE_IZQUIERDA}px`, paddingRight: `${AIRE_DERECHA}px` });
     this.contenedor.querySelector('.escala-barra').style.width = `${ancha}px`;
     const textos = this.contenedor.querySelector('.escala-textos');
+    textos.style.width = `${ancha + 2}px`; // la barra, con su borde
     textos.innerHTML = [0, total / 2, total]
       .map((v, i) => `<span style="left: ${i * 50}%">${valor(v)}${i === 2 ? ` ${unidad}` : ''}</span>`).join('');
     // Con la barra corta (o números largos), el número de la mitad se montaría sobre el del final: entonces no se pone.

@@ -18,11 +18,15 @@
   <header class="barra">
     <h1 id="titulo"></h1>
     <span id="modo-ejemplo" class="etiqueta-ejemplo" hidden></span>
+    <button type="button" id="boton-buscar" class="boton-icono">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
+    </button>
     <button type="button" id="boton-ajustes" class="boton-icono">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
     </button>
   </header>
 
+  <div id="buscador" class="buscar" role="search" hidden></div>
   <div id="aviso" class="aviso" role="status" hidden></div>
   <div id="vista-previa" class="vista-previa" role="status" hidden></div>
   <aside id="panel" class="panel" hidden></aside>
@@ -30,6 +34,7 @@
   <dialog id="ajustes"></dialog>
   <dialog id="editor"></dialog>
   <dialog id="visor"></dialog>
+  <dialog id="atajos"></dialog>
 
   <div id="carga" class="carga">
     <div class="carga-caja">

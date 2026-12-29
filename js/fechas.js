@@ -13,6 +13,8 @@
  * (proléptico antes de 1582), como dice el esquema.
  */
 
+import { Fallo } from './fallos.js';
+
 // ── Numeración de años ────────────────────────────────────────────────────
 
 /** Año histórico (sin año 0) → año astronómico. */
@@ -34,20 +36,20 @@ const PRECISIONES = ['', 'decada', 'siglo', 'milenio'];
 
 /**
  * Lee una fecha del esquema con su precisión y su marca de aproximada.
- * Lanza un Error con un mensaje claro si la fecha no es válida.
+ * Lanza un Fallo que dice por qué si la fecha no es válida.
  * @returns {{anio: number, mes: number|null, dia: number|null, precision: string, aprox: boolean}}
  */
 export function leerFecha(texto, precision = '', aprox = '') {
   const m = /^(-?)(\d+)(?:-(\d{2}))?(?:-(\d{2}))?$/.exec(texto.trim());
-  if (!m) throw new Error(`fecha mal escrita: «${texto}»`);
+  if (!m) throw new Fallo('dato.fecha', { fecha: texto });
   const anio = Number(m[2]) * (m[1] ? -1 : 1);
   const mes = m[3] ? Number(m[3]) : null;
   const dia = m[4] ? Number(m[4]) : null;
-  if (anio === 0) throw new Error('no existe el año 0');
-  if (mes !== null && (mes < 1 || mes > 12)) throw new Error(`mes no válido en «${texto}»`);
-  if (dia !== null && (dia < 1 || dia > diasMes(astro(anio), mes))) throw new Error(`día no válido en «${texto}»`);
-  if (!PRECISIONES.includes(precision)) throw new Error(`precisión no válida: «${precision}»`);
-  if (precision && mes !== null) throw new Error(`con precisión «${precision}» la fecha debe ser solo un año`);
+  if (anio === 0) throw new Fallo('dato.anio_cero');
+  if (mes !== null && (mes < 1 || mes > 12)) throw new Fallo('dato.mes', { fecha: texto });
+  if (dia !== null && (dia < 1 || dia > diasMes(astro(anio), mes))) throw new Fallo('dato.dia', { fecha: texto });
+  if (!PRECISIONES.includes(precision)) throw new Fallo('dato.precision', { precision });
+  if (precision && mes !== null) throw new Fallo('dato.precision_anio', { precision });
   return { anio, mes, dia, precision, aprox: aprox === 'si' };
 }
 

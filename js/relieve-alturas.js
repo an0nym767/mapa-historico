@@ -11,6 +11,7 @@
  * alturas de sus teselas van multiplicadas (`realce`): solo sirven para sombrear.
  */
 
+import { Fallo } from './fallos.js';
 import { leerZip } from './zip.js';
 
 export const ZOOM_APP = 4;    // hasta dónde llegan las teselas de la app
@@ -66,7 +67,7 @@ function tesela4(x, y) {
 
 /** Las alturas de una tesela de una región, o null si no la tiene. */
 async function teselaDe(region, z, x, y) {
-  if (!region.blob) throw new Error(`falta base/propio/relieve/${region.id}.zip`);
+  if (!region.blob) throw new Fallo('dato.falta', { archivo: `base/propio/relieve/${region.id}.zip` });
   region.teselas ??= region.blob.arrayBuffer().then(leerZip); // z/x/y.webp → bytes
   const bytes = (await region.teselas).get(`${z}/${x}/${y}.webp`);
   return bytes ? alturasDe(new Blob([bytes], { type: 'image/webp' })) : null;

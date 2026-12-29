@@ -225,7 +225,10 @@ export class Cosidas {
     return bordes.map(b => b.poligono);
   }
 
-  /** La caja [oeste, sur, este, norte] de cada pieza, en todos sus años. */
+  /**
+   * La caja [oeste, sur, este, norte] de cada pieza, en todos sus años. Deja en `vistas` desde cuándo y hasta cuándo se ve
+   * algo de ella: a veces, menos de lo que dicen sus fechas, porque la tapan otras.
+   */
   cajas() {
     const { coords, inicio } = this.lineas, n = inicio.length - 1;
     const deArco = new Float32Array(n * 4);
@@ -241,13 +244,16 @@ export class Cosidas {
       deArco.set([x0, y0, x1, y1], a * 4);
     }
     const salida = this.piezas.map(() => [Infinity, Infinity, -Infinity, -Infinity]);
+    this.vistas = this.piezas.map(() => [Infinity, -Infinity]);
     for (let k = 0; k < this.tramos.length; k += 5) {
       const arco = this.tramos[k], desde = this.cortes[this.tramos[k + 3]], hasta = this.cortes[this.tramos[k + 4]] ?? this.hasta;
       for (const pista of [this.tramos[k + 1], this.tramos[k + 2]]) {
         if (pista < 0) continue;
         for (let i = this.pistas[pista]; i < this.pistas[pista + 1]; i++) {
           if (this.piezas[i].hasta <= desde || hasta <= this.piezas[i].desde) continue;
-          const caja = salida[i];
+          const caja = salida[i], vista = this.vistas[i];
+          vista[0] = Math.min(vista[0], Math.max(desde, this.piezas[i].desde));
+          vista[1] = Math.max(vista[1], Math.min(hasta, this.piezas[i].hasta));
           for (let q = 0; q < 2; q++) {
             if (deArco[arco * 4 + q] < caja[q]) caja[q] = deArco[arco * 4 + q];
             if (deArco[arco * 4 + q + 2] > caja[q + 2]) caja[q + 2] = deArco[arco * 4 + q + 2];

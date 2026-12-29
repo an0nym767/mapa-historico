@@ -18,6 +18,7 @@
 
 import { csvToObjects, filasACsv, parseCsv } from './csv.js';
 import { tipoPorExtension } from './datos.js';
+import { Aviso, Fallo } from './fallos.js';
 import { leerZip, sinCarpetaRaiz } from './zip.js';
 
 /**
@@ -77,7 +78,7 @@ const enTexto = datos => (typeof datos === 'string' ? datos : new TextDecoder().
  */
 export async function leerPaquete(archivo, nombre = archivo.name || '') {
   const archivos = sinCarpetaRaiz(await leerZip(await archivo.arrayBuffer()));
-  if (!archivos.has('paquete.csv')) throw new Error('falta paquete.csv: no parece un paquete del mapa');
+  if (!archivos.has('paquete.csv')) throw new Fallo('paquete.sin_cabecera');
   const cabecera = Object.fromEntries(csvToObjects(enTexto(archivos.get('paquete.csv'))).map(f => [f.clave, f.valor]));
   const altas = [];
   for (const [tabla, { clave }] of Object.entries(TABLAS)) {
@@ -93,7 +94,7 @@ export async function leerPaquete(archivo, nombre = archivo.name || '') {
 
 /**
  * Aplica un paquete (leerPaquete) sobre `fuenteBase`, sin guardar nada.
- * @returns {Promise<{fuente, cabecera, cuenta: {alta, cambio, baja}, problemas: string[], tocados: {elemento, panel}[], cambiaAlgo: () => Promise<boolean>}>}
+ * @returns {Promise<{fuente, cabecera, cuenta: {alta, cambio, baja}, problemas: (Aviso|string)[], tocados: {elemento, panel}[], cambiaAlgo: () => Promise<boolean>}>}
  *   `tocados`: elementos (y paneles) que el paquete añade o cambia, en orden, para enseñarlos; `cambiaAlgo`: si los
  *   datos con él son distintos de los de antes.
  */
@@ -207,18 +208,18 @@ export class Aplicacion {
     for (const columna of columnas) if (!actual.cabecera.includes(columna)) actual.cabecera.push(columna);
     for (const fila of filas) {
       const id = claveDe(clave, fila);
-      const donde = `${nombre}.csv, fila ${fila._fila ?? '?'} (${id})`;
+      const mal = (que, datos) => this.problemas.push(new Aviso('dato.fila_id', { archivo: `${nombre}.csv`, fila: fila._fila ?? '?', id, que: new Fallo(que, datos) }));
       const accion = fila.accion;
-      if (!ACCIONES.includes(accion)) { this.problemas.push(`${donde}: acción «${accion}» no válida`); continue; }
+      if (!ACCIONES.includes(accion)) { mal('paquete.accion', { accion }); continue; }
       const existente = actual.filas.find(f => clave.every(c => (f[c] || '') === (fila[c] || '')));
       if (accion === 'alta') {
-        if (existente) { this.problemas.push(`${donde}: ya existe`); continue; }
+        if (existente) { mal('paquete.ya_existe'); continue; }
         const nueva = {};
         for (const c of actual.cabecera) nueva[c] = fila[c] || '';
         actual.filas.push(nueva);
         this.distinto = true;
       } else if (accion === 'cambio') {
-        if (!existente) { this.problemas.push(`${donde}: no existe`); continue; }
+        if (!existente) { mal('paquete.no_existe'); continue; }
         for (const [c, valor] of Object.entries(fila)) {
           if (c === 'accion' || c === '_fila' || clave.includes(c) || !valor) continue;
           const nuevo = valor === VACIAR ? '' : valor;
@@ -226,7 +227,7 @@ export class Aplicacion {
           existente[c] = nuevo;
         }
       } else {
-        if (!existente) { this.problemas.push(`${donde}: no existe`); continue; }
+        if (!existente) { mal('paquete.no_existe'); continue; }
         actual.filas.splice(actual.filas.indexOf(existente), 1);
         this.distinto = true;
         await this.cascada(nombre, existente);
@@ -274,7 +275,7 @@ export class Aplicacion {
     try {
       nuevas = JSON.parse(texto).features || [];
     } catch (error) {
-      this.problemas.push(`${nombre}.geojson: no es un GeoJSON válido (${error.message})`);
+      this.problemas.push(new Aviso('dato.archivo', { archivo: `${nombre}.geojson`, que: new Fallo('dato.geojson', { detalle: error.message }) }));
       return;
     }
     await this.rasgos(nombre, nuevas);
@@ -287,15 +288,15 @@ export class Aplicacion {
       const props = { ...(feature.properties || {}) };
       const accion = props.accion;
       delete props.accion;
-      const donde = `${nombre}.geojson, «${props.id}»`;
+      const mal = (que, datos) => this.problemas.push(new Aviso('dato.forma', { archivo: `${nombre}.geojson`, id: props.id, que: new Fallo(que, datos) }));
       const existente = features.find(x => x.properties?.id === props.id);
       if (accion === 'alta') {
-        if (existente) { this.problemas.push(`${donde}: ya existe`); continue; }
+        if (existente) { mal('paquete.ya_existe'); continue; }
         features.push({ ...feature, properties: props });
         this.distinto = true;
         if (nombre === 'geometrias') this.tocar(props.elemento_id);
       } else if (accion === 'cambio') {
-        if (!existente) { this.problemas.push(`${donde}: no existe`); continue; }
+        if (!existente) { mal('paquete.no_existe'); continue; }
         const antes = JSON.stringify([existente.properties, existente.geometry]);
         existente.properties = { ...(existente.properties || {}) };
         for (const [c, valor] of Object.entries(props)) {
@@ -306,11 +307,11 @@ export class Aplicacion {
         if (JSON.stringify([existente.properties, existente.geometry]) !== antes) this.distinto = true;
         if (nombre === 'geometrias') this.tocar(existente.properties.elemento_id);
       } else if (accion === 'baja') {
-        if (!existente) { this.problemas.push(`${donde}: no existe`); continue; }
+        if (!existente) { mal('paquete.no_existe'); continue; }
         features.splice(features.indexOf(existente), 1);
         this.distinto = true;
       } else {
-        this.problemas.push(`${donde}: acción «${accion}» no válida`);
+        mal('paquete.accion', { accion });
         continue;
       }
       this.cuenta[accion]++;
