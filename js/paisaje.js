@@ -77,7 +77,11 @@ export class Paisaje {
     this.imagenesUltimo = new Ultimo(() => this.ponerImagenes(), 'biomas'); // pinta y pone el último par pedido
   }
 
-  htmlCredito() { return `<a href="${ARTICULO}" target="_blank" rel="noopener">${this.credito()}</a>`; }
+  /** «Biomas: » y los autores, que enlazan a su artículo. */
+  htmlCredito() {
+    const [, que = '', autores] = /^([^:]*: )?(.*)$/.exec(this.credito());
+    return `${que}<a href="${ARTICULO}" target="_blank" rel="noopener">${autores}</a>`;
+  }
 
   /** El idioma de la app ha cambiado: los créditos, en el de ahora (los enseña mapa.js). */
   ponerCredito() {

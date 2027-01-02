@@ -11,6 +11,7 @@
  * token nunca se muestra después de guardarlo.
  */
 
+import { conTecla } from './atajos.js';
 import { MODOS_AVISO } from './puntero.js';
 
 const escapar = texto => String(texto).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -137,7 +138,7 @@ export class Ajustes {
       <form method="dialog" class="ajustes">
         <header class="ajustes-cabecera">
           <h2>${escapar(cfg.t('ajustes.titulo'))}</h2>
-          <button type="submit" class="ajustes-cerrar" aria-label="${escapar(cfg.t('panel.cerrar'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+          <button type="submit" class="ajustes-cerrar" aria-label="${escapar(cfg.t('panel.cerrar'))}" title="${escapar(conTecla(cfg.t('panel.cerrar'), 'ajustes'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
         </header>
 
         ${this.dibujoDescarga()}

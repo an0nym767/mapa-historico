@@ -57,6 +57,8 @@ mapa.acercar,Acercar,Zoom in,Hineinzoomen
 mapa.alejar,Alejar,Zoom out,Herauszoomen
 mapa.fuentes,Fuentes del mapa,Map sources,Quellen der Karte
 credito.relieve,Relieve: GEBCO_2026 Grid,Relief: GEBCO_2026 Grid,Relief: GEBCO_2026 Grid
+credito.base,"Costas, ríos y lagos:","Coastlines, rivers and lakes:","Küsten, Flüsse und Seen:"
+credito.fronteras,Fronteras y pueblos:,Borders and peoples:,Grenzen und Völker:
 credito.hielo,"Hielo y costas de la prehistoria: ICE-6G_C (Peltier, Argus y Drummond, 2015), Spratt y Lisiecki (2016), GEBCO","Ice and prehistoric coastlines: ICE-6G_C (Peltier, Argus and Drummond, 2015), Spratt and Lisiecki (2016), GEBCO","Eis und Küsten der Vorgeschichte: ICE-6G_C (Peltier, Argus und Drummond, 2015), Spratt und Lisiecki (2016), GEBCO"
 credito.biomas,"Biomas: Beyer, Krapp y Manica (2020)","Biomes: Beyer, Krapp and Manica (2020)","Biome: Beyer, Krapp und Manica (2020)"
 tipo.evento,Evento,Event,Ereignis
@@ -81,6 +83,9 @@ panel.siguiente,Siguiente,Next,Weiter
 panel.cerrar,Cerrar,Close,Schließen
 panel.atras,Atrás: {titulo},Back: {titulo},Zurück: {titulo}
 panel.adelante,Adelante: {titulo},Forward: {titulo},Vor: {titulo}
+panel.el_mismo,este mismo elemento,this same item,dieses Element
+panel.sin_atras,No hay ningún elemento anterior al que volver.,There is no previous item to go back to.,"Es gibt kein vorheriges Element, zu dem man zurück könnte."
+panel.sin_adelante,No hay ningún elemento siguiente.,There is no next item.,Es gibt kein nächstes Element.
 panel.ampliar,Pantalla completa,Full screen,Vollbild
 panel.reducir,Salir de la pantalla completa,Exit full screen,Vollbild verlassen
 panel.fuentes,Fuentes,Sources,Quellen
@@ -163,14 +168,14 @@ buscar.clase.lugar,Lugar,Place,Ort
 atajos.titulo,Atajos de teclado,Keyboard shortcuts,Tastenkürzel
 atajos.nota,No hacen nada mientras escribes. Al dibujar una forma valen las letras de sus herramientas.,"They do nothing while you type. When you draw a shape, the letters of its tools apply.",Beim Tippen tun sie nichts. Beim Zeichnen einer Form gelten die Buchstaben ihrer Werkzeuge.
 atajos.mayus,Mayús,Shift,Umschalt
-atajos.raton,Arrastrar con el botón derecho (o con Ctrl),Drag with the right button (or with Ctrl),Mit der rechten Maustaste ziehen (oder mit Strg)
 atajos.grupo.mapa,Mapa,Map,Karte
 atajos.buscar,Buscar,Search,Suchen
-atajos.mover,Mover el mapa (después de pulsar en él),Move the map (after clicking on it),Karte bewegen (nach einem Klick darauf)
+atajos.mover,Mover el mapa,Move the map,Karte bewegen
 atajos.zoom,Acercar y alejar,Zoom in and out,Hinein- und herauszoomen
-atajos.inclinar,Inclinar el mapa,Tilt the map,Karte neigen
+atajos.inclinar,Inclinar el mapa (o arrastrar con el botón derecho),Tilt the map (or drag with the right button),Karte neigen (oder mit der rechten Maustaste ziehen)
 atajos.fronteras,Mostrar u ocultar las fronteras,Show or hide the borders,Grenzen ein- oder ausblenden
 atajos.biomas,Mostrar u ocultar los biomas,Show or hide the biomes,Biome ein- oder ausblenden
+atajos.leyenda,Plegar o desplegar la leyenda de los biomas,Fold or unfold the legend of the biomes,Legende der Biome ein- oder ausklappen
 atajos.relieve,Mostrar u ocultar el relieve,Show or hide the relief,Relief ein- oder ausblenden
 atajos.grupo.tiempo,Tiempo,Time,Zeit
 atajos.tiempo,"Una marca de la regla atrás o adelante (con Mayús, diez)","One mark of the ruler back or forward (with Shift, ten)",Eine Marke der Zeitleiste zurück oder vor (mit Umschalt zehn)
@@ -178,13 +183,14 @@ atajos.linea,Mostrar u ocultar la línea del tiempo,Show or hide the timeline,Ze
 atajos.grupo.panel,Elementos,Items,Elemente
 atajos.recorrido,"Volver al elemento de antes, y otra vez al siguiente","Back to the previous item, and forward again",Zurück zum vorigen Element und wieder vor
 atajos.paginas,Página anterior y siguiente,Previous and next page,Vorige und nächste Seite
-atajos.leer,"Subir y bajar por el texto (sin ningún panel abierto, inclinar el mapa)","Scroll the text up and down (with no panel open, tilt the map)",Text nach oben und unten scrollen (ohne offenes Panel: Karte neigen)
+atajos.leer,Subir y bajar por el texto,Scroll the text up and down,Text nach oben und unten scrollen
 atajos.completo,Panel a pantalla completa,Full-screen panel,Panel im Vollbild
 atajos.cerrar,"Cerrar el panel, un aviso o un diálogo","Close the panel, a message or a dialog","Panel, Hinweis oder Dialog schließen"
 atajos.grupo.app,App,App,App
-atajos.ajustes,Ajustes,Settings,Einstellungen
+atajos.ajustes,Abrir y cerrar los ajustes,Open and close the settings,Einstellungen öffnen und schließen
 atajos.lista,Esta lista,This list,Diese Liste
 paisaje.leyenda,Biomas,Biomes,Biome
+paisaje.sin_leyenda,"La leyenda es la de los biomas, que ahora no se ven (V los pone).","The legend belongs to the biomes, which are off now (V turns them on).","Die Legende gehört zu den Biomen, die gerade ausgeblendet sind (V blendet sie ein)."
 paisaje.nota,"Vegetación natural según un modelo del clima, sin la acción humana (Beyer y otros, 2020).","Natural vegetation according to a climate model, without human impact (Beyer et al., 2020).","Natürliche Vegetation nach einem Klimamodell, ohne menschlichen Einfluss (Beyer u. a., 2020)."
 paisaje.nota_propias,"Encima, las áreas de tus datos.","On top, the areas in your data.",Darüber die Flächen aus deinen Daten.
 paisaje.modelo,Modelo para hace {anios} años,Model for {anios} years ago,Modell für vor {anios} Jahren

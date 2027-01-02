@@ -25,7 +25,7 @@
  * saber que hay una nueva; la app avisa y ofrece recargar.
  */
 
-const VERSION = '0.22.0';
+const VERSION = '0.23.0';
 importScripts(`sw-archivos.js?${VERSION}`); // define self.ARCHIVOS
 
 const PREFIJO = 'mapa-historico-';

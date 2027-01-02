@@ -29,7 +29,7 @@ En ⚙, bajo la conexión, la app dice qué puede hacer el token de ese disposit
 - **Arrastrar** mueve el tiempo despacio (modo fino, ×0,1), para afinar.
 - **Mantener pulsado medio segundo** y luego arrastrar sigue al dedo 1:1, para saltar lejos. Una barrita bajo la cabecera muestra cuándo se activa.
 - **Rueda del ratón o pellizco** sobre la regla, o los botones − y +: zoom, desde unos cien mil años hasta unos pocos días. ↔ muestra todo el rango.
-- Con el teclado: la coma y el punto llevan a la marca anterior o siguiente de la regla (con Mayúsculas, diez de golpe). Con el foco en la regla, las flechas afinan más y + o − cambian su zoom.
+- Con el teclado: la coma y el punto llevan a la marca anterior o siguiente de la regla (con Mayúsculas, diez de golpe). Si llegas a la regla con el tabulador, las flechas afinan más y + o − cambian su zoom.
 - Las barras de colores bajo la regla indican dónde hay contenido.
 - **Recogerlo** para ver más mapa: desliza hacia abajo la cabecera (o la rayita de arriba del todo), toca la rayita o pulsa T. Queda abajo una pastilla con la fecha; deslízala hacia arriba, tócala o pulsa T otra vez para sacarlo. Se acuerda en ese dispositivo.
 
@@ -55,18 +55,22 @@ Con un teclado, casi todo se puede hacer sin el ratón. **?** enseña la lista.
 | Teclas | Qué hacen |
 | --- | --- |
 | S | Buscar |
-| ← → ↑ ↓ | Mover el mapa (después de pulsar en él) |
+| ← → ↑ ↓ | Mover el mapa |
 | + − | Acercar y alejar |
+| Mayús + +, Mayús + − | Inclinar el mapa más o menos |
 | P, V, R | Mostrar u ocultar las fronteras, los biomas y el relieve |
+| B | Plegar o desplegar la leyenda de los biomas |
 | , y . | Una marca de la regla atrás o adelante; con Mayúsculas, diez |
 | T | Mostrar u ocultar la línea del tiempo |
 | Z, Mayús + Z | Volver al elemento desde el que se llegó a este y, otra vez, al siguiente (ver *Los paneles*) |
 | Mayús + ← → | Página anterior y siguiente del panel |
-| Mayús + ↑ ↓ | Subir y bajar por el texto del panel; sin ninguno abierto, inclinar el mapa |
+| Mayús + ↑ ↓ | Subir y bajar por el texto del panel |
 | F | Panel a pantalla completa |
 | Esc | Cerrar el panel, un aviso o un diálogo |
-| X | Ajustes |
+| X | Abrir y cerrar los ajustes |
 | ? | La lista de atajos |
+
+Valen estés donde estés: no hace falta pulsar antes en el mapa. Con el panel a pantalla completa, ↑ y ↓ mueven su texto. Mayús con + y − va en los teclados en los que el + se escribe sin Mayúsculas, como el español y el alemán, y en el numérico; en uno inglés, inclina con el ratón.
 
 Son teclas sueltas a propósito: las que llevan Ctrl o Alt son del navegador o del sistema. No hacen nada mientras escribes. Se apagan en ⚙ → *Atajos de teclado* (en ese dispositivo), por ejemplo si manejas el ordenador con la voz.
 
@@ -97,7 +101,7 @@ Son teclas sueltas a propósito: las que llevan Ctrl o Alt son del navegador o d
 - De cerca, una mancha difusa mucho más grande que la pantalla ya no tiñe todo el mapa: su interior se apaga poco a poco al acercarse y queda una franja suave por dentro de su borde, para ver dónde acaba. La franja mide siempre más o menos lo mismo en la pantalla, así que cuanto más te acercas, menos terreno cubre. Seleccionada, la mancha se ve entera.
 - En el panel de un elemento con áreas, *Su área en el mapa, solo al seleccionarlo* hace que sus áreas y manchas solo se vean con su panel abierto (o resaltadas desde un enlace). Se guarda en ese dispositivo; los datos pueden traerlo marcado por defecto (`solo_seleccion`).
 - De lejos, el mapa es un globo; al acercarte (entre los zooms 5 y 6, cuando ya solo se ve una parte de un continente) se va aplanando y sigue como un mapa plano. No se nota, y así va más rápido.
-- **Inclinarlo:** con dos dedos, arrastrándolos a la vez hacia arriba o hacia abajo; con el ratón, arrastrando con el botón derecho (o con Ctrl y el izquierdo); con el teclado, Mayús + ↑ o ↓ sin ningún panel abierto. El norte siempre queda arriba.
+- **Inclinarlo:** con dos dedos, arrastrándolos a la vez hacia arriba o hacia abajo; con el ratón, arrastrando con el botón derecho (o con Ctrl y el izquierdo); con el teclado, Mayús con + o −. Hasta 80°: a partir de unos 72° se ve el horizonte, con el cielo encima. El norte siempre queda arriba.
 - La escala, abajo a la izquierda, en cuatro tramos como la de los mapas de papel, mide en el centro del mapa: con el globo entero a la vista, las distancias cambian mucho de un sitio a otro y es solo orientativa. Su recuadro no cambia de tamaño ni de sitio al acercar o alejar el mapa.
 - Lo de abajo (la escala, la leyenda de los biomas y el botón ⓘ) no pisa el deslizador: va a su lado, en el borde de la pantalla, si cabe, y si no, encima, con algo de aire. Al recoger el deslizador baja al borde. En el móvil, la leyenda va encima del ⓘ.
 - Un clic (o un toque) en algo de la geografía de detalle dice qué es (ver abajo); en otro sitio, con los biomas encendidos, qué bioma hay y la altura media del terreno; y si ahí no había un estado en ese año, qué había (un pueblo, una cultura, un imperio de las estepas…), o que ninguna fuente tiene nada. En el mar o en un lago, nada.
@@ -119,11 +123,11 @@ Son teclas sueltas a propósito: las que llevan Ctrl o Alt son del navegador o d
 - ⚙ → *Fronteras*: *Automático* (colores suaves; con los biomas de fondo, solo líneas), *Colores suaves*, *Solo líneas* (más marcadas, sin colores) u *Ocultas*. Lo que elijas se guarda en ese dispositivo.
 - Si una frontera o un nombre está mal, se corrige en el repositorio de datos (`base/propio/fronteras.geojson`): Claude puede preparar el paquete con la corrección. Si la app encuentra en ese archivo una id que parece de una frontera y no existe, lo dice en ⚙ → *Avisos de los datos*.
 - **Redibujar una región con más detalle.** Pon el deslizador en el año que te interesa y la región en pantalla, pulsa con el botón derecho en el mapa (en el móvil, mantén pulsado) y elige *Exportar esta zona para Claude*. Descarga (o comparte) un `zona_<año>_<lat>N_<lon>E.zip` con lo que hay en pantalla y en una franja alrededor, de los años de la ventana del deslizador y unos más antes y después (como mucho 300 a cada lado, y un margen de la mitad, al menos 50): las fronteras de la capa base, la costa, los ríos y los lagos (estos, de todos los años) y tus correcciones de ahí, también las regiones que ya redibujaste. Dáselo a Claude con el skill del mapa histórico y dile qué quieres (de qué años a qué años, con qué detalle, con qué mapas o libros si los tienes). Claude te devuelve un paquete con una **zona**: en esos años, dentro de ella, la app no dibuja la capa base sino las fronteras de Claude, que empalman con las de alrededor (donde fuera sigue el mismo estado, no hay línea en el borde) y con las de antes y después. El archivo exportado no es un paquete: no se sube.
-- La atribución de los mapas (Natural Earth, historical-basemaps, Cliopatria, OpenHistoricalMap, Pleiades, ICE-6G_C y, con los biomas, Beyer y otros) está en el botón ⓘ de abajo a la derecha.
+- La atribución de los mapas (Natural Earth, historical-basemaps, Cliopatria, OpenHistoricalMap, Pleiades, ICE-6G_C y, con los biomas, Beyer y otros) está en el botón ⓘ de abajo a la derecha, con cada fuente en una línea.
 
 ## El paisaje (biomas)
 
-- ⚙ → *Paisaje* → *Biomas* colorea la tierra con la vegetación natural de cada época: selva, bosque templado, taiga, sabana, estepa, desierto, estepa-tundra, tundra, hielo… Sale una leyenda abajo a la derecha (se puede plegar), con el color de cada bioma y el signo que lleva de cerca, y un clic en el mapa dice qué bioma hay ahí, para qué año es el mapa del modelo y la altura media del terreno (de los datos del relieve: la media de celdas de unos 4 km, así que en las montañas sale menos que las cumbres; bajo cero, en las depresiones como el mar Muerto o en las plataformas que estaban al aire en las glaciaciones).
+- ⚙ → *Paisaje* → *Biomas* colorea la tierra con la vegetación natural de cada época: selva, bosque templado, taiga, sabana, estepa, desierto, estepa-tundra, tundra, hielo… Sale una leyenda abajo a la derecha, con el color de cada bioma y el signo que lleva de cerca, y un clic en el mapa dice qué bioma hay ahí, para qué año es el mapa del modelo y la altura media del terreno (de los datos del relieve: la media de celdas de unos 4 km, así que en las montañas sale menos que las cumbres; bajo cero, en las depresiones como el mar Muerto o en las plataformas que estaban al aire en las glaciaciones). La leyenda se pliega pulsando su título o con la tecla B, y así se queda en ese dispositivo.
 - Viene de un modelo del clima y de la vegetación ([Beyer, Krapp y Manica, 2020](https://doi.org/10.1038/s41597-020-0552-1)): es la vegetación que permitía el clima, sin agricultura ni talas, no un mapa de lo que había. Hay un mapa cada 2000 años hasta hace 22 000 años y cada 1000 después, hasta la época preindustrial; entre dos mapas, uno se funde con el siguiente. Las celdas miden unos 55 km; los bordes entre biomas se dibujan suavizados, con la misma anchura en km en todas las direcciones (cerca del polo las celdas son estrechas y, sin eso, los biomas salían en rayas).
 - Donde el modelo no tenía tierra pero con las costas de la prehistoria la había (sobre todo en plataformas muy llanas, como la del norte de Siberia), los biomas se extienden con los de alrededor, en manchas. Un clic ahí dice el bioma, pero no el tipo exacto.
 - De cerca (desde el zoom 4,5, más o menos), encima de los colores salen unos signos que dicen qué vegetación es: árboles, matas, arbustos, dunas… Son un adorno: su sitio exacto no significa nada. Se apagan en ⚙ → *Texturas de los biomas al acercarse*.
@@ -173,7 +177,7 @@ Lo que no hace falta en todo el mundo pero sí en la región que estudias: la cu
 
 - Arriba, las fechas y, si aporta algo, la fecha en el calendario de la época.
 - Los elementos con varias fases tienen flechas: al pasar de fase, el deslizador salta a ella; y al mover el deslizador con el panel abierto, la fase cambia sola. Algunos elementos tienen además páginas sin fechas (imágenes, un esquema), que se recorren con las mismas flechas.
-- **Volver:** si has llegado a un elemento desde otro (por un enlace, por el mapa o por el buscador), arriba a la izquierda del panel hay una flecha para volver al de antes, y después otra para ir otra vez al siguiente (Z y Mayús + Z). Cada uno sale como lo dejaste: la página, por dónde ibas leyendo, el año y el mapa. Con el panel cerrado, Z abre el último que viste.
+- **Volver:** si has llegado a un elemento desde otro (por un enlace, por el mapa o por el buscador), arriba a la izquierda del panel hay una flecha para volver al de antes, y después otra para ir otra vez al siguiente (Z y Mayús + Z). Cada uno sale como lo dejaste: la página, por dónde ibas leyendo, el año y el mapa. Si al irte ya no lo tenías a la vista (porque fuiste moviendo el mapa o el deslizador hasta el siguiente), vuelves a como estaba al llegar a él. Después de pulsar un enlace a una ruta o un área, lo primero es volver al mapa de antes. Con el panel cerrado, Z abre el último que viste.
 - Los enlaces subrayados normales llevan a otros elementos del mapa, y el mapa va a ellos con el zoom que les toca: sus áreas y rutas encuadradas o, si no tienen, un zoom según su importancia (un imperio, de lejos; una villa, de cerca). Uno a un elemento que no existe (porque se borró, o porque aún no lo has añadido) se ve como texto normal.
 - Los enlaces de color con subrayado discontinuo son una ruta, una línea o un área del mapa: al pasar por encima se señala en el mapa con un borde, y al pulsarlo el mapa la enseña (si no se ve en el año del deslizador, el deslizador va a un año en que se ve; en una ruta, al final del recorrido).
 - Las notas con fondo amarillo son tuyas, copiadas tal cual. En otro idioma aparecen traducidas, con un botón para ver tu original.

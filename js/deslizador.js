@@ -308,6 +308,8 @@ export class Deslizador {
     regla.addEventListener('pointerup', soltar);
     regla.addEventListener('pointercancel', soltar);
     regla.addEventListener('contextmenu', e => e.preventDefault());
+    // Con el ratón no se queda con el foco: las flechas, después, siguen moviendo el mapa (atajos.js). Con el tabulador, sí.
+    regla.addEventListener('mousedown', e => { e.preventDefault(); document.activeElement?.blur(); });
     regla.addEventListener('wheel', e => {
       e.preventDefault();
       const escala = e.deltaMode === 1 ? 33 : 1;

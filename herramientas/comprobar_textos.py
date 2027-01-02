@@ -38,7 +38,7 @@ INTERNOS = {
 }
 # Palabras sueltas del código que parecen texto: tipos de GeoJSON, teclas, nombres propios…
 PALABRAS = set('''Point MultiPoint LineString MultiLineString Polygon MultiPolygon Feature FeatureCollection Enter Escape Home End Tab Delete Backspace Space Shift
-    Esc Comma Period Files Authorization Accept Multi Cliopatria'''.split()) | {'Natural Earth', 'Noto Sans Regular', 'Noto Sans Italic', 'Barrington Atlas / Pleiades'}
+    Esc Comma Period Equal Bracket Numpad Files Authorization Accept Multi Cliopatria'''.split()) | {'Natural Earth', 'Noto Sans Regular', 'Noto Sans Italic', 'Barrington Atlas / Pleiades'}
 DE_ESPANOL = re.compile(r'[áéíóúñü¿¡«»]|(?<![\w-])(el|la|los|las|lo|le|un|una|no|de|del|al|con|sin|para|que|se|ha|han|hay|ya|es|en|por|como|falta|su|sus|tu|tus|este|esta)(?![\w-])', re.I)
 
 

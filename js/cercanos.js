@@ -12,6 +12,7 @@
  * fórmula que el filtro de la capa (opacidadEn).
  */
 
+import { enPantalla } from './horizonte.js';
 import { opacidadEn } from './tiempo.js';
 
 /** Un elemento escondido más lejos que esto (en píxeles) de cualquier elemento dibujado no se cuenta. */
@@ -53,7 +54,7 @@ export function calcularCercanos(map, modelo, anio, margen, vistos) {
     if (dibujados.has(el.id) || !vistos.has(el.id) || opacidadEn(anio, el.span, margen) < VISIBLE) continue;
     if (grados(centro, [el.lon, el.lat]) > 80) continue; // en el globo, al otro lado
     const p = map.project([el.lon, el.lat]);
-    if (p.x < 0 || p.y < 0 || p.x > ancho || p.y > alto) continue;
+    if (p.x < 0 || p.y < 0 || p.x > ancho || p.y > alto || !enPantalla(map, [el.lon, el.lat])) continue; // enPantalla: y no detrás de la cámara
     let mejor = null, distancia = RADIO;
     for (const d of lista) {
       const dist = Math.hypot(d.p.x - p.x, d.p.y - p.y);

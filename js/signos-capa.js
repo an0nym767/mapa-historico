@@ -13,9 +13,15 @@
  * Las teselas que hacen falta se miran al pintar: las de la vista y, después,
  * las de alrededor. Mientras llega una, se pinta en su sitio la de un zoom
  * anterior (o las del siguiente) que ya estuviera: llevan los mismos puntos.
+ *
+ * Con el mapa inclinado, lo lejano lleva menos signos y más pequeños (raleo, en
+ * horizonte.js): como si se viera con menos zoom. Muy inclinado, con el horizonte
+ * a la vista, sus teselas son también de menos zoom: hasta allí, del zoom del
+ * centro harían falta cientos.
  */
 
 import { Hilo } from './hilo.js';
+import { RALEO_EN_SHADER, camara, raleo } from './horizonte.js';
 import { mercX, mercY } from './rejilla.js';
 import { CLASES, enZoom, nivelEntero } from './signos.js';
 import { CAMPOS, atender } from './signos-teselas.js';
@@ -39,6 +45,7 @@ layout(location = 1) in vec2 a_sitio;     // en la tesela
 layout(location = 2) in vec4 a_signo;     // nivel, dibujo, giro y zoom mínimo
 layout(location = 3) in vec2 a_anios;     // desde y hasta
 uniform float u_zoom, u_entero, u_anio, u_opacidad;
+uniform float u_centro, u_coseno;         // la cámara (horizonte.js)
 uniform vec4 u_recorte;                   // la parte de la tesela que se pinta
 uniform vec2 u_tamano, u_pantalla, u_dibujos;
 out vec2 v_dibujo;
@@ -46,13 +53,15 @@ out float v_opacidad;
 void main() {
   bool dentro = a_sitio.x >= u_recorte.x && a_sitio.y >= u_recorte.y && a_sitio.x < u_recorte.z && a_sitio.y < u_recorte.w;
   bool toca = a_anios.x <= u_anio && u_anio < a_anios.y && floor(u_zoom) >= a_signo.w;
-  v_opacidad = dentro && toca ? u_opacidad * clamp(u_zoom + u_entero - a_signo.x + 1.0, 0.0, 1.0) : 0.0;
+  vec4 sitio = projectTile(a_sitio);
+  float lejos = sitio.w / u_centro;       // a cuántas veces la distancia del centro está
+  v_opacidad = dentro && toca && lejos > 0.0 ? u_opacidad * clamp(u_zoom - ${RALEO_EN_SHADER} + u_entero - a_signo.x + 1.0, 0.0, 1.0) * (1.0 - smoothstep(3.0, 6.5, lejos)) : 0.0; // detrás de la cámara, negativo
   if (v_opacidad < 0.004) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } // fuera de la pantalla
   vec2 celda = vec2(mod(a_signo.y, ${COLUMNAS}.0), floor(a_signo.y / ${COLUMNAS}.0)) * vec2(${ANCHO + 2 * AIRE}.0, ${ALTO + 2 * AIRE}.0);
   v_dibujo = (celda + ${AIRE}.0 + (a_esquina + 0.5) * vec2(${ANCHO}.0, ${ALTO}.0)) / u_dibujos;
   float c = cos(a_signo.z), s = sin(a_signo.z);
-  vec2 e = a_esquina * u_tamano;
-  gl_Position = projectTile(a_sitio);
+  vec2 e = a_esquina * u_tamano * min(1.0, 0.5 + 0.5 / lejos); // lo lejano, más pequeño, como los nombres
+  gl_Position = sitio;
   gl_Position.xy += vec2(e.x * c - e.y * s, e.x * s + e.y * c) * u_pantalla * gl_Position.w;
 }`;
 const FRAGMENTOS = `#version 300 es
@@ -165,12 +174,36 @@ export class Signos {
     return lista.sort((a, b) => a.lejos - b.lejos).slice(0, MAXIMO);
   }
 
+  /**
+   * Las teselas que se ven con el mapa inclinado: las que caen en la pantalla, que ya no es un rectángulo del mapa, y las de
+   * lejos, de menos zoom. Las de más zoom, que son las de cerca, primero.
+   */
+  inclinadas() {
+    const { coseno } = camara(this.map);
+    // MapLibre da lo que dista la esquina más cercana de la tesela, en línea recta; lo que se mide en el shader es algo menos.
+    const calculateTileZoom = (zoom, plano, alto, centro) => Math.max(ZOOM_MIN, zoom - raleo(0.9 * Math.hypot(plano, alto) / centro, coseno));
+    return this.map.coveringTiles({ tileSize: 512, minzoom: ZOOM_MIN, maxzoom: ZOOM_MAX, calculateTileZoom })
+      .map(({ canonical: { z, x, y }, wrap }) => ({ z, x, y, vuelta: wrap })).slice(0, MAXIMO);
+  }
+
+  /** Las que rodean a las más cercanas de una lista, para tenerlas preparadas. */
+  alrededorDe(lista) {
+    const salida = new Map(), suyas = new Set(lista.map(t => claveDe(t.z, t.x, t.y)));
+    for (const { z, x, y } of lista.slice(0, 12)) {
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) {
+        const otra = { z, x: (x + dx + 2 ** z) % 2 ** z, y: y + dy }, clave = claveDe(otra.z, otra.x, otra.y);
+        if (otra.y >= 0 && otra.y < 2 ** z && !suyas.has(clave)) salida.set(clave, otra);
+      }
+    }
+    return [...salida.values()];
+  }
+
   /** Las teselas que se pintan con la vista de ahora, y a la cola las que faltan. Solo se mira otra vez si algo ha cambiado. */
   mirarVista() {
-    const zoom = this.map.getZoom(), { lng, lat } = this.map.getCenter();
-    const clave = [zoom, lng, lat, this.medida.ancho, this.medida.alto, this.version, this.llegadas].join();
+    const zoom = this.map.getZoom(), { lng, lat } = this.map.getCenter(), inclinacion = this.map.getPitch();
+    const clave = [zoom, lng, lat, inclinacion, this.medida.ancho, this.medida.alto, this.version, this.llegadas].join();
     if (clave === this.vista.clave) return;
-    const pintar = [], vistas = this.teselasDe(zoom, ASOMA, 0);
+    const pintar = [], vistas = inclinacion > 0 ? this.inclinadas() : this.teselasDe(zoom, ASOMA, 0);
     const recorte = (k, dx, dy) => [dx / k, dy / k, (dx + 1) / k, (dy + 1) / k].map(v => v * LADO);
     for (const { z, x, y, vuelta } of vistas) {
       const suya = this.usar(z, x, y);
@@ -188,7 +221,7 @@ export class Signos {
       }
     }
     this.vista = { clave, pintar: pintar.sort((a, b) => a.y / 2 ** a.z - b.y / 2 ** b.z) }; // de norte a sur
-    this.cola = [...vistas, ...this.teselasDe(zoom, ASOMA, ALREDEDOR)].filter(t => !this.vigente(t));
+    this.cola = [...vistas, ...(inclinacion > 0 ? this.alrededorDe(vistas) : this.teselasDe(zoom, ASOMA, ALREDEDOR))].filter(t => !this.vigente(t));
     this.siguiente();
   }
 
@@ -333,7 +366,7 @@ export class Signos {
     const programa = this.programa(gl, shaderData);
     if (!programa) return;
 
-    const { u } = programa, tamano = enZoom(tamanos, zoom);
+    const { u } = programa, tamano = enZoom(tamanos, zoom), { centro, coseno } = camara(this.map);
     gl.useProgram(programa.programa);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.gpu.imagen);
@@ -341,6 +374,8 @@ export class Signos {
     gl.uniform1f(u.u_zoom, zoom);
     gl.uniform1f(u.u_entero, nivelEntero(separacion, zoom));
     gl.uniform1f(u.u_anio, this.anio);
+    gl.uniform1f(u.u_centro, centro);
+    gl.uniform1f(u.u_coseno, coseno);
     gl.uniform1f(u.u_opacidad, opacidad * Math.min(1, (zoom - desde) / (hasta - desde)));
     gl.uniform2f(u.u_tamano, ANCHO / 2 * tamano, ALTO / 2 * tamano); // los dibujos van al doble, para las pantallas densas
     gl.uniform2f(u.u_pantalla, 2 / this.medida.ancho, -2 / this.medida.alto);

@@ -64,7 +64,7 @@ export class Editor {
    * @param {object} acciones
    * @param {() => object} acciones.contexto  {cfg, modelo (con los ocultos), fuente, puedeSubir: true, false o null (no se sabe)}
    * @param {(borrador) => void} acciones.onBorrador  guarda lo que se está escribiendo
-   * @param {(borrador) => void} acciones.onOlvidar   borra ese borrador
+   * @param {(borrador) => Promise} acciones.onOlvidar  borra ese borrador
    * @param {(borrador, instantanea, {subir}) => Promise<boolean>} acciones.onGuardar  false si al final no se guardó;
    *   lanza un Error con un mensaje si falla
    * @param {(borrador, instantanea) => void} acciones.onVer      lo enseña en el mapa, sin guardarlo
@@ -132,10 +132,10 @@ export class Editor {
     if (hayCambios(this.borrador)) { this.acciones.onBorrador(this.borrador); this.acciones.onCerrar(this.borrador); } else this.acciones.onOlvidar(this.borrador);
   }
 
-  /** Olvida lo escrito y cierra (después de guardarlo, o al descartarlo). */
-  olvidar() {
+  /** Olvida lo escrito y cierra (después de guardarlo, o al descartarlo). Cerrado, el borrador ya no está: aunque la app se recargue en ese momento. */
+  async olvidar() {
     clearTimeout(this.temporizador);
-    if (this.borrador) this.acciones.onOlvidar(this.borrador);
+    if (this.borrador) await this.acciones.onOlvidar(this.borrador);
     this.borrador = null;
     this.cerrar();
   }
@@ -885,7 +885,7 @@ export class Editor {
     botones.forEach(b => { b.disabled = true; });
     if (subir) this.mensaje(cfg.t('editor.subiendo'));
     try {
-      if (await this.acciones.onGuardar(this.borrador, instantanea, { subir })) this.olvidar();
+      if (await this.acciones.onGuardar(this.borrador, instantanea, { subir })) await this.olvidar();
       else this.mensaje('');
     } catch (error) {
       console.error(error);

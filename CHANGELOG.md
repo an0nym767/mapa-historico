@@ -1,5 +1,18 @@
 # Cambios
 
+## 0.23.0 · 2 de enero de 2027
+
+- **Inclinar el mapa mucho más, y con cielo.** El tope pasa de 60° a 80°, y desde unos 72° se ve el horizonte: encima hay cielo, y a lo lejos el suelo se aclara hasta fundirse con él. De lejos, el globo sigue rodeado de espacio. Con el teclado, Mayús y + o Mayús y −, también con un panel abierto.
+- **A lo lejos, menos árboles y dunas.** Con el mapa inclinado, los signos de los biomas se amontonaban al fondo en una franja oscura. Ahora lo lejano lleva menos y más pequeños, y lo cercano, algunos más: en toda la pantalla hay más o menos los mismos.
+- **Las flechas mueven siempre el mapa,** aunque lo último que se pulsara fuera el panel o el deslizador (antes solo si era el mapa). Para el texto del panel están Mayús y ↑ o ↓, y para el año, la coma y el punto. Mientras escribes, en el buscador y en los diálogos siguen haciendo lo suyo.
+- **Volver con Z lleva al sitio, no solo al panel.** Si se iba a mano de un elemento a otro (moviendo el mapa y el deslizador, como hay que hacer con los que no tienen enlaces), Z abría el panel del anterior, pero el mapa y el año se quedaban en los del segundo. También cuentan los enlaces a una forma del mapa, y cuando no hay adónde volver, lo dice. La Y vale igual que la Z, porque en un teclado alemán con el sistema en español la tecla de la Z da una Y.
+- **Otros atajos:** B pliega y despliega la leyenda de los biomas (y cada dispositivo se acuerda de cómo la dejaste); X, que abría los ajustes, también los cierra.
+- **Las fuentes del mapa (ⓘ), en una caja,** con una por línea. Salían seguidas a todo lo ancho, y empujaban la leyenda fuera de la pantalla.
+- **La pantalla de carga, en el idioma de la app.** Usaba el del navegador si en ese dispositivo nunca se había elegido otro en los ajustes.
+- Con el mapa inclinado, un enlace a algo que había quedado detrás de la cámara podía no mover el mapa.
+- Al exportar una zona con el horizonte a la vista, lo del fondo no entra.
+- Arreglado: si la app se cerraba o se recargaba justo al guardar un elemento en el editor, o mientras se subía, lo ya guardado volvía a salir como algo a medias; y al cambiarlo otra vez preguntaba con qué versión quedarse, como si hubiera cambiado en dos sitios.
+
 ## 0.22.0 · 29 de diciembre de 2026
 
 - **Buscar.** La lupa, junto a ⚙ (o la tecla S), encuentra todo lo que tiene nombre en el mapa: tus elementos y sus formas, los lugares, los estados, los pueblos y las culturas, los ríos, los lagos y la geografía de detalle; en cualquiera de los tres idiomas y sin acentos. Cada resultado lleva el símbolo de lo que es y sus años, y primero sale lo que existe en el año que se ve. Al elegir uno, el mapa va hasta ello; el año solo cambia si en el de ahora no existe, y *Volver* te devuelve adonde estabas. También se puede escribir un año.

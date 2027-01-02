@@ -131,8 +131,9 @@ export class Etiquetas {
     const cambian = [], ocupado = [];
     const limites = map.getBounds(), [o, s, e, n] = [limites.getWest(), limites.getSouth(), limites.getEast(), limites.getNorth()];
     const aLaVista = [...this.suyas].filter(([, { caja, properties }]) => caja[0] < e && caja[2] > o && caja[1] < n && caja[3] > s && ve(properties));
-    // Las formas en la pantalla (que puede estar girada).
-    const anillosDe = new Map(aLaVista.map(([clave, { poligonos }]) => [clave, poligonos.map(([borde]) => borde.map(p => { const { x, y } = map.project(p); return [x, y]; }))]));
+    // Las formas en la pantalla. Lo que queda al sur de la vista se lleva a su borde: con el mapa inclinado puede estar detrás
+    // de la cámara, y MapLibre lo pondría en el sitio de otra cosa.
+    const anillosDe = new Map(aLaVista.map(([clave, { poligonos }]) => [clave, poligonos.map(([borde]) => borde.map(([lon, lat]) => { const { x, y } = map.project([lon, Math.max(lat, s)]); return [x, y]; }))]));
     const tapaOtra = (clave, caja) => [...anillosDe].some(([otra, anillos]) => otra !== clave && anillos.some(anillo => pisa(caja, anillo)));
     for (const [clave, { poligonos, centro, properties }] of aLaVista.sort(([, a], [, b]) => b.area - a.area)) {
       const texto = this.texto(properties);

@@ -21,6 +21,8 @@
  * pulsar.
  */
 
+import { haySuelo } from './horizonte.js';
+
 /** Cuándo sale el aviso de una forma. El primero es el de siempre. */
 export const MODOS_AVISO = ['pasar', 'clic', 'quieto'];
 
@@ -56,8 +58,10 @@ export class Puntero {
   pulsar(evento) {
     const { mapa, modo, conRaton } = this;
     const { point, lngLat } = evento;
-    if (mapa.eligiendo) { mapa.eligiendo(lngLat); return; }
+    const suelo = haySuelo(mapa.map, point); // con el mapa muy inclinado, encima está el cielo
+    if (mapa.eligiendo) { if (suelo) mapa.eligiendo(lngLat); return; }
     if (this.esDelMenu(point)) return;
+    if (!suelo) { mapa.quitarAviso(); return; }
     if (modo === 'clic' && this.esSegundo(evento)) return;
     const objetivo = mapa.objetivoEn(point, conRaton ? 6 : 14);
     this.abierto = objetivo?.tipo === 'elemento' || objetivo?.tipo === 'cercanos';
@@ -119,7 +123,7 @@ export class Puntero {
   pasar({ point, lngLat }) {
     const { mapa, modo } = this;
     if (mapa.eligiendo) return;
-    const objetivo = mapa.objetivoEn(point, 4);
+    const objetivo = haySuelo(mapa.map, point) ? mapa.objetivoEn(point, 4) : null;
     mapa.map.getCanvas().style.cursor = objetivo ? 'pointer' : '';
     if (mapa.avisoFijo) return; // salió con un clic y tiene botones: se queda hasta el siguiente
     if (objetivo?.tipo === 'forma' && modo === 'quieto') { this.esperar(point); return; }
@@ -157,7 +161,7 @@ export class Puntero {
   /** Botón derecho, o mantener pulsado en una pantalla táctil (MapLibre lo convierte en el mismo evento). */
   menu({ point, lngLat, originalEvent }) {
     const { mapa } = this;
-    if (mapa.eligiendo) return;
+    if (mapa.eligiendo || !haySuelo(mapa.map, point)) return;
     const menu = mapa.menuEn?.(lngLat);
     if (!menu) return;
     originalEvent?.preventDefault();

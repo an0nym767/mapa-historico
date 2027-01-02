@@ -21,10 +21,10 @@ export class CapaTrama {
    * @param map  el mapa de MapLibre
    * @param {() => object} cliente  el de las fronteras (fronteras-cliente.js), cuando se carguen
    * @param {string} antesDe  capa debajo de la que va
-   * @param {string} atribucion  la de las fronteras
+   * @param {() => string} credito  el de las fronteras, en el idioma de ahora
    */
-  constructor(maplibregl, map, cliente, antesDe, atribucion) {
-    Object.assign(this, { map, antesDe, atribucion, version: 0, estilo: '', direccion: '' });
+  constructor(maplibregl, map, cliente, antesDe, credito) {
+    Object.assign(this, { map, antesDe, credito, version: 0, estilo: '', direccion: '' });
     maplibregl.addProtocol(PROTOCOLO, async ({ url }, { signal }) => {
       const [version, estilo, ...tesela] = url.split('/').slice(-5), [z, x, y] = tesela.map(Number);
       return { data: await cliente().tesela({ version: Number(version), estilo, z, x, y, escala: map.getPixelRatio() > DENSA ? 2 : 1 }, signal) };
@@ -37,6 +37,12 @@ export class CapaTrama {
     this.refrescar();
   }
 
+  /** El crédito, otra vez, al cambiar de idioma. */
+  ponerCredito() {
+    const fuente = this.map.getSource(CAPA);
+    if (fuente) fuente.attribution = this.credito();
+  }
+
   /** 'lineas', 'colores' o '' (no se ve), como las fronteras (Mapa.setEstiloFronteras). */
   setEstilo(estilo) {
     this.estilo = estilo;
@@ -46,7 +52,7 @@ export class CapaTrama {
   refrescar() {
     const { map } = this, seVe = Boolean(this.version && this.estilo), direccion = `${PROTOCOLO}://${this.version}/${this.estilo}/{z}/{x}/{y}`;
     if (seVe && !map.getSource(CAPA)) {
-      map.addSource(CAPA, { type: 'raster', tiles: [direccion], tileSize: LADO_TRAMA, maxzoom: 18, attribution: this.atribucion });
+      map.addSource(CAPA, { type: 'raster', tiles: [direccion], tileSize: LADO_TRAMA, maxzoom: 18, attribution: this.credito() });
       map.addLayer({ id: CAPA, type: 'raster', source: CAPA, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, this.antesDe);
       this.reponer();
     } else if (seVe && direccion !== this.direccion) map.getSource(CAPA).setTiles([direccion]); // las de antes siguen a la vista hasta que llegan las nuevas

@@ -55,17 +55,20 @@ import { leerOcultos, guardarOcultos, soloVisibles } from './ocultos.js';
 import { leerSoloSeleccion, ponerSoloSeleccion } from './solo-seleccion.js';
 import { Descargas } from './descargas.js';
 import { hablarCon } from './fallos.js';
+import { zonaALaVista } from './horizonte.js';
 import { Atajos, conTecla, encender as encenderAtajos, encendidos as atajosEncendidos } from './atajos.js';
 import { Recorrido } from './recorrido.js';
 import { Buscador } from './buscador.js';
 import { anioCercano } from './busqueda.js';
 
-export const VERSION = '0.22.0';
+export const VERSION = '0.23.0';
 
 const CLAVE_VISTA = 'mapa-historico.vista';
-const CLAVE_IDIOMA = 'mapa-historico.idioma';
+const CLAVE_IDIOMA = 'mapa-historico.idioma'; // el elegido en los ajustes de este dispositivo
+const CLAVE_IDIOMA_USADO = 'mapa-historico.idioma_usado'; // el último en el que se ha visto la app aquí: el de la pantalla de carga
 const CLAVE_FRONTERAS = 'mapa-historico.fronteras'; // estilo de las fronteras elegido en este dispositivo
 const CLAVE_PAISAJE = 'mapa-historico.paisaje'; // paisaje de fondo elegido en este dispositivo
+const CLAVE_LEYENDA = 'mapa-historico.leyenda'; // la leyenda de los biomas, desplegada en este dispositivo ('si' o 'no')
 const CLAVE_RELIEVE = 'mapa-historico.relieve'; // relieve sombreado en este dispositivo ('si' o 'no')
 const CLAVE_TEXTURAS = 'mapa-historico.texturas'; // texturas de los biomas al acercarse ('si' o 'no')
 const CLAVE_AVISO_FORMAS = 'mapa-historico.aviso_formas'; // cuándo sale el aviso de una forma (MODOS_AVISO, puntero.js)
@@ -143,7 +146,10 @@ function mensajeError(error, cfg) {
 // ── Carga de datos ────────────────────────────────────────────────────────
 
 /** El idioma elegido en este dispositivo o, si no se ha elegido, el de los ajustes o el del navegador. */
-const ponerIdioma = cfg => cfg.setIdioma(localStorage.getItem(CLAVE_IDIOMA) || cfg.ajuste('idioma.defecto', '') || navigator.language?.slice(0, 2));
+function ponerIdioma(cfg) {
+  cfg.setIdioma(localStorage.getItem(CLAVE_IDIOMA) || cfg.ajuste('idioma.defecto', '') || navigator.language?.slice(0, 2));
+  localStorage.setItem(CLAVE_IDIOMA_USADO, cfg.idioma);
+}
 
 async function cargarTodo() {
   const vista = app.vistaPrevia;
@@ -494,37 +500,60 @@ function abrirElemento(id, { saltar = false, panel: panelId = '' } = {}) {
   if (!el) return;
   app.recorrido.abrir(id); // antes de mover nada: apunta cómo se deja el que está abierto
   const panel = el.paneles.find(p => p.id === panelId);
-  const t = app.deslizador.anio;
-  if (saltar && panel && el.paneles.length > 1 && (t < panel.inicio || t >= panel.fin)) {
-    app.deslizador.irA(panel.inicio + Math.min(0.5, (panel.fin - panel.inicio) / 2));
-  } else if (saltar && opacidadEn(t, el.span, app.deslizador.aniosPorPixel * 8) === 0) {
-    app.deslizador.irA(el.span.nInicio + Math.min(0.5, (el.span.nFin - el.span.nInicio) / 4));
-  }
+  if (saltar) ponerEnSuAnio(el, panel);
   app.paneles.abrir(id, app.deslizador.anio, panel?.id);
   app.mapa.seleccionar(id);
   // Por un enlace, con el zoom que le toca (sus áreas o su importancia); al pulsarlo en el mapa, solo si no se ve.
   if (saltar) app.mapa.irAElemento(el, huecoDelPanel(), app.deslizador.anio);
   else app.mapa.mostrarPunto(el.lon, el.lat, huecoDelPanel());
+  apuntarLlegada();
+}
+
+/** Si un elemento (o esa página suya, si se da) no se ve en el año del deslizador, lo lleva a uno en que sí. */
+function ponerEnSuAnio(el, panel) {
+  const t = app.deslizador.anio;
+  if (panel && el.paneles.length > 1 && (t < panel.inicio || t >= panel.fin)) {
+    app.deslizador.irA(panel.inicio + Math.min(0.5, (panel.fin - panel.inicio) / 2));
+  } else if (opacidadEn(t, el.span, app.deslizador.aniosPorPixel * 8) === 0) {
+    app.deslizador.irA(el.span.nInicio + Math.min(0.5, (el.span.nFin - el.span.nInicio) / 4));
+  }
 }
 
 /**
  * Lo que se ve ahora, para poder volver a ello: el año, el mapa y, del panel
- * abierto, qué página es y por dónde se va leyendo. `antes`, si se da: lo que se
- * guardó la última vez. Si el mapa aún va de camino (se pasa deprisa de un
- * elemento a otro), vale adonde iba entonces, y no por dónde va.
+ * abierto, qué página es y por dónde se va leyendo.
  */
-function loDeAhora(antes = null) {
-  const { elemento, panel } = app.paneles, mapa = app.mapa.map;
+function loDeAhora() {
+  const { elemento, panel } = app.paneles;
   return {
     id: elemento?.id ?? null, pagina: panel?.id, lectura: $('#panel').scrollTop, anio: app.deslizador.anio,
-    vista: antes && mapa.isMoving() ? antes.vista : { ...app.mapa.vista, inclinacion: mapa.getPitch() },
+    vista: { ...app.mapa.vista, inclinacion: app.mapa.map.getPitch() },
   };
 }
 
-/** Vuelve a algo que se guardó con loDeAhora. */
+/** Para el recorrido: cómo está el elemento de un paso, si es el que está abierto, y si se le ve (con el mapa aún de camino, no). */
+function comoEsta(paso) {
+  const { elemento } = app.paneles, { anio, aniosPorPixel } = app.deslizador;
+  if (elemento?.id !== paso.id) return null;
+  const aLaVista = !app.mapa.map.isMoving() && opacidadEn(anio, elemento.span, aniosPorPixel * 8) > 0 && app.mapa.aLaVista(elemento, huecoDelPanel(), anio);
+  return { ...loDeAhora(), aLaVista };
+}
+
+/** Cuando el mapa llegue adonde va (ya, si no se mueve), el recorrido apunta cómo se ve el elemento que se acaba de abrir. */
+function apuntarLlegada() {
+  const { paso } = app.recorrido;
+  const apuntar = () => { if (app.recorrido.paso === paso) app.recorrido.apuntar(true); };
+  if (app.mapa.map.isMoving()) app.mapa.map.once('moveend', apuntar); else apuntar();
+}
+
+/**
+ * Vuelve a algo que se guardó con loDeAhora. A un elemento que no llegó a vérsele
+ * (se pasó a otro con el mapa aún de camino), como si se llegase por un enlace.
+ */
 async function volverA({ id, pagina, lectura = 0, anio, vista }) {
-  if (anio !== undefined) app.deslizador.irA(anio);
   const el = id && app.modelo.elementos.get(id);
+  if (anio !== undefined) app.deslizador.irA(anio);
+  else if (el) ponerEnSuAnio(el, el.paneles.find(p => p.id === pagina));
   if (!el) {
     if (app.paneles.abierto) app.paneles.cerrar();
     if (vista) app.mapa.irAVista(vista);
@@ -622,8 +651,8 @@ function rangoDeRuta(forma, cfg) {
 }
 
 function cambiarIdioma(codigo) {
-  app.cfg.setIdioma(codigo);
   localStorage.setItem(CLAVE_IDIOMA, codigo);
+  ponerIdioma(app.cfg);
   aplicarIdiomaDocumento();
   app.mapa.actualizarIdioma();
   app.deslizador.refrescarTextos();
@@ -648,6 +677,7 @@ async function irAlHallado(cosa) {
     const { elemento } = modelo.formas.get(cosa.id);
     abrirElemento(elemento.id);
     irAForma(cosa.id);
+    apuntarLlegada();
   } else {
     if (window.innerWidth <= 700 && app.paneles.abierto) app.paneles.cerrar(); // en el móvil, el panel taparía lo que se busca
     const lugar = cosa.que === 'lugar' && modelo.lugares.get(cosa.id);
@@ -720,6 +750,7 @@ async function guardarDelEditor(borrador, ahora, { subir }) {
   requestPersistence(); // hasta que se suban, estos cambios no están en ningún otro sitio
   const hecho = await app.cambios.guardar({ inicio: borrador.inicio, ahora, archivos, visible: borrador.inicio ? await elementoVisible(id) : null, decidir: preguntarChoques });
   if (!hecho) return false;
+  await olvidarBorrador(borrador); // ya: subirlo puede tardar, y si la app se cierra entre tanto volvería a salir como algo a medias
   await recargarDatos();
   if (app.modelo.elementos.has(id)) abrirElemento(id, { saltar: !borrador.inicio, panel });
   if (subir) await subirCambios([id]);
@@ -743,6 +774,12 @@ function apuntarBorrador(borrador, hay = true) {
   const habia = app.borradores.some(b => b.id === borrador.id);
   app.borradores = [...app.borradores.filter(b => b.id !== borrador.id), ...(hay ? [borrador] : [])];
   if (habia !== hay) app.paneles.refrescarBotones();
+}
+
+/** Lo que había a medias en el editor ya no hace falta: se ha guardado o se ha descartado. */
+function olvidarBorrador(borrador) {
+  apuntarBorrador(borrador, false);
+  return almacenBorradores.quitar(claveFuente(), borrador.id).catch(error => console.warn(error));
 }
 
 /** Cerrar el editor con algo a medias no lo pierde: se dice una vez, con un botón para seguir. */
@@ -936,8 +973,8 @@ function menuDelMapa(lngLat) {
 async function exportarZonaDelMapa() {
   const { cfg } = app;
   app.mapa.quitarAviso();
-  const limites = app.mapa.map.getBounds();
-  const zona = [Math.max(-180, limites.getWest()), Math.max(-85, limites.getSouth()), Math.min(180, limites.getEast()), Math.min(85, limites.getNorth())];
+  const [oeste, sur, este, norte] = zonaALaVista(app.mapa.map);
+  const zona = [Math.max(-180, oeste), Math.max(-85, sur), Math.min(180, este), Math.min(85, norte)];
   const [dx, dy] = [(zona[2] - zona[0]) * FRANJA_ZONA, (zona[3] - zona[1]) * FRANJA_ZONA];
   const franja = [Math.max(-180, zona[0] - dx), Math.max(-85, zona[1] - dy), Math.min(180, zona[2] + dx), Math.min(85, zona[3] + dy)];
   const anio = app.deslizador.anio;
@@ -1364,6 +1401,7 @@ function cambiarTexturas(encendido) {
 /** Los atajos de teclado (atajos.js), encendidos o no en este dispositivo: también cambia lo que dicen los botones al pasar por encima. */
 function cambiarAtajos(encendidos) {
   encenderAtajos(encendidos);
+  app.mapa.dejarTeclas(!encendidos);
   aplicarIdiomaDocumento();
   app.mapa.ponerControles();
   app.deslizador.refrescarTextos();
@@ -1505,11 +1543,12 @@ function registrarServiceWorker() {
  * dónde está el deslizador: a su lado, abajo del todo, si caben sin tocarlo
  * (en una pantalla ancha, o con el deslizador recogido en su pastilla); si en
  * fila no cabe pero sí la leyenda sola, en columna, encima del ⓘ; y si no,
- * justo encima del deslizador, con aire. La caja de la escala mide lo que
- * quepa en su hueco, así que no depende del zoom. El deslizador se mide de
- * verdad, porque su alto cambia con el idioma, la letra y la pantalla:
- * --alto-deslizador es lo que ocupa desde el borde de abajo, y lo usa también
- * el panel.
+ * justo encima del deslizador, con aire (en fila o, en un móvil con las fuentes
+ * del mapa abiertas, que ocupan todo el ancho, la leyenda encima de ellas). La
+ * caja de la escala mide lo que quepa en su hueco, así que no depende del zoom.
+ * El deslizador se mide de verdad, porque su alto cambia con el idioma, la letra
+ * y la pantalla: --alto-deslizador es lo que ocupa desde el borde de abajo, y lo
+ * usa también el panel.
  */
 function colocarLoDeAbajo() {
   const d = $('#deslizador')?.getBoundingClientRect();
@@ -1530,13 +1569,16 @@ function colocarLoDeAbajo() {
   app.mapa.escala.ponerAncho(cabe ? Math.min(ANCHO_CAJA, hueco) : 0);
 
   const creditos = medida('.maplibregl-ctrl-bottom-right .maplibregl-ctrl');
-  const leyenda = medida('.leyenda-paisaje');
+  const leyenda = medida('.leyenda-paisaje'), enFila = creditos.ancho + (leyenda.ancho ? ENTRE + leyenda.ancho : 0);
   let derecha = encima, abajoLeyenda = encima, derechaLeyenda = margen + creditos.ancho + ENTRE;
-  if (innerWidth - margen - creditos.ancho - (leyenda.ancho ? ENTRE + leyenda.ancho : 0) >= libreDesde) {
+  if (innerWidth - margen - enFila >= libreDesde) {
     derecha = abajoLeyenda = borde; // en fila, abajo del todo
   } else if (innerWidth - margen - Math.max(creditos.ancho, leyenda.ancho) >= libreDesde) {
     derecha = borde; // en columna: el ⓘ en la esquina y la leyenda encima
     abajoLeyenda = borde + creditos.alto + ENTRE;
+    derechaLeyenda = margen;
+  } else if (2 * margen + enFila > innerWidth) {
+    abajoLeyenda = encima + creditos.alto + ENTRE; // en fila se saldría de la pantalla
     derechaLeyenda = margen;
   }
   const estilo = document.body.style;
@@ -1565,7 +1607,8 @@ async function iniciar() {
 
   // Configuración de la app, solo para los textos de la pantalla de carga.
   const cfgCarga = await cargarConfiguracion(fuenteApp, fuenteApp);
-  cfgCarga.setIdioma(localStorage.getItem(CLAVE_IDIOMA) || navigator.language?.slice(0, 2));
+  // Los ajustes de tus datos, que pueden decir el idioma, aún no se han leído: el de la última vez. La primera, el de la app.
+  cfgCarga.setIdioma(localStorage.getItem(CLAVE_IDIOMA) || localStorage.getItem(CLAVE_IDIOMA_USADO) || cfgCarga.ajuste('idioma.defecto', '') || navigator.language?.slice(0, 2));
   hablarCon(cfgCarga);
   mostrarCarga(cfgCarga.t('carga.abriendo'));
 
@@ -1585,6 +1628,8 @@ async function iniciar() {
   app.mapa = new Mapa($('#mapa'), cfg, { onSeleccion: id => abrirElemento(id), contenidoAviso, menuEn: menuDelMapa });
   await app.mapa.iniciar({ anio: vista.anio, centro: vista.centro, zoom: vista.zoom });
   app.mapa.setEstiloFronteras(localStorage.getItem(CLAVE_FRONTERAS) || cfg.ajuste('mapa.fronteras', 'auto'));
+  app.mapa.leyendaAbierta = { si: true, no: false }[localStorage.getItem(CLAVE_LEYENDA)]; // sin elegir, según la pantalla
+  app.mapa.alPlegarLeyenda = abierta => localStorage.setItem(CLAVE_LEYENDA, abierta ? 'si' : 'no');
   const paisaje = localStorage.getItem(CLAVE_PAISAJE) || cfg.ajuste('mapa.paisaje', 'ninguno');
   if (paisaje !== 'ninguno') app.mapa.setPaisaje(paisaje).catch(error => console.warn('Biomas no disponibles', error));
   app.mapa.setRelieve((localStorage.getItem(CLAVE_RELIEVE) || cfg.ajuste('mapa.relieve', 'si')) === 'si');
@@ -1596,7 +1641,7 @@ async function iniciar() {
 
   app.visor = new Visor($('#visor'), () => app.cfg);
   app.recorrido = new Recorrido({
-    leer: antes => (app.paneles.elemento?.id === antes.id ? loDeAhora(antes) : null),
+    leer: comoEsta,
     poner: volverA,
     existe: id => app.modelo.elementos.has(id),
   });
@@ -1604,11 +1649,12 @@ async function iniciar() {
     onIrAElemento: id => abrirElemento(id, { saltar: true }),
     onIrAAnio: anio => app.deslizador.irA(anio),
     onResaltarForma: senalarForma,
-    onIrAForma: irAForma,
+    // Cuenta en el recorrido: con Z se vuelve al mapa de antes.
+    onIrAForma: id => { app.recorrido.saltar(); irAForma(id); apuntarLlegada(); app.paneles.dibujarRecorrido(); },
     onMarcarFormas: ids => app.mapa.marcarFormas(ids),
     onDejar: () => app.recorrido.apuntar(),
     onCerrar: () => { app.formaPulsada = ''; app.mapa.resaltarForma(''); app.mapa.seleccionar(''); },
-    hayPaso: sentido => { const id = app.recorrido.hay(sentido); return id === null ? null : tituloDe(id); },
+    hayPaso: sentido => { const id = app.recorrido.hay(sentido); return id === null ? null : id === app.paneles.elemento?.id ? app.cfg.t('panel.el_mismo') : tituloDe(id); },
     onPaso: sentido => app.recorrido.ir(sentido),
     onExportar: id => exportar([id]),
     onEditar: id => abrirEditor({ id }),
@@ -1645,7 +1691,7 @@ async function iniciar() {
   app.editor = new Editor($('#editor'), {
     contexto: () => ({ cfg: app.cfg, modelo: app.modeloCompleto, fuente: app.fuente, puedeSubir: puedeSubir() }),
     onBorrador: borrador => { apuntarBorrador(borrador); almacenBorradores.guardar(claveFuente(), borrador).catch(error => console.warn('Borrador sin guardar', error)); },
-    onOlvidar: borrador => { apuntarBorrador(borrador, false); almacenBorradores.quitar(claveFuente(), borrador.id).catch(error => console.warn(error)); },
+    onOlvidar: olvidarBorrador,
     onGuardar: guardarDelEditor,
     onVer: verBorrador,
     onElegirLugar: () => elegirLugar(),
@@ -1671,21 +1717,26 @@ async function iniciar() {
     onElegir: cosa => irAlHallado(cosa).catch(error => { console.error(error); avisar(mensajeError(error, app.cfg), { error: true }); }),
   });
   $('#boton-buscar').addEventListener('click', () => (app.buscador.abierto ? app.buscador.cerrar() : app.buscador.abrir()));
+  const leer = sentido => $('#panel').scrollBy({ top: sentido * 90, behavior: 'smooth' });
   app.atajos = new Atajos({
     buscar: () => app.buscador.abrir(),
     ajustes: () => abrirAjustes(),
+    // ← → ↑ ↓. Con el panel a pantalla completa no hay mapa a la vista: ↑ y ↓ mueven el texto.
+    mover: cual => { if (!app.paneles.completo) app.mapa.mover([-1, 1, 0, 0][cual], [0, 0, -1, 1][cual]); else if (cual > 1) leer(cual === 2 ? -1 : 1); },
     zoom: sentido => app.mapa.map[sentido > 0 ? 'zoomIn' : 'zoomOut'](),
+    inclinar: grados => app.mapa.inclinar(grados),
     fronteras: () => cambiarFronteras(app.mapa.estiloFronteras === 'ocultas' ? app.fronterasAntes || cfg.ajuste('mapa.fronteras', 'auto') : 'ocultas'),
     biomas: () => cambiarPaisaje(app.mapa.modoPaisaje === 'biomas' ? 'ninguno' : 'biomas'),
+    leyenda: () => { if (!app.mapa.alternarLeyenda()) avisar(app.cfg.t('paisaje.sin_leyenda'), { duracion: 4000 }); },
     relieve: () => cambiarRelieve(!app.mapa.relieve),
     tiempo: pasos => app.deslizador.mover(pasos),
     linea: () => app.deslizador.setRecogido(!app.deslizador.recogido),
-    recorrido: sentido => app.recorrido.ir(sentido, app.paneles.abierto),
+    recorrido: sentido => { if (!app.recorrido.ir(sentido, app.paneles.abierto)) avisar(app.cfg.t(sentido < 0 ? 'panel.sin_atras' : 'panel.sin_adelante'), { duracion: 3000 }); },
     pagina: sentido => { if (app.paneles.abierto) app.paneles.irAFase(sentido); },
-    // Con un panel abierto, lo que se lee; si no, el mapa, que también se inclina con el ratón o con dos dedos.
-    leer: sentido => { if (app.paneles.abierto) $('#panel').scrollBy({ top: sentido * 90, behavior: 'smooth' }); else app.mapa.inclinar(-sentido * 10); },
+    leer,
     completo: () => { if (app.paneles.abierto) app.paneles.setCompleto(!app.paneles.completo); },
   }, $('#atajos'), () => app.cfg, () => !app.mapa.trazando && !app.mapa.eligiendo);
+  app.mapa.dejarTeclas(!atajosEncendidos());
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && app.mapa.eligiendo) { app.mapa.cancelarElegir(); return; }
     if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return;

@@ -109,7 +109,7 @@ export class Dibujo {
     this.escuchar();
     this.alCambiarAnio(this.mapa.anio);
     this.cambiado(false);
-    this.map.getCanvas().focus({ preventScroll: true }); // las flechas y + y − siguen moviendo el mapa
+    this.map.getCanvas().focus({ preventScroll: true }); // las flechas y + y − siguen moviendo el mapa, también con los atajos de la app apagados
     return new Promise(resolver => { this.resolver = resolver; });
   }
 

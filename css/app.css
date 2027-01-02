@@ -29,8 +29,8 @@ button { font: inherit; color: inherit; }
 svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 :focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
 
-/* Fuera del globo se ve este fondo, como el espacio en un atlas antiguo. */
-#mapa { position: fixed; inset: 0; background: radial-gradient(circle at 50% 42%, #4d4034 0%, #2b231c 70%); }
+/* Fuera del globo se ve este fondo, como el espacio en un atlas antiguo; de cerca (--cielo: 1), el color del horizonte (js/horizonte.js). */
+#mapa { position: fixed; inset: 0; background: linear-gradient(rgb(239 232 216 / var(--cielo, 0)) 0 0), radial-gradient(circle at 50% 42%, #4d4034 0%, #2b231c 70%); }
 
 /* ── Barra superior ── */
 .barra {
@@ -611,6 +611,14 @@ svg.visor-imagen { width: 94vw; height: 84vh; height: 84dvh; padding: 12px; bord
 /* El ⓘ de los créditos: en la misma fila que la leyenda, en la esquina (en el móvil, el deslizador lo tapaba). */
 .maplibregl-ctrl-bottom-right { bottom: var(--abajo-derecha); transition: bottom 0.2s; }
 .maplibregl-ctrl-bottom-right .maplibregl-ctrl { margin: 0 var(--margen-lado) 0 0; }
+/* Abierto: una caja con una fuente por línea (js/creditos.js), y el ⓘ donde estaba, para cerrarla. */
+.maplibregl-ctrl-attrib.maplibregl-compact-show {
+  box-sizing: border-box; width: 360px; padding: 9px 34px 10px 14px; border-radius: var(--radio);
+  background: var(--papel); color: var(--tinta); box-shadow: var(--sombra); font: 12.5px/1.4 var(--letra-ui);
+}
+.maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-button { top: auto; bottom: 0; }
+.maplibregl-ctrl-attrib-inner ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.maplibregl-ctrl-attrib-inner b { font-weight: 600; }
 .maplibregl-ctrl-bottom-left .escala {
   margin: 0 0 0 var(--margen-lado); padding: 3px 0 5px; box-sizing: border-box; border-radius: 8px; pointer-events: none;
   background: color-mix(in srgb, var(--papel) 88%, transparent); box-shadow: 0 1px 5px rgba(40, 30, 20, 0.16);
@@ -631,7 +639,7 @@ svg.visor-imagen { width: 94vw; height: 84vh; height: 84dvh; padding: 12px; bord
   .desl-fecha { font-size: 17px; }
   .panel { top: auto; left: 6px; right: 6px; width: auto; bottom: calc(var(--alto-deslizador) + 12px); max-height: 56vh; }
   .maplibregl-ctrl-top-right { display: none; } /* en el móvil se hace zoom con los dedos */
-
+  .maplibregl-ctrl-attrib.maplibregl-compact-show { width: calc(100vw - 2 * var(--margen-lado)); }
 }
 
 /* Enlaces del texto a una línea o un área del mapa: del color de la forma, subrayados como sus líneas */

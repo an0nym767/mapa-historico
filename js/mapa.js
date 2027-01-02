@@ -43,7 +43,9 @@ import { retocarShaders } from './precision.js';
 import { Hallado, capasDebajo, capasEncima } from './hallado.js';
 import { Aviso, Fallo } from './fallos.js';
 import { aplazarMascaras } from './mascaras.js';
-import { mercX, mercY } from './rejilla.js';
+import { creditosEnLista } from './creditos.js';
+import { Bruma, CIELO, INCLINACION_MAXIMA, contarConElSuelo, enPantalla, ponerFondo } from './horizonte.js';
+import { latDe, mercX, mercY } from './rejilla.js';
 import { ZOOM_REPETIDOS, areaKm2 } from './trozos.js';
 import { conTecla } from './atajos.js';
 import { Rios } from './rios.js';
@@ -78,6 +80,9 @@ function cajaDeFormas(el, anio) {
   // Más ancha que medio mundo (cruza el antimeridiano o casi): mejor el punto.
   return hay && este - oeste < 180 ? [[oeste, sur], [este, norte]] : null;
 }
+
+const PRIMER_NOMBRE = 'aguas-nombre-rio-grande'; // la primera capa de los nombres y los símbolos: lo de antes es el suelo
+const PASO_TECLA = 100; // píxeles que se mueve el mapa con cada flecha del teclado
 
 const PACIENCIA = 700; // ms que espera una tanda del deslizador a lo que preparan otros hilos (asentado)
 
@@ -179,10 +184,12 @@ function imagenesGeografia() {
  * de la prehistoria, que no tienen capa propia.
  */
 const CON_CREDITO = ['relieve', 'hielo'];
-const ATRIBUCION_FRONTERAS = '<a href="https://github.com/aourednik/historical-basemaps" target="_blank" rel="noopener">historical-basemaps</a> (GPL-3.0), '
+const FUENTES_DE_FRONTERAS = '<a href="https://github.com/aourednik/historical-basemaps" target="_blank" rel="noopener">historical-basemaps</a> (GPL-3.0), '
   + '<a href="https://github.com/Seshat-Global-History-Databank/cliopatria" target="_blank" rel="noopener">Cliopatria</a> (Seshat, CC BY 4.0), '
   + '<a href="https://www.openhistoricalmap.org" target="_blank" rel="noopener">OpenHistoricalMap</a> (CC0), '
   + '<a href="https://pleiades.stoa.org" target="_blank" rel="noopener">Pleiades</a> (CC BY 3.0)';
+
+const creditoDeFronteras = cfg => `${cfg.t('credito.fronteras')} ${FUENTES_DE_FRONTERAS}`;
 
 /**
  * Color de los estados según la propiedad «c» (0–7): la paleta mezclada con
@@ -517,9 +524,13 @@ function capasDeArea(mar, opacidadGeometria, esForma) {
  * de zoom, para que las teselas de cada nivel sean todas de un tipo.
  */
 const ZOOM_PLANO = 6;
+const esPlano = cfg => cfg.ajuste('mapa.proyeccion', 'globo') === 'mercator';
+/** El zoom desde el que el globo es ya un mapa plano. */
+const zoomPlano = cfg => (esPlano(cfg) ? 0 : Math.min(12, Math.max(1, Math.round(cfg.ajusteNumero('mapa.zoom_plano', ZOOM_PLANO)))));
+
 function proyeccion(cfg) {
-  if (cfg.ajuste('mapa.proyeccion', 'globo') === 'mercator') return { type: 'mercator' };
-  const plano = Math.min(12, Math.max(1, Math.round(cfg.ajusteNumero('mapa.zoom_plano', ZOOM_PLANO))));
+  if (esPlano(cfg)) return { type: 'mercator' };
+  const plano = zoomPlano(cfg);
   return { type: ['interpolate', ['linear'], ['zoom'], plano - 1, 'vertical-perspective', plano, 'mercator'] };
 }
 
@@ -531,6 +542,7 @@ function estilo(cfg, anio) {
     version: 8,
     glyphs: `${base}vendor/fuentes/{fontstack}/{range}.pbf`,
     projection: proyeccion(cfg),
+    sky: CIELO,
     // Estado global que leen los filtros: el reloj de cada fuente (relojes.js), el elemento seleccionado, las formas que
     // marca la página que se lee y la resaltada desde un enlace.
     state: { ...estadoInicial(anio), seleccion: { default: '' }, marcadas: { default: '' }, forma: { default: '' } },
@@ -543,9 +555,9 @@ function estilo(cfg, anio) {
       relieve: { type: 'raster-dem', tiles: [`${base}base/relieve/{z}/{x}/{y}.webp`], tileSize: 512, maxzoom: 4, encoding: 'terrarium', attribution: cfg.t('credito.relieve') },
       // Fronteras históricas del año del deslizador (las arma js/fronteras.js) y las correcciones propias.
       // La atribución va en las tres fuentes: MapLibre solo la muestra si se ve alguna de sus capas.
-      fronteras: { type: 'geojson', data: VACIO, attribution: ATRIBUCION_FRONTERAS },
-      'fronteras-lineas': { type: 'geojson', data: VACIO, attribution: ATRIBUCION_FRONTERAS },
-      'fronteras-nombres': { type: 'geojson', data: VACIO, attribution: ATRIBUCION_FRONTERAS },
+      fronteras: { type: 'geojson', data: VACIO, attribution: creditoDeFronteras(cfg) },
+      'fronteras-lineas': { type: 'geojson', data: VACIO, attribution: creditoDeFronteras(cfg) },
+      'fronteras-nombres': { type: 'geojson', data: VACIO, attribution: creditoDeFronteras(cfg) },
       'fronteras-propias': { type: 'geojson', data: VACIO },
       'fronteras-nombres-propios': { type: 'geojson', data: VACIO },
       costa: { type: 'geojson', data: `${base}base/fisica/costa.geojson` },
@@ -817,6 +829,7 @@ export class Mapa {
       zoom,
       attributionControl: false, // los pone ponerControles
       dragRotate: false,
+      maxPitch: INCLINACION_MAXIMA,
     });
     this.map.touchZoomRotate.disableRotation();
     this.map.keyboard.disableRotation(); // Mayúsculas y las flechas son de la app (atajos.js)
@@ -836,6 +849,8 @@ export class Mapa {
       if (this.porColocar) this.colocarAlrededor();
     });
     this.map.on('moveend', () => { this.porColocar = true; });
+    this.map.on('zoom', () => ponerFondo(this.map, zoomPlano(this.cfg)));
+    ponerFondo(this.map, zoomPlano(this.cfg));
     let trabajos = 0;
     escucharCarga(lista => {
       const ahora = lista.filter(nombre => nombre !== 'mapa').length;
@@ -870,7 +885,7 @@ export class Mapa {
       }
       console.error(evento.error || evento);
     });
-    this.trama = new CapaTrama(maplibregl, this.map, () => this.cliente, 'fronteras-frente-linea', ATRIBUCION_FRONTERAS);
+    this.trama = new CapaTrama(maplibregl, this.map, () => this.cliente, 'fronteras-frente-linea', () => creditoDeFronteras(this.cfg));
     this.manchas = new Manchas(maplibregl, this.map);
     this.hallado = new Hallado(this.map);
     this.signos = new Signos(this.map); // los pequeños: los de los biomas, los oasis y los pantanos
@@ -897,6 +912,8 @@ export class Mapa {
       const distintivo = imagenDistintivo();
       if (!this.map.hasImage('distintivo-cercanos')) this.map.addImage('distintivo-cercanos', distintivo.datos, { pixelRatio: distintivo.pixelRatio });
       this.plegarCreditos();
+      this.bruma = new Bruma(this.map, PRIMER_NOMBRE); // a lo lejos, con el mapa muy inclinado
+      contarConElSuelo(this.map, zoomPlano(this.cfg));
       // Las fronteras (unos 21 MB) se cargan después, sin hacer esperar al mapa.
       this.conFronteras = this.cargarFronteras().catch(error => console.warn('Fronteras históricas no disponibles', error));
       this.hielo.cargar().then(() => this.hielo.actualizar(this.anio)).catch(error => console.warn('Hielo no disponible', error));
@@ -920,10 +937,13 @@ export class Mapa {
   ponerControles() {
     const { cfg, map } = this;
     for (const nombre of CON_CREDITO) if (map.getSource(nombre)) map.getSource(nombre).attribution = cfg.t(`credito.${nombre}`);
+    for (const nombre of ['fronteras', 'fronteras-lineas', 'fronteras-nombres']) if (map.getSource(nombre)) map.getSource(nombre).attribution = creditoDeFronteras(cfg);
+    this.trama.ponerCredito();
     this.paisaje.ponerCredito();
-    if (this.creditos) map.removeControl(this.creditos); // uno nuevo, que MapLibre no vuelve a leer los textos
-    this.creditos = new maplibregl.AttributionControl({ compact: true, customAttribution: 'Natural Earth' });
+    if (this.creditos) { this.sinCreditos(); map.removeControl(this.creditos); } // uno nuevo, que MapLibre no vuelve a leer los textos
+    this.creditos = new maplibregl.AttributionControl({ compact: true, customAttribution: `${cfg.t('credito.base')} Natural Earth` });
     map.addControl(this.creditos, 'bottom-right');
+    this.sinCreditos = creditosEnLista(this.contenedor.querySelector('.maplibregl-ctrl-attrib'), () => this.onLeyenda?.());
     this.plegarCreditos();
     for (const [clase, texto] of [['ctrl-zoom-in', conTecla(cfg.t('mapa.acercar'), 'zoom')], ['ctrl-zoom-out', conTecla(cfg.t('mapa.alejar'), 'zoom', 1)], ['ctrl-attrib-button', cfg.t('mapa.fuentes')]]) {
       const boton = this.contenedor.querySelector(`.maplibregl-${clase}`);
@@ -946,6 +966,20 @@ export class Mapa {
     const { touchPitch, dragRotate } = this.map;
     for (const gesto of [touchPitch, dragRotate]) gesto[si ? 'enable' : 'disable']();
     dragRotate._mouseRotate?.disable(); // de los dos movimientos del ratón de MapLibre, girar e inclinar, solo el segundo
+  }
+
+  /** Si las flechas, el + y el − son de MapLibre, que solo los oye con el foco en el mapa; si no, de la app (atajos.js). */
+  dejarTeclas(si) { this.map.keyboard[si ? 'enable' : 'disable'](); }
+
+  /**
+   * Mueve el mapa un paso hacia el este (dx) o el sur (dy). El centro se mueve por el suelo, y no por la pantalla como hace
+   * MapLibre: inclinado, cien píxeles hacia el horizonte son muchísimo más que cien hacia abajo.
+   */
+  mover(dx, dy) {
+    const { lng, lat } = this.map.getCenter(), paso = PASO_TECLA / (512 * 2 ** this.map.getZoom());
+    const visto = Math.max(0.35, Math.cos(this.map.getPitch() * Math.PI / 180)); // inclinado, de norte a sur se ve más corto
+    const centro = [lng + 360 * dx * paso, latDe(Math.max(0, Math.min(1, mercY(lat) + dy * paso / visto)))];
+    this.map.easeTo({ center: centro, duration: 300, easeId: 'flechas', easing: t => t * (2 - t) });
   }
 
   /** Inclina el mapa unos grados más (o menos, hasta dejarlo plano). */
@@ -1436,7 +1470,9 @@ export class Mapa {
     if (!this.leyenda) {
       this.leyenda = document.createElement('details');
       this.leyenda.className = 'leyenda-paisaje';
-      this.leyenda.open = !window.matchMedia('(max-width: 700px)').matches; // en el móvil, plegada
+      this.leyenda.open = this.leyendaAbierta ?? !window.matchMedia('(max-width: 700px)').matches; // en el móvil, plegada, si no se dice otra cosa
+      // Al pulsarla se pliega sola después de esto: lo que se guarda es lo contrario de lo que hay.
+      this.leyenda.addEventListener('click', e => { if (e.target.closest('summary')) this.alPlegarLeyenda?.(!this.leyenda.open); });
       document.body.append(this.leyenda);
     }
     this.leyenda.hidden = this.modoPaisaje !== 'biomas';
@@ -1445,6 +1481,14 @@ export class Mapa {
       this.leyenda.replaceChildren(...contenidoDeLeyenda(this.paisaje.leyenda(cfg.idioma), { titulo: cfg.t('paisaje.leyenda'), nota, conTexturas: this.texturas }));
     }
     this.onLeyenda?.(); // la app la coloca junto al deslizador (ver colocarLoDeAbajo en js/app.js)
+  }
+
+  /** Pliega la leyenda (queda el título) o la despliega. Devuelve si la hay: sin biomas, no. */
+  alternarLeyenda() {
+    if (!this.leyenda || this.leyenda.hidden) return false;
+    this.leyenda.open = !this.leyenda.open;
+    this.alPlegarLeyenda?.(this.leyenda.open);
+    return true;
   }
 
   /** Carga (o recarga) los datos y los símbolos en el mapa. */
@@ -1567,11 +1611,25 @@ export class Mapa {
     const centro = this.map.getCenter();
     if (esquinas.some(c => distanciaEnGrados([centro.lng, centro.lat], c) > 65)) return false;
     const { clientWidth: ancho, clientHeight: alto } = this.map.getCanvas();
-    const puntos = esquinas.map(c => this.map.project(c));
+    const puntos = esquinas.map(c => enPantalla(this.map, c));
+    if (!puntos.every(Boolean)) return false; // con el mapa inclinado, lo que queda detrás de la cámara
     const dentro = puntos.every(p => p.x >= relleno.left && p.x <= ancho - relleno.right && p.y >= relleno.top && p.y <= alto - relleno.bottom);
     const xs = puntos.map(p => p.x), ys = puntos.map(p => p.y);
     const grande = Math.max(...xs) - Math.min(...xs) >= minimo || Math.max(...ys) - Math.min(...ys) >= minimo;
     return dentro && grande;
+  }
+
+  /**
+   * Si se está viendo un elemento en el año `anio`: su símbolo, en el hueco que dejan el panel y las barras (`margen`); o,
+   * si se está mirando una parte de sus áreas o rutas, el centro de ese hueco, dentro de lo que ocupan.
+   */
+  aLaVista(el, margen = {}, anio = this.anio) {
+    const relleno = rellenoDe(margen, 0), caja = cajaDeFormas(el, anio);
+    if (this.seVe([[el.lon, el.lat], [el.lon, el.lat]], relleno, 0)) return true;
+    if (!caja) return false;
+    const { clientWidth: ancho, clientHeight: alto } = this.map.getCanvas();
+    const { lng, lat } = this.map.unproject([(relleno.left + ancho - relleno.right) / 2, (relleno.top + alto - relleno.bottom) / 2]).wrap();
+    return lng >= caja[0][0] && lng <= caja[1][0] && lat >= caja[0][1] && lat <= caja[1][1];
   }
 
   /** Hasta el próximo 'idle' de MapLibre, el mapa cuenta como «cargando» en el indicador del deslizador. */
